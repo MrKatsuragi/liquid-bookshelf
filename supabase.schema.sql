@@ -44,6 +44,10 @@ create table public.book_categories (
   primary key (book_id, category_id)
 );
 
+create index books_user_id_idx on public.books (user_id);
+create index book_tags_tag_id_idx on public.book_tags (tag_id);
+create index book_categories_category_id_idx on public.book_categories (category_id);
+
 alter table public.books enable row level security;
 alter table public.tags enable row level security;
 alter table public.categories enable row level security;
@@ -133,6 +137,7 @@ create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
 security invoker
+set search_path = public
 as $$
 begin
   new.updated_at = now();
