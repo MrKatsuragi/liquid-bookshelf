@@ -68,6 +68,9 @@ export default function BookshelfApp() {
   const [newCategory, setNewCategory] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [authMode, setAuthMode] = useState('signup');
+  const [username, setUsername] = useState('');
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
   const [lookupLoading, setLookupLoading] = useState(false);
@@ -76,6 +79,8 @@ export default function BookshelfApp() {
   const [viewMode, setViewMode] = useState('medium');
   const [profileImage, setProfileImage] = useState('');
   const lookupTimer = useRef(null);
+  const lookupAbort = useRef(null);
+  const lookupCache = useRef(new Map());
 
   const configured = isSupabaseConfigured();
   const preferenceKey = session?.user?.id ? `liquid-bookshelf:${session.user.id}` : 'liquid-bookshelf:guest';
@@ -85,6 +90,12 @@ export default function BookshelfApp() {
 
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (nextSession?.user) {
+        const guestPrefs = JSON.parse(localStorage.getItem('liquid-bookshelf:guest') || '{}');
+        const userKey = `liquid-bookshelf:${nextSession.user.id}`;
+        const userPrefs = JSON.parse(localStorage.getItem(userKey) || '{}');
+        localStorage.setItem(userKey, JSON.stringify({ ...guestPrefs, ...userPrefs }));
+      }
       setSession(nextSession);
     });
 
@@ -95,11 +106,12 @@ export default function BookshelfApp() {
     const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
     if (saved.viewMode) setViewMode(saved.viewMode);
     if (saved.profileImage) setProfileImage(saved.profileImage);
+    if (saved.username) setUsername(saved.username);
   }, [preferenceKey]);
 
   useEffect(() => {
-    localStorage.setItem(preferenceKey, JSON.stringify({ viewMode, profileImage }));
-  }, [preferenceKey, profileImage, viewMode]);
+    localStorage.setItem(preferenceKey, JSON.stringify({ viewMode, profileImage, username }));
+  }, [preferenceKey, profileImage, username, viewMode]);
 
   useEffect(() => {
     if (!session?.user) {
@@ -113,27 +125,58 @@ export default function BookshelfApp() {
 
   useEffect(() => {
     window.clearTimeout(lookupTimer.current);
-    if (!modal || bookLookup.trim().length < 2) {
+    lookupAbort.current?.abort();
+    if (!modal || bookLookup.trim().length < 3) {
       setSuggestions([]);
       setLookupLoading(false);
       return;
     }
 
     lookupTimer.current = window.setTimeout(async () => {
+      const query = bookLookup.trim();
+      const cached = lookupCache.current.get(query.toLowerCase());
+      if (cached) {
+        setSuggestions(cached);
+        setLookupLoading(false);
+        return;
+      }
+
+      const controller = new AbortController();
+      lookupAbort.current = controller;
       setLookupLoading(true);
       try {
-        const response = await fetch(`/api/book-search?q=${encodeURIComponent(bookLookup)}`);
+        const response = await fetch(`/api/book-search?q=${encodeURIComponent(query)}`, { signal: controller.signal });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Book search failed');
+        lookupCache.current.set(query.toLowerCase(), data.results || []);
         setSuggestions(data.results || []);
       } catch (error) {
+        if (error.name === 'AbortError') return;
         setSuggestions([]);
         setNotice(`${error.message}. You can still type the details manually.`);
       } finally {
-        setLookupLoading(false);
+        if (!controller.signal.aborted) setLookupLoading(false);
       }
-    }, 300);
+    }, 280);
   }, [bookLookup, modal]);
+
+  useEffect(() => {
+    function closeMenus(event) {
+      if (!event.target.closest?.('.book-menu')) setOpenMenuId(null);
+    }
+    function closeOnEscape(event) {
+      if (event.key === 'Escape') {
+        setOpenMenuId(null);
+        if (modal) setModal(null);
+      }
+    }
+    document.addEventListener('pointerdown', closeMenus);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeMenus);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [modal]);
 
   async function refreshLibrary() {
     if (!supabase || !session?.user) return;
@@ -169,21 +212,27 @@ export default function BookshelfApp() {
   async function signIn(event) {
     event.preventDefault();
     if (!supabase) return;
+    if (!email || !password) {
+      setNotice('Enter your email and password to sign in.');
+      return;
+    }
 
-    const authCall = password
-      ? supabase.auth.signInWithPassword({ email, password })
-      : supabase.auth.signInWithOtp({
-          email,
-          options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
-        });
-
-    const { error } = await authCall;
-    setNotice(error ? error.message : password ? 'Signed in.' : 'Check your email for the sign-in link.');
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    setNotice(error ? error.message : 'Signed in.');
   }
 
-  async function signUp() {
+  async function signUp(event) {
+    event.preventDefault();
     if (!supabase || !email || !password) {
       setNotice('Enter an email and password to create your account.');
+      return;
+    }
+    if (!username.trim()) {
+      setNotice('Choose a username before signing up.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setNotice('Password and Confirm Password must match.');
       return;
     }
 
@@ -193,6 +242,17 @@ export default function BookshelfApp() {
       options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
     });
     setNotice(error ? error.message : 'Account created. Check your email if Supabase asks you to confirm it.');
+  }
+
+  function useUploadedProfileImage(file) {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setNotice('Choose an image file for the profile picture.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setProfileImage(String(reader.result));
+    reader.readAsDataURL(file);
   }
 
   function openAddBook() {
@@ -339,6 +399,7 @@ export default function BookshelfApp() {
   }
 
   async function deleteBook(bookId) {
+    setOpenMenuId(null);
     if (!window.confirm('Delete this book from your library?')) return;
     const { error } = await supabase.from('books').delete().eq('id', bookId);
     if (error) {
@@ -424,14 +485,16 @@ export default function BookshelfApp() {
           <Library size={22} />
           <span>Bookshelf</span>
         </button>
-        <div className="top-actions">
-          <button className="add-button" onClick={openAddBook}>
-            <Plus size={18} /> Add Book
-          </button>
-          <button className="profile-button" onClick={() => setModal('profile')} title="Profile">
-            <Avatar email={session?.user?.email} src={profileImage} />
-          </button>
-        </div>
+        {configured && session && (
+          <div className="top-actions">
+            <button className="add-button" onClick={openAddBook}>
+              <Plus size={18} /> <span>Add Book</span>
+            </button>
+            <button className="profile-button" onClick={() => setModal('profile')} title="Profile">
+              <Avatar email={session.user.email} src={profileImage} username={username} />
+            </button>
+          </div>
+        )}
       </header>
 
       {!configured && (
@@ -439,25 +502,49 @@ export default function BookshelfApp() {
       )}
 
       {configured && !session && (
-        <section className="glass sign-in-panel">
-          <div>
-            <h1>Sign in to your private library</h1>
-            <p>Your books, tags, categories, lent notes, and borrowed list stay private to your account.</p>
+        <section className="auth-welcome">
+          <div className="auth-copy">
+            <span>Liquid Bookshelf</span>
+            <h1>Your private library, synced anywhere.</h1>
+            <p>Track books you own, borrow, lend, tag, and sort without showing your shelf to anyone else.</p>
           </div>
-          <form onSubmit={signIn} className="auth-form">
-            <LogIn size={18} />
-            <input value={email} onChange={(event) => setEmail(event.target.value)} placeholder="email" type="email" />
-            <input
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="password optional"
-              type="password"
-            />
-            <button>Sign in</button>
-            <button type="button" onClick={signUp}>
-              Sign up
-            </button>
-          </form>
+          <div className="glass auth-card">
+            <div className="auth-tabs">
+              <button className={authMode === 'signup' ? 'active' : ''} onClick={() => setAuthMode('signup')}>
+                Sign Up
+              </button>
+              <button className={authMode === 'signin' ? 'active' : ''} onClick={() => setAuthMode('signin')}>
+                Sign In
+              </button>
+            </div>
+            {authMode === 'signup' ? (
+              <form onSubmit={signUp} className="auth-stack">
+                <ProfileUploader
+                  email={email}
+                  username={username}
+                  profileImage={profileImage}
+                  onFile={useUploadedProfileImage}
+                />
+                <input value={username} onChange={(event) => setUsername(event.target.value)} placeholder="Username" />
+                <input value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email" type="email" />
+                <input value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" type="password" />
+                <input
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  placeholder="Confirm Password"
+                  type="password"
+                />
+                <button className="primary-button">Create account</button>
+              </form>
+            ) : (
+              <form onSubmit={signIn} className="auth-stack">
+                <LogIn size={22} />
+                <input value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email" type="email" />
+                <input value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" type="password" />
+                <button className="primary-button">Sign in</button>
+              </form>
+            )}
+          </div>
         </section>
       )}
 
@@ -585,6 +672,9 @@ export default function BookshelfApp() {
           email={session?.user?.email}
           profileImage={profileImage}
           setProfileImage={setProfileImage}
+          username={username}
+          setUsername={setUsername}
+          onFile={useUploadedProfileImage}
           onClose={() => setModal(null)}
           onSignOut={() => supabase?.auth.signOut()}
         />
@@ -640,13 +730,24 @@ function BookModal({
             </div>
             <div className="results-panel">
               {lookupLoading && <p className="muted">Searching Turkish editions first...</p>}
-              {!lookupLoading && suggestions.length === 0 && <p className="muted">Search results will appear here.</p>}
+              {!lookupLoading && suggestions.length === 0 && (
+                <p className="muted">Type at least 3 characters. Search results will appear here.</p>
+              )}
               {suggestions.map((book) => (
-                <button type="button" key={book.id} className="result-row" onClick={() => onSelectSuggestion(book)}>
+                <button
+                  type="button"
+                  key={book.id}
+                  className={draft.cover_url === book.cover_url && draft.title === book.title ? 'result-row selected' : 'result-row'}
+                  onClick={() => onSelectSuggestion(book)}
+                >
                   <Cover book={book} />
                   <span>
                     <strong>{book.title}</strong>
-                    <small>{[book.author || 'Unknown author', book.language, book.publisher, book.year].filter(Boolean).join(' | ')}</small>
+                    <small>
+                      {[book.author || 'Unknown author', book.languageLabel || book.language, book.publisher, book.year]
+                        .filter(Boolean)
+                        .join(' | ')}
+                    </small>
                   </span>
                 </button>
               ))}
@@ -663,14 +764,17 @@ function BookModal({
               Author
               <input value={draft.author} onChange={(event) => setDraft({ ...draft, author: event.target.value })} />
             </label>
-            <label>
-              Cover URL
-              <input
-                value={draft.cover_url}
-                onChange={(event) => setDraft({ ...draft, cover_url: event.target.value })}
-                placeholder="Paste a custom cover URL"
-              />
-            </label>
+            <details className="advanced-cover">
+              <summary>Advanced cover URL</summary>
+              <label>
+                Custom cover URL
+                <input
+                  value={draft.cover_url}
+                  onChange={(event) => setDraft({ ...draft, cover_url: event.target.value })}
+                  placeholder="Paste a custom cover URL"
+                />
+              </label>
+            </details>
 
             {suggestions.some((book) => book.cover_url) && (
               <div className="cover-strip" aria-label="Choose another cover">
@@ -766,8 +870,16 @@ function BookCard({ book, viewMode, menuOpen, onToggleMenu, onEdit, onDelete, on
       </div>
       {!isCover && (
         <div className="book-info">
-          <h2>{book.title}</h2>
-          <p>{book.author}</p>
+          {viewMode === 'list' ? (
+            <h2>
+              {book.title} <span>- {book.author}</span>
+            </h2>
+          ) : (
+            <>
+              <h2>{book.title}</h2>
+              <p>{book.author}</p>
+            </>
+          )}
           <Badges book={book} />
         </div>
       )}
@@ -777,25 +889,25 @@ function BookCard({ book, viewMode, menuOpen, onToggleMenu, onEdit, onDelete, on
 
 function BookMenu({ book, open, onToggle, onEdit, onDelete, onStatus }) {
   return (
-    <div className="book-menu">
-      <button onClick={onToggle} className="menu-trigger" title="Book actions">
+    <div className="book-menu" onPointerDown={(event) => event.stopPropagation()}>
+      <button onClick={onToggle} className="menu-trigger" title="Book actions" type="button">
         <MoreVertical size={18} />
       </button>
       {open && (
         <div className="menu-popover">
-          <button onClick={onEdit}>
+          <button onClick={onEdit} type="button">
             <Edit3 size={15} /> Edit
           </button>
-          <button onClick={() => onStatus(book.status === 'lent' ? 'owned' : 'lent')}>
+          <button onClick={() => onStatus(book.status === 'lent' ? 'owned' : 'lent')} type="button">
             <UserRound size={15} /> {book.status === 'lent' ? 'Returned' : 'Mark Lent'}
           </button>
-          <button onClick={() => onStatus(book.status === 'borrowed' ? 'owned' : 'borrowed')}>
+          <button onClick={() => onStatus(book.status === 'borrowed' ? 'owned' : 'borrowed')} type="button">
             <BookOpen size={15} /> {book.status === 'borrowed' ? 'Owned' : 'Mark Borrowed'}
           </button>
-          <button onClick={() => onStatus('owned')}>
+          <button onClick={() => onStatus('owned')} type="button">
             <Library size={15} /> Mark Owned
           </button>
-          <button onClick={onDelete} className="danger">
+          <button onClick={onDelete} className="danger" type="button">
             <Trash2 size={15} /> Delete
           </button>
         </div>
@@ -832,7 +944,7 @@ function StatusChoice({ draft, setDraft, value, icon, label }) {
   );
 }
 
-function ProfileModal({ email, profileImage, setProfileImage, onClose, onSignOut }) {
+function ProfileModal({ email, profileImage, setProfileImage, username, setUsername, onFile, onClose, onSignOut }) {
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true">
       <section className="profile-modal glass">
@@ -846,25 +958,47 @@ function ProfileModal({ email, profileImage, setProfileImage, onClose, onSignOut
           </button>
         </div>
         <div className="profile-card">
-          <Avatar email={email} src={profileImage} large />
+          <Avatar email={email} src={profileImage} username={username} large />
+          <strong>{username || 'Reader'}</strong>
           <strong>{email || 'Not signed in'}</strong>
-          <p>Profile pictures are saved as a local preference. Upload storage can be added later if you approve Supabase Storage.</p>
+          <p>Profile details are saved as local preferences on this device. Cross-device profile sync needs Supabase approval.</p>
         </div>
         <label>
-          <Camera size={16} />
-          Profile picture URL
-          <input value={profileImage} onChange={(event) => setProfileImage(event.target.value)} placeholder="https://..." />
+          Username
+          <input value={username} onChange={(event) => setUsername(event.target.value)} placeholder="Username" />
         </label>
-        <button className="secondary-button" onClick={onSignOut}>
+        <label className="file-picker">
+          <Camera size={16} />
+          Change profile picture
+          <input type="file" accept="image/*" onChange={(event) => onFile(event.target.files?.[0])} />
+        </label>
+        {profileImage && (
+          <button type="button" className="ghost-button" onClick={() => setProfileImage('')}>
+            Use default avatar
+          </button>
+        )}
+        {email && <button className="secondary-button" onClick={onSignOut}>
           <LogOut size={17} /> Sign out
-        </button>
+        </button>}
       </section>
     </div>
   );
 }
 
-function Avatar({ email, src, large = false }) {
-  const initial = email?.[0]?.toUpperCase() || 'B';
+function ProfileUploader({ email, username, profileImage, onFile }) {
+  return (
+    <label className="profile-uploader">
+      <Avatar email={email} username={username} src={profileImage} large />
+      <span>
+        <Camera size={16} /> Upload profile picture
+      </span>
+      <input type="file" accept="image/*" onChange={(event) => onFile(event.target.files?.[0])} />
+    </label>
+  );
+}
+
+function Avatar({ email, username, src, large = false }) {
+  const initial = username?.[0]?.toUpperCase() || email?.[0]?.toUpperCase() || 'B';
   if (src) {
     return (
       <span className={large ? 'avatar large' : 'avatar'}>
