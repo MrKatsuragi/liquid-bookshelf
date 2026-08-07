@@ -206,6 +206,14 @@ select {
   margin-top: 12px;
 }
 
+.auth-field {
+  display: grid;
+  gap: 6px;
+  color: #3d5965;
+  font-size: 0.82rem;
+  font-weight: 900;
+}
+
 .sign-in-panel h1,
 .modal-header h2,
 .book-info h2 {
@@ -334,14 +342,24 @@ select {
 }
 
 .sort-control {
+  position: relative;
   background: rgba(255, 255, 255, 0.62);
-  padding: 0 10px;
+  padding: 0 12px;
+}
+
+.sort-control svg {
+  position: absolute;
+  right: 11px;
+  pointer-events: none;
 }
 
 .sort-control select {
+  min-height: 44px;
+  appearance: none;
   background: transparent;
   color: #243d49;
   font-weight: 760;
+  padding: 0 24px 0 0;
 }
 
 .view-switcher {

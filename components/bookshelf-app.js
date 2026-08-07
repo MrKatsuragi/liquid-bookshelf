@@ -16,7 +16,6 @@ import {
   Plus,
   Rows3,
   Search,
-  Tags,
   Trash2,
   UserCircle,
   UserRound,
@@ -39,7 +38,7 @@ const emptyDraft = {
   status: 'owned',
   lent_to: '',
   tags: '',
-  categoryIds: [],
+  metadataTags: [],
 };
 const sortOptions = [
   ['recent', 'Recently added'],
@@ -65,7 +64,6 @@ export default function BookshelfApp() {
   const [bookLookup, setBookLookup] = useState('');
   const [suggestions, setSuggestions] = useState([]);
   const [draft, setDraft] = useState(emptyDraft);
-  const [newCategory, setNewCategory] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -89,12 +87,15 @@ export default function BookshelfApp() {
     if (!supabase) return;
 
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (nextSession?.user) {
         const guestPrefs = JSON.parse(localStorage.getItem('liquid-bookshelf:guest') || '{}');
         const userKey = `liquid-bookshelf:${nextSession.user.id}`;
         const userPrefs = JSON.parse(localStorage.getItem(userKey) || '{}');
         localStorage.setItem(userKey, JSON.stringify({ ...guestPrefs, ...userPrefs }));
+      }
+      if (event === 'SIGNED_OUT' || !nextSession) {
+        resetSignedOutState();
       }
       setSession(nextSession);
     });
@@ -105,8 +106,8 @@ export default function BookshelfApp() {
   useEffect(() => {
     const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
     if (saved.viewMode) setViewMode(saved.viewMode);
-    if (saved.profileImage) setProfileImage(saved.profileImage);
-    if (saved.username) setUsername(saved.username);
+    setProfileImage(session?.user ? saved.profileImage || '' : '');
+    setUsername(session?.user ? saved.username || '' : '');
   }, [preferenceKey]);
 
   useEffect(() => {
@@ -119,6 +120,7 @@ export default function BookshelfApp() {
       setBooks([]);
       setTags([]);
       setCategories([]);
+      resetSignedOutState();
       return;
     }
     refreshLibrary();
@@ -257,6 +259,21 @@ export default function BookshelfApp() {
     reader.readAsDataURL(file);
   }
 
+  function resetSignedOutState() {
+    setModal(null);
+    setOpenMenuId(null);
+    setProfileImage('');
+    setUsername('');
+    setEmail('');
+    setPassword('');
+    setConfirmPassword('');
+    setAuthMode('signup');
+    setBookLookup('');
+    setSuggestions([]);
+    setDraft(emptyDraft);
+    setNotice('');
+  }
+
   function saveProfileChanges(nextProfile) {
     setUsername(nextProfile.username);
     setProfileImage(nextProfile.profileImage);
@@ -282,8 +299,8 @@ export default function BookshelfApp() {
       cover_url: book.cover_url || '',
       status: book.status,
       lent_to: book.lent_to || '',
-      tags: book.tags.map((tag) => tag.name).join(', '),
-      categoryIds: book.categories.map((category) => category.id),
+      tags: book.tags.filter((tag) => !isMetadataTag(tag.name)).map((tag) => tag.name).join(', '),
+      metadataTags: book.tags.filter((tag) => isMetadataTag(tag.name)).map((tag) => tag.name.replace(/^meta:/i, '')),
     });
     setBookLookup(book.title);
     setSuggestions([]);
@@ -303,8 +320,20 @@ export default function BookshelfApp() {
       title: book.title,
       author: book.author,
       cover_url: book.cover_url,
+      metadataTags: book.metadataTags || [],
     }));
     setBookLookup(book.title);
+  }
+
+  async function signOut() {
+    if (!supabase) return;
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      setNotice(error.message);
+      return;
+    }
+    resetSignedOutState();
+    setSession(null);
   }
 
   async function saveBook(event) {
@@ -342,7 +371,6 @@ export default function BookshelfApp() {
 
     try {
       await syncBookTags(book.id, draft.tags);
-      await syncBookCategories(book.id, draft.categoryIds);
     } catch (syncError) {
       setNotice(syncError.message);
       return;
@@ -354,13 +382,18 @@ export default function BookshelfApp() {
   }
 
   async function syncBookTags(bookId, rawTags) {
-    const names = [...new Set(rawTags.split(',').map((tag) => tag.trim()).filter(Boolean))];
+    const names = [
+      ...new Set([
+        ...rawTags.split(',').map((tag) => tag.trim()).filter(Boolean),
+        ...draft.metadataTags.map((tag) => `meta:${tag}`).filter(Boolean),
+      ]),
+    ];
     await supabase.from('book_tags').delete().eq('book_id', bookId);
     if (names.length === 0) return;
 
     const tagRows = [];
     for (const name of names) {
-      const existing = tags.find((tag) => tag.name.toLowerCase() === name.toLowerCase());
+      const existing = tags.find((tag) => normalizeSearchText(tag.name) === normalizeSearchText(name));
       if (existing) {
         tagRows.push(existing);
         continue;
@@ -377,15 +410,6 @@ export default function BookshelfApp() {
     const { error } = await supabase
       .from('book_tags')
       .insert(tagRows.map((tag) => ({ book_id: bookId, tag_id: tag.id })));
-    if (error) throw error;
-  }
-
-  async function syncBookCategories(bookId, categoryIds) {
-    await supabase.from('book_categories').delete().eq('book_id', bookId);
-    if (categoryIds.length === 0) return;
-    const { error } = await supabase
-      .from('book_categories')
-      .insert(categoryIds.map((categoryId) => ({ book_id: bookId, category_id: categoryId })));
     if (error) throw error;
   }
 
@@ -420,62 +444,25 @@ export default function BookshelfApp() {
     await refreshLibrary();
   }
 
-  async function addCategory(event) {
-    event.preventDefault();
-    if (!newCategory.trim() || !session?.user) return;
-    const { error } = await supabase
-      .from('categories')
-      .insert({ user_id: session.user.id, name: newCategory.trim(), sort_order: categories.length });
-    if (error) {
-      setNotice(error.message);
-      return;
-    }
-    setNewCategory('');
-    await refreshLibrary();
-  }
-
-  async function renameCategory(category) {
-    const name = window.prompt('Rename this tab/category', category.name);
-    if (!name?.trim() || name.trim() === category.name) return;
-    const { error } = await supabase.from('categories').update({ name: name.trim() }).eq('id', category.id);
-    if (error) {
-      setNotice(error.message);
-      return;
-    }
-    await refreshLibrary();
-  }
-
-  async function deleteCategory(category) {
-    if (!window.confirm(`Delete the "${category.name}" tab? Books inside it will stay in your library.`)) return;
-    const { error } = await supabase.from('categories').delete().eq('id', category.id);
-    if (error) {
-      setNotice(error.message);
-      return;
-    }
-    if (activeTab === category.id) setActiveTab('all');
-    await refreshLibrary();
-  }
-
-  const allTabs = useMemo(
-    () => [...baseTabs, ...categories.map((category) => ({ ...category, kind: 'category' }))],
-    [categories],
-  );
+  const allTabs = baseTabs;
 
   const visibleBooks = useMemo(() => {
-    const needle = searchText.trim().toLowerCase();
+    const needle = normalizeSearchText(searchText);
     const filtered = books.filter((book) => {
+      const searchableText = [
+        book.title,
+        book.author,
+        ...book.tags.map((tag) => tag.name.replace(/^meta:/i, '')),
+        ...book.categories.map((category) => category.name),
+      ].join(' ');
       const matchesSearch =
         !needle ||
-        [book.title, book.author, ...book.tags.map((tag) => tag.name), ...book.categories.map((category) => category.name)]
-          .join(' ')
-          .toLowerCase()
-          .includes(needle);
+        normalizeSearchText(searchableText).includes(needle);
       const matchesTab =
         activeTab === 'all' ||
         (activeTab === 'lent' && book.status === 'lent') ||
         (activeTab === 'borrowed' && book.status === 'borrowed') ||
-        (activeTab === 'library' && book.status !== 'borrowed') ||
-        book.categories.some((category) => category.id === activeTab);
+        (activeTab === 'library' && book.status !== 'borrowed');
       return matchesSearch && matchesTab;
     });
 
@@ -535,22 +522,43 @@ export default function BookshelfApp() {
                   profileImage={profileImage}
                   onFile={useUploadedProfileImage}
                 />
-                <input value={username} onChange={(event) => setUsername(event.target.value)} placeholder="Username" />
-                <input value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email" type="email" />
-                <input value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" type="password" />
-                <input
-                  value={confirmPassword}
-                  onChange={(event) => setConfirmPassword(event.target.value)}
-                  placeholder="Confirm Password"
-                  type="password"
-                />
+                <label className="auth-field" htmlFor="signup-username">
+                  Username
+                  <input id="signup-username" name="username" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder="Username" />
+                </label>
+                <label className="auth-field" htmlFor="signup-email">
+                  Email
+                  <input id="signup-email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email" type="email" />
+                </label>
+                <label className="auth-field" htmlFor="signup-password">
+                  Password
+                  <input id="signup-password" name="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" type="password" />
+                </label>
+                <label className="auth-field" htmlFor="signup-confirm-password">
+                  Confirm Password
+                  <input
+                    id="signup-confirm-password"
+                    name="confirm_password"
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    placeholder="Confirm Password"
+                    type="password"
+                  />
+                </label>
                 <button className="primary-button">Create account</button>
               </form>
             ) : (
               <form onSubmit={signIn} className="auth-stack">
                 <LogIn size={22} />
-                <input value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email" type="email" />
-                <input value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" type="password" />
+                <label className="auth-field" htmlFor="signin-email">
+                  Email
+                  <input id="signin-email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email" type="email" />
+                </label>
+                <label className="auth-field" htmlFor="signin-password">
+                  Password
+                  <input id="signin-password" name="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" type="password" />
+                </label>
                 <button className="primary-button">Sign in</button>
               </form>
             )}
@@ -597,29 +605,6 @@ export default function BookshelfApp() {
             ))}
           </nav>
 
-          <section className="category-tools">
-            <form className="category-form glass" onSubmit={addCategory}>
-              <Tags size={17} />
-              <input value={newCategory} onChange={(event) => setNewCategory(event.target.value)} placeholder="New custom tab" />
-              <button>Add</button>
-            </form>
-            {categories.length > 0 && (
-              <div className="category-manager">
-                {categories.map((category) => (
-                  <span key={category.id}>
-                    {category.name}
-                    <button onClick={() => renameCategory(category)} title={`Rename ${category.name}`}>
-                      <Edit3 size={14} />
-                    </button>
-                    <button onClick={() => deleteCategory(category)} title={`Delete ${category.name}`}>
-                      <X size={14} />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-          </section>
-
           <section className={`library-view ${viewMode}`}>
             {loading && <div className="empty-state">Loading your library...</div>}
             {!loading &&
@@ -654,7 +639,6 @@ export default function BookshelfApp() {
           setBookLookup={setBookLookup}
           suggestions={suggestions}
           lookupLoading={lookupLoading}
-          categories={categories}
           onSelectSuggestion={useSuggestion}
           onClose={closeBookModal}
           onSubmit={saveBook}
@@ -670,7 +654,6 @@ export default function BookshelfApp() {
           setBookLookup={setBookLookup}
           suggestions={suggestions}
           lookupLoading={lookupLoading}
-          categories={categories}
           onSelectSuggestion={useSuggestion}
           onClose={closeBookModal}
           onSubmit={saveBook}
@@ -684,7 +667,7 @@ export default function BookshelfApp() {
           username={username}
           onClose={() => setModal(null)}
           onSave={saveProfileChanges}
-          onSignOut={() => supabase?.auth.signOut()}
+          onSignOut={signOut}
         />
       )}
 
@@ -705,7 +688,6 @@ function BookModal({
   setBookLookup,
   suggestions,
   lookupLoading,
-  categories,
   onSelectSuggestion,
   onClose,
   onSubmit,
@@ -826,24 +808,6 @@ function BookModal({
               />
             </label>
 
-            <div className="category-picker">
-              {categories.map((category) => (
-                <label key={category.id} className={draft.categoryIds.includes(category.id) ? 'selected' : ''}>
-                  <input
-                    type="checkbox"
-                    checked={draft.categoryIds.includes(category.id)}
-                    onChange={(event) => {
-                      const categoryIds = event.target.checked
-                        ? [...draft.categoryIds, category.id]
-                        : draft.categoryIds.filter((id) => id !== category.id);
-                      setDraft({ ...draft, categoryIds });
-                    }}
-                  />
-                  {category.name}
-                </label>
-              ))}
-            </div>
-
             <button className="primary-button">
               <Check size={18} />
               {mode === 'add' ? 'Save book' : 'Save changes'}
@@ -897,15 +861,19 @@ function BookMenu({ book, open, onToggle, onEdit, onDelete, onStatus }) {
           <button onClick={onEdit} type="button">
             <Edit3 size={15} /> Edit
           </button>
-          <button onClick={() => onStatus(book.status === 'lent' ? 'owned' : 'lent')} type="button">
-            <UserRound size={15} /> {book.status === 'lent' ? 'Returned' : 'Mark Lent'}
-          </button>
-          <button onClick={() => onStatus(book.status === 'borrowed' ? 'owned' : 'borrowed')} type="button">
-            <BookOpen size={15} /> {book.status === 'borrowed' ? 'Owned' : 'Mark Borrowed'}
-          </button>
-          <button onClick={() => onStatus('owned')} type="button">
-            <Library size={15} /> Mark Owned
-          </button>
+          {book.status === 'lent' ? (
+            <button onClick={() => onStatus('owned')} type="button">
+              <UserRound size={15} /> Mark Returned
+            </button>
+          ) : book.status === 'borrowed' ? (
+            <button onClick={() => onStatus('owned')} type="button">
+              <Library size={15} /> Mark Owned
+            </button>
+          ) : (
+            <button onClick={() => onStatus('borrowed')} type="button">
+              <BookOpen size={15} /> Mark Borrowed
+            </button>
+          )}
           <button onClick={onDelete} className="danger" type="button">
             <Trash2 size={15} /> Delete
           </button>
@@ -916,11 +884,12 @@ function BookMenu({ book, open, onToggle, onEdit, onDelete, onStatus }) {
 }
 
 function Badges({ book }) {
+  const visibleTags = book.tags.filter((tag) => !isMetadataTag(tag.name));
   return (
     <div className="badges">
       {book.status === 'borrowed' && <span className="badge borrowed">BORROWED</span>}
       {book.status === 'lent' && <span className="badge lent">LENT TO {book.lent_to}</span>}
-      {book.tags.map((tag) => (
+      {visibleTags.map((tag) => (
         <span className="badge tag" key={tag.id}>
           {tag.name}
         </span>
@@ -1008,7 +977,14 @@ function ProfileModal({ email, profileImage, username, onClose, onSave, onSignOu
         <div className="profile-edit-section">
           <label>
             Username
-            <input value={draftUsername} onChange={(event) => setDraftUsername(event.target.value)} placeholder="Username" />
+            <input
+              id="profile-username"
+              name="profile-username"
+              autoComplete="username"
+              value={draftUsername}
+              onChange={(event) => setDraftUsername(event.target.value)}
+              placeholder="Username"
+            />
           </label>
           <label className="file-picker">
             <Camera size={16} />
@@ -1093,4 +1069,23 @@ function Cover({ book, large = false }) {
       <BookOpen size={large ? 34 : 22} />
     </span>
   );
+}
+
+function isMetadataTag(name = '') {
+  return name.toLowerCase().startsWith('meta:');
+}
+
+function normalizeSearchText(value = '') {
+  return value
+    .toLocaleLowerCase('tr')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ı/g, 'i')
+    .replace(/ğ/g, 'g')
+    .replace(/ü/g, 'u')
+    .replace(/ş/g, 's')
+    .replace(/ö/g, 'o')
+    .replace(/ç/g, 'c')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 }

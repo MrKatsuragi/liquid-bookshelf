@@ -20,19 +20,14 @@ export async function GET(request) {
   }
 
   try {
-    const [turkishGoogle, generalGoogle, openLibraryByTitle, openLibraryGeneral] = await Promise.allSettled([
-      searchGoogleBooks(query, true),
-      searchGoogleBooks(query, false),
-      searchOpenLibrary(query, true),
-      searchOpenLibrary(query, false),
+    const searches = uniqueQueryVariants(query).flatMap((variant) => [
+      searchGoogleBooks(variant, true),
+      searchGoogleBooks(variant, false),
+      searchOpenLibrary(variant, true),
+      searchOpenLibrary(variant, false),
     ]);
-
-    const merged = [
-      ...(turkishGoogle.status === 'fulfilled' ? turkishGoogle.value : []),
-      ...(generalGoogle.status === 'fulfilled' ? generalGoogle.value : []),
-      ...(openLibraryByTitle.status === 'fulfilled' ? openLibraryByTitle.value : []),
-      ...(openLibraryGeneral.status === 'fulfilled' ? openLibraryGeneral.value : []),
-    ];
+    const settled = await Promise.allSettled(searches);
+    const merged = settled.flatMap((result) => (result.status === 'fulfilled' ? result.value : []));
     const results = rankResults(uniqueResults(merged), query).slice(0, 12);
     cache.set(cacheKey, { createdAt: Date.now(), results });
 
@@ -79,6 +74,12 @@ async function searchGoogleBooks(query, turkishOnly) {
       publisher: info.publisher || '',
       year,
       isbn: firstIsbn(info.industryIdentifiers),
+      metadataTags: metadataTags({
+        year,
+        language: info.language,
+        categories: info.categories,
+        publisher: info.publisher,
+      }),
       sourcePriority: turkishOnly || info.language === 'tr' ? 0 : 1,
     };
   });
@@ -87,7 +88,7 @@ async function searchGoogleBooks(query, turkishOnly) {
 async function searchOpenLibrary(query, titleOnly) {
   const params = new URLSearchParams({
     limit: titleOnly ? '12' : '8',
-    fields: 'key,title,author_name,cover_i,language,publisher,first_publish_year,isbn',
+    fields: 'key,title,author_name,cover_i,language,publisher,first_publish_year,isbn,subject',
   });
   params.set(titleOnly ? 'title' : 'q', query);
 
@@ -98,6 +99,8 @@ async function searchOpenLibrary(query, titleOnly) {
   return (data.docs || []).map((book) => {
     const language = Array.isArray(book.language) ? book.language[0] : '';
     const publisher = Array.isArray(book.publisher) ? book.publisher[0] : '';
+    const year = book.first_publish_year ? String(book.first_publish_year) : '';
+
     return {
       id: `openlibrary-${book.key}`,
       source: 'Open Library',
@@ -107,8 +110,14 @@ async function searchOpenLibrary(query, titleOnly) {
       language,
       languageLabel: languageLabel(language),
       publisher,
-      year: book.first_publish_year ? String(book.first_publish_year) : '',
+      year,
       isbn: Array.isArray(book.isbn) ? book.isbn[0] : '',
+      metadataTags: metadataTags({
+        year,
+        language,
+        categories: book.subject,
+        publisher,
+      }),
       sourcePriority: titleOnly ? 1 : 2,
     };
   });
@@ -187,7 +196,7 @@ function normalize(value = '') {
 }
 
 function looksTurkish(value) {
-  return /[çğıöşüÇĞİÖŞÜ]/.test(value) || ['sefiller', 'tutunamayanlar', 'kurk', 'mantolu', 'madonna'].some((word) => normalize(value).includes(word));
+  return /[çğıöşüÇĞİÖŞÜ]/.test(value) || ['sefiller', 'tutunamayanlar', 'kurk', 'mantolu', 'madonna', 'seker', 'portakali'].some((word) => normalize(value).includes(word));
 }
 
 function isTurkishLanguage(language = '') {
@@ -202,4 +211,69 @@ function languageLabel(language = '') {
   if (isTurkishLanguage(language)) return 'Turkish';
   if (isEnglishLanguage(language)) return 'English';
   return language;
+}
+
+function uniqueQueryVariants(query) {
+  const normalized = normalize(query);
+  const lower = query.toLocaleLowerCase('tr').trim();
+  return [...new Set([query, normalized, lower].map((variant) => variant.trim()).filter(Boolean))];
+}
+
+function metadataTags({ year, language, categories = [], publisher = '' }) {
+  const tags = [];
+  if (/^\d{4}$/.test(year || '')) tags.push(year);
+  const label = languageLabel(language);
+  if (label) tags.push(label);
+  tags.push(...cleanCategories(categories));
+  if (publisher && shouldKeepPublisher(publisher)) tags.push(cleanTitleCase(publisher));
+  return [...new Set(tags)].slice(0, 8);
+}
+
+function cleanCategories(categories = []) {
+  const values = Array.isArray(categories) ? categories : [categories];
+  const allowed = new Map([
+    ['fiction', 'Fiction'],
+    ['novel', 'Novel'],
+    ['literature', 'Literature'],
+    ['classic', 'Classic'],
+    ['classics', 'Classic'],
+    ['fantasy', 'Fantasy'],
+    ['science fiction', 'Science Fiction'],
+    ['sci fi', 'Science Fiction'],
+    ['dystopian', 'Dystopian'],
+    ['romance', 'Romance'],
+    ['mystery', 'Mystery'],
+    ['thriller', 'Thriller'],
+    ['history', 'History'],
+    ['biography', 'Biography'],
+    ['poetry', 'Poetry'],
+    ['drama', 'Drama'],
+    ['horror', 'Horror'],
+    ['young adult', 'Young Adult'],
+    ['children', 'Children'],
+    ['comics', 'Comics'],
+    ['graphic novel', 'Graphic Novel'],
+    ['turkish literature', 'Turkish Literature'],
+  ]);
+
+  return values
+    .flatMap((value) => String(value || '').split(/[>/,;]/))
+    .map((value) => normalize(value))
+    .map((value) => allowed.get(value))
+    .filter(Boolean);
+}
+
+function shouldKeepPublisher(publisher) {
+  const normalized = normalize(publisher);
+  return normalized.length > 2 && normalized.length <= 32 && !/\d/.test(normalized);
+}
+
+function cleanTitleCase(value = '') {
+  return value
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
+    .slice(0, 4)
+    .map((word) => word.charAt(0).toLocaleUpperCase('tr') + word.slice(1))
+    .join(' ');
 }
