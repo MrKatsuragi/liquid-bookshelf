@@ -966,7 +966,7 @@ select {
   gap: 8px;
 }
 
-.status-row label,
+.status-row button,
 .read-row button,
 .category-picker label {
   display: flex;
@@ -982,11 +982,12 @@ select {
   font-weight: 900;
 }
 
+.status-row button,
 .read-row button {
   border: 0;
+  pointer-events: auto;
 }
 
-.status-row input,
 .category-picker input {
   position: absolute;
   opacity: 0;
@@ -1418,6 +1419,10 @@ select {
     display: block;
   }
 
+  .book-modal .edit-panel {
+    padding-bottom: 72px;
+  }
+
   .book-modal .search-box {
     position: sticky;
     top: 70px;
@@ -1431,10 +1436,8 @@ select {
   }
 
   .edit-panel .primary-button {
-    position: sticky;
-    bottom: calc(8px + env(safe-area-inset-bottom));
-    z-index: 2;
-    box-shadow: 0 12px 32px rgba(19, 40, 56, 0.22);
+    position: static;
+    box-shadow: none;
   }
 
   .modal-backdrop {

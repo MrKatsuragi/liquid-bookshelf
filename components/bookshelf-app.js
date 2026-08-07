@@ -1056,7 +1056,7 @@ function BookModal({
               </div>
             )}
 
-            <div className="status-row">
+            <div className="status-row" aria-label="Ownership status">
               <StatusChoice draft={draft} setDraft={setDraft} value="owned" icon={<Library size={17} />} label="Owned" />
               <StatusChoice draft={draft} setDraft={setDraft} value="borrowed" icon={<BookOpen size={17} />} label="Borrowed" />
               <StatusChoice draft={draft} setDraft={setDraft} value="lent" icon={<UserRound size={17} />} label="Lent" />
@@ -1324,15 +1324,15 @@ function TagEditor({ tags, inputValue, onChange }) {
 
 function StatusChoice({ draft, setDraft, value, icon, label }) {
   return (
-    <label className={draft.status === value ? 'selected' : ''}>
-      <input
-        type="radio"
-        checked={draft.status === value}
-        onChange={() => setDraft({ ...draft, status: value, lent_to: value === 'lent' ? draft.lent_to : '' })}
-      />
+    <button
+      type="button"
+      className={draft.status === value ? 'selected' : ''}
+      aria-pressed={draft.status === value}
+      onClick={() => setDraft({ ...draft, status: value, lent_to: value === 'lent' ? draft.lent_to : '' })}
+    >
       {icon}
       {label}
-    </label>
+    </button>
   );
 }
 
