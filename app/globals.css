@@ -64,6 +64,7 @@ select {
 .profile-button,
 .icon-button,
 .view-switcher button,
+.select-mode-button,
 .menu-trigger,
 .category-manager button {
   display: inline-grid;
@@ -308,7 +309,7 @@ select {
 
 .toolbar {
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) auto auto;
+  grid-template-columns: minmax(220px, 1fr) auto auto auto;
   gap: 10px;
   align-items: center;
   border-radius: 8px;
@@ -380,6 +381,68 @@ select {
 .view-switcher button.active {
   background: #132838;
   color: white;
+}
+
+.select-mode-button {
+  min-height: 44px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.62);
+  color: #243d49;
+  padding: 0 13px;
+  font-weight: 900;
+}
+
+.select-mode-button.active {
+  background: #132838;
+  color: white;
+}
+
+.bulk-bar {
+  position: sticky;
+  top: 68px;
+  z-index: 16;
+  display: grid;
+  gap: 9px;
+  border-radius: 8px;
+  margin: 0 0 12px;
+  padding: 10px;
+}
+
+.bulk-bar strong {
+  color: #132838;
+}
+
+.bulk-progress {
+  color: #60737b;
+  font-size: 0.84rem;
+  font-weight: 850;
+}
+
+.bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.bulk-actions button {
+  min-height: 38px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.68);
+  color: #243d49;
+  padding: 0 10px;
+  font-size: 0.84rem;
+  font-weight: 900;
+}
+
+.bulk-actions button:disabled {
+  cursor: default;
+  opacity: 0.48;
+}
+
+.bulk-actions .danger {
+  background: rgba(142, 38, 48, 0.12);
+  color: #8f2630;
 }
 
 .tabs {
@@ -479,6 +542,12 @@ select {
   position: relative;
   border-radius: 8px;
   overflow: visible;
+}
+
+.book-card.selected {
+  box-shadow:
+    0 20px 60px rgba(38, 69, 86, 0.14),
+    inset 0 0 0 2px rgba(19, 40, 56, 0.52);
 }
 
 .book-card:has(.menu-popover) {
@@ -661,12 +730,33 @@ select {
   z-index: 20;
 }
 
+.select-book-button {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 21;
+  display: inline-grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #132838;
+  box-shadow: 0 8px 20px rgba(25, 44, 56, 0.16);
+}
+
 .menu-trigger {
   width: 34px;
   height: 34px;
   background: rgba(255, 255, 255, 0.8);
   color: #132838;
   box-shadow: 0 8px 20px rgba(25, 44, 56, 0.16);
+}
+
+.menu-trigger:disabled {
+  cursor: default;
+  opacity: 0.42;
 }
 
 .menu-popover {
@@ -1099,7 +1189,7 @@ select {
   }
 
   .toolbar {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     gap: 8px;
   }
 
@@ -1118,6 +1208,14 @@ select {
 
   .view-switcher button {
     flex: 1;
+  }
+
+  .select-mode-button {
+    width: 100%;
+  }
+
+  .bulk-bar {
+    top: 74px;
   }
 
   .category-tools {
@@ -1177,14 +1275,44 @@ select {
   }
 
   .add-button {
-    width: 46px;
-    min-height: 46px;
+    width: 48px;
+    min-height: 48px;
+    border-radius: 50%;
+    box-shadow: 0 12px 30px rgba(19, 40, 56, 0.24);
     padding: 0;
   }
 
   .add-button span,
   .add-button {
     font-size: 0;
+  }
+
+  .add-button svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .bulk-bar {
+    position: sticky;
+    top: 8px;
+    margin-bottom: 10px;
+    padding: 9px;
+  }
+
+  .bulk-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bulk-actions button {
+    min-height: 42px;
+    padding: 0 8px;
+    font-size: 0.78rem;
+  }
+
+  .select-book-button {
+    width: 40px;
+    height: 40px;
   }
 
   .book-card.medium {

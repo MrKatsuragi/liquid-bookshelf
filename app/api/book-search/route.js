@@ -9,33 +9,87 @@ const providerTimeoutMs = 2600;
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const query = searchParams.get('q')?.trim();
+  const title = searchParams.get('title')?.trim();
+  const author = searchParams.get('author')?.trim();
+  const isbn = searchParams.get('isbn')?.trim();
+  const coverOnly = searchParams.get('coverOnly') === '1';
+  const searchInput = title || query;
 
-  if (!query || query.length < 3) {
+  if ((!searchInput || searchInput.length < 3) && !isbn) {
     return NextResponse.json({ results: [] });
   }
 
-  const cacheKey = normalize(query);
+  const cacheKey = normalize([coverOnly ? 'cover' : 'book', searchInput, author, isbn].filter(Boolean).join('|'));
   const cached = cache.get(cacheKey);
   if (cached && Date.now() - cached.createdAt < cacheTtl) {
     return NextResponse.json({ results: cached.results, cached: true });
   }
 
   try {
-    const searches = uniqueQueryVariants(query).flatMap((variant) => [
-      searchGoogleBooks(variant, true, true),
-      searchGoogleBooks(variant, false, false),
-      searchOpenLibrary(variant, true),
-      searchOpenLibrary(variant, false),
-    ]);
+    const searches = buildSearches({ query: searchInput, title, author, isbn });
     const settled = await Promise.allSettled(searches);
     const merged = settled.flatMap((result) => (result.status === 'fulfilled' ? result.value : []));
-    const results = rankResults(uniqueResults(merged), query).slice(0, 12);
+    const results = rankResults(uniqueResults(merged), searchInput, { title, author, isbn, coverOnly })
+      .filter((book) => !coverOnly || book.cover_url)
+      .slice(0, coverOnly ? 6 : 12);
     cache.set(cacheKey, { createdAt: Date.now(), results });
 
     return NextResponse.json({ results });
   } catch (error) {
     return NextResponse.json({ error: error.message || 'Book search failed' }, { status: 500 });
   }
+}
+
+function buildSearches({ query, title, author, isbn }) {
+  const searches = [];
+  const baseTitle = title || query || '';
+  const candidates = [];
+
+  if (isbn) {
+    candidates.push(isbn);
+    searches.push(searchOpenLibraryByIsbn(isbn));
+  }
+
+  if (baseTitle && author) {
+    candidates.push(`"${baseTitle}" "${author}"`, `${baseTitle} ${author}`, `${author} ${baseTitle}`);
+  }
+
+  if (baseTitle) {
+    candidates.push(baseTitle);
+  }
+
+  const variants = queryVariantsFromCandidates(candidates).slice(0, 10);
+
+  variants.forEach((variant) => {
+    const isTitleOnly = normalize(variant) === normalize(baseTitle);
+    searches.push(
+      searchGoogleBooks(variant, true, isTitleOnly),
+      searchGoogleBooks(variant, false, false),
+      searchOpenLibrary(variant, isTitleOnly),
+      searchOpenLibrary(variant, false),
+    );
+  });
+
+  return searches;
+}
+
+function queryVariantsFromCandidates(candidates) {
+  const seen = new Set();
+  const variants = [];
+
+  candidates
+    .map((candidate) => candidate.trim())
+    .filter(Boolean)
+    .forEach((candidate) => {
+      uniqueQueryVariants(candidate).forEach((variant) => {
+        const key = normalize(variant);
+        if (!key || seen.has(key)) return;
+        seen.add(key);
+        variants.push(variant);
+      });
+    });
+
+  return variants;
 }
 
 async function searchGoogleBooks(query, turkishOnly, titleOnly) {
@@ -124,6 +178,46 @@ async function searchOpenLibrary(query, titleOnly) {
   });
 }
 
+async function searchOpenLibraryByIsbn(isbn) {
+  const cleanIsbn = isbn.replace(/[^0-9Xx]/g, '');
+  if (!cleanIsbn) return [];
+  const params = new URLSearchParams({
+    isbn: cleanIsbn,
+    limit: '8',
+    fields: 'key,title,author_name,cover_i,language,publisher,first_publish_year,isbn,subject',
+  });
+
+  const response = await fetchWithTimeout(`${openLibraryEndpoint}?${params}`);
+  if (!response.ok) return [];
+
+  const data = await response.json();
+  return (data.docs || []).map((book) => {
+    const language = Array.isArray(book.language) ? book.language[0] : '';
+    const publisher = Array.isArray(book.publisher) ? book.publisher[0] : '';
+    const year = book.first_publish_year ? String(book.first_publish_year) : '';
+
+    return {
+      id: `openlibrary-isbn-${book.key}`,
+      source: 'Open Library',
+      title: book.title || '',
+      author: (book.author_name || []).join(', '),
+      cover_url: book.cover_i ? `https://covers.openlibrary.org/b/id/${book.cover_i}-L.jpg` : '',
+      language,
+      languageLabel: languageLabel(language),
+      publisher,
+      year,
+      isbn: Array.isArray(book.isbn) ? book.isbn[0] : cleanIsbn,
+      metadataTags: metadataTags({
+        year,
+        language,
+        categories: book.subject,
+        publisher,
+      }),
+      sourcePriority: -2,
+    };
+  });
+}
+
 function firstIsbn(identifiers = []) {
   return identifiers.find((item) => item.type === 'ISBN_13')?.identifier || identifiers[0]?.identifier || '';
 }
@@ -152,33 +246,50 @@ function uniqueResults(results) {
   });
 }
 
-function rankResults(results, query) {
+function rankResults(results, query, context = {}) {
   return results
-    .map((book, index) => ({ ...book, score: scoreBook(book, query, index) }))
+    .map((book, index) => ({ ...book, score: scoreBook(book, query, index, context) }))
     .sort((a, b) => a.score - b.score);
 }
 
-function scoreBook(book, query, index) {
+function scoreBook(book, query, index, context = {}) {
   const normalizedQuery = normalize(query);
+  const wantedTitle = normalize(context.title || query);
+  const wantedAuthor = normalize(context.author || '');
+  const wantedIsbn = normalize(context.isbn || '');
   const normalizedTitle = normalize(book.title);
   const normalizedAuthor = normalize(book.author);
   let score = index * 0.03 + (book.sourcePriority || 0);
 
-  if (normalizedTitle === normalizedQuery) score -= 90;
-  else if (normalizedTitle.startsWith(`${normalizedQuery} `) || normalizedTitle.startsWith(normalizedQuery)) score -= 60;
-  else if (normalizedTitle.includes(` ${normalizedQuery} `)) score -= 30;
-  else if (normalizedTitle.includes(normalizedQuery)) score -= 16;
+  if (wantedIsbn && normalize(book.isbn).includes(wantedIsbn)) score -= 70;
+
+  if (normalizedTitle === wantedTitle) score -= 100;
+  else if (normalizedTitle.startsWith(`${wantedTitle} `) || normalizedTitle.startsWith(wantedTitle)) score -= 68;
+  else if (normalizedTitle.includes(` ${wantedTitle} `)) score -= 36;
+  else if (normalizedTitle.includes(wantedTitle)) score -= 18;
+  else if (normalizedTitle === normalizedQuery) score -= 80;
+  else if (normalizedTitle.includes(normalizedQuery)) score -= 12;
   else score += 25;
 
-  const queryWords = normalizedQuery.split(' ').filter(Boolean);
+  const queryWords = wantedTitle.split(' ').filter(Boolean);
   const matchedWords = queryWords.filter((word) => normalizedTitle.split(' ').includes(word)).length;
   score -= matchedWords * 5;
 
-  if (book.cover_url) score -= 7;
+  if (wantedAuthor) {
+    if (normalizedAuthor === wantedAuthor) score -= 42;
+    else if (normalizedAuthor.includes(wantedAuthor) || wantedAuthor.includes(normalizedAuthor)) score -= 26;
+    else {
+      const authorWords = wantedAuthor.split(' ').filter((word) => word.length > 2);
+      score -= authorWords.filter((word) => normalizedAuthor.includes(word)).length * 8;
+    }
+  }
+
+  if (book.cover_url) score -= context.coverOnly ? 28 : 7;
   if (book.author) score -= 6;
   if (book.publisher) score -= 2;
   if (book.year) score -= 2;
-  if (looksTurkish(query)) {
+  if (hasVolumeSignal(wantedTitle) && volumeSignal(normalizedTitle) === volumeSignal(wantedTitle)) score -= 9;
+  if (looksTurkish([query, context.title, context.author].filter(Boolean).join(' '))) {
     if (isTurkishLanguage(book.language)) score -= 8;
   } else if (isEnglishLanguage(book.language)) {
     score -= 5;
@@ -192,6 +303,14 @@ function scoreBook(book, query, index) {
   if (['j r r tolkien', 'jrr tolkien'].includes(normalizedAuthor) && normalizedQuery === 'the hobbit') score -= 14;
 
   return score;
+}
+
+function hasVolumeSignal(value = '') {
+  return /\b(\d+|i{1,4}|v|cilt|volume|vol)\b/.test(value);
+}
+
+function volumeSignal(value = '') {
+  return value.match(/\b(\d+|i{1,4}|v|cilt\s*\d+|volume\s*\d+|vol\s*\d+)\b/)?.[0] || '';
 }
 
 function normalize(value = '') {

@@ -6,6 +6,7 @@ import {
   Camera,
   Check,
   CheckCircle2,
+  CheckSquare,
   ChevronDown,
   Edit3,
   Grid2X2,
@@ -17,9 +18,11 @@ import {
   Plus,
   Rows3,
   Search,
+  Square,
   Trash2,
   UserCircle,
   UserRound,
+  WandSparkles,
   X,
 } from 'lucide-react';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/browser';
@@ -81,6 +84,9 @@ export default function BookshelfApp() {
   const [openMenuId, setOpenMenuId] = useState(null);
   const [viewMode, setViewMode] = useState('medium');
   const [profileImage, setProfileImage] = useState('');
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [bulkProgress, setBulkProgress] = useState('');
   const lookupTimer = useRef(null);
   const lookupAbort = useRef(null);
   const lookupCache = useRef(new Map());
@@ -291,10 +297,29 @@ export default function BookshelfApp() {
     setSuggestions([]);
     setDraft(emptyDraft);
     setNotice(null);
+    setSelectionMode(false);
+    setSelectedIds(new Set());
+    setBulkProgress('');
   }
 
   function showNotice(message, type = 'info') {
     setNotice({ message, type, id: Date.now() });
+  }
+
+  function clearSelection() {
+    setSelectedIds(new Set());
+    setSelectionMode(false);
+    setBulkProgress('');
+  }
+
+  function toggleSelection(bookId) {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(bookId)) next.delete(bookId);
+      else next.add(bookId);
+      if (next.size === 0) setSelectionMode(false);
+      return next;
+    });
   }
 
   function saveProfileChanges(nextProfile) {
@@ -470,6 +495,126 @@ export default function BookshelfApp() {
     await refreshLibrary();
   }
 
+  async function findCoverCandidate(book) {
+    const params = new URLSearchParams({
+      title: book.title || '',
+      author: book.author || '',
+      coverOnly: '1',
+    });
+    const response = await fetch(`/api/book-search?${params}`);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Cover search failed');
+    return (data.results || []).find((result) => result.cover_url)?.cover_url || '';
+  }
+
+  async function findAndSaveCover(book) {
+    if (book.cover_url) return { status: 'skipped' };
+    const cover = await findCoverCandidate(book);
+    if (!cover) return { status: 'not-found' };
+
+    const { error } = await supabase.from('books').update({ cover_url: cover }).eq('id', book.id);
+    if (error) return { status: 'failed', error };
+    return { status: 'found' };
+  }
+
+  async function findSingleCover(book) {
+    setOpenMenuId(null);
+    setBulkProgress(`Finding cover for ${book.title}...`);
+    try {
+      const result = await findAndSaveCover(book);
+      if (result.status === 'found') {
+        showNotice('Cover found.', 'success');
+        await refreshLibrary();
+      } else if (result.status === 'not-found') {
+        showNotice('No cover found for this book.', 'warning');
+      }
+    } catch (error) {
+      showNotice(error.message, 'error');
+    } finally {
+      setBulkProgress('');
+    }
+  }
+
+  async function bulkUpdateReadStatus(isRead) {
+    const ids = selectedVisibleBooks.map((book) => book.id);
+    if (ids.length === 0) return;
+
+    const { error } = await supabase.from('books').update({ is_read: isRead }).in('id', ids);
+    if (error) {
+      showNotice(error.message, 'error');
+      return;
+    }
+    showNotice(isRead ? 'Selected books marked read.' : 'Selected books marked unread.', 'success');
+    clearSelection();
+    await refreshLibrary();
+  }
+
+  async function bulkMarkLent() {
+    const lendableBooks = selectedVisibleBooks.filter((book) => book.status !== 'borrowed');
+    if (lendableBooks.length === 0) {
+      showNotice('Borrowed books cannot be marked lent.', 'warning');
+      return;
+    }
+    const lentTo = window.prompt('Who are these books lent to?');
+    if (!lentTo?.trim()) return;
+
+    const { error } = await supabase
+      .from('books')
+      .update({ status: 'lent', lent_to: lentTo.trim() })
+      .in('id', lendableBooks.map((book) => book.id));
+    if (error) {
+      showNotice(error.message, 'error');
+      return;
+    }
+    const skipped = selectedVisibleBooks.length - lendableBooks.length;
+    showNotice(skipped ? `Books marked lent. ${skipped} borrowed skipped.` : 'Selected books marked lent.', 'success');
+    clearSelection();
+    await refreshLibrary();
+  }
+
+  async function bulkFindCovers() {
+    const candidates = selectedVisibleBooks.filter((book) => !book.cover_url);
+    if (candidates.length === 0) {
+      showNotice('Selected books already have covers.', 'info');
+      return;
+    }
+
+    let found = 0;
+    let notFound = 0;
+    let failed = 0;
+    for (const [index, book] of candidates.entries()) {
+      setBulkProgress(`Finding covers ${index + 1}/${candidates.length}...`);
+      try {
+        const result = await findAndSaveCover(book);
+        if (result.status === 'found') found += 1;
+        else if (result.status === 'not-found') notFound += 1;
+        else if (result.status === 'failed') failed += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+
+    setBulkProgress('');
+    showNotice(`${found} covers found. ${notFound + failed} not found.`, found ? 'success' : 'warning');
+    clearSelection();
+    await refreshLibrary();
+  }
+
+  async function bulkDeleteBooks() {
+    const ids = selectedVisibleBooks.map((book) => book.id);
+    if (ids.length === 0) return;
+    if (!window.confirm(`Delete ${ids.length} selected book${ids.length === 1 ? '' : 's'} from your library?`)) return;
+
+    const { error } = await supabase.from('books').delete().in('id', ids);
+    if (error) {
+      showNotice(error.message, 'error');
+      return;
+    }
+    showNotice('Selected books deleted.', 'success');
+    clearSelection();
+    await refreshLibrary();
+  }
+
   async function deleteBook(bookId) {
     setOpenMenuId(null);
     if (!window.confirm('Delete this book from your library?')) return;
@@ -515,6 +660,16 @@ export default function BookshelfApp() {
       return new Date(b.created_at) - new Date(a.created_at);
     });
   }, [activeTab, books, searchText, sortBy]);
+
+  const selectedVisibleBooks = useMemo(
+    () => visibleBooks.filter((book) => selectedIds.has(book.id)),
+    [selectedIds, visibleBooks],
+  );
+
+  function selectAllVisible() {
+    setSelectionMode(true);
+    setSelectedIds(new Set(visibleBooks.map((book) => book.id)));
+  }
 
   return (
     <main className="app-shell">
@@ -636,6 +791,13 @@ export default function BookshelfApp() {
                 </button>
               ))}
             </div>
+            <button
+              className={selectionMode ? 'select-mode-button active' : 'select-mode-button'}
+              onClick={() => (selectionMode ? clearSelection() : setSelectionMode(true))}
+              type="button"
+            >
+              {selectionMode ? 'Cancel' : 'Select'}
+            </button>
           </section>
 
           <nav className="tabs" aria-label="Library filters">
@@ -645,6 +807,21 @@ export default function BookshelfApp() {
               </button>
             ))}
           </nav>
+
+          {selectionMode && (
+            <BulkActionBar
+              selectedCount={selectedVisibleBooks.length}
+              totalVisible={visibleBooks.length}
+              progress={bulkProgress}
+              onSelectAll={selectAllVisible}
+              onClear={clearSelection}
+              onMarkRead={() => bulkUpdateReadStatus(true)}
+              onMarkUnread={() => bulkUpdateReadStatus(false)}
+              onFindCovers={bulkFindCovers}
+              onMarkLent={bulkMarkLent}
+              onDelete={bulkDeleteBooks}
+            />
+          )}
 
           <section className={`library-view ${viewMode}`}>
             {loading && <div className="empty-state">Loading your library...</div>}
@@ -660,6 +837,14 @@ export default function BookshelfApp() {
                   onDelete={() => deleteBook(book.id)}
                   onStatus={(status) => updateBookStatus(book, status)}
                   onReadStatus={(isRead) => updateReadStatus(book, isRead)}
+                  onFindCover={() => findSingleCover(book)}
+                  selectionMode={selectionMode}
+                  selected={selectedIds.has(book.id)}
+                  onSelect={() => toggleSelection(book.id)}
+                  onEnterSelection={() => {
+                    setSelectionMode(true);
+                    setSelectedIds(new Set([book.id]));
+                  }}
                 />
               ))}
             {!loading && visibleBooks.length === 0 && (
@@ -719,6 +904,51 @@ export default function BookshelfApp() {
         </button>
       )}
     </main>
+  );
+}
+
+function BulkActionBar({
+  selectedCount,
+  totalVisible,
+  progress,
+  onSelectAll,
+  onClear,
+  onMarkRead,
+  onMarkUnread,
+  onFindCovers,
+  onMarkLent,
+  onDelete,
+}) {
+  const disabled = selectedCount === 0;
+
+  return (
+    <section className="bulk-bar glass" aria-label="Bulk actions">
+      <strong>{selectedCount} selected</strong>
+      {progress && <span className="bulk-progress">{progress}</span>}
+      <div className="bulk-actions">
+        <button type="button" onClick={onSelectAll} disabled={totalVisible === 0}>
+          Select All visible
+        </button>
+        <button type="button" onClick={onClear}>
+          Clear Selection
+        </button>
+        <button type="button" onClick={onMarkRead} disabled={disabled}>
+          Mark Read
+        </button>
+        <button type="button" onClick={onMarkUnread} disabled={disabled}>
+          Mark Unread
+        </button>
+        <button type="button" onClick={onFindCovers} disabled={disabled}>
+          Auto Find Covers
+        </button>
+        <button type="button" onClick={onMarkLent} disabled={disabled}>
+          Mark Lent
+        </button>
+        <button type="button" className="danger" onClick={onDelete} disabled={disabled}>
+          Delete
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -880,9 +1110,54 @@ function BookModal({
   );
 }
 
-function BookCard({ book, viewMode, menuOpen, onToggleMenu, onEdit, onDelete, onStatus, onReadStatus }) {
+function BookCard({
+  book,
+  viewMode,
+  menuOpen,
+  onToggleMenu,
+  onEdit,
+  onDelete,
+  onStatus,
+  onReadStatus,
+  onFindCover,
+  selectionMode,
+  selected,
+  onSelect,
+  onEnterSelection,
+}) {
+  const pressTimer = useRef(null);
+
+  function startPress() {
+    window.clearTimeout(pressTimer.current);
+    pressTimer.current = window.setTimeout(onEnterSelection, 520);
+  }
+
+  function endPress() {
+    window.clearTimeout(pressTimer.current);
+  }
+
   return (
-    <article className={`book-card glass ${viewMode}`}>
+    <article
+      className={`book-card glass ${viewMode} ${selected ? 'selected' : ''}`}
+      onClick={selectionMode ? onSelect : undefined}
+      onPointerDown={selectionMode ? undefined : startPress}
+      onPointerUp={endPress}
+      onPointerCancel={endPress}
+      onPointerLeave={endPress}
+    >
+      {selectionMode && (
+        <button
+          type="button"
+          className="select-book-button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onSelect();
+          }}
+          title={selected ? 'Deselect book' : 'Select book'}
+        >
+          {selected ? <CheckSquare size={19} /> : <Square size={19} />}
+        </button>
+      )}
       <BookMenu
         book={book}
         open={menuOpen}
@@ -891,6 +1166,8 @@ function BookCard({ book, viewMode, menuOpen, onToggleMenu, onEdit, onDelete, on
         onDelete={onDelete}
         onStatus={onStatus}
         onReadStatus={onReadStatus}
+        onFindCover={onFindCover}
+        disabled={selectionMode}
       />
       <div className="book-cover-wrap">
         <Cover book={book} large={viewMode !== 'list'} />
@@ -912,14 +1189,19 @@ function BookCard({ book, viewMode, menuOpen, onToggleMenu, onEdit, onDelete, on
   );
 }
 
-function BookMenu({ book, open, onToggle, onEdit, onDelete, onStatus, onReadStatus }) {
+function BookMenu({ book, open, onToggle, onEdit, onDelete, onStatus, onReadStatus, onFindCover, disabled }) {
   return (
     <div className="book-menu" onPointerDown={(event) => event.stopPropagation()}>
-      <button onClick={onToggle} className="menu-trigger" title="Book actions" type="button">
+      <button onClick={onToggle} className="menu-trigger" title="Book actions" type="button" disabled={disabled}>
         <MoreVertical size={18} />
       </button>
       {open && (
         <div className="menu-popover">
+          {!book.cover_url && (
+            <button onClick={onFindCover} type="button">
+              <WandSparkles size={15} /> Find Cover
+            </button>
+          )}
           <button onClick={onEdit} type="button">
             <Edit3 size={15} /> Edit
           </button>
