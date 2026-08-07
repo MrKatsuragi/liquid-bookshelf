@@ -1,19 +1,24 @@
 'use client';
 
-import Image from 'next/image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
+  Camera,
   Check,
   ChevronDown,
   Edit3,
+  Grid2X2,
+  ImageIcon,
   Library,
   LogIn,
   LogOut,
+  MoreVertical,
   Plus,
+  Rows3,
   Search,
   Tags,
   Trash2,
+  UserCircle,
   UserRound,
   X,
 } from 'lucide-react';
@@ -36,18 +41,18 @@ const emptyDraft = {
   tags: '',
   categoryIds: [],
 };
-
-function normalizeBookResult(volume) {
-  const info = volume.volumeInfo || {};
-  return {
-    title: info.title || '',
-    author: (info.authors || []).join(', '),
-    cover_url:
-      info.imageLinks?.thumbnail?.replace('http://', 'https://') ||
-      info.imageLinks?.smallThumbnail?.replace('http://', 'https://') ||
-      '',
-  };
-}
+const sortOptions = [
+  ['recent', 'Recently added'],
+  ['title-asc', 'Title A-Z'],
+  ['title-desc', 'Title Z-A'],
+  ['author-asc', 'Author A-Z'],
+  ['author-desc', 'Author Z-A'],
+];
+const viewOptions = [
+  ['list', Rows3, 'List'],
+  ['medium', Grid2X2, 'Grid'],
+  ['cover', ImageIcon, 'Covers'],
+];
 
 export default function BookshelfApp() {
   const [session, setSession] = useState(null);
@@ -65,9 +70,15 @@ export default function BookshelfApp() {
   const [password, setPassword] = useState('');
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [modal, setModal] = useState(null);
+  const [openMenuId, setOpenMenuId] = useState(null);
+  const [viewMode, setViewMode] = useState('medium');
+  const [profileImage, setProfileImage] = useState('');
   const lookupTimer = useRef(null);
 
   const configured = isSupabaseConfigured();
+  const preferenceKey = session?.user?.id ? `liquid-bookshelf:${session.user.id}` : 'liquid-bookshelf:guest';
 
   useEffect(() => {
     if (!supabase) return;
@@ -81,6 +92,16 @@ export default function BookshelfApp() {
   }, []);
 
   useEffect(() => {
+    const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
+    if (saved.viewMode) setViewMode(saved.viewMode);
+    if (saved.profileImage) setProfileImage(saved.profileImage);
+  }, [preferenceKey]);
+
+  useEffect(() => {
+    localStorage.setItem(preferenceKey, JSON.stringify({ viewMode, profileImage }));
+  }, [preferenceKey, profileImage, viewMode]);
+
+  useEffect(() => {
     if (!session?.user) {
       setBooks([]);
       setTags([]);
@@ -92,23 +113,27 @@ export default function BookshelfApp() {
 
   useEffect(() => {
     window.clearTimeout(lookupTimer.current);
-    if (bookLookup.trim().length < 3) {
+    if (!modal || bookLookup.trim().length < 2) {
       setSuggestions([]);
+      setLookupLoading(false);
       return;
     }
 
     lookupTimer.current = window.setTimeout(async () => {
+      setLookupLoading(true);
       try {
-        const response = await fetch(
-          `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(bookLookup)}&maxResults=6`,
-        );
+        const response = await fetch(`/api/book-search?q=${encodeURIComponent(bookLookup)}`);
         const data = await response.json();
-        setSuggestions((data.items || []).map(normalizeBookResult).filter((book) => book.title));
-      } catch {
-        setNotice('The cover finder could not be reached. You can still type the details manually.');
+        if (!response.ok) throw new Error(data.error || 'Book search failed');
+        setSuggestions(data.results || []);
+      } catch (error) {
+        setSuggestions([]);
+        setNotice(`${error.message}. You can still type the details manually.`);
+      } finally {
+        setLookupLoading(false);
       }
-    }, 350);
-  }, [bookLookup]);
+    }, 300);
+  }, [bookLookup, modal]);
 
   async function refreshLibrary() {
     if (!supabase || !session?.user) return;
@@ -170,13 +195,16 @@ export default function BookshelfApp() {
     setNotice(error ? error.message : 'Account created. Check your email if Supabase asks you to confirm it.');
   }
 
-  function useSuggestion(book) {
-    setDraft((current) => ({ ...current, ...book }));
-    setBookLookup(book.title);
+  function openAddBook() {
+    setModal('add');
+    setDraft(emptyDraft);
+    setBookLookup('');
     setSuggestions([]);
+    setOpenMenuId(null);
   }
 
-  function beginEdit(book) {
+  function openEditBook(book) {
+    setModal('edit');
     setDraft({
       id: book.id,
       title: book.title,
@@ -188,7 +216,25 @@ export default function BookshelfApp() {
       categoryIds: book.categories.map((category) => category.id),
     });
     setBookLookup(book.title);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setSuggestions([]);
+    setOpenMenuId(null);
+  }
+
+  function closeBookModal() {
+    setModal(null);
+    setDraft(emptyDraft);
+    setBookLookup('');
+    setSuggestions([]);
+  }
+
+  function useSuggestion(book) {
+    setDraft((current) => ({
+      ...current,
+      title: book.title,
+      author: book.author,
+      cover_url: book.cover_url,
+    }));
+    setBookLookup(book.title);
   }
 
   async function saveBook(event) {
@@ -231,9 +277,8 @@ export default function BookshelfApp() {
       setNotice(syncError.message);
       return;
     }
-    setDraft(emptyDraft);
-    setBookLookup('');
-    setSuggestions([]);
+
+    closeBookModal();
     setNotice(draft.id ? 'Book updated.' : 'Book added.');
     await refreshLibrary();
   }
@@ -259,15 +304,38 @@ export default function BookshelfApp() {
       tagRows.push(data);
     }
 
-    await supabase.from('book_tags').insert(tagRows.map((tag) => ({ book_id: bookId, tag_id: tag.id })));
+    const { error } = await supabase
+      .from('book_tags')
+      .insert(tagRows.map((tag) => ({ book_id: bookId, tag_id: tag.id })));
+    if (error) throw error;
   }
 
   async function syncBookCategories(bookId, categoryIds) {
     await supabase.from('book_categories').delete().eq('book_id', bookId);
     if (categoryIds.length === 0) return;
-    await supabase
+    const { error } = await supabase
       .from('book_categories')
       .insert(categoryIds.map((categoryId) => ({ book_id: bookId, category_id: categoryId })));
+    if (error) throw error;
+  }
+
+  async function updateBookStatus(book, status) {
+    let lentTo = null;
+    if (status === 'lent') {
+      lentTo = window.prompt('Who did you lend it to?', book.lent_to || '');
+      if (!lentTo?.trim()) return;
+    }
+
+    const { error } = await supabase
+      .from('books')
+      .update({ status, lent_to: status === 'lent' ? lentTo.trim() : null })
+      .eq('id', book.id);
+    if (error) {
+      setNotice(error.message);
+      return;
+    }
+    setOpenMenuId(null);
+    await refreshLibrary();
   }
 
   async function deleteBook(bookId) {
@@ -277,6 +345,7 @@ export default function BookshelfApp() {
       setNotice(error.message);
       return;
     }
+    setOpenMenuId(null);
     await refreshLibrary();
   }
 
@@ -316,14 +385,17 @@ export default function BookshelfApp() {
     await refreshLibrary();
   }
 
-  const allTabs = useMemo(() => [...baseTabs, ...categories.map((category) => ({ ...category, kind: 'category' }))], [categories]);
+  const allTabs = useMemo(
+    () => [...baseTabs, ...categories.map((category) => ({ ...category, kind: 'category' }))],
+    [categories],
+  );
 
   const visibleBooks = useMemo(() => {
     const needle = searchText.trim().toLowerCase();
     const filtered = books.filter((book) => {
       const matchesSearch =
         !needle ||
-        [book.title, book.author, ...book.tags.map((tag) => tag.name)]
+        [book.title, book.author, ...book.tags.map((tag) => tag.name), ...book.categories.map((category) => category.name)]
           .join(' ')
           .toLowerCase()
           .includes(needle);
@@ -347,227 +419,176 @@ export default function BookshelfApp() {
 
   return (
     <main className="app-shell">
-      <section className="hero-band">
-        <div>
-          <p className="eyebrow">Private liquid bookshelf</p>
-          <h1>Books you own, borrow, lend, and actually remember.</h1>
-        </div>
-        <div className="auth-glass">
-          {!configured && <p>Add Supabase env vars to enable sign-in and database storage.</p>}
-          {configured && session && (
-            <>
-              <span>{session.user.email}</span>
-              <button className="icon-button" onClick={() => supabase.auth.signOut()} title="Sign out">
-                <LogOut size={18} />
-              </button>
-            </>
-          )}
-          {configured && !session && (
-            <form onSubmit={signIn} className="auth-form">
-              <LogIn size={18} />
-              <input value={email} onChange={(event) => setEmail(event.target.value)} placeholder="email" type="email" />
-              <input
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="password optional"
-                type="password"
-              />
-              <button>Sign in</button>
-              <button type="button" onClick={signUp}>
-                Sign up
-              </button>
-            </form>
-          )}
-        </div>
-      </section>
-
-      <section className="workspace">
-        <form className="glass editor" onSubmit={saveBook}>
-          <div className="search-box">
-            <Search size={20} />
-            <input
-              value={bookLookup}
-              onChange={(event) => {
-                setBookLookup(event.target.value);
-                setDraft((current) => ({ ...current, title: event.target.value }));
-              }}
-              placeholder="Type a book name"
-            />
-          </div>
-
-          {suggestions.length > 0 && (
-            <div className="suggestions">
-              {suggestions.map((book) => (
-                <button type="button" key={`${book.title}-${book.author}`} onClick={() => useSuggestion(book)}>
-                  <Cover book={book} />
-                  <span>
-                    <strong>{book.title}</strong>
-                    <small>{book.author || 'Unknown author'}</small>
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div className="draft-grid">
-            <Cover book={draft} large />
-            <label>
-              Title
-              <input value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
-            </label>
-            <label>
-              Author
-              <input
-                value={draft.author}
-                onChange={(event) => setDraft({ ...draft, author: event.target.value })}
-                placeholder="Editable before saving"
-              />
-            </label>
-            <label>
-              Cover URL
-              <input value={draft.cover_url} onChange={(event) => setDraft({ ...draft, cover_url: event.target.value })} />
-            </label>
-          </div>
-
-          <div className="status-row">
-            <StatusChoice draft={draft} setDraft={setDraft} value="owned" icon={<Library size={17} />} label="Owned" />
-            <StatusChoice draft={draft} setDraft={setDraft} value="borrowed" icon={<BookOpen size={17} />} label="Borrowed" />
-            <StatusChoice draft={draft} setDraft={setDraft} value="lent" icon={<UserRound size={17} />} label="Lent" />
-          </div>
-
-          {draft.status === 'lent' && (
-            <input
-              className="full-input"
-              value={draft.lent_to}
-              onChange={(event) => setDraft({ ...draft, lent_to: event.target.value })}
-              placeholder="Who did you lend it to?"
-            />
-          )}
-
-          <label className="stacked">
-            Tags
-            <input
-              value={draft.tags}
-              onChange={(event) => setDraft({ ...draft, tags: event.target.value })}
-              placeholder="fantasy, design, unread"
-            />
-          </label>
-
-          <div className="category-picker">
-            {categories.map((category) => (
-              <label key={category.id} className={draft.categoryIds.includes(category.id) ? 'selected' : ''}>
-                <input
-                  type="checkbox"
-                  checked={draft.categoryIds.includes(category.id)}
-                  onChange={(event) => {
-                    const categoryIds = event.target.checked
-                      ? [...draft.categoryIds, category.id]
-                      : draft.categoryIds.filter((id) => id !== category.id);
-                    setDraft({ ...draft, categoryIds });
-                  }}
-                />
-                {category.name}
-              </label>
-            ))}
-          </div>
-
-          <button className="primary-button">
-            <Plus size={19} />
-            {draft.id ? 'Update book' : 'Add book'}
+      <header className="topbar">
+        <button className="brand-button" onClick={() => setActiveTab('all')}>
+          <Library size={22} />
+          <span>Bookshelf</span>
+        </button>
+        <div className="top-actions">
+          <button className="add-button" onClick={openAddBook}>
+            <Plus size={18} /> Add Book
           </button>
-          {draft.id && (
-            <button type="button" className="secondary-button" onClick={() => setDraft(emptyDraft)}>
-              <X size={17} /> Cancel edit
-            </button>
-          )}
-        </form>
+          <button className="profile-button" onClick={() => setModal('profile')} title="Profile">
+            <Avatar email={session?.user?.email} src={profileImage} />
+          </button>
+        </div>
+      </header>
 
-        <section className="library-view">
-          <div className="controls">
+      {!configured && (
+        <section className="setup-banner">Add Supabase environment variables in Vercel to enable sign-in and storage.</section>
+      )}
+
+      {configured && !session && (
+        <section className="glass sign-in-panel">
+          <div>
+            <h1>Sign in to your private library</h1>
+            <p>Your books, tags, categories, lent notes, and borrowed list stay private to your account.</p>
+          </div>
+          <form onSubmit={signIn} className="auth-form">
+            <LogIn size={18} />
+            <input value={email} onChange={(event) => setEmail(event.target.value)} placeholder="email" type="email" />
+            <input
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder="password optional"
+              type="password"
+            />
+            <button>Sign in</button>
+            <button type="button" onClick={signUp}>
+              Sign up
+            </button>
+          </form>
+        </section>
+      )}
+
+      {configured && session && (
+        <>
+          <section className="toolbar glass">
             <div className="search-filter">
               <Search size={18} />
-              <input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search saved books" />
+              <input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search your books" />
             </div>
             <label className="sort-control">
               <ChevronDown size={16} />
               <select value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
-                <option value="recent">Recently added</option>
-                <option value="title-asc">Book A to Z</option>
-                <option value="title-desc">Book Z to A</option>
-                <option value="author-asc">Author A to Z</option>
-                <option value="author-desc">Author Z to A</option>
+                {sortOptions.map(([value, label]) => (
+                  <option value={value} key={value}>
+                    {label}
+                  </option>
+                ))}
               </select>
             </label>
-          </div>
+            <div className="view-switcher" aria-label="Library view mode">
+              {viewOptions.map(([value, Icon, label]) => (
+                <button
+                  key={value}
+                  className={viewMode === value ? 'active' : ''}
+                  onClick={() => setViewMode(value)}
+                  title={label}
+                >
+                  <Icon size={17} />
+                </button>
+              ))}
+            </div>
+          </section>
 
-          <div className="tabs">
+          <nav className="tabs" aria-label="Library filters">
             {allTabs.map((tab) => (
               <button key={tab.id} className={tab.id === activeTab ? 'active' : ''} onClick={() => setActiveTab(tab.id)}>
                 {tab.name}
               </button>
             ))}
-          </div>
+          </nav>
 
-          <form className="category-form" onSubmit={addCategory}>
-            <Tags size={17} />
-            <input value={newCategory} onChange={(event) => setNewCategory(event.target.value)} placeholder="New custom tab" />
-            <button>Add tab</button>
-          </form>
+          <section className="category-tools">
+            <form className="category-form glass" onSubmit={addCategory}>
+              <Tags size={17} />
+              <input value={newCategory} onChange={(event) => setNewCategory(event.target.value)} placeholder="New custom tab" />
+              <button>Add</button>
+            </form>
+            {categories.length > 0 && (
+              <div className="category-manager">
+                {categories.map((category) => (
+                  <span key={category.id}>
+                    {category.name}
+                    <button onClick={() => renameCategory(category)} title={`Rename ${category.name}`}>
+                      <Edit3 size={14} />
+                    </button>
+                    <button onClick={() => deleteCategory(category)} title={`Delete ${category.name}`}>
+                      <X size={14} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
 
-          {categories.length > 0 && (
-            <div className="category-manager">
-              {categories.map((category) => (
-                <span key={category.id}>
-                  {category.name}
-                  <button onClick={() => renameCategory(category)} title={`Rename ${category.name}`}>
-                    <Edit3 size={14} />
-                  </button>
-                  <button onClick={() => deleteCategory(category)} title={`Delete ${category.name}`}>
-                    <X size={14} />
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-
-          <div className="book-grid">
+          <section className={`library-view ${viewMode}`}>
             {loading && <div className="empty-state">Loading your library...</div>}
             {!loading &&
               visibleBooks.map((book) => (
-                <article className="glass book-card" key={book.id}>
-                  <Cover book={book} large />
-                  <div className="book-info">
-                    <h2>{book.title}</h2>
-                    <p>{book.author}</p>
-                    <div className="badges">
-                      {book.status === 'borrowed' && <span className="badge borrowed">BORROWED</span>}
-                      {book.status === 'lent' && <span className="badge lent">LENT TO {book.lent_to}</span>}
-                      {book.tags.map((tag) => (
-                        <span className="badge tag" key={tag.id}>
-                          {tag.name}
-                        </span>
-                      ))}
-                    </div>
-                    <div className="card-actions">
-                      <button onClick={() => beginEdit(book)} title="Edit book">
-                        <Edit3 size={17} />
-                      </button>
-                      <button onClick={() => deleteBook(book.id)} title="Delete book">
-                        <Trash2 size={17} />
-                      </button>
-                    </div>
-                  </div>
-                </article>
+                <BookCard
+                  key={book.id}
+                  book={book}
+                  viewMode={viewMode}
+                  menuOpen={openMenuId === book.id}
+                  onToggleMenu={() => setOpenMenuId(openMenuId === book.id ? null : book.id)}
+                  onEdit={() => openEditBook(book)}
+                  onDelete={() => deleteBook(book.id)}
+                  onStatus={(status) => updateBookStatus(book, status)}
+                />
               ))}
             {!loading && visibleBooks.length === 0 && (
               <div className="empty-state">
                 <Library size={42} />
-                <p>{session ? 'No books match this view.' : 'Sign in to see your private library.'}</p>
+                <p>No books match this view.</p>
               </div>
             )}
-          </div>
-        </section>
-      </section>
+          </section>
+        </>
+      )}
+
+      {modal === 'add' && (
+        <BookModal
+          mode="add"
+          draft={draft}
+          setDraft={setDraft}
+          bookLookup={bookLookup}
+          setBookLookup={setBookLookup}
+          suggestions={suggestions}
+          lookupLoading={lookupLoading}
+          categories={categories}
+          onSelectSuggestion={useSuggestion}
+          onClose={closeBookModal}
+          onSubmit={saveBook}
+        />
+      )}
+
+      {modal === 'edit' && (
+        <BookModal
+          mode="edit"
+          draft={draft}
+          setDraft={setDraft}
+          bookLookup={bookLookup}
+          setBookLookup={setBookLookup}
+          suggestions={suggestions}
+          lookupLoading={lookupLoading}
+          categories={categories}
+          onSelectSuggestion={useSuggestion}
+          onClose={closeBookModal}
+          onSubmit={saveBook}
+        />
+      )}
+
+      {modal === 'profile' && (
+        <ProfileModal
+          email={session?.user?.email}
+          profileImage={profileImage}
+          setProfileImage={setProfileImage}
+          onClose={() => setModal(null)}
+          onSignOut={() => supabase?.auth.signOut()}
+        />
+      )}
 
       {notice && (
         <button className="notice" onClick={() => setNotice('')}>
@@ -578,13 +599,283 @@ export default function BookshelfApp() {
   );
 }
 
+function BookModal({
+  mode,
+  draft,
+  setDraft,
+  bookLookup,
+  setBookLookup,
+  suggestions,
+  lookupLoading,
+  categories,
+  onSelectSuggestion,
+  onClose,
+  onSubmit,
+}) {
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true">
+      <form className="book-modal glass" onSubmit={onSubmit}>
+        <div className="modal-header">
+          <div>
+            <span>{mode === 'add' ? 'Add Book' : 'Edit Book'}</span>
+            <h2>{mode === 'add' ? 'Find a book or enter it manually' : 'Update this saved book'}</h2>
+          </div>
+          <button type="button" className="icon-button soft" onClick={onClose} title="Close">
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="modal-layout">
+          <div>
+            <div className="search-box">
+              <Search size={20} />
+              <input
+                value={bookLookup}
+                onChange={(event) => {
+                  setBookLookup(event.target.value);
+                  setDraft((current) => ({ ...current, title: event.target.value }));
+                }}
+                placeholder="Search title, author, ISBN"
+              />
+            </div>
+            <div className="results-panel">
+              {lookupLoading && <p className="muted">Searching Turkish editions first...</p>}
+              {!lookupLoading && suggestions.length === 0 && <p className="muted">Search results will appear here.</p>}
+              {suggestions.map((book) => (
+                <button type="button" key={book.id} className="result-row" onClick={() => onSelectSuggestion(book)}>
+                  <Cover book={book} />
+                  <span>
+                    <strong>{book.title}</strong>
+                    <small>{[book.author || 'Unknown author', book.language, book.publisher, book.year].filter(Boolean).join(' | ')}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="edit-panel">
+            <Cover book={draft} large />
+            <label>
+              Title
+              <input value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
+            </label>
+            <label>
+              Author
+              <input value={draft.author} onChange={(event) => setDraft({ ...draft, author: event.target.value })} />
+            </label>
+            <label>
+              Cover URL
+              <input
+                value={draft.cover_url}
+                onChange={(event) => setDraft({ ...draft, cover_url: event.target.value })}
+                placeholder="Paste a custom cover URL"
+              />
+            </label>
+
+            {suggestions.some((book) => book.cover_url) && (
+              <div className="cover-strip" aria-label="Choose another cover">
+                {suggestions
+                  .filter((book) => book.cover_url)
+                  .map((book) => (
+                    <button
+                      type="button"
+                      key={`${book.id}-cover`}
+                      className={draft.cover_url === book.cover_url ? 'selected' : ''}
+                      onClick={() => setDraft({ ...draft, cover_url: book.cover_url })}
+                      title={`Use cover from ${book.title}`}
+                    >
+                      <Cover book={book} />
+                    </button>
+                  ))}
+              </div>
+            )}
+
+            <div className="status-row">
+              <StatusChoice draft={draft} setDraft={setDraft} value="owned" icon={<Library size={17} />} label="Owned" />
+              <StatusChoice draft={draft} setDraft={setDraft} value="borrowed" icon={<BookOpen size={17} />} label="Borrowed" />
+              <StatusChoice draft={draft} setDraft={setDraft} value="lent" icon={<UserRound size={17} />} label="Lent" />
+            </div>
+
+            {draft.status === 'lent' && (
+              <input
+                className="full-input"
+                value={draft.lent_to}
+                onChange={(event) => setDraft({ ...draft, lent_to: event.target.value })}
+                placeholder="Who did you lend it to?"
+              />
+            )}
+
+            <label>
+              Tags
+              <input
+                value={draft.tags}
+                onChange={(event) => setDraft({ ...draft, tags: event.target.value })}
+                placeholder="fantasy, design, unread"
+              />
+            </label>
+
+            <div className="category-picker">
+              {categories.map((category) => (
+                <label key={category.id} className={draft.categoryIds.includes(category.id) ? 'selected' : ''}>
+                  <input
+                    type="checkbox"
+                    checked={draft.categoryIds.includes(category.id)}
+                    onChange={(event) => {
+                      const categoryIds = event.target.checked
+                        ? [...draft.categoryIds, category.id]
+                        : draft.categoryIds.filter((id) => id !== category.id);
+                      setDraft({ ...draft, categoryIds });
+                    }}
+                  />
+                  {category.name}
+                </label>
+              ))}
+            </div>
+
+            <button className="primary-button">
+              <Check size={18} />
+              {mode === 'add' ? 'Save book' : 'Save changes'}
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function BookCard({ book, viewMode, menuOpen, onToggleMenu, onEdit, onDelete, onStatus }) {
+  const isCover = viewMode === 'cover';
+  return (
+    <article className={`book-card glass ${viewMode}`}>
+      <div className="book-cover-wrap">
+        <Cover book={book} large={viewMode !== 'list'} />
+        {isCover && (
+          <div className="cover-caption">
+            <h2>{book.title}</h2>
+            <p>{book.author}</p>
+          </div>
+        )}
+        <BookMenu
+          book={book}
+          open={menuOpen}
+          onToggle={onToggleMenu}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          onStatus={onStatus}
+        />
+      </div>
+      {!isCover && (
+        <div className="book-info">
+          <h2>{book.title}</h2>
+          <p>{book.author}</p>
+          <Badges book={book} />
+        </div>
+      )}
+    </article>
+  );
+}
+
+function BookMenu({ book, open, onToggle, onEdit, onDelete, onStatus }) {
+  return (
+    <div className="book-menu">
+      <button onClick={onToggle} className="menu-trigger" title="Book actions">
+        <MoreVertical size={18} />
+      </button>
+      {open && (
+        <div className="menu-popover">
+          <button onClick={onEdit}>
+            <Edit3 size={15} /> Edit
+          </button>
+          <button onClick={() => onStatus(book.status === 'lent' ? 'owned' : 'lent')}>
+            <UserRound size={15} /> {book.status === 'lent' ? 'Returned' : 'Mark Lent'}
+          </button>
+          <button onClick={() => onStatus(book.status === 'borrowed' ? 'owned' : 'borrowed')}>
+            <BookOpen size={15} /> {book.status === 'borrowed' ? 'Owned' : 'Mark Borrowed'}
+          </button>
+          <button onClick={() => onStatus('owned')}>
+            <Library size={15} /> Mark Owned
+          </button>
+          <button onClick={onDelete} className="danger">
+            <Trash2 size={15} /> Delete
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Badges({ book }) {
+  return (
+    <div className="badges">
+      {book.status === 'borrowed' && <span className="badge borrowed">BORROWED</span>}
+      {book.status === 'lent' && <span className="badge lent">LENT TO {book.lent_to}</span>}
+      {book.tags.map((tag) => (
+        <span className="badge tag" key={tag.id}>
+          {tag.name}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function StatusChoice({ draft, setDraft, value, icon, label }) {
   return (
     <label className={draft.status === value ? 'selected' : ''}>
-      <input type="radio" checked={draft.status === value} onChange={() => setDraft({ ...draft, status: value })} />
+      <input
+        type="radio"
+        checked={draft.status === value}
+        onChange={() => setDraft({ ...draft, status: value, lent_to: value === 'lent' ? draft.lent_to : '' })}
+      />
       {icon}
       {label}
     </label>
+  );
+}
+
+function ProfileModal({ email, profileImage, setProfileImage, onClose, onSignOut }) {
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true">
+      <section className="profile-modal glass">
+        <div className="modal-header">
+          <div>
+            <span>Profile</span>
+            <h2>Your account</h2>
+          </div>
+          <button type="button" className="icon-button soft" onClick={onClose} title="Close">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="profile-card">
+          <Avatar email={email} src={profileImage} large />
+          <strong>{email || 'Not signed in'}</strong>
+          <p>Profile pictures are saved as a local preference. Upload storage can be added later if you approve Supabase Storage.</p>
+        </div>
+        <label>
+          <Camera size={16} />
+          Profile picture URL
+          <input value={profileImage} onChange={(event) => setProfileImage(event.target.value)} placeholder="https://..." />
+        </label>
+        <button className="secondary-button" onClick={onSignOut}>
+          <LogOut size={17} /> Sign out
+        </button>
+      </section>
+    </div>
+  );
+}
+
+function Avatar({ email, src, large = false }) {
+  const initial = email?.[0]?.toUpperCase() || 'B';
+  if (src) {
+    return (
+      <span className={large ? 'avatar large' : 'avatar'}>
+        <img src={src} alt="Profile" />
+      </span>
+    );
+  }
+  return (
+    <span className={large ? 'avatar large fallback' : 'avatar fallback'}>
+      {large ? <UserCircle size={42} /> : initial}
+    </span>
   );
 }
 
@@ -592,7 +883,7 @@ function Cover({ book, large = false }) {
   if (book.cover_url) {
     return (
       <span className={large ? 'cover large' : 'cover'}>
-        <Image src={book.cover_url} alt={`${book.title || 'Book'} cover`} fill sizes={large ? '120px' : '52px'} />
+        <img src={book.cover_url} alt={`${book.title || 'Book'} cover`} />
       </span>
     );
   }
