@@ -5,6 +5,7 @@ import {
   BookOpen,
   Camera,
   Check,
+  CheckCircle2,
   ChevronDown,
   Edit3,
   Grid2X2,
@@ -28,6 +29,8 @@ const baseTabs = [
   { id: 'all', name: 'All', kind: 'system' },
   { id: 'lent', name: 'Lent', kind: 'system' },
   { id: 'borrowed', name: 'Borrowed', kind: 'system' },
+  { id: 'read', name: 'Read', kind: 'system' },
+  { id: 'unread', name: 'Unread', kind: 'system' },
   { id: 'library', name: 'My Library', kind: 'system' },
 ];
 const emptyDraft = {
@@ -36,8 +39,10 @@ const emptyDraft = {
   author: '',
   cover_url: '',
   status: 'owned',
+  is_read: false,
   lent_to: '',
-  tags: '',
+  tags: [],
+  tagInput: '',
   metadataTags: [],
 };
 const sortOptions = [
@@ -69,7 +74,7 @@ export default function BookshelfApp() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [authMode, setAuthMode] = useState('signup');
   const [username, setUsername] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(null);
   const [loading, setLoading] = useState(false);
   const [lookupLoading, setLookupLoading] = useState(false);
   const [modal, setModal] = useState(null);
@@ -79,6 +84,7 @@ export default function BookshelfApp() {
   const lookupTimer = useRef(null);
   const lookupAbort = useRef(null);
   const lookupCache = useRef(new Map());
+  const noticeTimer = useRef(null);
 
   const configured = isSupabaseConfigured();
   const preferenceKey = session?.user?.id ? `liquid-bookshelf:${session.user.id}` : 'liquid-bookshelf:guest';
@@ -114,6 +120,15 @@ export default function BookshelfApp() {
     const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
     localStorage.setItem(preferenceKey, JSON.stringify({ ...saved, viewMode }));
   }, [preferenceKey, viewMode]);
+
+  useEffect(() => {
+    window.clearTimeout(noticeTimer.current);
+    if (!notice?.message) return undefined;
+
+    const duration = notice.type === 'error' || notice.type === 'warning' ? 3600 : 1500;
+    noticeTimer.current = window.setTimeout(() => setNotice(null), duration);
+    return () => window.clearTimeout(noticeTimer.current);
+  }, [notice]);
 
   useEffect(() => {
     if (!session?.user) {
@@ -157,7 +172,7 @@ export default function BookshelfApp() {
       } catch (error) {
         if (error.name === 'AbortError') return;
         setSuggestions([]);
-        setNotice(`${error.message}. You can still type the details manually.`);
+        showNotice(`${error.message}. You can still type the details manually.`, 'warning');
       } finally {
         if (!controller.signal.aborted) setLookupLoading(false);
       }
@@ -199,7 +214,7 @@ export default function BookshelfApp() {
     setLoading(false);
     const error = booksResult.error || tagsResult.error || categoriesResult.error;
     if (error) {
-      setNotice(error.message);
+      showNotice(error.message, 'error');
       return;
     }
 
@@ -218,41 +233,44 @@ export default function BookshelfApp() {
     event.preventDefault();
     if (!supabase) return;
     if (!email || !password) {
-      setNotice('Enter your email and password to sign in.');
+      showNotice('Enter your email and password to sign in.', 'warning');
       return;
     }
 
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    setNotice(error ? error.message : 'Signed in.');
+    showNotice(error ? error.message : 'Signed in.', error ? 'error' : 'success');
   }
 
   async function signUp(event) {
     event.preventDefault();
     if (!supabase || !email || !password) {
-      setNotice('Enter an email and password to create your account.');
+      showNotice('Enter an email and password to create your account.', 'warning');
       return;
     }
     if (!username.trim()) {
-      setNotice('Choose a username before signing up.');
+      showNotice('Choose a username before signing up.', 'warning');
       return;
     }
     if (password !== confirmPassword) {
-      setNotice('Password and Confirm Password must match.');
+      showNotice('Password and Confirm Password must match.', 'warning');
       return;
     }
 
     const { error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      options: { emailRedirectTo: `${window.location.origin}/auth/confirm` },
     });
-    setNotice(error ? error.message : 'Account created. Check your email if Supabase asks you to confirm it.');
+    showNotice(
+      error ? error.message : 'Account created. Check your email if Supabase asks you to confirm it.',
+      error ? 'error' : 'success',
+    );
   }
 
   function useUploadedProfileImage(file) {
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      setNotice('Choose an image file for the profile picture.');
+      showNotice('Choose an image file for the profile picture.', 'warning');
       return;
     }
     const reader = new FileReader();
@@ -272,7 +290,11 @@ export default function BookshelfApp() {
     setBookLookup('');
     setSuggestions([]);
     setDraft(emptyDraft);
-    setNotice('');
+    setNotice(null);
+  }
+
+  function showNotice(message, type = 'info') {
+    setNotice({ message, type, id: Date.now() });
   }
 
   function saveProfileChanges(nextProfile) {
@@ -280,7 +302,7 @@ export default function BookshelfApp() {
     setProfileImage(nextProfile.profileImage);
     const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
     localStorage.setItem(preferenceKey, JSON.stringify({ ...saved, ...nextProfile, viewMode }));
-    setNotice('Profile changes saved.');
+    showNotice('Profile changes saved.', 'success');
   }
 
   function openAddBook() {
@@ -299,8 +321,10 @@ export default function BookshelfApp() {
       author: book.author,
       cover_url: book.cover_url || '',
       status: book.status,
+      is_read: Boolean(book.is_read),
       lent_to: book.lent_to || '',
-      tags: book.tags.filter((tag) => !isMetadataTag(tag.name)).map((tag) => tag.name).join(', '),
+      tags: book.tags.filter((tag) => !isMetadataTag(tag.name)).map((tag) => tag.name),
+      tagInput: '',
       metadataTags: book.tags.filter((tag) => isMetadataTag(tag.name)).map((tag) => tag.name.replace(/^meta:/i, '')),
     });
     setBookLookup(book.title);
@@ -330,7 +354,7 @@ export default function BookshelfApp() {
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
     if (error) {
-      setNotice(error.message);
+      showNotice(error.message, 'error');
       return;
     }
     resetSignedOutState();
@@ -340,15 +364,15 @@ export default function BookshelfApp() {
   async function saveBook(event) {
     event.preventDefault();
     if (!session?.user) {
-      setNotice('Sign in first so this can save privately to Supabase.');
+      showNotice('Sign in first so this can save privately to Supabase.', 'warning');
       return;
     }
     if (!draft.title.trim()) {
-      setNotice('Add a book title first.');
+      showNotice('Add a book title first.', 'warning');
       return;
     }
     if (draft.status === 'lent' && !draft.lent_to.trim()) {
-      setNotice('Lent books need the name of the person who has it.');
+      showNotice('Lent books need the name of the person who has it.', 'warning');
       return;
     }
 
@@ -358,6 +382,7 @@ export default function BookshelfApp() {
       author: draft.author.trim() || 'Unknown author',
       cover_url: draft.cover_url.trim() || null,
       status: draft.status,
+      is_read: Boolean(draft.is_read),
       lent_to: draft.status === 'lent' ? draft.lent_to.trim() : null,
     };
 
@@ -366,26 +391,26 @@ export default function BookshelfApp() {
       : await supabase.from('books').insert(payload).select().single();
 
     if (error) {
-      setNotice(error.message);
+      showNotice(error.message, 'error');
       return;
     }
 
     try {
       await syncBookTags(book.id, draft.tags);
     } catch (syncError) {
-      setNotice(syncError.message);
+      showNotice(syncError.message, 'error');
       return;
     }
 
     closeBookModal();
-    setNotice(draft.id ? 'Book updated.' : 'Book added.');
+    showNotice(draft.id ? 'Book updated.' : 'Book added.', 'success');
     await refreshLibrary();
   }
 
   async function syncBookTags(bookId, rawTags) {
     const names = [
       ...new Set([
-        ...rawTags.split(',').map((tag) => tag.trim()).filter(Boolean),
+        ...normalizeTagList(rawTags),
         ...draft.metadataTags.map((tag) => `meta:${tag}`).filter(Boolean),
       ]),
     ];
@@ -426,10 +451,22 @@ export default function BookshelfApp() {
       .update({ status, lent_to: status === 'lent' ? lentTo.trim() : null })
       .eq('id', book.id);
     if (error) {
-      setNotice(error.message);
+      showNotice(error.message, 'error');
       return;
     }
     setOpenMenuId(null);
+    showNotice(status === 'lent' ? 'Book marked as lent.' : 'Book status updated.', 'success');
+    await refreshLibrary();
+  }
+
+  async function updateReadStatus(book, isRead) {
+    const { error } = await supabase.from('books').update({ is_read: isRead }).eq('id', book.id);
+    if (error) {
+      showNotice(error.message, 'error');
+      return;
+    }
+    setOpenMenuId(null);
+    showNotice(isRead ? 'Marked as read.' : 'Marked as unread.', 'success');
     await refreshLibrary();
   }
 
@@ -438,7 +475,7 @@ export default function BookshelfApp() {
     if (!window.confirm('Delete this book from your library?')) return;
     const { error } = await supabase.from('books').delete().eq('id', bookId);
     if (error) {
-      setNotice(error.message);
+      showNotice(error.message, 'error');
       return;
     }
     setOpenMenuId(null);
@@ -453,6 +490,7 @@ export default function BookshelfApp() {
       const searchableText = [
         book.title,
         book.author,
+        book.is_read ? 'read' : 'unread',
         ...book.tags.map((tag) => tag.name.replace(/^meta:/i, '')),
         ...book.categories.map((category) => category.name),
       ].join(' ');
@@ -463,6 +501,8 @@ export default function BookshelfApp() {
         activeTab === 'all' ||
         (activeTab === 'lent' && book.status === 'lent') ||
         (activeTab === 'borrowed' && book.status === 'borrowed') ||
+        (activeTab === 'read' && book.is_read) ||
+        (activeTab === 'unread' && !book.is_read) ||
         (activeTab === 'library' && book.status !== 'borrowed');
       return matchesSearch && matchesTab;
     });
@@ -619,6 +659,7 @@ export default function BookshelfApp() {
                   onEdit={() => openEditBook(book)}
                   onDelete={() => deleteBook(book.id)}
                   onStatus={(status) => updateBookStatus(book, status)}
+                  onReadStatus={(isRead) => updateReadStatus(book, isRead)}
                 />
               ))}
             {!loading && visibleBooks.length === 0 && (
@@ -673,8 +714,8 @@ export default function BookshelfApp() {
       )}
 
       {notice && (
-        <button className="notice" onClick={() => setNotice('')}>
-          {notice}
+        <button className={`notice ${notice.type || 'info'}`} onClick={() => setNotice(null)}>
+          {notice.message}
         </button>
       )}
     </main>
@@ -791,6 +832,23 @@ function BookModal({
               <StatusChoice draft={draft} setDraft={setDraft} value="lent" icon={<UserRound size={17} />} label="Lent" />
             </div>
 
+            <div className="read-row" aria-label="Reading status">
+              <button
+                type="button"
+                className={!draft.is_read ? 'selected unread-choice' : 'unread-choice'}
+                onClick={() => setDraft({ ...draft, is_read: false })}
+              >
+                Unread
+              </button>
+              <button
+                type="button"
+                className={draft.is_read ? 'selected read-choice' : 'read-choice'}
+                onClick={() => setDraft({ ...draft, is_read: true })}
+              >
+                Read
+              </button>
+            </div>
+
             {draft.status === 'lent' && (
               <input
                 className="full-input"
@@ -802,10 +860,12 @@ function BookModal({
 
             <label>
               Tags
-              <input
-                value={draft.tags}
-                onChange={(event) => setDraft({ ...draft, tags: event.target.value })}
-                placeholder="fantasy, design, unread"
+              <TagEditor
+                tags={draft.tags}
+                inputValue={draft.tagInput}
+                onChange={(nextTags, nextInput = draft.tagInput) =>
+                  setDraft({ ...draft, tags: nextTags, tagInput: nextInput })
+                }
               />
             </label>
 
@@ -820,7 +880,7 @@ function BookModal({
   );
 }
 
-function BookCard({ book, viewMode, menuOpen, onToggleMenu, onEdit, onDelete, onStatus }) {
+function BookCard({ book, viewMode, menuOpen, onToggleMenu, onEdit, onDelete, onStatus, onReadStatus }) {
   return (
     <article className={`book-card glass ${viewMode}`}>
       <BookMenu
@@ -830,6 +890,7 @@ function BookCard({ book, viewMode, menuOpen, onToggleMenu, onEdit, onDelete, on
         onEdit={onEdit}
         onDelete={onDelete}
         onStatus={onStatus}
+        onReadStatus={onReadStatus}
       />
       <div className="book-cover-wrap">
         <Cover book={book} large={viewMode !== 'list'} />
@@ -851,7 +912,7 @@ function BookCard({ book, viewMode, menuOpen, onToggleMenu, onEdit, onDelete, on
   );
 }
 
-function BookMenu({ book, open, onToggle, onEdit, onDelete, onStatus }) {
+function BookMenu({ book, open, onToggle, onEdit, onDelete, onStatus, onReadStatus }) {
   return (
     <div className="book-menu" onPointerDown={(event) => event.stopPropagation()}>
       <button onClick={onToggle} className="menu-trigger" title="Book actions" type="button">
@@ -862,6 +923,9 @@ function BookMenu({ book, open, onToggle, onEdit, onDelete, onStatus }) {
           <button onClick={onEdit} type="button">
             <Edit3 size={15} /> Edit
           </button>
+          <button onClick={() => onReadStatus(!book.is_read)} type="button">
+            <CheckCircle2 size={15} /> {book.is_read ? 'Mark Unread' : 'Mark Read'}
+          </button>
           {book.status === 'lent' ? (
             <button onClick={() => onStatus('owned')} type="button">
               <UserRound size={15} /> Mark Returned
@@ -871,9 +935,14 @@ function BookMenu({ book, open, onToggle, onEdit, onDelete, onStatus }) {
               <Library size={15} /> Mark Owned
             </button>
           ) : (
-            <button onClick={() => onStatus('borrowed')} type="button">
-              <BookOpen size={15} /> Mark Borrowed
-            </button>
+            <>
+              <button onClick={() => onStatus('lent')} type="button">
+                <UserRound size={15} /> Mark Lent
+              </button>
+              <button onClick={() => onStatus('borrowed')} type="button">
+                <BookOpen size={15} /> Mark Borrowed
+              </button>
+            </>
           )}
           <button onClick={onDelete} className="danger" type="button">
             <Trash2 size={15} /> Delete
@@ -886,15 +955,87 @@ function BookMenu({ book, open, onToggle, onEdit, onDelete, onStatus }) {
 
 function Badges({ book }) {
   const visibleTags = book.tags.filter((tag) => !isMetadataTag(tag.name));
+  const shownTags = visibleTags.slice(0, 3);
+  const extraTagCount = visibleTags.length - shownTags.length;
   return (
     <div className="badges">
+      <span className={book.is_read ? 'badge read' : 'badge unread'}>{book.is_read ? 'READ' : 'UNREAD'}</span>
       {book.status === 'borrowed' && <span className="badge borrowed">BORROWED</span>}
       {book.status === 'lent' && <span className="badge lent">LENT TO {book.lent_to}</span>}
-      {visibleTags.map((tag) => (
+      {shownTags.map((tag) => (
         <span className="badge tag" key={tag.id}>
           {tag.name}
         </span>
       ))}
+      {extraTagCount > 0 && <span className="badge tag">+{extraTagCount}</span>}
+    </div>
+  );
+}
+
+function TagEditor({ tags, inputValue, onChange }) {
+  const inputRef = useRef(null);
+
+  function addTag(value) {
+    const clean = value.trim();
+    if (!clean) return;
+    const exists = tags.some((tag) => normalizeSearchText(tag) === normalizeSearchText(clean));
+    if (exists) {
+      onChange(tags, '');
+      return;
+    }
+    onChange([...tags, clean], '');
+  }
+
+  function removeTag(tagToRemove) {
+    onChange(tags.filter((tag) => tag !== tagToRemove), inputValue);
+  }
+
+  function handleInput(event) {
+    const value = event.target.value;
+    if (value.includes(',')) {
+      const parts = value.split(',');
+      const completed = parts.slice(0, -1);
+      const nextTags = [...tags];
+      completed.forEach((part) => {
+        const clean = part.trim();
+        if (clean && !nextTags.some((tag) => normalizeSearchText(tag) === normalizeSearchText(clean))) {
+          nextTags.push(clean);
+        }
+      });
+      onChange(nextTags, parts.at(-1));
+      return;
+    }
+    onChange(tags, value);
+  }
+
+  function handleKeyDown(event) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      addTag(inputValue);
+    }
+    if (event.key === 'Backspace' && !inputValue && tags.length > 0) {
+      onChange(tags.slice(0, -1), '');
+    }
+  }
+
+  return (
+    <div className="tag-editor" onClick={() => inputRef.current?.focus()}>
+      {tags.map((tag) => (
+        <span className="tag-chip" key={tag}>
+          {tag}
+          <button type="button" onClick={() => removeTag(tag)} title={`Remove ${tag}`}>
+            <X size={13} />
+          </button>
+        </span>
+      ))}
+      <input
+        ref={inputRef}
+        value={inputValue}
+        onChange={handleInput}
+        onKeyDown={handleKeyDown}
+        onBlur={() => addTag(inputValue)}
+        placeholder={tags.length ? 'Add tag' : 'Novel, Fantasy'}
+      />
     </div>
   );
 }
@@ -1089,4 +1230,18 @@ function normalizeSearchText(value = '') {
     .replace(/ç/g, 'c')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
+}
+
+function normalizeTagList(value) {
+  const list = Array.isArray(value) ? value : String(value || '').split(',');
+  const seen = new Set();
+  return list
+    .map((tag) => tag.trim())
+    .filter((tag) => {
+      if (!tag) return false;
+      const key = normalizeSearchText(tag);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
 }

@@ -7,6 +7,7 @@ create table public.books (
   author text not null default 'Unknown author',
   cover_url text,
   status public.book_status not null default 'owned',
+  is_read boolean not null default false,
   lent_to text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
