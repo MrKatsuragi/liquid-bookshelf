@@ -5,9 +5,28 @@ export const metadata = {
   description: 'A private personal library powered by Supabase.',
 };
 
+const themeScript = `
+(() => {
+  try {
+    const key = 'liquid-bookshelf:theme';
+    const preference = localStorage.getItem(key) || 'system';
+    const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const resolved = preference === 'system' ? (systemDark ? 'dark' : 'light') : preference;
+    document.documentElement.dataset.theme = preference;
+    document.documentElement.dataset.resolvedTheme = resolved;
+    document.documentElement.style.colorScheme = resolved;
+  } catch {
+    document.documentElement.dataset.theme = 'system';
+  }
+})();
+`;
+
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body>{children}</body>
     </html>
   );

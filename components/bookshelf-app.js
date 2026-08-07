@@ -20,10 +20,13 @@ import {
   ListChecks,
   LogIn,
   LogOut,
+  Monitor,
   MoreVertical,
+  Moon,
   Rows3,
   Search,
   Square,
+  Sun,
   Tag,
   Trash2,
   Undo2,
@@ -67,6 +70,11 @@ const viewOptions = [
   ['medium', Grid2X2, 'Grid'],
   ['cover', ImageIcon, 'Covers'],
 ];
+const themeOptions = [
+  ['light', Sun, 'Light'],
+  ['dark', Moon, 'Dark'],
+  ['system', Monitor, 'System'],
+];
 
 export default function BookshelfApp() {
   const [session, setSession] = useState(null);
@@ -91,6 +99,11 @@ export default function BookshelfApp() {
   const [modal, setModal] = useState(null);
   const [openMenuId, setOpenMenuId] = useState(null);
   const [viewMode, setViewMode] = useState('medium');
+  const [themePreference, setThemePreference] = useState(() => {
+    if (typeof window === 'undefined') return 'system';
+    const savedTheme = localStorage.getItem('liquid-bookshelf:theme') || document.documentElement.dataset.theme || 'system';
+    return ['light', 'dark', 'system'].includes(savedTheme) ? savedTheme : 'system';
+  });
   const [profileImage, setProfileImage] = useState('');
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
@@ -102,6 +115,21 @@ export default function BookshelfApp() {
 
   const configured = isSupabaseConfigured();
   const preferenceKey = session?.user?.id ? `liquid-bookshelf:${session.user.id}` : 'liquid-bookshelf:guest';
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    function applyTheme() {
+      const resolved = themePreference === 'system' ? (media.matches ? 'dark' : 'light') : themePreference;
+      document.documentElement.dataset.theme = themePreference;
+      document.documentElement.dataset.resolvedTheme = resolved;
+      document.documentElement.style.colorScheme = resolved;
+      localStorage.setItem('liquid-bookshelf:theme', themePreference);
+    }
+
+    applyTheme();
+    media.addEventListener('change', applyTheme);
+    return () => media.removeEventListener('change', applyTheme);
+  }, [themePreference]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -694,16 +722,19 @@ export default function BookshelfApp() {
           <Library size={22} />
           <span>Bookshelf</span>
         </button>
-        {configured && session && (
-          <div className="top-actions">
+        <div className="top-actions">
+          <ThemeSwitcher value={themePreference} onChange={setThemePreference} />
+          {configured && session && (
+            <>
             <button className="add-button" onClick={openAddBook}>
               <BookPlus size={18} /> <span>Add Book</span>
             </button>
             <button className="profile-button" onClick={() => setModal('profile')} title="Profile">
               <Avatar email={session.user.email} src={profileImage} username={username} />
             </button>
-          </div>
-        )}
+            </>
+          )}
+        </div>
       </header>
 
       {!configured && (
@@ -974,6 +1005,26 @@ function BulkActionBar({
         </button>
       </div>
     </section>
+  );
+}
+
+function ThemeSwitcher({ value, onChange }) {
+  return (
+    <div className="theme-switcher" aria-label="Theme">
+      {themeOptions.map(([nextValue, Icon, label]) => (
+        <button
+          key={nextValue}
+          type="button"
+          className={value === nextValue ? 'active' : ''}
+          aria-pressed={value === nextValue}
+          onClick={() => onChange(nextValue)}
+          title={`${label} theme`}
+        >
+          <Icon size={15} />
+          <span>{label}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 
