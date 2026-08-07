@@ -1387,16 +1387,27 @@ select {
 
 [data-resolved-theme='dark'] .auth-form input,
 [data-resolved-theme='dark'] .auth-stack input,
+[data-resolved-theme='dark'] .edit-panel input,
+[data-resolved-theme='dark'] .profile-modal input,
+[data-resolved-theme='dark'] .full-input {
+  background: rgba(16, 20, 24, 0.42);
+  color: #f2f6f7;
+}
+
 [data-resolved-theme='dark'] .search-filter input,
 [data-resolved-theme='dark'] .category-form input,
 [data-resolved-theme='dark'] .search-box input,
-[data-resolved-theme='dark'] .edit-panel input,
-[data-resolved-theme='dark'] .profile-modal input,
-[data-resolved-theme='dark'] .full-input,
 [data-resolved-theme='dark'] .sort-control select,
 [data-resolved-theme='dark'] .tag-editor input {
-  background: rgba(16, 20, 24, 0.42);
+  background: transparent;
   color: #f2f6f7;
+}
+
+[data-resolved-theme='dark'] .search-filter,
+[data-resolved-theme='dark'] .search-box,
+[data-resolved-theme='dark'] .sort-control,
+[data-resolved-theme='dark'] .tag-editor {
+  box-shadow: inset 0 0 0 1px rgba(235, 246, 248, 0.08);
 }
 
 [data-resolved-theme='dark'] input::placeholder {
