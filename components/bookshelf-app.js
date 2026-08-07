@@ -110,8 +110,9 @@ export default function BookshelfApp() {
   }, [preferenceKey]);
 
   useEffect(() => {
-    localStorage.setItem(preferenceKey, JSON.stringify({ viewMode, profileImage, username }));
-  }, [preferenceKey, profileImage, username, viewMode]);
+    const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
+    localStorage.setItem(preferenceKey, JSON.stringify({ ...saved, viewMode }));
+  }, [preferenceKey, viewMode]);
 
   useEffect(() => {
     if (!session?.user) {
@@ -166,6 +167,7 @@ export default function BookshelfApp() {
     }
     function closeOnEscape(event) {
       if (event.key === 'Escape') {
+        if (document.querySelector('.confirm-dialog')) return;
         setOpenMenuId(null);
         if (modal) setModal(null);
       }
@@ -253,6 +255,14 @@ export default function BookshelfApp() {
     const reader = new FileReader();
     reader.onload = () => setProfileImage(String(reader.result));
     reader.readAsDataURL(file);
+  }
+
+  function saveProfileChanges(nextProfile) {
+    setUsername(nextProfile.username);
+    setProfileImage(nextProfile.profileImage);
+    const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
+    localStorage.setItem(preferenceKey, JSON.stringify({ ...saved, ...nextProfile, viewMode }));
+    setNotice('Profile changes saved.');
   }
 
   function openAddBook() {
@@ -671,11 +681,9 @@ export default function BookshelfApp() {
         <ProfileModal
           email={session?.user?.email}
           profileImage={profileImage}
-          setProfileImage={setProfileImage}
           username={username}
-          setUsername={setUsername}
-          onFile={useUploadedProfileImage}
           onClose={() => setModal(null)}
+          onSave={saveProfileChanges}
           onSignOut={() => supabase?.auth.signOut()}
         />
       )}
@@ -848,41 +856,32 @@ function BookModal({
 }
 
 function BookCard({ book, viewMode, menuOpen, onToggleMenu, onEdit, onDelete, onStatus }) {
-  const isCover = viewMode === 'cover';
   return (
     <article className={`book-card glass ${viewMode}`}>
+      <BookMenu
+        book={book}
+        open={menuOpen}
+        onToggle={onToggleMenu}
+        onEdit={onEdit}
+        onDelete={onDelete}
+        onStatus={onStatus}
+      />
       <div className="book-cover-wrap">
         <Cover book={book} large={viewMode !== 'list'} />
-        {isCover && (
-          <div className="cover-caption">
+      </div>
+      <div className="book-info">
+        {viewMode === 'list' ? (
+          <h2>
+            {book.title} <span>- {book.author}</span>
+          </h2>
+        ) : (
+          <>
             <h2>{book.title}</h2>
             <p>{book.author}</p>
-          </div>
+          </>
         )}
-        <BookMenu
-          book={book}
-          open={menuOpen}
-          onToggle={onToggleMenu}
-          onEdit={onEdit}
-          onDelete={onDelete}
-          onStatus={onStatus}
-        />
+        <Badges book={book} />
       </div>
-      {!isCover && (
-        <div className="book-info">
-          {viewMode === 'list' ? (
-            <h2>
-              {book.title} <span>- {book.author}</span>
-            </h2>
-          ) : (
-            <>
-              <h2>{book.title}</h2>
-              <p>{book.author}</p>
-            </>
-          )}
-          <Badges book={book} />
-        </div>
-      )}
     </article>
   );
 }
@@ -944,7 +943,50 @@ function StatusChoice({ draft, setDraft, value, icon, label }) {
   );
 }
 
-function ProfileModal({ email, profileImage, setProfileImage, username, setUsername, onFile, onClose, onSignOut }) {
+function ProfileModal({ email, profileImage, username, onClose, onSave, onSignOut }) {
+  const [draftUsername, setDraftUsername] = useState(username || '');
+  const [draftImage, setDraftImage] = useState(profileImage || '');
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const dirty = draftUsername !== (username || '') || draftImage !== (profileImage || '');
+
+  useEffect(() => {
+    setDraftUsername(username || '');
+    setDraftImage(profileImage || '');
+  }, [profileImage, username]);
+
+  useEffect(() => {
+    function cancelSignOut(event) {
+      if (event.key === 'Escape') setConfirmSignOut(false);
+    }
+    if (!confirmSignOut) return undefined;
+    document.addEventListener('keydown', cancelSignOut);
+    return () => document.removeEventListener('keydown', cancelSignOut);
+  }, [confirmSignOut]);
+
+  useEffect(() => {
+    function cancelOutsideSignOut(event) {
+      if (!event.target.closest?.('.confirm-dialog')) setConfirmSignOut(false);
+    }
+    if (!confirmSignOut) return undefined;
+    document.addEventListener('pointerdown', cancelOutsideSignOut);
+    return () => document.removeEventListener('pointerdown', cancelOutsideSignOut);
+  }, [confirmSignOut]);
+
+  function closeProfile() {
+    if (!dirty || window.confirm('Discard unsaved profile changes?')) onClose();
+  }
+
+  function useDraftProfileImage(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = () => setDraftImage(String(reader.result));
+    reader.readAsDataURL(file);
+  }
+
+  function saveChanges() {
+    onSave({ username: draftUsername.trim(), profileImage: draftImage });
+  }
+
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true">
       <section className="profile-modal glass">
@@ -953,33 +995,57 @@ function ProfileModal({ email, profileImage, setProfileImage, username, setUsern
             <span>Profile</span>
             <h2>Your account</h2>
           </div>
-          <button type="button" className="icon-button soft" onClick={onClose} title="Close">
+          <button type="button" className="icon-button soft" onClick={closeProfile} title="Close">
             <X size={18} />
           </button>
         </div>
         <div className="profile-card">
-          <Avatar email={email} src={profileImage} username={username} large />
-          <strong>{username || 'Reader'}</strong>
+          <Avatar email={email} src={draftImage} username={draftUsername} large />
+          <strong>{draftUsername || 'Reader'}</strong>
           <strong>{email || 'Not signed in'}</strong>
-          <p>Profile details are saved as local preferences on this device. Cross-device profile sync needs Supabase approval.</p>
+          <p>Profile details are saved only when you choose Save Changes. Cross-device profile sync needs Supabase approval.</p>
         </div>
-        <label>
-          Username
-          <input value={username} onChange={(event) => setUsername(event.target.value)} placeholder="Username" />
-        </label>
-        <label className="file-picker">
-          <Camera size={16} />
-          Change profile picture
-          <input type="file" accept="image/*" onChange={(event) => onFile(event.target.files?.[0])} />
-        </label>
-        {profileImage && (
-          <button type="button" className="ghost-button" onClick={() => setProfileImage('')}>
-            Use default avatar
+        <div className="profile-edit-section">
+          <label>
+            Username
+            <input value={draftUsername} onChange={(event) => setDraftUsername(event.target.value)} placeholder="Username" />
+          </label>
+          <label className="file-picker">
+            <Camera size={16} />
+            Change profile picture
+            <input type="file" accept="image/*" onChange={(event) => useDraftProfileImage(event.target.files?.[0])} />
+          </label>
+          {draftImage && (
+            <button type="button" className="ghost-button" onClick={() => setDraftImage('')}>
+              Use default avatar
+            </button>
+          )}
+          <button type="button" className="primary-button" onClick={saveChanges} disabled={!dirty}>
+            <Check size={17} /> Save Changes
           </button>
+        </div>
+        {email && (
+          <div className="profile-danger-section">
+            <button type="button" className="danger-button" onClick={() => setConfirmSignOut(true)}>
+              <LogOut size={17} /> Sign out
+            </button>
+          </div>
         )}
-        {email && <button className="secondary-button" onClick={onSignOut}>
-          <LogOut size={17} /> Sign out
-        </button>}
+        {confirmSignOut && (
+          <div className="confirm-backdrop" onPointerDown={() => setConfirmSignOut(false)}>
+            <div className="confirm-dialog glass" onPointerDown={(event) => event.stopPropagation()}>
+              <h3>Are you sure you want to sign out?</h3>
+              <div className="confirm-actions">
+                <button type="button" className="danger-button" onClick={onSignOut}>
+                  Yes, Sign Out
+                </button>
+                <button type="button" className="ghost-button" onClick={() => setConfirmSignOut(false)}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </section>
     </div>
   );
@@ -1016,14 +1082,14 @@ function Avatar({ email, username, src, large = false }) {
 function Cover({ book, large = false }) {
   if (book.cover_url) {
     return (
-      <span className={large ? 'cover large' : 'cover'}>
+      <span className={large ? 'book-cover large' : 'book-cover'}>
         <img src={book.cover_url} alt={`${book.title || 'Book'} cover`} />
       </span>
     );
   }
 
   return (
-    <span className={large ? 'cover large placeholder' : 'cover placeholder'}>
+    <span className={large ? 'book-cover large placeholder' : 'book-cover placeholder'}>
       <BookOpen size={large ? 34 : 22} />
     </span>
   );
