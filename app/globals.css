@@ -11,7 +11,7 @@
 
 body {
   min-width: 320px;
-  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   background:
     radial-gradient(circle at 15% 8%, rgba(255, 255, 255, 0.95), transparent 23rem),
@@ -665,6 +665,7 @@ select {
   right: 0;
   display: grid;
   min-width: 168px;
+  max-width: calc(100vw - 24px);
   gap: 2px;
   border: 1px solid rgba(255, 255, 255, 0.72);
   border-radius: 8px;
@@ -1003,6 +1004,7 @@ select {
   }
 
   .topbar {
+    gap: 8px;
     padding-top: 8px;
   }
 
@@ -1011,10 +1013,19 @@ select {
   }
 
   .toolbar {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
   }
 
-  .sort-control,
+  .search-filter {
+    grid-column: 1 / -1;
+  }
+
+  .sort-control {
+    width: 100%;
+    min-width: 0;
+  }
+
   .view-switcher {
     width: 100%;
   }
@@ -1032,8 +1043,9 @@ select {
   }
 
   .library-view.cover {
-    grid-template-columns: repeat(auto-fill, minmax(170px, 220px));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     justify-content: center;
+    gap: 12px;
   }
 
   .modal-layout,
@@ -1065,8 +1077,22 @@ select {
 }
 
 @media (max-width: 540px) {
+  .app-shell {
+    width: min(calc(100% - 12px), 1180px);
+    padding-bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+
+  .topbar {
+    align-items: center;
+  }
+
+  .top-actions {
+    gap: 7px;
+  }
+
   .add-button {
-    width: 42px;
+    width: 46px;
+    min-height: 46px;
     padding: 0;
   }
 
@@ -1076,38 +1102,135 @@ select {
   }
 
   .book-card.medium {
-    grid-template-columns: 72px 1fr;
-    min-height: 130px;
+    gap: 8px;
+    grid-template-columns: 58px 1fr;
+    min-height: 112px;
+    padding: 9px;
   }
 
   .book-card.medium .book-cover.large {
-    width: 72px;
+    width: 58px;
   }
 
   .library-view.medium {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 
   .library-view.cover {
-    gap: 10px;
-    grid-template-columns: minmax(0, 230px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .book-card.cover {
+    gap: 7px;
+    padding: 40px 8px 10px;
+  }
+
+  .book-card.cover .book-info {
+    min-height: 82px;
+  }
+
+  .book-card.cover .book-info h2 {
+    font-size: 0.86rem;
+    line-height: 1.15;
+  }
+
+  .book-card.cover .book-info p {
+    font-size: 0.76rem;
+  }
+
+  .book-info {
+    padding-right: 28px;
+  }
+
+  .book-info h2 {
+    font-size: 0.9rem;
+    -webkit-line-clamp: 2;
+  }
+
+  .book-info p {
+    font-size: 0.8rem;
+  }
+
+  .badge {
+    padding: 4px 6px;
+    font-size: 0.6rem;
+  }
+
+  .book-menu {
+    top: 6px;
+    right: 6px;
+  }
+
+  .menu-trigger {
+    width: 36px;
+    height: 36px;
+  }
+
+  .menu-popover {
+    top: 40px;
+    min-width: 154px;
   }
 
   .book-modal,
   .profile-modal {
     width: 100%;
     max-height: none;
-    min-height: calc(100vh - 20px);
+    min-height: 100dvh;
     padding: 12px;
+  }
+
+  .book-modal {
+    height: 100dvh;
+    overflow-y: auto;
+    border-radius: 0;
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .book-modal .modal-header {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    align-items: center;
+    margin: -12px -12px 12px;
+    background: rgba(240, 248, 250, 0.86);
+    padding: 12px;
+    backdrop-filter: blur(18px);
+  }
+
+  .book-modal .modal-layout {
+    display: block;
+  }
+
+  .book-modal .search-box {
+    position: sticky;
+    top: 70px;
+    z-index: 2;
+    margin-bottom: 10px;
+    background: rgba(255, 255, 255, 0.88);
+  }
+
+  .results-panel {
+    margin-bottom: 14px;
+  }
+
+  .edit-panel .primary-button {
+    position: sticky;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    z-index: 2;
+    box-shadow: 0 12px 32px rgba(19, 40, 56, 0.22);
   }
 
   .modal-backdrop {
     place-items: stretch;
-    padding: 10px;
+    overflow: hidden;
+    padding: 0;
   }
 
   .auth-welcome {
-    min-height: calc(100vh - 76px);
+    min-height: calc(100dvh - 76px);
     align-items: start;
     padding-top: 20px;
   }

@@ -4,6 +4,7 @@ const googleEndpoint = 'https://www.googleapis.com/books/v1/volumes';
 const openLibraryEndpoint = 'https://openlibrary.org/search.json';
 const cache = new Map();
 const cacheTtl = 1000 * 60 * 10;
+const providerTimeoutMs = 2600;
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
@@ -21,8 +22,8 @@ export async function GET(request) {
 
   try {
     const searches = uniqueQueryVariants(query).flatMap((variant) => [
-      searchGoogleBooks(variant, true),
-      searchGoogleBooks(variant, false),
+      searchGoogleBooks(variant, true, true),
+      searchGoogleBooks(variant, false, false),
       searchOpenLibrary(variant, true),
       searchOpenLibrary(variant, false),
     ]);
@@ -37,9 +38,9 @@ export async function GET(request) {
   }
 }
 
-async function searchGoogleBooks(query, turkishOnly) {
+async function searchGoogleBooks(query, turkishOnly, titleOnly) {
   const params = new URLSearchParams({
-    q: `intitle:${query}`,
+    q: titleOnly ? `intitle:${query}` : query,
     maxResults: '12',
     printType: 'books',
     orderBy: 'relevance',
@@ -47,7 +48,7 @@ async function searchGoogleBooks(query, turkishOnly) {
   });
   if (turkishOnly) params.set('langRestrict', 'tr');
 
-  const response = await fetch(`${googleEndpoint}?${params}`, { next: { revalidate: 3600 } });
+  const response = await fetchWithTimeout(`${googleEndpoint}?${params}`);
   if (!response.ok) return [];
 
   const data = await response.json();
@@ -92,7 +93,7 @@ async function searchOpenLibrary(query, titleOnly) {
   });
   params.set(titleOnly ? 'title' : 'q', query);
 
-  const response = await fetch(`${openLibraryEndpoint}?${params}`, { next: { revalidate: 3600 } });
+  const response = await fetchWithTimeout(`${openLibraryEndpoint}?${params}`);
   if (!response.ok) return [];
 
   const data = await response.json();
@@ -125,6 +126,19 @@ async function searchOpenLibrary(query, titleOnly) {
 
 function firstIsbn(identifiers = []) {
   return identifiers.find((item) => item.type === 'ISBN_13')?.identifier || identifiers[0]?.identifier || '';
+}
+
+async function fetchWithTimeout(url) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), providerTimeoutMs);
+  try {
+    return await fetch(url, {
+      signal: controller.signal,
+      next: { revalidate: 3600 },
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 function uniqueResults(results) {
@@ -216,7 +230,7 @@ function languageLabel(language = '') {
 function uniqueQueryVariants(query) {
   const normalized = normalize(query);
   const lower = query.toLocaleLowerCase('tr').trim();
-  return [...new Set([query, normalized, lower].map((variant) => variant.trim()).filter(Boolean))];
+  return [...new Set([query, normalized, lower].map((variant) => variant.trim()).filter(Boolean))].slice(0, 3);
 }
 
 function metadataTags({ year, language, categories = [], publisher = '' }) {

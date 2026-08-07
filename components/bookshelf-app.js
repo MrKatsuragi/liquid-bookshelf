@@ -137,7 +137,8 @@ export default function BookshelfApp() {
 
     lookupTimer.current = window.setTimeout(async () => {
       const query = bookLookup.trim();
-      const cached = lookupCache.current.get(query.toLowerCase());
+      const cacheKey = normalizeSearchText(query);
+      const cached = lookupCache.current.get(cacheKey);
       if (cached) {
         setSuggestions(cached);
         setLookupLoading(false);
@@ -151,7 +152,7 @@ export default function BookshelfApp() {
         const response = await fetch(`/api/book-search?q=${encodeURIComponent(query)}`, { signal: controller.signal });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Book search failed');
-        lookupCache.current.set(query.toLowerCase(), data.results || []);
+        lookupCache.current.set(cacheKey, data.results || []);
         setSuggestions(data.results || []);
       } catch (error) {
         if (error.name === 'AbortError') return;
