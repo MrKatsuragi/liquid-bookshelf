@@ -348,10 +348,18 @@ select {
   padding: 0 12px;
 }
 
-.sort-control svg {
+.sort-control .sort-leading-icon,
+.sort-control .sort-chevron {
   position: absolute;
-  right: 11px;
   pointer-events: none;
+}
+
+.sort-control .sort-leading-icon {
+  left: 11px;
+}
+
+.sort-control .sort-chevron {
+  right: 11px;
 }
 
 .sort-control select {
@@ -360,7 +368,7 @@ select {
   background: transparent;
   color: #243d49;
   font-weight: 760;
-  padding: 0 24px 0 0;
+  padding: 0 24px 0 24px;
 }
 
 .view-switcher {
@@ -425,7 +433,11 @@ select {
 }
 
 .bulk-actions button {
+  display: inline-flex;
   min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   border: 0;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.68);
@@ -458,8 +470,11 @@ select {
 }
 
 .tabs button {
+  display: inline-flex;
   min-width: max-content;
   min-height: 40px;
+  align-items: center;
+  gap: 6px;
   border: 1px solid rgba(255, 255, 255, 0.7);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.48);
@@ -472,6 +487,14 @@ select {
 .tabs button.active {
   background: #132838;
   color: white;
+}
+
+.tabs button svg,
+.bulk-actions button svg,
+.badge svg,
+.status-row button svg,
+.read-row button svg {
+  flex: 0 0 auto;
 }
 
 .category-tools {
@@ -688,7 +711,10 @@ select {
 }
 
 .badge {
+  display: inline-flex;
   max-width: 100%;
+  align-items: center;
+  gap: 4px;
   overflow: hidden;
   border-radius: 6px;
   padding: 5px 7px;
@@ -875,6 +901,41 @@ select {
   margin-top: 10px;
 }
 
+.selected-result-note {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(217, 251, 232, 0.72);
+  color: #075c38;
+  margin-top: 10px;
+  padding: 9px 10px;
+  text-align: left;
+}
+
+.selected-result-note span,
+.selected-result-note strong,
+.selected-result-note small {
+  min-width: 0;
+}
+
+.selected-result-note strong,
+.selected-result-note small {
+  display: block;
+}
+
+.selected-result-note small {
+  overflow: hidden;
+  color: #326f50;
+  font-weight: 760;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .result-row {
   display: grid;
   grid-template-columns: 54px 1fr;
@@ -925,6 +986,12 @@ select {
   color: #3d5965;
   font-size: 0.82rem;
   font-weight: 900;
+}
+
+.label-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .cover-strip {

@@ -2,24 +2,31 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDownAZ,
+  BookMarked,
+  BookPlus,
   BookOpen,
   Camera,
   Check,
   CheckCircle2,
   CheckSquare,
   ChevronDown,
+  Circle,
+  Eraser,
   Edit3,
   Grid2X2,
   ImageIcon,
   Library,
+  ListChecks,
   LogIn,
   LogOut,
   MoreVertical,
-  Plus,
   Rows3,
   Search,
   Square,
+  Tag,
   Trash2,
+  Undo2,
   UserCircle,
   UserRound,
   WandSparkles,
@@ -29,12 +36,12 @@ import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabas
 
 const supabase = createSupabaseBrowserClient();
 const baseTabs = [
-  { id: 'all', name: 'All', kind: 'system' },
-  { id: 'lent', name: 'Lent', kind: 'system' },
-  { id: 'borrowed', name: 'Borrowed', kind: 'system' },
-  { id: 'read', name: 'Read', kind: 'system' },
-  { id: 'unread', name: 'Unread', kind: 'system' },
-  { id: 'library', name: 'My Library', kind: 'system' },
+  { id: 'all', name: 'All', icon: Library, kind: 'system' },
+  { id: 'lent', name: 'Lent', icon: UserRound, kind: 'system' },
+  { id: 'borrowed', name: 'Borrowed', icon: BookOpen, kind: 'system' },
+  { id: 'read', name: 'Read', icon: CheckCircle2, kind: 'system' },
+  { id: 'unread', name: 'Unread', icon: Circle, kind: 'system' },
+  { id: 'library', name: 'My Library', icon: BookMarked, kind: 'system' },
 ];
 const emptyDraft = {
   id: null,
@@ -71,6 +78,7 @@ export default function BookshelfApp() {
   const [searchText, setSearchText] = useState('');
   const [bookLookup, setBookLookup] = useState('');
   const [suggestions, setSuggestions] = useState([]);
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [draft, setDraft] = useState(emptyDraft);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -150,8 +158,8 @@ export default function BookshelfApp() {
   useEffect(() => {
     window.clearTimeout(lookupTimer.current);
     lookupAbort.current?.abort();
-    if (!modal || bookLookup.trim().length < 3) {
-      setSuggestions([]);
+    if (!modal || !suggestionsOpen || bookLookup.trim().length < 3) {
+      if (!modal || bookLookup.trim().length < 3) setSuggestions([]);
       setLookupLoading(false);
       return;
     }
@@ -183,7 +191,7 @@ export default function BookshelfApp() {
         if (!controller.signal.aborted) setLookupLoading(false);
       }
     }, 280);
-  }, [bookLookup, modal]);
+  }, [bookLookup, modal, suggestionsOpen]);
 
   useEffect(() => {
     function closeMenus(event) {
@@ -295,6 +303,7 @@ export default function BookshelfApp() {
     setAuthMode('signup');
     setBookLookup('');
     setSuggestions([]);
+    setSuggestionsOpen(false);
     setDraft(emptyDraft);
     setNotice(null);
     setSelectionMode(false);
@@ -335,6 +344,7 @@ export default function BookshelfApp() {
     setDraft(emptyDraft);
     setBookLookup('');
     setSuggestions([]);
+    setSuggestionsOpen(false);
     setOpenMenuId(null);
   }
 
@@ -354,6 +364,7 @@ export default function BookshelfApp() {
     });
     setBookLookup(book.title);
     setSuggestions([]);
+    setSuggestionsOpen(false);
     setOpenMenuId(null);
   }
 
@@ -362,9 +373,13 @@ export default function BookshelfApp() {
     setDraft(emptyDraft);
     setBookLookup('');
     setSuggestions([]);
+    setSuggestionsOpen(false);
   }
 
   function useSuggestion(book) {
+    window.clearTimeout(lookupTimer.current);
+    lookupAbort.current?.abort();
+    setLookupLoading(false);
     setDraft((current) => ({
       ...current,
       title: book.title,
@@ -373,6 +388,7 @@ export default function BookshelfApp() {
       metadataTags: book.metadataTags || [],
     }));
     setBookLookup(book.title);
+    setSuggestionsOpen(false);
   }
 
   async function signOut() {
@@ -681,7 +697,7 @@ export default function BookshelfApp() {
         {configured && session && (
           <div className="top-actions">
             <button className="add-button" onClick={openAddBook}>
-              <Plus size={18} /> <span>Add Book</span>
+              <BookPlus size={18} /> <span>Add Book</span>
             </button>
             <button className="profile-button" onClick={() => setModal('profile')} title="Profile">
               <Avatar email={session.user.email} src={profileImage} username={username} />
@@ -770,7 +786,7 @@ export default function BookshelfApp() {
               <input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search your books" />
             </div>
             <label className="sort-control">
-              <ChevronDown size={16} />
+              <ArrowDownAZ className="sort-leading-icon" size={16} />
               <select value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
                 {sortOptions.map(([value, label]) => (
                   <option value={value} key={value}>
@@ -778,6 +794,7 @@ export default function BookshelfApp() {
                   </option>
                 ))}
               </select>
+              <ChevronDown className="sort-chevron" size={16} />
             </label>
             <div className="view-switcher" aria-label="Library view mode">
               {viewOptions.map(([value, Icon, label]) => (
@@ -801,11 +818,15 @@ export default function BookshelfApp() {
           </section>
 
           <nav className="tabs" aria-label="Library filters">
-            {allTabs.map((tab) => (
-              <button key={tab.id} className={tab.id === activeTab ? 'active' : ''} onClick={() => setActiveTab(tab.id)}>
-                {tab.name}
-              </button>
-            ))}
+            {allTabs.map((tab) => {
+              const TabIcon = tab.icon || Tag;
+              return (
+                <button key={tab.id} className={tab.id === activeTab ? 'active' : ''} onClick={() => setActiveTab(tab.id)}>
+                  <TabIcon size={15} />
+                  {tab.name}
+                </button>
+              );
+            })}
           </nav>
 
           {selectionMode && (
@@ -864,6 +885,8 @@ export default function BookshelfApp() {
           setDraft={setDraft}
           bookLookup={bookLookup}
           setBookLookup={setBookLookup}
+          setSuggestionsOpen={setSuggestionsOpen}
+          suggestionsOpen={suggestionsOpen}
           suggestions={suggestions}
           lookupLoading={lookupLoading}
           onSelectSuggestion={useSuggestion}
@@ -879,6 +902,8 @@ export default function BookshelfApp() {
           setDraft={setDraft}
           bookLookup={bookLookup}
           setBookLookup={setBookLookup}
+          setSuggestionsOpen={setSuggestionsOpen}
+          suggestionsOpen={suggestionsOpen}
           suggestions={suggestions}
           lookupLoading={lookupLoading}
           onSelectSuggestion={useSuggestion}
@@ -927,25 +952,25 @@ function BulkActionBar({
       {progress && <span className="bulk-progress">{progress}</span>}
       <div className="bulk-actions">
         <button type="button" onClick={onSelectAll} disabled={totalVisible === 0}>
-          Select All visible
+          <ListChecks size={15} /> Select All visible
         </button>
         <button type="button" onClick={onClear}>
-          Clear Selection
+          <Eraser size={15} /> Clear Selection
         </button>
         <button type="button" onClick={onMarkRead} disabled={disabled}>
-          Mark Read
+          <CheckCircle2 size={15} /> Mark Read
         </button>
         <button type="button" onClick={onMarkUnread} disabled={disabled}>
-          Mark Unread
+          <Circle size={15} /> Mark Unread
         </button>
         <button type="button" onClick={onFindCovers} disabled={disabled}>
-          Auto Find Covers
+          <WandSparkles size={15} /> Auto Find Covers
         </button>
         <button type="button" onClick={onMarkLent} disabled={disabled}>
-          Mark Lent
+          <UserRound size={15} /> Mark Lent
         </button>
         <button type="button" className="danger" onClick={onDelete} disabled={disabled}>
-          Delete
+          <Trash2 size={15} /> Delete
         </button>
       </div>
     </section>
@@ -958,6 +983,8 @@ function BookModal({
   setDraft,
   bookLookup,
   setBookLookup,
+  setSuggestionsOpen,
+  suggestionsOpen,
   suggestions,
   lookupLoading,
   onSelectSuggestion,
@@ -984,36 +1011,52 @@ function BookModal({
               <input
                 value={bookLookup}
                 onChange={(event) => {
+                  setSuggestionsOpen(true);
                   setBookLookup(event.target.value);
                   setDraft((current) => ({ ...current, title: event.target.value }));
+                }}
+                onFocus={() => {
+                  if (bookLookup.trim().length >= 3) setSuggestionsOpen(true);
                 }}
                 placeholder="Search title, author, ISBN"
               />
             </div>
-            <div className="results-panel">
-              {lookupLoading && <p className="muted">Searching Turkish editions first...</p>}
-              {!lookupLoading && suggestions.length === 0 && (
-                <p className="muted">Type at least 3 characters. Search results will appear here.</p>
-              )}
-              {suggestions.map((book) => (
-                <button
-                  type="button"
-                  key={book.id}
-                  className={draft.cover_url === book.cover_url && draft.title === book.title ? 'result-row selected' : 'result-row'}
-                  onClick={() => onSelectSuggestion(book)}
-                >
-                  <Cover book={book} />
+            {suggestionsOpen ? (
+              <div className="results-panel">
+                {lookupLoading && <p className="muted">Searching Turkish editions first...</p>}
+                {!lookupLoading && suggestions.length === 0 && (
+                  <p className="muted">Type at least 3 characters. Search results will appear here.</p>
+                )}
+                {suggestions.map((book) => (
+                  <button
+                    type="button"
+                    key={book.id}
+                    className={draft.cover_url === book.cover_url && draft.title === book.title ? 'result-row selected' : 'result-row'}
+                    onClick={() => onSelectSuggestion(book)}
+                  >
+                    <Cover book={book} />
+                    <span>
+                      <strong>{book.title}</strong>
+                      <small>
+                        {[book.author || 'Unknown author', book.languageLabel || book.language, book.publisher, book.year]
+                          .filter(Boolean)
+                          .join(' | ')}
+                      </small>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              draft.title && (
+                <button type="button" className="selected-result-note" onClick={() => setSuggestionsOpen(true)}>
+                  <CheckCircle2 size={16} />
                   <span>
-                    <strong>{book.title}</strong>
-                    <small>
-                      {[book.author || 'Unknown author', book.languageLabel || book.language, book.publisher, book.year]
-                        .filter(Boolean)
-                        .join(' | ')}
-                    </small>
+                    <strong>Selected book</strong>
+                    <small>{[draft.title, draft.author].filter(Boolean).join(' | ')}</small>
                   </span>
                 </button>
-              ))}
-            </div>
+              )
+            )}
           </div>
 
           <div className="edit-panel">
@@ -1038,7 +1081,7 @@ function BookModal({
               </label>
             </details>
 
-            {suggestions.some((book) => book.cover_url) && (
+            {suggestionsOpen && suggestions.some((book) => book.cover_url) && (
               <div className="cover-strip" aria-label="Choose another cover">
                 {suggestions
                   .filter((book) => book.cover_url)
@@ -1068,6 +1111,7 @@ function BookModal({
                 className={!draft.is_read ? 'selected unread-choice' : 'unread-choice'}
                 onClick={() => setDraft({ ...draft, is_read: false })}
               >
+                <Circle size={16} />
                 Unread
               </button>
               <button
@@ -1075,6 +1119,7 @@ function BookModal({
                 className={draft.is_read ? 'selected read-choice' : 'read-choice'}
                 onClick={() => setDraft({ ...draft, is_read: true })}
               >
+                <CheckCircle2 size={16} />
                 Read
               </button>
             </div>
@@ -1089,7 +1134,9 @@ function BookModal({
             )}
 
             <label>
-              Tags
+              <span className="label-with-icon">
+                <Tag size={14} /> Tags
+              </span>
               <TagEditor
                 tags={draft.tags}
                 inputValue={draft.tagInput}
@@ -1206,11 +1253,11 @@ function BookMenu({ book, open, onToggle, onEdit, onDelete, onStatus, onReadStat
             <Edit3 size={15} /> Edit
           </button>
           <button onClick={() => onReadStatus(!book.is_read)} type="button">
-            <CheckCircle2 size={15} /> {book.is_read ? 'Mark Unread' : 'Mark Read'}
+            {book.is_read ? <Circle size={15} /> : <CheckCircle2 size={15} />} {book.is_read ? 'Mark Unread' : 'Mark Read'}
           </button>
           {book.status === 'lent' ? (
             <button onClick={() => onStatus('owned')} type="button">
-              <UserRound size={15} /> Mark Returned
+              <Undo2 size={15} /> Mark Returned
             </button>
           ) : book.status === 'borrowed' ? (
             <button onClick={() => onStatus('owned')} type="button">
@@ -1241,9 +1288,20 @@ function Badges({ book }) {
   const extraTagCount = visibleTags.length - shownTags.length;
   return (
     <div className="badges">
-      <span className={book.is_read ? 'badge read' : 'badge unread'}>{book.is_read ? 'READ' : 'UNREAD'}</span>
-      {book.status === 'borrowed' && <span className="badge borrowed">BORROWED</span>}
-      {book.status === 'lent' && <span className="badge lent">LENT TO {book.lent_to}</span>}
+      <span className={book.is_read ? 'badge read' : 'badge unread'}>
+        {book.is_read ? <CheckCircle2 size={11} /> : <Circle size={11} />}
+        {book.is_read ? 'READ' : 'UNREAD'}
+      </span>
+      {book.status === 'borrowed' && (
+        <span className="badge borrowed">
+          <BookOpen size={11} /> BORROWED
+        </span>
+      )}
+      {book.status === 'lent' && (
+        <span className="badge lent">
+          <UserRound size={11} /> LENT TO {book.lent_to}
+        </span>
+      )}
       {shownTags.map((tag) => (
         <span className="badge tag" key={tag.id}>
           {tag.name}

@@ -110,6 +110,7 @@ async function searchGoogleBooks(query, turkishOnly, titleOnly) {
     const info = volume.volumeInfo || {};
     const authors = info.authors || [];
     const year = info.publishedDate?.slice(0, 4) || '';
+    const publisher = bestPublisher([info.publisher], query);
     const cover =
       info.imageLinks?.extraLarge ||
       info.imageLinks?.large ||
@@ -122,18 +123,19 @@ async function searchGoogleBooks(query, turkishOnly, titleOnly) {
       id: `google-${volume.id}`,
       source: 'Google Books',
       title: info.title || '',
-      author: authors.join(', '),
+      author: bestAuthorName(authors, query),
+      author_original: authors.join(', '),
       cover_url: cover.replace('http://', 'https://'),
       language: info.language || '',
       languageLabel: languageLabel(info.language),
-      publisher: info.publisher || '',
+      publisher,
       year,
       isbn: firstIsbn(info.industryIdentifiers),
       metadataTags: metadataTags({
         year,
         language: info.language,
         categories: info.categories,
-        publisher: info.publisher,
+        publisher,
       }),
       sourcePriority: turkishOnly || info.language === 'tr' ? 0 : 1,
     };
@@ -152,15 +154,17 @@ async function searchOpenLibrary(query, titleOnly) {
 
   const data = await response.json();
   return (data.docs || []).map((book) => {
-    const language = Array.isArray(book.language) ? book.language[0] : '';
-    const publisher = Array.isArray(book.publisher) ? book.publisher[0] : '';
+    const language = bestLanguage(book.language, query);
+    const publisher = bestPublisher(book.publisher, query);
     const year = book.first_publish_year ? String(book.first_publish_year) : '';
+    const author = bestAuthorName(book.author_name || [], query);
 
     return {
       id: `openlibrary-${book.key}`,
       source: 'Open Library',
       title: book.title || '',
-      author: (book.author_name || []).join(', '),
+      author,
+      author_original: (book.author_name || []).join(', '),
       cover_url: book.cover_i ? `https://covers.openlibrary.org/b/id/${book.cover_i}-L.jpg` : '',
       language,
       languageLabel: languageLabel(language),
@@ -192,15 +196,17 @@ async function searchOpenLibraryByIsbn(isbn) {
 
   const data = await response.json();
   return (data.docs || []).map((book) => {
-    const language = Array.isArray(book.language) ? book.language[0] : '';
-    const publisher = Array.isArray(book.publisher) ? book.publisher[0] : '';
+    const language = bestLanguage(book.language, isbn);
+    const publisher = bestPublisher(book.publisher, isbn);
     const year = book.first_publish_year ? String(book.first_publish_year) : '';
+    const author = bestAuthorName(book.author_name || [], isbn);
 
     return {
       id: `openlibrary-isbn-${book.key}`,
       source: 'Open Library',
       title: book.title || '',
-      author: (book.author_name || []).join(', '),
+      author,
+      author_original: (book.author_name || []).join(', '),
       cover_url: book.cover_i ? `https://covers.openlibrary.org/b/id/${book.cover_i}-L.jpg` : '',
       language,
       languageLabel: languageLabel(language),
@@ -259,6 +265,7 @@ function scoreBook(book, query, index, context = {}) {
   const wantedIsbn = normalize(context.isbn || '');
   const normalizedTitle = normalize(book.title);
   const normalizedAuthor = normalize(book.author);
+  const normalizedPublisher = normalize(book.publisher);
   let score = index * 0.03 + (book.sourcePriority || 0);
 
   if (wantedIsbn && normalize(book.isbn).includes(wantedIsbn)) score -= 70;
@@ -275,6 +282,10 @@ function scoreBook(book, query, index, context = {}) {
   const matchedWords = queryWords.filter((word) => normalizedTitle.split(' ').includes(word)).length;
   score -= matchedWords * 5;
 
+  const broadQueryWords = normalizedQuery.split(' ').filter((word) => word.length > 2);
+  score -= broadQueryWords.filter((word) => normalizedAuthor.includes(word)).length * 4;
+  score -= broadQueryWords.filter((word) => normalizedPublisher.includes(word)).length * 3;
+
   if (wantedAuthor) {
     if (normalizedAuthor === wantedAuthor) score -= 42;
     else if (normalizedAuthor.includes(wantedAuthor) || wantedAuthor.includes(normalizedAuthor)) score -= 26;
@@ -287,6 +298,7 @@ function scoreBook(book, query, index, context = {}) {
   if (book.cover_url) score -= context.coverOnly ? 28 : 7;
   if (book.author) score -= 6;
   if (book.publisher) score -= 2;
+  if (normalizedPublisher && looksTurkish([query, context.title, context.author].filter(Boolean).join(' ')) && isLikelyTurkishPublisher(book.publisher)) score -= 5;
   if (book.year) score -= 2;
   if (hasVolumeSignal(wantedTitle) && volumeSignal(normalizedTitle) === volumeSignal(wantedTitle)) score -= 9;
   if (looksTurkish([query, context.title, context.author].filter(Boolean).join(' '))) {
@@ -296,8 +308,14 @@ function scoreBook(book, query, index, context = {}) {
   } else if (book.language && !isTurkishLanguage(book.language)) {
     score += 3;
   }
+  if (isDostoevskyText(query)) {
+    if (isTurkishLanguage(book.language) || isLikelyTurkishPublisher(book.publisher)) score -= 14;
+    if (isEnglishLanguage(book.language) && !isLikelyTurkishPublisher(book.publisher)) score += 10;
+  }
+  if (hasLatinLetters(query) && hasMostlyNonLatin(book.title)) score += 18;
   if (normalizedAuthor.includes('victor hugo') && ['sefiller', 'les miserables'].includes(normalizedQuery)) score -= 18;
   if (normalizedTitle === 'les miserables' && normalizedQuery === 'sefiller') score -= 35;
+  if (isDostoevskyText(`${normalizedAuthor} ${normalizedQuery}`)) score -= 20;
   if (normalizedAuthor.includes('george orwell') && normalizedQuery === '1984') score -= 10;
   if (normalizedAuthor.includes('tolkien') && normalizedQuery === 'the hobbit') score -= 10;
   if (['j r r tolkien', 'jrr tolkien'].includes(normalizedAuthor) && normalizedQuery === 'the hobbit') score -= 14;
@@ -329,6 +347,7 @@ function normalize(value = '') {
 }
 
 function looksTurkish(value) {
+  if (isDostoevskyText(value)) return true;
   return /[çğıöşüÇĞİÖŞÜ]/.test(value) || ['sefiller', 'tutunamayanlar', 'kurk', 'mantolu', 'madonna', 'seker', 'portakali'].some((word) => normalize(value).includes(word));
 }
 
@@ -349,7 +368,8 @@ function languageLabel(language = '') {
 function uniqueQueryVariants(query) {
   const normalized = normalize(query);
   const lower = query.toLocaleLowerCase('tr').trim();
-  return [...new Set([query, normalized, lower].map((variant) => variant.trim()).filter(Boolean))].slice(0, 3);
+  const authorVariants = authorQueryVariants(query);
+  return [...new Set([query, normalized, lower, ...authorVariants].map((variant) => variant.trim()).filter(Boolean))].slice(0, 8);
 }
 
 function metadataTags({ year, language, categories = [], publisher = '' }) {
@@ -358,7 +378,8 @@ function metadataTags({ year, language, categories = [], publisher = '' }) {
   const label = languageLabel(language);
   if (label) tags.push(label);
   tags.push(...cleanCategories(categories));
-  if (publisher && shouldKeepPublisher(publisher)) tags.push(cleanTitleCase(publisher));
+  const cleanPublisher = cleanPublisherName(publisher);
+  if (cleanPublisher) tags.push(cleanPublisher);
   return [...new Set(tags)].slice(0, 8);
 }
 
@@ -396,17 +417,133 @@ function cleanCategories(categories = []) {
     .filter(Boolean);
 }
 
-function shouldKeepPublisher(publisher) {
-  const normalized = normalize(publisher);
-  return normalized.length > 2 && normalized.length <= 32 && !/\d/.test(normalized);
+function bestLanguage(languages = [], query = '') {
+  const values = Array.isArray(languages) ? languages.filter(Boolean) : [languages].filter(Boolean);
+  if (looksTurkish(query)) {
+    return values.find((language) => isTurkishLanguage(language)) || values[0] || '';
+  }
+  return values.find((language) => isEnglishLanguage(language)) || values[0] || '';
 }
 
-function cleanTitleCase(value = '') {
-  return value
+function bestPublisher(publishers = [], query = '') {
+  const values = (Array.isArray(publishers) ? publishers : [publishers])
+    .map(cleanPublisherName)
+    .filter(Boolean);
+  if (values.length === 0) return '';
+
+  const unique = uniqueByNormalized(values);
+  if (looksTurkish(query)) {
+    return unique.find((publisher) => isLikelyTurkishPublisher(publisher)) || unique[0];
+  }
+  return unique[0];
+}
+
+function cleanPublisherName(value = '') {
+  const clean = String(value)
     .replace(/\s+/g, ' ')
     .trim()
+    .replace(/\s*[,;:/|-]\s*(publisher|publishers|publishing|books?)\s*$/i, '')
+    .replace(/\b(yayinlari|yayinevi|kitap|kitaplari|press|publishing|publisher|books)\b/gi, (word) => {
+      const normalized = normalize(word);
+      if (normalized === 'yayinlari') return 'Yayinlari';
+      if (normalized === 'yayinevi') return 'Yayinevi';
+      if (normalized === 'kitaplari') return 'Kitaplari';
+      return word.toLocaleLowerCase('tr');
+    })
+    .trim();
+  const normalized = normalize(clean);
+  if (normalized.length < 3 || /^\d+$/.test(normalized)) return '';
+  return clean
     .split(' ')
-    .slice(0, 4)
-    .map((word) => word.charAt(0).toLocaleUpperCase('tr') + word.slice(1))
+    .slice(0, 6)
+    .map((word) => {
+      const lower = word.toLocaleLowerCase('tr');
+      if (['ve', 'and', '&'].includes(lower)) return lower;
+      return word.charAt(0).toLocaleUpperCase('tr') + word.slice(1);
+    })
     .join(' ');
+}
+
+function uniqueByNormalized(values) {
+  const seen = new Set();
+  return values.filter((value) => {
+    const key = normalize(value).replace(/\b(yayinlari|yayinevi|kitaplari|kitap|press|publishing|publisher|books)\b/g, '').trim();
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function isLikelyTurkishPublisher(value = '') {
+  const normalized = normalize(value);
+  return (
+    looksTurkish(value) ||
+    /\b(yayinlari|yayinevi|kitap|kitaplari)\b/.test(normalized) ||
+    ['iletisim', 'can', 'yapi kredi', 'is bankasi', 'metis', 'everest', 'pegasus', 'dogan', 'remzi', 'kronik'].some((name) =>
+      normalized.includes(name),
+    )
+  );
+}
+
+function bestAuthorName(authors = [], query = '') {
+  const values = (Array.isArray(authors) ? authors : [authors]).map((author) => String(author || '').trim()).filter(Boolean);
+  if (values.length === 0) return '';
+
+  const alias = preferredAuthorAlias(values.join(' ') || query);
+  const latin = values.find((author) => hasLatinLetters(author) && !hasMostlyNonLatin(author));
+  if (latin) return applyPreferredAuthorAlias(latin, query);
+  if (alias && (looksTurkish(query) || hasLatinLetters(query))) return alias;
+  return values.join(', ');
+}
+
+function authorQueryVariants(value = '') {
+  if (!isDostoevskyText(value)) return [];
+  return [
+    value.replace(/dostoyevski/gi, 'Dostoevsky'),
+    value.replace(/dostoevsky/gi, 'Dostoyevski'),
+    'Fyodor Dostoyevski',
+    'Fyodor Dostoevsky',
+    'Fedor Dostoyevski',
+    '\u0424\u0451\u0434\u043e\u0440 \u0414\u043e\u0441\u0442\u043e\u0435\u0432\u0441\u043a\u0438\u0439',
+  ];
+}
+
+function preferredAuthorAlias(value = '') {
+  if (isDostoevskyText(value)) {
+    return 'Fyodor Dostoyevski';
+  }
+  return '';
+}
+
+function isDostoevskyText(value = '') {
+  const normalized = normalize(value);
+  return (
+    normalized.includes('dostoevsky') ||
+    normalized.includes('dostoyevski') ||
+    normalized.includes('dostoyevsky') ||
+    normalized.includes('dostoevski') ||
+    normalized.includes('dostoyevskiy') ||
+    normalized.includes('dostoyevski') ||
+    /[\u0414\u0434]\u043e\u0441\u0442\u043e\u0435\u0432\u0441\u043a/.test(value)
+  );
+}
+
+function applyPreferredAuthorAlias(author = '', query = '') {
+  const alias = preferredAuthorAlias(`${author} ${query}`);
+  if (!alias) return author;
+  const normalized = normalize(author);
+  if (normalized.includes('fyodor') || normalized.includes('fedor') || /[\u0414\u0434]\u043e\u0441\u0442\u043e\u0435\u0432\u0441\u043a/.test(author)) return alias;
+  if (normalized === 'dostoevsky' || normalized === 'dostoyevski') return alias;
+  return author;
+}
+
+function hasLatinLetters(value = '') {
+  return /[a-zA-Z]/.test(value);
+}
+
+function hasMostlyNonLatin(value = '') {
+  const compact = value.replace(/\s/g, '');
+  if (!compact) return false;
+  const nonLatin = compact.replace(/[a-zA-Z0-9.,'-]/g, '').length;
+  return nonLatin / compact.length > 0.35;
 }
