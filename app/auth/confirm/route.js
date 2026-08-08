@@ -146,7 +146,7 @@ function renderConfirmPage({ status, title, message, detail = '', redirect = fal
   <body>
     <main>
       <div class="brand">
-        <img class="logo" src="/dark-theme-header-logo.png" alt="" aria-hidden="true">
+        <img class="logo" src="/liquid-bookshelf-logo.png" alt="" aria-hidden="true">
         <span>Liquid Bookshelf</span>
       </div>
       <div class="badge">${isSuccess ? 'Confirmed' : 'Needs attention'}</div>

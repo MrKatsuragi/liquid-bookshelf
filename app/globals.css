@@ -108,18 +108,6 @@ select {
   object-fit: contain;
 }
 
-.app-logo-dark {
-  display: none;
-}
-
-[data-resolved-theme='dark'] .app-logo-light {
-  display: none;
-}
-
-[data-resolved-theme='dark'] .app-logo-dark {
-  display: block;
-}
-
 .auth-brand {
   display: inline-flex;
   align-items: center;

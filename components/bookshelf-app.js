@@ -1476,8 +1476,7 @@ function BulkActionBar({
 function AppLogo() {
   return (
     <span className="app-logo" aria-hidden="true">
-      <img className="app-logo-light" src="/light-theme-header-logo.png" alt="" />
-      <img className="app-logo-dark" src="/dark-theme-header-logo.png" alt="" />
+      <img src="/liquid-bookshelf-logo.png" alt="" />
     </span>
   );
 }
