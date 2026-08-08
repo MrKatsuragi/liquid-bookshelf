@@ -114,6 +114,8 @@ export default function BookshelfApp() {
   const lookupAbort = useRef(null);
   const lookupCache = useRef(new Map());
   const noticeTimer = useRef(null);
+  const filterMenuButtonRef = useRef(null);
+  const filterMenuRef = useRef(null);
 
   const configured = isSupabaseConfigured();
   const preferenceKey = session?.user?.id ? `liquid-bookshelf:${session.user.id}` : 'liquid-bookshelf:guest';
@@ -152,6 +154,29 @@ export default function BookshelfApp() {
 
     return () => listener.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (!filterMenuOpen) return undefined;
+
+    function handleFilterMenuKeydown(event) {
+      if (event.key === 'Escape') {
+        setFilterMenuOpen(false);
+      }
+    }
+
+    function handleFilterMenuPointerDown(event) {
+      const target = event.target;
+      if (filterMenuRef.current?.contains(target) || filterMenuButtonRef.current?.contains(target)) return;
+      setFilterMenuOpen(false);
+    }
+
+    document.addEventListener('keydown', handleFilterMenuKeydown);
+    document.addEventListener('pointerdown', handleFilterMenuPointerDown);
+    return () => {
+      document.removeEventListener('keydown', handleFilterMenuKeydown);
+      document.removeEventListener('pointerdown', handleFilterMenuPointerDown);
+    };
+  }, [filterMenuOpen]);
 
   useEffect(() => {
     const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
@@ -816,11 +841,13 @@ export default function BookshelfApp() {
         <>
           <section className="toolbar glass">
             <button
+              ref={filterMenuButtonRef}
               type="button"
               className={filterMenuOpen ? 'filter-menu-button active' : 'filter-menu-button'}
               onClick={() => setFilterMenuOpen((current) => !current)}
               aria-expanded={filterMenuOpen}
               aria-controls="library-filter-tabs"
+              aria-label="Library filters"
               title="Library filters"
             >
               <Menu size={18} />
@@ -856,18 +883,31 @@ export default function BookshelfApp() {
               className={selectionMode ? 'select-mode-button active' : 'select-mode-button'}
               onClick={() => (selectionMode ? clearSelection() : setSelectionMode(true))}
               type="button"
+              aria-label={selectionMode ? 'Cancel selection' : 'Select books'}
               title={selectionMode ? 'Cancel selection' : 'Select books'}
             >
-              {selectionMode ? <X size={16} /> : <Check size={16} />}
+              {selectionMode ? <X size={17} /> : <CheckSquare size={18} />}
               <span>{selectionMode ? 'Cancel' : 'Select'}</span>
             </button>
           </section>
 
-          <nav id="library-filter-tabs" className={filterMenuOpen ? 'tabs open' : 'tabs'} aria-label="Library filters">
+          <nav
+            ref={filterMenuRef}
+            id="library-filter-tabs"
+            className={filterMenuOpen ? 'tabs open' : 'tabs'}
+            aria-label="Library filters"
+          >
             {allTabs.map((tab) => {
               const TabIcon = tab.icon || Tag;
               return (
-                <button key={tab.id} className={tab.id === activeTab ? 'active' : ''} onClick={() => setActiveTab(tab.id)}>
+                <button
+                  key={tab.id}
+                  className={tab.id === activeTab ? 'active' : ''}
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    setFilterMenuOpen(false);
+                  }}
+                >
                   <TabIcon size={15} />
                   {tab.name}
                 </button>
