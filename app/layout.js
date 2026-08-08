@@ -3,6 +3,11 @@ import './globals.css';
 export const metadata = {
   title: 'Liquid Bookshelf',
   description: 'A private personal library powered by Supabase.',
+  icons: {
+    icon: '/tab-icon.png',
+    shortcut: '/tab-icon.png',
+    apple: '/tab-icon.png',
+  },
 };
 
 const themeScript = `

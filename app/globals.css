@@ -89,6 +89,41 @@ select {
   color: #132838;
   font-size: 1.05rem;
   font-weight: 900;
+  text-align: left;
+}
+
+.app-logo {
+  position: relative;
+  display: inline-grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  filter: drop-shadow(0 8px 16px rgba(24, 50, 65, 0.16));
+}
+
+.app-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.app-logo-dark {
+  display: none;
+}
+
+[data-resolved-theme='dark'] .app-logo-light {
+  display: none;
+}
+
+[data-resolved-theme='dark'] .app-logo-dark {
+  display: block;
+}
+
+.auth-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
 }
 
 .top-actions {
@@ -636,6 +671,7 @@ select {
 
 .library-view.list {
   grid-template-columns: 1fr;
+  gap: 6px;
 }
 
 .book-card {
@@ -667,9 +703,14 @@ select {
 }
 
 .book-card.list {
-  grid-template-columns: 54px 1fr;
-  min-height: 76px;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 48px;
   align-items: center;
+  padding: 7px 48px 7px 12px;
+}
+
+.book-card.list .book-cover-wrap {
+  display: none;
 }
 
 .book-card.cover {
@@ -725,6 +766,21 @@ select {
   padding-right: 32px;
 }
 
+.book-card.list .book-info {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding-right: 0;
+}
+
+.list-title-line {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 5px;
+}
+
 .book-info h2 {
   display: -webkit-box;
   overflow: hidden;
@@ -737,15 +793,43 @@ select {
 }
 
 .book-card.list .book-info h2 {
+  display: block;
+  overflow: hidden;
   margin-bottom: 0;
-  font-size: 1.18rem;
+  font-size: 1rem;
   font-weight: 900;
-  -webkit-line-clamp: 2;
+  line-height: 1.18;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  -webkit-line-clamp: unset;
 }
 
-.book-card.list .book-info h2 span {
+.book-card.list .list-author {
+  overflow: hidden;
   color: #60737b;
+  font-size: 0.88rem;
   font-weight: 650;
+  line-height: 1.18;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.book-card.list .badges {
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin-top: 0;
+}
+
+.book-card.list .badge {
+  border-radius: 5px;
+  padding: 3px 6px;
+  font-size: 0.58rem;
+  line-height: 1;
+}
+
+.book-card.list .badge svg {
+  width: 9px;
+  height: 9px;
 }
 
 .book-info p {
@@ -1425,7 +1509,7 @@ select {
 [data-resolved-theme='dark'] .profile-sync-note,
 [data-resolved-theme='dark'] .muted,
 [data-resolved-theme='dark'] .book-info p,
-[data-resolved-theme='dark'] .book-card.list .book-info h2 span,
+[data-resolved-theme='dark'] .book-card.list .list-author,
 [data-resolved-theme='dark'] .bulk-progress,
 [data-resolved-theme='dark'] .result-row small,
 [data-resolved-theme='dark'] .selected-result-note small {
@@ -1709,8 +1793,20 @@ select {
     padding-top: 8px;
   }
 
+  .brand-button {
+    max-width: 116px;
+    gap: 7px;
+    font-size: 0.82rem;
+    line-height: 1;
+  }
+
   .brand-button span {
-    display: none;
+    display: inline;
+  }
+
+  .app-logo {
+    width: 31px;
+    height: 31px;
   }
 
   .toolbar {
@@ -1765,6 +1861,41 @@ select {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     justify-content: center;
     gap: 12px;
+  }
+
+  .library-view.list {
+    gap: 7px;
+  }
+
+  .book-card.list {
+    min-height: 52px;
+    padding: 8px 48px 8px 12px;
+  }
+
+  .book-card.list .book-info {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+
+  .book-card.list .list-title-line {
+    display: block;
+  }
+
+  .book-card.list .book-info h2 {
+    display: -webkit-box;
+    overflow: hidden;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .book-card.list .list-author {
+    display: block;
+    margin-top: 1px;
+  }
+
+  .book-card.list .badges {
+    flex-wrap: wrap;
   }
 
   .modal-layout,
@@ -2047,6 +2178,11 @@ select {
 }
 
 @media (max-width: 540px) {
+  .brand-button {
+    max-width: 98px;
+    font-size: 0.76rem;
+  }
+
   [data-resolved-theme='dark'] .add-button {
     border-color: rgba(235, 246, 248, 0.12);
     background: rgba(255, 255, 255, 0.08);

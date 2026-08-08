@@ -1144,8 +1144,8 @@ export default function BookshelfApp() {
     <main className="app-shell">
       <header className="topbar">
         <button className="brand-button" onClick={() => setActiveTab('all')}>
-          <Library size={22} />
-          <span>Bookshelf</span>
+          <AppLogo />
+          <span>Liquid Bookshelf</span>
         </button>
         <div className="top-actions">
           <ThemeSwitcher value={themePreference} onChange={handleThemePreferenceChange} />
@@ -1169,7 +1169,10 @@ export default function BookshelfApp() {
       {configured && !session && (
         <section className="auth-welcome">
           <div className="auth-copy">
-            <span>Liquid Bookshelf</span>
+            <span className="auth-brand">
+              <AppLogo />
+              Liquid Bookshelf
+            </span>
             <h1>Your private library, synced anywhere.</h1>
             <p>Track books you own, borrow, lend, tag, and sort without showing your shelf to anyone else.</p>
           </div>
@@ -1470,6 +1473,15 @@ function BulkActionBar({
   );
 }
 
+function AppLogo() {
+  return (
+    <span className="app-logo" aria-hidden="true">
+      <img className="app-logo-light" src="/light-theme-header-logo.png" alt="" />
+      <img className="app-logo-dark" src="/dark-theme-header-logo.png" alt="" />
+    </span>
+  );
+}
+
 function ThemeSwitcher({ value, onChange }) {
   return (
     <div className="theme-switcher" aria-label="Theme">
@@ -1729,21 +1741,27 @@ function BookCard({
         onFindCover={onFindCover}
         disabled={selectionMode}
       />
-      <div className="book-cover-wrap">
-        <Cover book={book} large={viewMode !== 'list'} />
-      </div>
+      {viewMode !== 'list' && (
+        <div className="book-cover-wrap">
+          <Cover book={book} large />
+        </div>
+      )}
       <div className="book-info">
         {viewMode === 'list' ? (
-          <h2>
-            {book.title} <span>- {book.author}</span>
-          </h2>
+          <>
+            <div className="list-title-line">
+              <h2>{book.title}</h2>
+              <span className="list-author">- {book.author}</span>
+            </div>
+            <Badges book={book} compact />
+          </>
         ) : (
           <>
             <h2>{book.title}</h2>
             <p>{book.author}</p>
+            <Badges book={book} />
           </>
         )}
-        <Badges book={book} />
       </div>
     </article>
   );
@@ -1795,10 +1813,10 @@ function BookMenu({ book, open, onToggle, onEdit, onDelete, onStatus, onReadStat
   );
 }
 
-function Badges({ book }) {
+function Badges({ book, compact = false }) {
   const visibleTags = book.tags.filter((tag) => !isMetadataTag(tag.name));
-  const shownTags = visibleTags.slice(0, 3);
-  const extraTagCount = visibleTags.length - shownTags.length;
+  const shownTags = compact ? [] : visibleTags.slice(0, 3);
+  const extraTagCount = compact ? 0 : visibleTags.length - shownTags.length;
   return (
     <div className="badges">
       <span className={book.is_read ? 'badge read' : 'badge unread'}>

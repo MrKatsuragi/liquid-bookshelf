@@ -81,13 +81,10 @@ function renderConfirmPage({ status, title, message, detail = '', redirect = fal
       }
 
       .logo {
-        display: grid;
-        place-items: center;
         width: 42px;
         height: 42px;
         border-radius: 14px;
-        background: rgba(255, 255, 255, 0.16);
-        border: 1px solid rgba(255, 255, 255, 0.22);
+        filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.2));
       }
 
       .badge {
@@ -149,14 +146,14 @@ function renderConfirmPage({ status, title, message, detail = '', redirect = fal
   <body>
     <main>
       <div class="brand">
-        <div class="logo" aria-hidden="true">LB</div>
+        <img class="logo" src="/dark-theme-header-logo.png" alt="" aria-hidden="true">
         <span>Liquid Bookshelf</span>
       </div>
       <div class="badge">${isSuccess ? 'Confirmed' : 'Needs attention'}</div>
       <h1>${title}</h1>
       <p>${message}</p>
       ${detail ? `<p class="detail">${detail}</p>` : ''}
-      <a href="${appUrl}">Return to Bookshelf</a>
+      <a href="${appUrl}">Return to Liquid Bookshelf</a>
     </main>
   </body>
 </html>`;
@@ -204,7 +201,7 @@ export async function GET(request) {
         status: 'error',
         title: 'Invalid confirmation link',
         message: 'This email confirmation link is missing required information.',
-        detail: 'Please request a fresh confirmation email from the Bookshelf sign-in screen.',
+        detail: 'Please request a fresh confirmation email from the Liquid Bookshelf sign-in screen.',
       }),
       400,
     );
@@ -239,7 +236,7 @@ export async function GET(request) {
         status: 'error',
         title: 'Confirmation link expired',
         message: 'This confirmation link is invalid or has already expired.',
-        detail: 'Please return to Bookshelf and sign up again, or request a new confirmation email.',
+        detail: 'Please return to Liquid Bookshelf and sign up again, or request a new confirmation email.',
       }),
       400,
       cookiesToSet,
@@ -250,7 +247,7 @@ export async function GET(request) {
     renderConfirmPage({
       status: 'success',
       title: 'Email confirmed',
-      message: 'Your Bookshelf account is ready. You will be sent back to your library in a moment.',
+      message: 'Your Liquid Bookshelf account is ready. You will be sent back to your library in a moment.',
       redirect: true,
     }),
     200,
