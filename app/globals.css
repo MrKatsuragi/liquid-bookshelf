@@ -1291,6 +1291,30 @@ select {
   line-height: 1.35;
 }
 
+.profile-error {
+  margin: -2px 0 0;
+  color: #a93247;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.profile-server-state {
+  margin: -2px 0 0;
+  color: #60737b;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.profile-server-state.saved {
+  color: #247653;
+}
+
+.profile-server-state.failed {
+  color: #a93247;
+}
+
 .confirm-backdrop {
   position: fixed;
   inset: 0;
@@ -1406,6 +1430,22 @@ select {
 [data-resolved-theme='dark'] .result-row small,
 [data-resolved-theme='dark'] .selected-result-note small {
   color: #a8b7bc;
+}
+
+[data-resolved-theme='dark'] .profile-error {
+  color: #ff99a8;
+}
+
+[data-resolved-theme='dark'] .profile-server-state {
+  color: #a8b7bc;
+}
+
+[data-resolved-theme='dark'] .profile-server-state.saved {
+  color: #9ce8bf;
+}
+
+[data-resolved-theme='dark'] .profile-server-state.failed {
+  color: #ff99a8;
 }
 
 [data-resolved-theme='dark'] .theme-switcher,

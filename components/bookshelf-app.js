@@ -118,6 +118,7 @@ export default function BookshelfApp() {
   });
   const [profileImage, setProfileImage] = useState('');
   const [profileAvatarId, setProfileAvatarId] = useState('');
+  const [profileAvatarPath, setProfileAvatarPath] = useState('');
   const [lendingRequest, setLendingRequest] = useState(null);
   const [confirmRequest, setConfirmRequest] = useState(null);
   const [selectionMode, setSelectionMode] = useState(false);
@@ -130,6 +131,7 @@ export default function BookshelfApp() {
   const filterMenuButtonRef = useRef(null);
   const filterMenuRef = useRef(null);
   const metadataSanitizeRef = useRef(new Set());
+  const profileLoadRef = useRef(0);
 
   const configured = isSupabaseConfigured();
   const preferenceKey = session?.user?.id ? `liquid-bookshelf:${session.user.id}` : 'liquid-bookshelf:guest';
@@ -204,17 +206,16 @@ export default function BookshelfApp() {
     if (!session?.user) {
       setProfileImage('');
       setProfileAvatarId('');
+      setProfileAvatarPath('');
       setUsername('');
       return;
     }
 
     const metadata = session.user.user_metadata || {};
     const savedTheme = normalizeTheme(metadata.themePreference || metadata.theme_preference);
-    setProfileImage(saved.profileImage || '');
-    setProfileAvatarId(metadata.profileAvatarId || metadata.profile_avatar_id || saved.profileAvatarId || '');
-    setUsername(metadata.username || saved.username || '');
     if (savedTheme && savedTheme !== themePreference) setThemePreference(savedTheme);
-  }, [preferenceKey, session?.user, themePreference]);
+    loadUserProfile(session.user);
+  }, [preferenceKey, session?.user?.id, themePreference]);
 
   useEffect(() => {
     const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
@@ -232,22 +233,12 @@ export default function BookshelfApp() {
 
   useEffect(() => {
     if (!session?.user || !supabase) return;
-    const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
     const metadata = session.user.user_metadata || {};
-    const backfill = {};
-    if (!metadata.username && saved.username) backfill.username = saved.username;
-    if (!metadata.profileAvatarId && !metadata.profile_avatar_id && saved.profileAvatarId) {
-      backfill.profileAvatarId = saved.profileAvatarId;
-    }
-    if (metadata.profileImage || metadata.profile_image) {
-      backfill.profileImage = null;
-      backfill.profile_image = null;
-    }
-    if (Object.keys(backfill).length === 0) return;
-    supabase.auth.updateUser({ data: backfill }).then(({ data, error }) => {
+    if (!metadata.profileImage && !metadata.profile_image) return;
+    supabase.auth.updateUser({ data: { profileImage: null, profile_image: null } }).then(({ data, error }) => {
       if (!error && data?.user) setSession((current) => (current ? { ...current, user: data.user } : current));
     });
-  }, [preferenceKey, session?.user?.id]);
+  }, [session?.user?.id]);
 
   useEffect(() => {
     window.clearTimeout(noticeTimer.current);
@@ -445,6 +436,7 @@ export default function BookshelfApp() {
     setOpenMenuId(null);
     setProfileImage('');
     setProfileAvatarId('');
+    setProfileAvatarPath('');
     setUsername('');
     setEmail('');
     setPassword('');
@@ -467,6 +459,108 @@ export default function BookshelfApp() {
     setNotice({ message, type, id: Date.now() });
   }
 
+  async function loadUserProfile(user = session?.user) {
+    if (!supabase || !user) return;
+    const loadId = profileLoadRef.current + 1;
+    profileLoadRef.current = loadId;
+    const fallbackUsername = user.user_metadata?.username || '';
+    const fallbackAvatarId = user.user_metadata?.profileAvatarId || user.user_metadata?.profile_avatar_id || pickRandomDefaultAvatarId();
+    console.info('[Bookshelf profile] Loading server profile', {
+      userId: user.id,
+      loadId,
+      fallbackAvatarId,
+    });
+
+    let { data: profile, error } = await supabase
+      .from('profiles')
+      .select('username, avatar_path, profile_avatar_id')
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    if (error && error.code !== 'PGRST116') {
+      console.warn('[Bookshelf profile] Profile fetch failed', { userId: user.id, error });
+      showNotice(`Profile could not load: ${error.message}`, 'warning');
+      setUsername(fallbackUsername);
+      setProfileAvatarId(fallbackAvatarId);
+      setProfileAvatarPath('');
+      setProfileImage('');
+      return;
+    }
+
+    if (!profile) {
+      const { data: inserted, error: insertError } = await supabase
+        .from('profiles')
+        .upsert({
+          user_id: user.id,
+          username: fallbackUsername,
+          profile_avatar_id: fallbackAvatarId,
+          avatar_path: null,
+        })
+        .select('username, avatar_path, profile_avatar_id')
+        .single();
+      if (insertError) {
+        console.warn('[Bookshelf profile] Profile creation failed', { userId: user.id, error: insertError });
+        showNotice(`Profile could not be created: ${insertError.message}`, 'warning');
+      }
+      profile = inserted || { username: fallbackUsername, profile_avatar_id: fallbackAvatarId, avatar_path: null };
+    }
+
+    if (loadId !== profileLoadRef.current) {
+      console.info('[Bookshelf profile] Ignored stale profile load', {
+        userId: user.id,
+        loadId,
+        currentLoadId: profileLoadRef.current,
+      });
+      return;
+    }
+    setUsername(profile.username || fallbackUsername);
+    setProfileAvatarPath(profile.avatar_path || '');
+    setProfileAvatarId(profile.avatar_path ? '' : (profile.profile_avatar_id || fallbackAvatarId));
+    console.info('[Bookshelf profile] Profile loaded', {
+      userId: user.id,
+      avatarPath: profile.avatar_path || null,
+      profileAvatarId: profile.profile_avatar_id || null,
+      hasAvatarPath: Boolean(profile.avatar_path),
+      hasBuiltInAvatar: Boolean(profile.profile_avatar_id),
+    });
+
+    if (profile.avatar_path) {
+      const signedUrl = await getAvatarSignedUrl(profile.avatar_path);
+      if (loadId === profileLoadRef.current) {
+        setProfileImage(signedUrl || '');
+        console.info('[Bookshelf profile] Final avatar source selected', {
+          userId: user.id,
+          source: signedUrl ? 'server_signed_url' : 'server_avatar_path_without_signed_url',
+          avatarPath: profile.avatar_path,
+        });
+      }
+    } else {
+      setProfileImage('');
+      console.info('[Bookshelf profile] Final avatar source selected', {
+        userId: user.id,
+        source: profile.profile_avatar_id ? 'built_in_avatar' : 'default_avatar',
+        profileAvatarId: profile.profile_avatar_id || fallbackAvatarId,
+      });
+    }
+  }
+
+  async function getAvatarSignedUrl(path) {
+    if (!supabase || !path) return '';
+    console.info('[Bookshelf profile] Creating signed avatar URL', { path });
+    const { data, error } = await supabase.storage.from('avatars').createSignedUrl(path, 60 * 60);
+    if (error) {
+      console.warn('[Bookshelf profile] Signed avatar URL failed', { path, error });
+      showNotice(`Profile picture could not load: ${error.message}`, 'warning');
+      return '';
+    }
+    console.info('[Bookshelf profile] Signed avatar URL created', {
+      path,
+      hasSignedUrl: Boolean(data?.signedUrl),
+      expiresInSeconds: 60 * 60,
+    });
+    return data?.signedUrl || '';
+  }
+
   function clearSelection() {
     setSelectedIds(new Set());
     setSelectionMode(false);
@@ -485,36 +579,146 @@ export default function BookshelfApp() {
 
   async function saveProfileChanges(nextProfile) {
     if (!supabase || !session?.user) return false;
-    const profilePayload = {
-      username: nextProfile.username,
-      profileAvatarId: nextProfile.profileAvatarId,
-      themePreference,
-      profileImage: null,
-      profile_image: null,
-    };
-    const { data, error } = await supabase.auth.updateUser({ data: profilePayload });
+
+    let nextAvatarPath = nextProfile.profileAvatarPath || '';
+    let nextAvatarUrl = '';
+    const previousAvatarPath = profileAvatarPath;
+    const uploadingCustomAvatar = nextProfile.avatarMode === 'custom_upload';
+
+    if (uploadingCustomAvatar) {
+      if (!nextProfile.profileFile) {
+        showNotice('Choose an image before saving a custom profile picture.', 'warning');
+        return false;
+      }
+      try {
+        console.info('[Bookshelf profile] Preparing custom avatar upload', {
+          type: nextProfile.profileFile.type,
+          size: nextProfile.profileFile.size,
+        });
+        const compressedAvatar = await prepareAvatarUpload(nextProfile.profileFile);
+        nextAvatarPath = `${session.user.id}/avatar-${Date.now()}.webp`;
+        const { error: uploadError } = await supabase.storage
+          .from('avatars')
+          .upload(nextAvatarPath, compressedAvatar, {
+            contentType: 'image/webp',
+            cacheControl: '60',
+            upsert: true,
+          });
+        if (uploadError) throw uploadError;
+        console.info('[Bookshelf profile] Custom avatar uploaded', {
+          path: nextAvatarPath,
+          size: compressedAvatar.size,
+        });
+      } catch (error) {
+        console.warn('[Bookshelf profile] Custom avatar upload failed', { error });
+        showNotice(error.message || 'Profile picture upload failed. Your previous avatar is unchanged.', 'error');
+        return false;
+      }
+    }
+
+    const { data, error } = await supabase
+      .from('profiles')
+      .upsert({
+        user_id: session.user.id,
+        username: nextProfile.username,
+        avatar_path: nextAvatarPath || null,
+        profile_avatar_id: nextAvatarPath ? null : nextProfile.profileAvatarId,
+      })
+      .select('username, avatar_path, profile_avatar_id')
+      .single();
+
     if (error) {
+      if (uploadingCustomAvatar && nextAvatarPath) {
+        await supabase.storage.from('avatars').remove([nextAvatarPath]);
+      }
+      console.warn('[Bookshelf profile] Profile save failed', { error });
       showNotice(error.message, 'error');
       return false;
     }
-    setUsername(nextProfile.username);
-    setProfileImage(nextProfile.profileImage);
-    setProfileAvatarId(nextProfile.profileAvatarId);
+
+    if (data.avatar_path) {
+      nextAvatarUrl = await getAvatarSignedUrl(data.avatar_path);
+      if (!nextAvatarUrl) {
+        showNotice('Profile picture saved, but the image could not be loaded yet. Refresh and try again.', 'warning');
+      }
+    }
+
+    console.info('[Bookshelf profile] Profile saved', {
+      hasAvatarPath: Boolean(data.avatar_path),
+      hasBuiltInAvatar: Boolean(data.profile_avatar_id),
+    });
+
+    if (previousAvatarPath && previousAvatarPath !== data.avatar_path) {
+      await supabase.storage.from('avatars').remove([previousAvatarPath]);
+    }
+
+    const cleanupResult = await supabase.auth.updateUser({
+      data: { profileImage: null, profile_image: null, avatarData: null, avatar_data: null },
+    });
+    if (!cleanupResult.error && cleanupResult.data?.user) {
+      setSession((current) => (current ? { ...current, user: cleanupResult.data.user } : current));
+    }
+
+    setUsername(data.username || nextProfile.username);
+    setProfileAvatarPath(data.avatar_path || '');
+    setProfileImage(data.avatar_path ? nextAvatarUrl : '');
+    setProfileAvatarId(data.avatar_path ? '' : (data.profile_avatar_id || nextProfile.profileAvatarId));
     const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
     localStorage.setItem(
       preferenceKey,
       JSON.stringify({
         ...saved,
-        username: nextProfile.username,
-        profileImage: nextProfile.profileImage,
-        profileAvatarId: nextProfile.profileAvatarId,
         themePreference,
         viewMode,
       }),
     );
-    if (data?.user) setSession((current) => (current ? { ...current, user: data.user } : current));
     showNotice('Profile changes saved.', 'success');
-    return true;
+    return {
+      username: data.username || nextProfile.username,
+      profileImage: data.avatar_path ? nextAvatarUrl : '',
+      profileAvatarId: data.avatar_path ? '' : (data.profile_avatar_id || nextProfile.profileAvatarId),
+      profileAvatarPath: data.avatar_path || '',
+    };
+  }
+
+  async function prepareAvatarUpload(file) {
+    if (!file?.type?.startsWith('image/')) throw new Error('Choose a real image file.');
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) throw new Error('Use a JPEG, PNG, or WebP profile picture.');
+    if (file.size > 8 * 1024 * 1024) throw new Error('Choose an image smaller than 8 MB.');
+
+    const image = await loadImageForCanvas(file);
+    const size = 512;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('This browser could not prepare the image.');
+
+    const sourceSize = Math.min(image.naturalWidth || image.width, image.naturalHeight || image.height);
+    const sourceX = ((image.naturalWidth || image.width) - sourceSize) / 2;
+    const sourceY = ((image.naturalHeight || image.height) - sourceSize) / 2;
+    context.drawImage(image, sourceX, sourceY, sourceSize, sourceSize, 0, 0, size, size);
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.86));
+    if (!blob) throw new Error('This browser could not compress the image.');
+    return blob;
+  }
+
+  function loadImageForCanvas(file) {
+    return new Promise((resolve, reject) => {
+      const objectUrl = URL.createObjectURL(file);
+      const image = new Image();
+      image.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(image);
+      };
+      image.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        reject(new Error('That image could not be opened.'));
+      };
+      image.src = objectUrl;
+    });
   }
 
   function openAddBook() {
@@ -1149,6 +1353,7 @@ export default function BookshelfApp() {
           email={session?.user?.email}
           profileImage={profileImage}
           profileAvatarId={profileAvatarId}
+          profileAvatarPath={profileAvatarPath}
           username={username}
           onClose={() => setModal(null)}
           onSave={saveProfileChanges}
@@ -1740,33 +1945,52 @@ function ConfirmDialog({ request, onClose }) {
   );
 }
 
-function ProfileModal({ email, profileImage, profileAvatarId, username, onClose, onSave, onSignOut }) {
+function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath, username, onClose, onSave, onSignOut }) {
   const [draftUsername, setDraftUsername] = useState(username || '');
   const [draftImage, setDraftImage] = useState(profileImage || '');
+  const [draftFile, setDraftFile] = useState(null);
+  const [draftAvatarPath, setDraftAvatarPath] = useState(profileAvatarPath || '');
   const [draftAvatarId, setDraftAvatarId] = useState(profileAvatarId || defaultAvatarOptions[0].id);
   const [savedProfile, setSavedProfile] = useState(() => ({
     username: username || '',
     profileImage: profileImage || '',
-    profileAvatarId: profileImage ? '' : (profileAvatarId || defaultAvatarOptions[0].id),
+    profileAvatarPath: profileAvatarPath || '',
+    profileAvatarId: profileAvatarPath ? '' : (profileAvatarId || defaultAvatarOptions[0].id),
   }));
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [serverSaveState, setServerSaveState] = useState(profileAvatarPath ? 'saved' : 'idle');
+  const hasPendingCustomAvatar = Boolean(draftFile);
   const dirty =
     draftUsername !== savedProfile.username ||
-    draftImage !== savedProfile.profileImage ||
-    draftAvatarId !== savedProfile.profileAvatarId;
+    draftAvatarPath !== savedProfile.profileAvatarPath ||
+    draftAvatarId !== savedProfile.profileAvatarId ||
+    hasPendingCustomAvatar;
 
   useEffect(() => {
     const nextSaved = {
       username: username || '',
       profileImage: profileImage || '',
-      profileAvatarId: profileImage ? '' : (profileAvatarId || defaultAvatarOptions[0].id),
+      profileAvatarPath: profileAvatarPath || '',
+      profileAvatarId: profileAvatarPath ? '' : (profileAvatarId || defaultAvatarOptions[0].id),
     };
     setSavedProfile(nextSaved);
     setDraftUsername(nextSaved.username);
     setDraftImage(nextSaved.profileImage);
+    setDraftAvatarPath(nextSaved.profileAvatarPath);
     setDraftAvatarId(nextSaved.profileAvatarId);
-  }, [profileAvatarId, profileImage, username]);
+    setDraftFile(null);
+    setProfileError('');
+    setServerSaveState(profileAvatarPath ? 'saved' : 'idle');
+  }, [profileAvatarId, profileAvatarPath, profileImage, username]);
+
+  useEffect(() => {
+    return () => {
+      if (draftImage?.startsWith('blob:')) URL.revokeObjectURL(draftImage);
+    };
+  }, [draftImage]);
 
   useEffect(() => {
     function cancelSignOut(event) {
@@ -1795,19 +2019,52 @@ function ProfileModal({ email, profileImage, profileAvatarId, username, onClose,
   }
 
   function useDraftProfileImage(file) {
-    if (!file || !file.type.startsWith('image/')) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setDraftImage(String(reader.result));
-      setDraftAvatarId('');
-    };
-    reader.readAsDataURL(file);
+    setProfileError('');
+    setServerSaveState('idle');
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setProfileError('Choose a real image file.');
+      return;
+    }
+    if (draftImage?.startsWith('blob:')) URL.revokeObjectURL(draftImage);
+    setDraftImage(URL.createObjectURL(file));
+    setDraftFile(file);
+    setDraftAvatarId('');
+    setDraftAvatarPath('');
   }
 
   async function saveChanges() {
-    const nextProfile = { username: draftUsername.trim(), profileImage: draftImage, profileAvatarId: draftAvatarId };
+    if (!dirty || saving) return;
+    setProfileError('');
+    setSaving(true);
+    setServerSaveState('saving');
+    const avatarMode = draftFile ? 'custom_upload' : (draftAvatarId ? 'builtin' : 'existing_custom');
+    const nextProfile = {
+      username: draftUsername.trim(),
+      profileFile: draftFile,
+      avatarMode,
+      profileAvatarPath: avatarMode === 'existing_custom' ? draftAvatarPath : '',
+      profileAvatarId: draftAvatarId,
+    };
     const saved = await onSave(nextProfile);
-    if (saved) setSavedProfile(nextProfile);
+    setSaving(false);
+    if (saved) {
+      setSavedProfile(saved);
+      setDraftUsername(saved.username);
+      setDraftImage(saved.profileImage);
+      setDraftAvatarPath(saved.profileAvatarPath);
+      setDraftAvatarId(saved.profileAvatarPath ? '' : (saved.profileAvatarId || defaultAvatarOptions[0].id));
+      setDraftFile(null);
+      setServerSaveState(saved.profileAvatarPath ? 'saved' : 'idle');
+    } else {
+      if (draftImage?.startsWith('blob:')) URL.revokeObjectURL(draftImage);
+      setDraftImage(savedProfile.profileImage);
+      setDraftAvatarPath(savedProfile.profileAvatarPath);
+      setDraftAvatarId(savedProfile.profileAvatarId || defaultAvatarOptions[0].id);
+      setDraftFile(null);
+      setServerSaveState('failed');
+      setProfileError('Profile picture was not saved. Your previous avatar is still active.');
+    }
   }
 
   return (
@@ -1847,8 +2104,13 @@ function ProfileModal({ email, profileImage, profileAvatarId, username, onClose,
                 type="button"
                 className={draftAvatarId === avatar.id && !draftImage ? 'selected' : ''}
                 onClick={() => {
+                  if (draftImage?.startsWith('blob:')) URL.revokeObjectURL(draftImage);
                   setDraftAvatarId(avatar.id);
                   setDraftImage('');
+                  setDraftAvatarPath('');
+                  setDraftFile(null);
+                  setProfileError('');
+                  setServerSaveState('idle');
                 }}
                 title={avatar.label}
               >
@@ -1861,21 +2123,31 @@ function ProfileModal({ email, profileImage, profileAvatarId, username, onClose,
             Change profile picture
             <input type="file" accept="image/*" onChange={(event) => useDraftProfileImage(event.target.files?.[0])} />
           </label>
-          <p className="profile-sync-note">Built-in avatars sync across devices. Custom uploads stay on this device.</p>
+          {hasPendingCustomAvatar && <p className="profile-sync-note">Custom image selected. Click Save Changes to upload it.</p>}
+          {serverSaveState === 'saved' && <p className="profile-server-state saved">Avatar saved to server</p>}
+          {serverSaveState === 'failed' && <p className="profile-server-state failed">Avatar not saved</p>}
+          {serverSaveState === 'saving' && <p className="profile-server-state">Saving avatar to server...</p>}
+          {profileError && <p className="profile-error">{profileError}</p>}
+          <p className="profile-sync-note">Built-in and custom avatars sync across your devices after saving.</p>
           {draftImage && (
             <button
               type="button"
               className="ghost-button"
               onClick={() => {
+                if (draftImage?.startsWith('blob:')) URL.revokeObjectURL(draftImage);
                 setDraftImage('');
                 setDraftAvatarId(defaultAvatarOptions[0].id);
+                setDraftAvatarPath('');
+                setDraftFile(null);
+                setProfileError('');
+                setServerSaveState('idle');
               }}
             >
               Use default avatar
             </button>
           )}
-          <button type="button" className="primary-button" onClick={saveChanges} disabled={!dirty}>
-            <Check size={17} /> Save Changes
+          <button type="button" className="primary-button" onClick={saveChanges} disabled={!dirty || saving}>
+            <Check size={17} /> {saving ? 'Saving...' : 'Save Changes'}
           </button>
         </div>
         {email && (
@@ -1925,13 +2197,27 @@ function Avatar({ email, username, src, avatarId, large = false }) {
   const initial = username?.[0]?.toUpperCase() || email?.[0]?.toUpperCase() || 'B';
   const defaultAvatar = defaultAvatarOptions.find((avatar) => avatar.id === avatarId);
   if (src) {
+    console.info('[Bookshelf profile] Rendering avatar image', {
+      size: large ? 'large' : 'small',
+      source: src.includes('/storage/v1/object/sign/') ? 'server_signed_url' : (src.startsWith('blob:') ? 'temporary_blob_preview' : 'other_url'),
+    });
     return (
       <span className={large ? 'avatar large' : 'avatar'}>
-        <img src={src} alt="Profile" />
+        <img
+          src={src}
+          alt="Profile"
+          onError={() => {
+            console.warn('[Bookshelf profile] Avatar image failed to load', { hasSignedUrl: src.includes('/storage/v1/object/sign/') });
+          }}
+        />
       </span>
     );
   }
   if (defaultAvatar) {
+    console.info('[Bookshelf profile] Rendering built-in avatar', {
+      size: large ? 'large' : 'small',
+      avatarId,
+    });
     return (
       <span
         className={large ? 'avatar large default-avatar' : 'avatar default-avatar'}
@@ -1940,6 +2226,9 @@ function Avatar({ email, username, src, avatarId, large = false }) {
     );
   }
   return (
+    console.info('[Bookshelf profile] Rendering fallback avatar', {
+      size: large ? 'large' : 'small',
+    }),
     <span className={large ? 'avatar large fallback' : 'avatar fallback'}>
       {large ? <UserCircle size={42} /> : initial}
     </span>
