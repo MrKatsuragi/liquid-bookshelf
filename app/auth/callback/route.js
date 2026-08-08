@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse } from 'next/server';
+import { withSupabaseCookieCleanup } from '@/lib/supabase/cookies';
 
 export async function GET(request) {
   const requestUrl = new URL(request.url);
@@ -20,7 +21,7 @@ export async function GET(request) {
           return request.cookies.getAll();
         },
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => {
+          withSupabaseCookieCleanup(request, cookiesToSet).forEach(({ name, value, options }) => {
             response.cookies.set(name, value, options);
           });
         },

@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse } from 'next/server';
+import { withSupabaseCookieCleanup } from '@/lib/supabase/cookies';
 
 const appUrl = 'https://liquid-bookshelf.vercel.app';
 const otpTypes = new Set(['email', 'recovery', 'invite', 'email_change', 'magiclink', 'signup']);
@@ -219,7 +220,7 @@ export async function GET(request) {
           return request.cookies.getAll();
         },
         setAll(newCookies) {
-          cookiesToSet.push(...newCookies);
+          cookiesToSet.push(...withSupabaseCookieCleanup(request, newCookies));
         },
       },
     },

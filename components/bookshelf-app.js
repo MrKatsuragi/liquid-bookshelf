@@ -75,6 +75,7 @@ const themeOptions = [
   ['dark', Moon, 'Dark'],
   ['system', Monitor, 'System'],
 ];
+const largeMetadataKeyPattern = /(profile_?image|image|avatar|photo|picture|pfp)/i;
 const defaultAvatarOptions = [
   { id: 'male-1', label: 'Blonde man avatar', bg: '#dceeff', hair: '#d6a63a', shirt: '#315a7c', skin: '#f1c9a7', variant: 'short' },
   { id: 'male-2', label: 'Black man avatar', bg: '#e8f4ec', hair: '#15191d', shirt: '#2f6f5f', skin: '#5f3927', variant: 'curly' },
@@ -128,6 +129,7 @@ export default function BookshelfApp() {
   const noticeTimer = useRef(null);
   const filterMenuButtonRef = useRef(null);
   const filterMenuRef = useRef(null);
+  const metadataSanitizeRef = useRef(new Set());
 
   const configured = isSupabaseConfigured();
   const preferenceKey = session?.user?.id ? `liquid-bookshelf:${session.user.id}` : 'liquid-bookshelf:guest';
@@ -150,13 +152,19 @@ export default function BookshelfApp() {
   useEffect(() => {
     if (!supabase) return;
 
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (data.session?.user) await sanitizeAuthMetadata(data.session.user);
+      setSession(data.session);
+    });
     const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (nextSession?.user) {
         const guestPrefs = JSON.parse(localStorage.getItem('liquid-bookshelf:guest') || '{}');
         const userKey = `liquid-bookshelf:${nextSession.user.id}`;
         const userPrefs = JSON.parse(localStorage.getItem(userKey) || '{}');
         localStorage.setItem(userKey, JSON.stringify({ ...guestPrefs, ...userPrefs }));
+      }
+      if (nextSession?.user) {
+        sanitizeAuthMetadata(nextSession.user);
       }
       if (event === 'SIGNED_OUT' || !nextSession) {
         resetSignedOutState();
@@ -357,8 +365,46 @@ export default function BookshelfApp() {
       return;
     }
 
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    showNotice(error ? error.message : 'Signed in.', error ? 'error' : 'success');
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) {
+      showNotice(error.message, 'error');
+      return;
+    }
+    await sanitizeAuthMetadata(data.user);
+    showNotice('Signed in.', 'success');
+  }
+
+  async function sanitizeAuthMetadata(user) {
+    if (!supabase || !user) return false;
+    const metadata = user.user_metadata || {};
+    const metadataText = JSON.stringify(metadata);
+    const cleanup = {};
+
+    Object.entries(metadata).forEach(([key, value]) => {
+      if (typeof value !== 'string') return;
+      const looksLikeImageData = value.startsWith('data:image/') || value.includes(';base64,');
+      const isLargeImageishValue = largeMetadataKeyPattern.test(key) && value.length > 256;
+      const isOversizedString = value.length > 2048;
+      if (looksLikeImageData || isLargeImageishValue || isOversizedString) cleanup[key] = null;
+    });
+
+    if (typeof metadata.profileImage === 'string' && metadata.profileImage) cleanup.profileImage = null;
+    if (typeof metadata.profile_image === 'string' && metadata.profile_image) cleanup.profile_image = null;
+
+    if (Object.keys(cleanup).length === 0) return false;
+
+    const sanitizeKey = `${user.id}:${Object.keys(cleanup).sort().join(',') || metadataText.length}`;
+    if (metadataSanitizeRef.current.has(sanitizeKey)) return false;
+    metadataSanitizeRef.current.add(sanitizeKey);
+
+    const { data, error } = await supabase.auth.updateUser({ data: cleanup });
+    if (error) {
+      showNotice(error.message, 'error');
+      return false;
+    }
+    await supabase.auth.refreshSession();
+    if (data?.user) setSession((current) => (current ? { ...current, user: data.user } : current));
+    return true;
   }
 
   async function signUp(event) {
