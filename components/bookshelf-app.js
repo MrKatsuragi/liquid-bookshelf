@@ -75,6 +75,7 @@ const themeOptions = [
   ['dark', Moon, 'Dark'],
   ['system', Monitor, 'System'],
 ];
+const themeStorageKey = 'liquid-bookshelf:theme';
 const largeMetadataKeyPattern = /(profile_?image|image|avatar|photo|picture|pfp)/i;
 const defaultAvatarOptions = [
   { id: 'male-1', label: 'Blonde man avatar', bg: '#dceeff', hair: '#d6a63a', shirt: '#315a7c', skin: '#f1c9a7', variant: 'short' },
@@ -113,7 +114,7 @@ export default function BookshelfApp() {
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [themePreference, setThemePreference] = useState(() => {
     if (typeof window === 'undefined') return 'system';
-    const savedTheme = localStorage.getItem('liquid-bookshelf:theme') || document.documentElement.dataset.theme || 'system';
+    const savedTheme = localStorage.getItem(themeStorageKey) || document.documentElement.dataset.theme || 'system';
     return ['light', 'dark', 'system'].includes(savedTheme) ? savedTheme : 'system';
   });
   const [profileImage, setProfileImage] = useState('');
@@ -132,6 +133,7 @@ export default function BookshelfApp() {
   const filterMenuRef = useRef(null);
   const metadataSanitizeRef = useRef(new Set());
   const profileLoadRef = useRef(0);
+  const pendingThemePreferenceRef = useRef(null);
 
   const configured = isSupabaseConfigured();
   const preferenceKey = session?.user?.id ? `liquid-bookshelf:${session.user.id}` : 'liquid-bookshelf:guest';
@@ -139,11 +141,11 @@ export default function BookshelfApp() {
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     function applyTheme() {
-      const resolved = themePreference === 'system' ? (media.matches ? 'dark' : 'light') : themePreference;
+      const resolved = resolveThemePreference(themePreference, media.matches);
       document.documentElement.dataset.theme = themePreference;
       document.documentElement.dataset.resolvedTheme = resolved;
       document.documentElement.style.colorScheme = resolved;
-      localStorage.setItem('liquid-bookshelf:theme', themePreference);
+      localStorage.setItem(themeStorageKey, themePreference);
     }
 
     applyTheme();
@@ -155,22 +157,30 @@ export default function BookshelfApp() {
     if (!supabase) return;
 
     supabase.auth.getSession().then(async ({ data }) => {
-      if (data.session?.user) await sanitizeAuthMetadata(data.session.user);
-      setSession(data.session);
+      const { nextSession, freshUser } = data.session
+        ? await getFreshAuthSession(data.session)
+        : { nextSession: null, freshUser: null };
+      if (freshUser) await sanitizeAuthMetadata(freshUser);
+      applySavedThemePreference(freshUser);
+      setSession(nextSession);
     });
-    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange(async (event, incomingSession) => {
+      const { nextSession, freshUser } = incomingSession
+        ? await getFreshAuthSession(incomingSession)
+        : { nextSession: null, freshUser: null };
       if (nextSession?.user) {
         const guestPrefs = JSON.parse(localStorage.getItem('liquid-bookshelf:guest') || '{}');
         const userKey = `liquid-bookshelf:${nextSession.user.id}`;
         const userPrefs = JSON.parse(localStorage.getItem(userKey) || '{}');
         localStorage.setItem(userKey, JSON.stringify({ ...guestPrefs, ...userPrefs }));
       }
-      if (nextSession?.user) {
-        sanitizeAuthMetadata(nextSession.user);
+      if (freshUser) {
+        sanitizeAuthMetadata(freshUser);
       }
       if (event === 'SIGNED_OUT' || !nextSession) {
         resetSignedOutState();
       }
+      applySavedThemePreference(freshUser);
       setSession(nextSession);
     });
 
@@ -211,25 +221,13 @@ export default function BookshelfApp() {
       return;
     }
 
-    const metadata = session.user.user_metadata || {};
-    const savedTheme = normalizeTheme(metadata.themePreference || metadata.theme_preference);
-    if (savedTheme && savedTheme !== themePreference) setThemePreference(savedTheme);
     loadUserProfile(session.user);
-  }, [preferenceKey, session?.user?.id, themePreference]);
+  }, [preferenceKey, session?.user?.id]);
 
   useEffect(() => {
     const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
     localStorage.setItem(preferenceKey, JSON.stringify({ ...saved, viewMode }));
   }, [preferenceKey, viewMode]);
-
-  useEffect(() => {
-    if (!session?.user || !supabase) return;
-    const metadata = session.user.user_metadata || {};
-    if (normalizeTheme(metadata.themePreference || metadata.theme_preference) === themePreference) return;
-    supabase.auth.updateUser({ data: { themePreference } }).then(({ data, error }) => {
-      if (!error && data?.user) setSession((current) => (current ? { ...current, user: data.user } : current));
-    });
-  }, [session?.user?.id, themePreference]);
 
   useEffect(() => {
     if (!session?.user || !supabase) return;
@@ -457,6 +455,48 @@ export default function BookshelfApp() {
 
   function showNotice(message, type = 'info') {
     setNotice({ message, type, id: Date.now() });
+  }
+
+  async function getFreshAuthSession(sessionToRefresh) {
+    if (!supabase || !sessionToRefresh?.user) return { nextSession: sessionToRefresh, freshUser: null };
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data?.user) {
+      console.warn('[Bookshelf theme] Fresh auth user fetch failed', { error });
+      return { nextSession: sessionToRefresh, freshUser: null };
+    }
+    return { nextSession: { ...sessionToRefresh, user: data.user }, freshUser: data.user };
+  }
+
+  function applySavedThemePreference(user) {
+    if (!user) return;
+    const metadata = user.user_metadata || {};
+    const savedTheme = normalizeTheme(metadata.themePreference || metadata.theme_preference) || 'system';
+    if (pendingThemePreferenceRef.current && savedTheme !== pendingThemePreferenceRef.current) return;
+    if (pendingThemePreferenceRef.current === savedTheme) pendingThemePreferenceRef.current = null;
+    setThemePreference(savedTheme);
+    localStorage.setItem(themeStorageKey, savedTheme);
+  }
+
+  function handleThemePreferenceChange(nextPreference) {
+    const nextThemePreference = normalizeTheme(nextPreference) || 'system';
+    pendingThemePreferenceRef.current = nextThemePreference;
+    setThemePreference(nextThemePreference);
+    localStorage.setItem(themeStorageKey, nextThemePreference);
+
+    if (!session?.user || !supabase) {
+      pendingThemePreferenceRef.current = null;
+      return;
+    }
+
+    supabase.auth.updateUser({ data: { themePreference: nextThemePreference } }).then(({ data, error }) => {
+      if (error) {
+        pendingThemePreferenceRef.current = null;
+        showNotice(`Theme could not be saved: ${error.message}`, 'warning');
+        return;
+      }
+      pendingThemePreferenceRef.current = null;
+      if (data?.user) setSession((current) => (current ? { ...current, user: data.user } : current));
+    });
   }
 
   async function loadUserProfile(user = session?.user) {
@@ -1108,7 +1148,7 @@ export default function BookshelfApp() {
           <span>Bookshelf</span>
         </button>
         <div className="top-actions">
-          <ThemeSwitcher value={themePreference} onChange={setThemePreference} />
+          <ThemeSwitcher value={themePreference} onChange={handleThemePreferenceChange} />
           {configured && session && (
             <>
             <button className="add-button" onClick={openAddBook}>
@@ -2272,6 +2312,10 @@ function pickRandomDefaultAvatarId() {
 
 function normalizeTheme(value) {
   return ['light', 'dark', 'system'].includes(value) ? value : '';
+}
+
+function resolveThemePreference(preference, systemDark) {
+  return preference === 'system' ? (systemDark ? 'dark' : 'light') : preference;
 }
 
 function Cover({ book, large = false }) {
