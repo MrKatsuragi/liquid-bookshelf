@@ -2,18 +2,6 @@
   color: #182433;
   background: #eef6f8;
   color-scheme: light;
-  --control-bg: rgba(255, 255, 255, 0.64);
-  --control-bg-strong: rgba(255, 255, 255, 0.82);
-  --control-border: rgba(255, 255, 255, 0.72);
-  --control-border-muted: rgba(19, 40, 56, 0.12);
-  --control-text: #213946;
-  --control-muted: #49616c;
-  --control-active-bg: #132838;
-  --control-active-text: #ffffff;
-  --control-shadow: 0 12px 30px rgba(38, 69, 86, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.72);
-  --control-shadow-hover: 0 16px 38px rgba(38, 69, 86, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.82);
-  --control-focus: rgba(40, 101, 128, 0.34);
-  --control-radius: 12px;
   font-family:
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
@@ -40,14 +28,6 @@ select {
 
 button {
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition:
-    background-color 160ms ease,
-    border-color 160ms ease,
-    box-shadow 160ms ease,
-    color 160ms ease,
-    transform 160ms ease,
-    opacity 160ms ease;
 }
 
 button,
@@ -60,13 +40,6 @@ input,
 select {
   border: 0;
   outline: 0;
-}
-
-button:focus-visible,
-input:focus-visible,
-select:focus-visible {
-  outline: 3px solid var(--control-focus);
-  outline-offset: 2px;
 }
 
 .app-shell {
@@ -105,7 +78,7 @@ select:focus-visible {
   display: inline-grid;
   place-items: center;
   border: 0;
-  border-radius: var(--control-radius);
+  border-radius: 8px;
 }
 
 .brand-button {
@@ -127,12 +100,11 @@ select:focus-visible {
 .theme-switcher {
   display: flex;
   gap: 4px;
-  border: 1px solid var(--control-border);
-  border-radius: 14px;
-  background: var(--control-bg);
+  border: 1px solid rgba(255, 255, 255, 0.64);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.5);
   padding: 4px;
-  box-shadow: var(--control-shadow);
-  backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(18px);
 }
 
 .theme-switcher button {
@@ -141,18 +113,17 @@ select:focus-visible {
   align-items: center;
   gap: 5px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 7px;
   background: transparent;
-  color: var(--control-muted);
+  color: #395560;
   padding: 0 9px;
   font-size: 0.78rem;
   font-weight: 900;
 }
 
 .theme-switcher button.active {
-  background: var(--control-active-bg);
-  color: var(--control-active-text);
-  box-shadow: 0 8px 18px rgba(19, 40, 56, 0.18);
+  background: #132838;
+  color: white;
 }
 
 .add-button {
@@ -161,20 +132,16 @@ select:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  background: linear-gradient(180deg, #1f3d51 0%, #132838 100%);
-  color: var(--control-active-text);
+  background: #132838;
+  color: white;
   padding: 0 14px;
   font-weight: 900;
-  box-shadow: 0 12px 28px rgba(19, 40, 56, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 .profile-button {
   width: 44px;
   height: 44px;
-  border: 1px solid var(--control-border);
-  background: var(--control-bg);
-  box-shadow: var(--control-shadow);
-  backdrop-filter: blur(18px) saturate(1.35);
+  background: rgba(255, 255, 255, 0.62);
 }
 
 .avatar {
@@ -254,27 +221,23 @@ select:focus-visible {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
-  border: 1px solid var(--control-border);
-  border-radius: 14px;
-  background: var(--control-bg);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.56);
   padding: 5px;
-  box-shadow: var(--control-shadow);
-  backdrop-filter: blur(18px) saturate(1.35);
 }
 
 .auth-tabs button {
   min-height: 40px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 7px;
   background: transparent;
-  color: var(--control-muted);
+  color: #395560;
   font-weight: 900;
 }
 
 .auth-tabs button.active {
-  background: var(--control-active-bg);
-  color: var(--control-active-text);
-  box-shadow: 0 9px 20px rgba(19, 40, 56, 0.18);
+  background: #132838;
+  color: white;
 }
 
 .auth-stack {
@@ -325,12 +288,10 @@ select:focus-visible {
 .profile-modal input,
 .full-input {
   width: 100%;
-  border: 1px solid transparent;
-  border-radius: var(--control-radius);
-  background: var(--control-bg-strong);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.72);
   color: #152838;
   padding: 12px 14px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.62);
 }
 
 .auth-form button,
@@ -340,11 +301,10 @@ select:focus-visible {
 .secondary-button,
 .ghost-button {
   border: 0;
-  border-radius: var(--control-radius);
-  background: linear-gradient(180deg, #1f3d51 0%, #132838 100%);
-  color: var(--control-active-text);
+  border-radius: 8px;
+  background: #132838;
+  color: white;
   font-weight: 900;
-  box-shadow: 0 12px 28px rgba(19, 40, 56, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 .auth-form button {
@@ -391,7 +351,7 @@ select:focus-visible {
   grid-template-columns: auto minmax(220px, 1fr) auto auto auto;
   gap: 10px;
   align-items: center;
-  border-radius: 16px;
+  border-radius: 8px;
   margin: 6px 0 12px;
   padding: 10px;
 }
@@ -399,18 +359,13 @@ select:focus-visible {
 .filter-menu-button {
   width: 44px;
   min-height: 44px;
-  border: 1px solid var(--control-border);
-  background: var(--control-bg);
-  color: var(--control-text);
-  box-shadow: var(--control-shadow);
-  backdrop-filter: blur(18px) saturate(1.35);
+  background: rgba(255, 255, 255, 0.62);
+  color: #243d49;
 }
 
 .filter-menu-button.active {
-  border-color: rgba(19, 40, 56, 0.42);
-  background: var(--control-active-bg);
-  color: var(--control-active-text);
-  box-shadow: 0 12px 26px rgba(19, 40, 56, 0.2);
+  background: #132838;
+  color: white;
 }
 
 .search-filter,
@@ -421,16 +376,13 @@ select:focus-visible {
   min-height: 44px;
   align-items: center;
   gap: 9px;
-  border-radius: var(--control-radius);
+  border-radius: 8px;
 }
 
 .search-filter,
 .search-box {
-  border: 1px solid var(--control-border);
-  background: var(--control-bg);
+  background: rgba(255, 255, 255, 0.62);
   padding: 0 12px;
-  box-shadow: var(--control-shadow);
-  backdrop-filter: blur(18px) saturate(1.35);
 }
 
 .search-filter input,
@@ -443,11 +395,8 @@ select:focus-visible {
 
 .sort-control {
   position: relative;
-  border: 1px solid var(--control-border);
-  background: var(--control-bg);
+  background: rgba(255, 255, 255, 0.62);
   padding: 0 12px;
-  box-shadow: var(--control-shadow);
-  backdrop-filter: blur(18px) saturate(1.35);
 }
 
 .sort-control .sort-leading-icon,
@@ -470,7 +419,7 @@ select:focus-visible {
   min-height: 44px;
   appearance: none;
   background: transparent;
-  color: var(--control-text);
+  color: #243d49;
   font-weight: 760;
   padding: 0 24px 0 22px;
 }
@@ -478,26 +427,21 @@ select:focus-visible {
 .view-switcher {
   display: flex;
   gap: 5px;
-  border: 1px solid var(--control-border);
-  border-radius: 14px;
-  background: var(--control-bg);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.55);
   padding: 5px;
-  box-shadow: var(--control-shadow);
-  backdrop-filter: blur(18px) saturate(1.35);
 }
 
 .view-switcher button {
   width: 34px;
   height: 34px;
-  border-radius: 10px;
   background: transparent;
-  color: var(--control-muted);
+  color: #395560;
 }
 
 .view-switcher button.active {
-  background: var(--control-active-bg);
-  color: var(--control-active-text);
-  box-shadow: 0 8px 18px rgba(19, 40, 56, 0.18);
+  background: #132838;
+  color: white;
 }
 
 .select-mode-button {
@@ -506,13 +450,12 @@ select:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  border: 1px solid var(--control-border);
-  background: var(--control-bg-strong);
-  color: var(--control-text);
+  border: 1px solid rgba(19, 40, 56, 0.16);
+  background: rgba(255, 255, 255, 0.72);
+  color: #183341;
   padding: 0 14px;
   font-weight: 900;
-  box-shadow: var(--control-shadow);
-  backdrop-filter: blur(18px) saturate(1.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
 }
 
 .select-mode-button svg {
@@ -521,9 +464,8 @@ select:focus-visible {
 
 .select-mode-button.active {
   border-color: rgba(19, 40, 56, 0.7);
-  background: var(--control-active-bg);
-  color: var(--control-active-text);
-  box-shadow: 0 12px 26px rgba(19, 40, 56, 0.2);
+  background: #132838;
+  color: white;
 }
 
 .bulk-bar {
@@ -532,7 +474,7 @@ select:focus-visible {
   z-index: 16;
   display: grid;
   gap: 9px;
-  border-radius: 16px;
+  border-radius: 8px;
   margin: 0 0 12px;
   padding: 10px;
 }
@@ -559,14 +501,13 @@ select:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border: 1px solid var(--control-border);
-  border-radius: 11px;
-  background: var(--control-bg);
-  color: var(--control-text);
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.68);
+  color: #243d49;
   padding: 0 10px;
   font-size: 0.84rem;
   font-weight: 900;
-  box-shadow: var(--control-shadow);
 }
 
 .bulk-actions button:disabled {
@@ -588,12 +529,12 @@ select:focus-visible {
   width: min(220px, calc(100vw - 28px));
   flex-direction: column;
   gap: 8px;
-  border: 1px solid var(--control-border);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.58);
   padding: 8px;
-  box-shadow: 0 18px 42px rgba(33, 61, 74, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(24px) saturate(1.45);
+  box-shadow: 0 14px 36px rgba(33, 61, 74, 0.18);
+  backdrop-filter: blur(22px);
 }
 
 .tabs.open {
@@ -611,19 +552,18 @@ select:focus-visible {
   min-height: 40px;
   align-items: center;
   gap: 6px;
-  border: 1px solid transparent;
-  border-radius: 12px;
-  background: transparent;
-  color: var(--control-muted);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.48);
+  color: #395560;
   padding: 0 13px;
   font-weight: 850;
+  backdrop-filter: blur(16px);
 }
 
 .tabs button.active {
-  border-color: rgba(19, 40, 56, 0.18);
-  background: var(--control-active-bg);
-  color: var(--control-active-text);
-  box-shadow: 0 10px 22px rgba(19, 40, 56, 0.18);
+  background: #132838;
+  color: white;
 }
 
 .tabs button svg,
@@ -662,22 +602,19 @@ select:focus-visible {
   min-height: 34px;
   align-items: center;
   gap: 4px;
-  border: 1px solid var(--control-border);
-  border-radius: 999px;
-  background: var(--control-bg);
-  color: var(--control-muted);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.5);
+  color: #385360;
   padding: 0 6px 0 10px;
   font-size: 0.84rem;
   font-weight: 850;
-  box-shadow: var(--control-shadow);
 }
 
 .category-manager button {
   width: 26px;
   height: 26px;
-  border-radius: 50%;
-  background: rgba(19, 40, 56, 0.1);
-  color: var(--control-active-bg);
+  background: rgba(19, 40, 56, 0.12);
+  color: #132838;
 }
 
 .library-view {
@@ -905,22 +842,19 @@ select:focus-visible {
   width: 38px;
   height: 38px;
   place-items: center;
-  border: 1px solid var(--control-border);
-  border-radius: 12px;
-  background: var(--control-bg-strong);
-  color: var(--control-active-bg);
-  box-shadow: 0 10px 24px rgba(25, 44, 56, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(16px) saturate(1.35);
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #132838;
+  box-shadow: 0 8px 20px rgba(25, 44, 56, 0.16);
 }
 
 .menu-trigger {
   width: 34px;
   height: 34px;
-  border: 1px solid var(--control-border);
-  background: var(--control-bg-strong);
-  color: var(--control-active-bg);
-  box-shadow: 0 10px 24px rgba(25, 44, 56, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(16px) saturate(1.35);
+  background: rgba(255, 255, 255, 0.8);
+  color: #132838;
+  box-shadow: 0 8px 20px rgba(25, 44, 56, 0.16);
 }
 
 .menu-trigger:disabled {
@@ -936,12 +870,12 @@ select:focus-visible {
   min-width: 168px;
   max-width: calc(100vw - 24px);
   gap: 2px;
-  border: 1px solid var(--control-border);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.92);
   padding: 6px;
-  box-shadow: 0 22px 48px rgba(24, 45, 58, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(24px) saturate(1.45);
+  box-shadow: 0 18px 38px rgba(24, 45, 58, 0.22);
+  backdrop-filter: blur(22px);
   z-index: 30;
 }
 
@@ -951,7 +885,7 @@ select:focus-visible {
   align-items: center;
   gap: 8px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 6px;
   background: transparent;
   color: #1b3340;
   padding: 0 9px;
@@ -960,7 +894,6 @@ select:focus-visible {
 
 .menu-popover button:hover {
   background: rgba(19, 40, 56, 0.08);
-  transform: translateX(1px);
 }
 
 .menu-popover .danger {
@@ -1023,17 +956,13 @@ select:focus-visible {
 .icon-button {
   width: 38px;
   height: 38px;
-  background: linear-gradient(180deg, #1f3d51 0%, #132838 100%);
-  color: var(--control-active-text);
-  box-shadow: 0 10px 24px rgba(19, 40, 56, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  background: #132838;
+  color: white;
 }
 
 .icon-button.soft {
-  border: 1px solid var(--control-border);
-  background: var(--control-bg);
-  color: var(--control-active-bg);
-  box-shadow: var(--control-shadow);
-  backdrop-filter: blur(16px) saturate(1.35);
+  background: rgba(19, 40, 56, 0.12);
+  color: #132838;
 }
 
 .modal-layout {
@@ -1089,14 +1018,12 @@ select:focus-visible {
   grid-template-columns: 54px 1fr;
   gap: 10px;
   align-items: center;
-  border: 1px solid var(--control-border);
-  border-radius: 12px;
-  background: var(--control-bg);
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.56);
   color: #13202e;
   padding: 8px;
   text-align: left;
-  box-shadow: var(--control-shadow);
-  backdrop-filter: blur(16px) saturate(1.35);
 }
 
 .result-row.selected {
@@ -1154,7 +1081,7 @@ select:focus-visible {
 .cover-strip button {
   flex: 0 0 auto;
   border: 2px solid transparent;
-  border-radius: 12px;
+  border-radius: 8px;
   background: transparent;
   padding: 0;
 }
@@ -1164,11 +1091,9 @@ select:focus-visible {
 }
 
 .advanced-cover {
-  border: 1px solid var(--control-border);
-  border-radius: 14px;
-  background: var(--control-bg);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.46);
   padding: 10px;
-  box-shadow: var(--control-shadow);
 }
 
 .advanced-cover summary {
@@ -1193,19 +1118,17 @@ select:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border-radius: 12px;
-  background: var(--control-bg);
-  color: var(--control-muted);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.58);
+  color: #405965;
   padding: 0 12px;
   font-size: 0.88rem;
   font-weight: 900;
-  box-shadow: var(--control-shadow);
-  backdrop-filter: blur(16px) saturate(1.35);
 }
 
 .status-row button,
 .read-row button {
-  border: 1px solid var(--control-border);
+  border: 0;
   pointer-events: auto;
 }
 
@@ -1217,9 +1140,9 @@ select:focus-visible {
 .status-row .selected,
 .read-row .selected,
 .category-picker .selected {
-  background: var(--control-bg-strong);
+  background: #f9ffff;
   color: #102331;
-  box-shadow: 0 10px 22px rgba(38, 69, 86, 0.12), inset 0 0 0 1px rgba(54, 107, 128, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(54, 107, 128, 0.18);
 }
 
 .read-row .read-choice.selected {
@@ -1239,12 +1162,9 @@ select:focus-visible {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  border: 1px solid var(--control-border);
-  border-radius: 14px;
-  background: var(--control-bg-strong);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.72);
   padding: 7px;
-  box-shadow: var(--control-shadow);
-  backdrop-filter: blur(16px) saturate(1.35);
 }
 
 .tag-editor input {
@@ -1320,84 +1240,6 @@ select:focus-visible {
   font-weight: 900;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .brand-button:hover,
-  .add-button:hover,
-  .profile-button:hover,
-  .icon-button:hover,
-  .filter-menu-button:hover,
-  .select-mode-button:hover,
-  .auth-form button:hover,
-  .auth-stack button:hover,
-  .category-form button:hover,
-  .primary-button:hover,
-  .secondary-button:hover,
-  .ghost-button:hover,
-  .danger-button:hover,
-  .menu-trigger:hover,
-  .select-book-button:hover,
-  .theme-switcher button:hover,
-  .view-switcher button:hover,
-  .tabs button:hover,
-  .bulk-actions button:hover,
-  .status-row button:hover,
-  .read-row button:hover,
-  .category-picker label:hover,
-  .category-manager button:hover,
-  .result-row:hover,
-  .cover-strip button:hover,
-  .tag-chip button:hover {
-    transform: translateY(-1px);
-  }
-
-  .profile-button:hover,
-  .filter-menu-button:hover,
-  .select-mode-button:hover,
-  .search-filter:focus-within,
-  .search-box:focus-within,
-  .sort-control:focus-within,
-  .view-switcher:hover,
-  .theme-switcher:hover,
-  .bulk-actions button:hover,
-  .status-row button:hover,
-  .read-row button:hover,
-  .category-picker label:hover,
-  .result-row:hover,
-  .menu-trigger:hover,
-  .select-book-button:hover {
-    box-shadow: var(--control-shadow-hover);
-  }
-}
-
-.brand-button:active,
-.add-button:active,
-.profile-button:active,
-.icon-button:active,
-.filter-menu-button:active,
-.select-mode-button:active,
-.auth-form button:active,
-.auth-stack button:active,
-.category-form button:active,
-.primary-button:active,
-.secondary-button:active,
-.ghost-button:active,
-.danger-button:active,
-.menu-trigger:active,
-.select-book-button:active,
-.theme-switcher button:active,
-.view-switcher button:active,
-.tabs button:active,
-.bulk-actions button:active,
-.status-row button:active,
-.read-row button:active,
-.category-picker label:active,
-.category-manager button:active,
-.result-row:active,
-.cover-strip button:active,
-.tag-chip button:active {
-  transform: translateY(0) scale(0.98);
-}
-
 .profile-card {
   display: grid;
   justify-items: center;
@@ -1411,6 +1253,28 @@ select:focus-visible {
 .profile-edit-section {
   display: grid;
   gap: 10px;
+}
+
+.avatar-picker {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.avatar-picker button {
+  display: grid;
+  min-height: 54px;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.46);
+  padding: 8px;
+}
+
+.avatar-picker button.selected {
+  border-color: rgba(19, 40, 56, 0.36);
+  background: #f9ffff;
+  box-shadow: inset 0 0 0 1px rgba(19, 40, 56, 0.18);
 }
 
 .profile-danger-section {
@@ -1435,6 +1299,14 @@ select:focus-visible {
   width: min(100%, 360px);
   gap: 14px;
   padding: 18px;
+}
+
+.lending-dialog {
+  width: min(100%, 420px);
+}
+
+.lending-dialog .auth-field {
+  font-size: 0.84rem;
 }
 
 .confirm-dialog h3 {
@@ -1479,17 +1351,6 @@ select:focus-visible {
 [data-resolved-theme='dark'] {
   color: #edf3f4;
   background: #171b1f;
-  --control-bg: rgba(255, 255, 255, 0.08);
-  --control-bg-strong: rgba(255, 255, 255, 0.12);
-  --control-border: rgba(235, 246, 248, 0.12);
-  --control-border-muted: rgba(235, 246, 248, 0.08);
-  --control-text: #dce8eb;
-  --control-muted: #b2c1c6;
-  --control-active-bg: #cddce0;
-  --control-active-text: #142027;
-  --control-shadow: 0 14px 34px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --control-shadow-hover: 0 18px 42px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  --control-focus: rgba(205, 220, 224, 0.34);
 }
 
 [data-resolved-theme='dark'] body {
@@ -1544,8 +1405,8 @@ select:focus-visible {
 [data-resolved-theme='dark'] .category-manager span,
 [data-resolved-theme='dark'] .advanced-cover,
 [data-resolved-theme='dark'] .profile-card {
-  border-color: var(--control-border);
-  background: var(--control-bg);
+  border-color: rgba(235, 246, 248, 0.12);
+  background: rgba(255, 255, 255, 0.08);
   color: #d7e2e5;
 }
 
@@ -1563,7 +1424,7 @@ select:focus-visible {
 [data-resolved-theme='dark'] .category-manager button,
 [data-resolved-theme='dark'] .advanced-cover summary,
 [data-resolved-theme='dark'] .auth-tabs button {
-  color: var(--control-text);
+  color: #d8e4e7;
 }
 
 [data-resolved-theme='dark'] .theme-switcher button.active,
@@ -1577,8 +1438,8 @@ select:focus-visible {
 [data-resolved-theme='dark'] .auth-form button,
 [data-resolved-theme='dark'] .auth-stack button,
 [data-resolved-theme='dark'] .category-form button {
-  background: var(--control-active-bg);
-  color: var(--control-active-text);
+  background: #cddce0;
+  color: #142027;
 }
 
 [data-resolved-theme='dark'] .auth-tabs,
@@ -1594,8 +1455,8 @@ select:focus-visible {
 [data-resolved-theme='dark'] .book-cover,
 [data-resolved-theme='dark'] .menu-trigger,
 [data-resolved-theme='dark'] .select-book-button {
-  border-color: var(--control-border);
-  background: var(--control-bg);
+  border-color: rgba(235, 246, 248, 0.12);
+  background: rgba(255, 255, 255, 0.08);
   color: #edf3f4;
 }
 
@@ -1712,6 +1573,17 @@ select:focus-visible {
 
 [data-resolved-theme='dark'] .profile-danger-section {
   border-top-color: rgba(235, 246, 248, 0.12);
+}
+
+[data-resolved-theme='dark'] .avatar-picker button {
+  border-color: rgba(235, 246, 248, 0.1);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+[data-resolved-theme='dark'] .avatar-picker button.selected {
+  border-color: rgba(205, 220, 224, 0.38);
+  background: rgba(231, 239, 241, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(235, 246, 248, 0.18);
 }
 
 [data-resolved-theme='dark'] .borrowed {
@@ -1863,12 +1735,12 @@ select:focus-visible {
     width: auto;
     flex-direction: row;
     overflow-x: auto;
-    border: 1px solid var(--control-border);
-    border-radius: 16px;
-    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.76);
     padding: 8px;
-    box-shadow: 0 18px 42px rgba(33, 61, 74, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.72);
-    backdrop-filter: blur(24px) saturate(1.45);
+    box-shadow: 0 14px 36px rgba(33, 61, 74, 0.2);
+    backdrop-filter: blur(22px);
   }
 
   .tabs button {
@@ -1911,11 +1783,11 @@ select:focus-visible {
     width: 44px;
     height: 44px;
     min-height: 44px;
-    border: 1px solid var(--control-border);
+    border: 1px solid rgba(255, 255, 255, 0.64);
     border-radius: 12px;
-    background: var(--control-bg);
-    color: var(--control-active-bg);
-    box-shadow: var(--control-shadow);
+    background: rgba(255, 255, 255, 0.62);
+    color: #132838;
+    box-shadow: none;
     padding: 0;
     transform: translateX(-0.25px);
   }

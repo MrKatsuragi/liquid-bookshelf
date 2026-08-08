@@ -76,13 +76,23 @@ const themeOptions = [
   ['dark', Moon, 'Dark'],
   ['system', Monitor, 'System'],
 ];
+const defaultAvatarOptions = [
+  { id: 'male-1', label: 'Male avatar 1', bg: '#dceeff', hair: '#253445', shirt: '#315a7c', skin: '#f1c9a7' },
+  { id: 'male-2', label: 'Male avatar 2', bg: '#e8f4ec', hair: '#302b27', shirt: '#2f6f5f', skin: '#d8a77d' },
+  { id: 'male-3', label: 'Male avatar 3', bg: '#f3eaff', hair: '#4a342d', shirt: '#634f8f', skin: '#e7b88e' },
+  { id: 'male-4', label: 'Male avatar 4', bg: '#edf2f7', hair: '#1f2933', shirt: '#52606d', skin: '#c88f65' },
+  { id: 'female-1', label: 'Female avatar 1', bg: '#ffe8f0', hair: '#4b2634', shirt: '#b24770', skin: '#f0bf9a' },
+  { id: 'female-2', label: 'Female avatar 2', bg: '#e7f7ff', hair: '#2d2b55', shirt: '#357a96', skin: '#d9a176' },
+  { id: 'female-3', label: 'Female avatar 3', bg: '#fff3d8', hair: '#5b351f', shirt: '#b26b3f', skin: '#edc4a5' },
+  { id: 'female-4', label: 'Female avatar 4', bg: '#edf7ee', hair: '#2b3a2f', shirt: '#668f5b', skin: '#b98261' },
+];
 
 export default function BookshelfApp() {
   const [session, setSession] = useState(null);
   const [books, setBooks] = useState([]);
   const [tags, setTags] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [activeTab, setActiveTab] = useState('all');
+  const [activeTab, setActiveTab] = useState('library');
   const [sortBy, setSortBy] = useState('recent');
   const [searchText, setSearchText] = useState('');
   const [bookLookup, setBookLookup] = useState('');
@@ -107,6 +117,8 @@ export default function BookshelfApp() {
     return ['light', 'dark', 'system'].includes(savedTheme) ? savedTheme : 'system';
   });
   const [profileImage, setProfileImage] = useState('');
+  const [profileAvatarId, setProfileAvatarId] = useState('');
+  const [lendingRequest, setLendingRequest] = useState(null);
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [bulkProgress, setBulkProgress] = useState('');
@@ -181,14 +193,34 @@ export default function BookshelfApp() {
   useEffect(() => {
     const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
     if (saved.viewMode) setViewMode(saved.viewMode);
-    setProfileImage(session?.user ? saved.profileImage || '' : '');
-    setUsername(session?.user ? saved.username || '' : '');
-  }, [preferenceKey]);
+    if (!session?.user) {
+      setProfileImage('');
+      setProfileAvatarId('');
+      setUsername('');
+      return;
+    }
+
+    const metadata = session.user.user_metadata || {};
+    const savedTheme = normalizeTheme(metadata.themePreference || metadata.theme_preference);
+    setProfileImage(metadata.profileImage || metadata.profile_image || saved.profileImage || '');
+    setProfileAvatarId(metadata.profileAvatarId || metadata.profile_avatar_id || saved.profileAvatarId || '');
+    setUsername(metadata.username || saved.username || '');
+    if (savedTheme && savedTheme !== themePreference) setThemePreference(savedTheme);
+  }, [preferenceKey, session?.user, themePreference]);
 
   useEffect(() => {
     const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
     localStorage.setItem(preferenceKey, JSON.stringify({ ...saved, viewMode }));
   }, [preferenceKey, viewMode]);
+
+  useEffect(() => {
+    if (!session?.user || !supabase) return;
+    const metadata = session.user.user_metadata || {};
+    if (normalizeTheme(metadata.themePreference || metadata.theme_preference) === themePreference) return;
+    supabase.auth.updateUser({ data: { themePreference } }).then(({ data, error }) => {
+      if (!error && data?.user) setSession((current) => (current ? { ...current, user: data.user } : current));
+    });
+  }, [session?.user?.id, themePreference]);
 
   useEffect(() => {
     window.clearTimeout(noticeTimer.current);
@@ -328,7 +360,15 @@ export default function BookshelfApp() {
     const { error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: `${window.location.origin}/auth/confirm` },
+      options: {
+        emailRedirectTo: `${window.location.origin}/auth/confirm`,
+        data: {
+          username: username.trim(),
+          profileAvatarId: pickRandomDefaultAvatarId(),
+          profileImage: '',
+          themePreference,
+        },
+      },
     });
     showNotice(
       error ? error.message : 'Account created. Check your email if Supabase asks you to confirm it.',
@@ -336,21 +376,11 @@ export default function BookshelfApp() {
     );
   }
 
-  function useUploadedProfileImage(file) {
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      showNotice('Choose an image file for the profile picture.', 'warning');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => setProfileImage(String(reader.result));
-    reader.readAsDataURL(file);
-  }
-
   function resetSignedOutState() {
     setModal(null);
     setOpenMenuId(null);
     setProfileImage('');
+    setProfileAvatarId('');
     setUsername('');
     setEmail('');
     setPassword('');
@@ -365,6 +395,7 @@ export default function BookshelfApp() {
     setSelectedIds(new Set());
     setBulkProgress('');
     setFilterMenuOpen(false);
+    setLendingRequest(null);
   }
 
   function showNotice(message, type = 'info') {
@@ -387,11 +418,25 @@ export default function BookshelfApp() {
     });
   }
 
-  function saveProfileChanges(nextProfile) {
+  async function saveProfileChanges(nextProfile) {
+    if (!supabase || !session?.user) return;
+    const profilePayload = {
+      username: nextProfile.username,
+      profileImage: nextProfile.profileImage,
+      profileAvatarId: nextProfile.profileAvatarId,
+      themePreference,
+    };
+    const { data, error } = await supabase.auth.updateUser({ data: profilePayload });
+    if (error) {
+      showNotice(error.message, 'error');
+      return;
+    }
     setUsername(nextProfile.username);
     setProfileImage(nextProfile.profileImage);
+    setProfileAvatarId(nextProfile.profileAvatarId);
     const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
-    localStorage.setItem(preferenceKey, JSON.stringify({ ...saved, ...nextProfile, viewMode }));
+    localStorage.setItem(preferenceKey, JSON.stringify({ ...saved, ...profilePayload, viewMode }));
+    if (data?.user) setSession((current) => (current ? { ...current, user: data.user } : current));
     showNotice('Profile changes saved.', 'success');
   }
 
@@ -537,15 +582,15 @@ export default function BookshelfApp() {
   }
 
   async function updateBookStatus(book, status) {
-    let lentTo = null;
     if (status === 'lent') {
-      lentTo = window.prompt('Who did you lend it to?', book.lent_to || '');
-      if (!lentTo?.trim()) return;
+      setOpenMenuId(null);
+      setLendingRequest({ type: 'single', books: [book], defaultName: book.lent_to || '' });
+      return;
     }
 
     const { error } = await supabase
       .from('books')
-      .update({ status, lent_to: status === 'lent' ? lentTo.trim() : null })
+      .update({ status, lent_to: null })
       .eq('id', book.id);
     if (error) {
       showNotice(error.message, 'error');
@@ -627,20 +672,28 @@ export default function BookshelfApp() {
       showNotice('Borrowed books cannot be marked lent.', 'warning');
       return;
     }
-    const lentTo = window.prompt('Who are these books lent to?');
-    if (!lentTo?.trim()) return;
+    setLendingRequest({ type: 'bulk', books: lendableBooks, defaultName: '' });
+  }
 
+  async function confirmLending(lentTo) {
+    const name = lentTo.trim();
+    if (!name || !lendingRequest?.books?.length) return;
     const { error } = await supabase
       .from('books')
-      .update({ status: 'lent', lent_to: lentTo.trim() })
-      .in('id', lendableBooks.map((book) => book.id));
+      .update({ status: 'lent', lent_to: name })
+      .in('id', lendingRequest.books.map((book) => book.id));
     if (error) {
       showNotice(error.message, 'error');
       return;
     }
-    const skipped = selectedVisibleBooks.length - lendableBooks.length;
-    showNotice(skipped ? `Books marked lent. ${skipped} borrowed skipped.` : 'Selected books marked lent.', 'success');
-    clearSelection();
+    if (lendingRequest.type === 'bulk') {
+      const skipped = selectedVisibleBooks.length - lendingRequest.books.length;
+      showNotice(skipped ? `Books marked lent. ${skipped} borrowed skipped.` : 'Selected books marked lent.', 'success');
+      clearSelection();
+    } else {
+      showNotice('Book marked as lent.', 'success');
+    }
+    setLendingRequest(null);
     await refreshLibrary();
   }
 
@@ -746,7 +799,7 @@ export default function BookshelfApp() {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <button className="brand-button" onClick={() => setActiveTab('all')}>
+        <button className="brand-button" onClick={() => setActiveTab('library')}>
           <Library size={22} />
           <span>Bookshelf</span>
         </button>
@@ -758,7 +811,7 @@ export default function BookshelfApp() {
               <BookPlus size={18} /> <span>Add Book</span>
             </button>
             <button className="profile-button" onClick={() => setModal('profile')} title="Profile">
-              <Avatar email={session.user.email} src={profileImage} username={username} />
+              <Avatar email={session.user.email} src={profileImage} avatarId={profileAvatarId} username={username} />
             </button>
             </>
           )}
@@ -787,12 +840,6 @@ export default function BookshelfApp() {
             </div>
             {authMode === 'signup' ? (
               <form onSubmit={signUp} className="auth-stack">
-                <ProfileUploader
-                  email={email}
-                  username={username}
-                  profileImage={profileImage}
-                  onFile={useUploadedProfileImage}
-                />
                 <label className="auth-field" htmlFor="signup-username">
                   Username
                   <input id="signup-username" name="username" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder="Username" />
@@ -1002,10 +1049,19 @@ export default function BookshelfApp() {
         <ProfileModal
           email={session?.user?.email}
           profileImage={profileImage}
+          profileAvatarId={profileAvatarId}
           username={username}
           onClose={() => setModal(null)}
           onSave={saveProfileChanges}
           onSignOut={signOut}
+        />
+      )}
+
+      {lendingRequest && (
+        <LendingDialog
+          request={lendingRequest}
+          onClose={() => setLendingRequest(null)}
+          onConfirm={confirmLending}
         />
       )}
 
@@ -1500,16 +1556,68 @@ function StatusChoice({ draft, setDraft, value, icon, label }) {
   );
 }
 
-function ProfileModal({ email, profileImage, username, onClose, onSave, onSignOut }) {
+function LendingDialog({ request, onClose, onConfirm }) {
+  const [lentTo, setLentTo] = useState(request.defaultName || '');
+  const inputRef = useRef(null);
+  const count = request.books.length;
+
+  useEffect(() => {
+    inputRef.current?.focus();
+    function closeOnEscape(event) {
+      if (event.key === 'Escape') onClose();
+    }
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [onClose]);
+
+  function submit(event) {
+    event.preventDefault();
+    if (!lentTo.trim()) return;
+    onConfirm(lentTo);
+  }
+
+  return (
+    <div className="confirm-backdrop lending-backdrop" onPointerDown={onClose}>
+      <form className="confirm-dialog lending-dialog glass" onPointerDown={(event) => event.stopPropagation()} onSubmit={submit}>
+        <h3>{count === 1 ? 'Who did you lend this book to?' : `Who did you lend these ${count} books to?`}</h3>
+        <label className="auth-field" htmlFor="lent-to-name">
+          Name
+          <input
+            ref={inputRef}
+            id="lent-to-name"
+            value={lentTo}
+            onChange={(event) => setLentTo(event.target.value)}
+            placeholder="Person's name"
+          />
+        </label>
+        <div className="confirm-actions">
+          <button type="submit" className="primary-button" disabled={!lentTo.trim()}>
+            Mark Lent
+          </button>
+          <button type="button" className="ghost-button" onClick={onClose}>
+            Cancel
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function ProfileModal({ email, profileImage, profileAvatarId, username, onClose, onSave, onSignOut }) {
   const [draftUsername, setDraftUsername] = useState(username || '');
   const [draftImage, setDraftImage] = useState(profileImage || '');
+  const [draftAvatarId, setDraftAvatarId] = useState(profileAvatarId || defaultAvatarOptions[0].id);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
-  const dirty = draftUsername !== (username || '') || draftImage !== (profileImage || '');
+  const dirty =
+    draftUsername !== (username || '') ||
+    draftImage !== (profileImage || '') ||
+    draftAvatarId !== (profileAvatarId || defaultAvatarOptions[0].id);
 
   useEffect(() => {
     setDraftUsername(username || '');
     setDraftImage(profileImage || '');
-  }, [profileImage, username]);
+    setDraftAvatarId(profileAvatarId || defaultAvatarOptions[0].id);
+  }, [profileAvatarId, profileImage, username]);
 
   useEffect(() => {
     function cancelSignOut(event) {
@@ -1536,12 +1644,15 @@ function ProfileModal({ email, profileImage, username, onClose, onSave, onSignOu
   function useDraftProfileImage(file) {
     if (!file || !file.type.startsWith('image/')) return;
     const reader = new FileReader();
-    reader.onload = () => setDraftImage(String(reader.result));
+    reader.onload = () => {
+      setDraftImage(String(reader.result));
+      setDraftAvatarId('');
+    };
     reader.readAsDataURL(file);
   }
 
   function saveChanges() {
-    onSave({ username: draftUsername.trim(), profileImage: draftImage });
+    onSave({ username: draftUsername.trim(), profileImage: draftImage, profileAvatarId: draftAvatarId });
   }
 
   return (
@@ -1557,10 +1668,10 @@ function ProfileModal({ email, profileImage, username, onClose, onSave, onSignOu
           </button>
         </div>
         <div className="profile-card">
-          <Avatar email={email} src={draftImage} username={draftUsername} large />
+          <Avatar email={email} src={draftImage} avatarId={draftAvatarId} username={draftUsername} large />
           <strong>{draftUsername || 'Reader'}</strong>
           <strong>{email || 'Not signed in'}</strong>
-          <p>Profile details are saved only when you choose Save Changes. Cross-device profile sync needs Supabase approval.</p>
+          <p>Profile details sync with your account after you choose Save Changes.</p>
         </div>
         <div className="profile-edit-section">
           <label>
@@ -1574,13 +1685,36 @@ function ProfileModal({ email, profileImage, username, onClose, onSave, onSignOu
               placeholder="Username"
             />
           </label>
+          <div className="avatar-picker" aria-label="Default profile pictures">
+            {defaultAvatarOptions.map((avatar) => (
+              <button
+                key={avatar.id}
+                type="button"
+                className={draftAvatarId === avatar.id && !draftImage ? 'selected' : ''}
+                onClick={() => {
+                  setDraftAvatarId(avatar.id);
+                  setDraftImage('');
+                }}
+                title={avatar.label}
+              >
+                <Avatar email={email} username={draftUsername} avatarId={avatar.id} />
+              </button>
+            ))}
+          </div>
           <label className="file-picker">
             <Camera size={16} />
             Change profile picture
             <input type="file" accept="image/*" onChange={(event) => useDraftProfileImage(event.target.files?.[0])} />
           </label>
           {draftImage && (
-            <button type="button" className="ghost-button" onClick={() => setDraftImage('')}>
+            <button
+              type="button"
+              className="ghost-button"
+              onClick={() => {
+                setDraftImage('');
+                setDraftAvatarId(defaultAvatarOptions[0].id);
+              }}
+            >
               Use default avatar
             </button>
           )}
@@ -1615,20 +1749,9 @@ function ProfileModal({ email, profileImage, username, onClose, onSave, onSignOu
   );
 }
 
-function ProfileUploader({ email, username, profileImage, onFile }) {
-  return (
-    <label className="profile-uploader">
-      <Avatar email={email} username={username} src={profileImage} large />
-      <span>
-        <Camera size={16} /> Upload profile picture
-      </span>
-      <input type="file" accept="image/*" onChange={(event) => onFile(event.target.files?.[0])} />
-    </label>
-  );
-}
-
-function Avatar({ email, username, src, large = false }) {
+function Avatar({ email, username, src, avatarId, large = false }) {
   const initial = username?.[0]?.toUpperCase() || email?.[0]?.toUpperCase() || 'B';
+  const defaultAvatar = defaultAvatarOptions.find((avatar) => avatar.id === avatarId);
   if (src) {
     return (
       <span className={large ? 'avatar large' : 'avatar'}>
@@ -1636,11 +1759,42 @@ function Avatar({ email, username, src, large = false }) {
       </span>
     );
   }
+  if (defaultAvatar) {
+    return (
+      <span
+        className={large ? 'avatar large default-avatar' : 'avatar default-avatar'}
+        dangerouslySetInnerHTML={{ __html: buildDefaultAvatarSvg(defaultAvatar, large) }}
+      />
+    );
+  }
   return (
     <span className={large ? 'avatar large fallback' : 'avatar fallback'}>
       {large ? <UserCircle size={42} /> : initial}
     </span>
   );
+}
+
+function buildDefaultAvatarSvg(avatar, large = false) {
+  const size = large ? 88 : 38;
+  return `
+    <svg viewBox="0 0 88 88" width="${size}" height="${size}" role="img" aria-label="${avatar.label}" xmlns="http://www.w3.org/2000/svg">
+      <rect width="88" height="88" rx="44" fill="${avatar.bg}" />
+      <circle cx="44" cy="37" r="16" fill="${avatar.skin}" />
+      <path d="M24 35c2-17 15-24 30-18 8 3 12 10 11 21-10-8-25-8-41-3z" fill="${avatar.hair}" />
+      <path d="M19 82c3-19 14-29 25-29s22 10 25 29H19z" fill="${avatar.shirt}" />
+      <circle cx="38" cy="39" r="2" fill="#1d2730" />
+      <circle cx="50" cy="39" r="2" fill="#1d2730" />
+      <path d="M38 46c4 4 9 4 13 0" fill="none" stroke="#7a4a32" stroke-width="2" stroke-linecap="round" />
+    </svg>
+  `;
+}
+
+function pickRandomDefaultAvatarId() {
+  return defaultAvatarOptions[Math.floor(Math.random() * defaultAvatarOptions.length)].id;
+}
+
+function normalizeTheme(value) {
+  return ['light', 'dark', 'system'].includes(value) ? value : '';
 }
 
 function Cover({ book, large = false }) {
