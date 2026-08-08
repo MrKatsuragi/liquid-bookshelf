@@ -1686,6 +1686,11 @@ select {
     color: #132838;
     box-shadow: none;
     padding: 0;
+    transform: translateX(-0.1px);
+  }
+
+  .profile-button {
+    transform: translateX(-0.1px);
   }
 
   .add-button {
