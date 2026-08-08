@@ -20,6 +20,7 @@ import {
   ListChecks,
   LogIn,
   LogOut,
+  Menu,
   Monitor,
   MoreVertical,
   Moon,
@@ -39,12 +40,12 @@ import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabas
 
 const supabase = createSupabaseBrowserClient();
 const baseTabs = [
-  { id: 'all', name: 'All', icon: Library, kind: 'system' },
-  { id: 'lent', name: 'Lent', icon: UserRound, kind: 'system' },
-  { id: 'borrowed', name: 'Borrowed', icon: BookOpen, kind: 'system' },
+  { id: 'library', name: 'My Library', icon: BookMarked, kind: 'system' },
   { id: 'read', name: 'Read', icon: CheckCircle2, kind: 'system' },
   { id: 'unread', name: 'Unread', icon: Circle, kind: 'system' },
-  { id: 'library', name: 'My Library', icon: BookMarked, kind: 'system' },
+  { id: 'borrowed', name: 'Borrowed', icon: BookOpen, kind: 'system' },
+  { id: 'lent', name: 'Lent', icon: UserRound, kind: 'system' },
+  { id: 'all', name: 'All', icon: Library, kind: 'system' },
 ];
 const emptyDraft = {
   id: null,
@@ -99,6 +100,7 @@ export default function BookshelfApp() {
   const [modal, setModal] = useState(null);
   const [openMenuId, setOpenMenuId] = useState(null);
   const [viewMode, setViewMode] = useState('medium');
+  const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [themePreference, setThemePreference] = useState(() => {
     if (typeof window === 'undefined') return 'system';
     const savedTheme = localStorage.getItem('liquid-bookshelf:theme') || document.documentElement.dataset.theme || 'system';
@@ -337,6 +339,7 @@ export default function BookshelfApp() {
     setSelectionMode(false);
     setSelectedIds(new Set());
     setBulkProgress('');
+    setFilterMenuOpen(false);
   }
 
   function showNotice(message, type = 'info') {
@@ -812,6 +815,16 @@ export default function BookshelfApp() {
       {configured && session && (
         <>
           <section className="toolbar glass">
+            <button
+              type="button"
+              className={filterMenuOpen ? 'filter-menu-button active' : 'filter-menu-button'}
+              onClick={() => setFilterMenuOpen((current) => !current)}
+              aria-expanded={filterMenuOpen}
+              aria-controls="library-filter-tabs"
+              title="Library filters"
+            >
+              <Menu size={18} />
+            </button>
             <div className="search-filter">
               <Search size={18} />
               <input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search your books" />
@@ -843,12 +856,14 @@ export default function BookshelfApp() {
               className={selectionMode ? 'select-mode-button active' : 'select-mode-button'}
               onClick={() => (selectionMode ? clearSelection() : setSelectionMode(true))}
               type="button"
+              title={selectionMode ? 'Cancel selection' : 'Select books'}
             >
-              {selectionMode ? 'Cancel' : 'Select'}
+              {selectionMode ? <X size={16} /> : <Check size={16} />}
+              <span>{selectionMode ? 'Cancel' : 'Select'}</span>
             </button>
           </section>
 
-          <nav className="tabs" aria-label="Library filters">
+          <nav id="library-filter-tabs" className={filterMenuOpen ? 'tabs open' : 'tabs'} aria-label="Library filters">
             {allTabs.map((tab) => {
               const TabIcon = tab.icon || Tag;
               return (
