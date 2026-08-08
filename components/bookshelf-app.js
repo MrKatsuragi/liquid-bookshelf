@@ -18,7 +18,6 @@ import {
   ImageIcon,
   Library,
   ListChecks,
-  LogIn,
   LogOut,
   Menu,
   Monitor,
@@ -40,12 +39,12 @@ import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabas
 
 const supabase = createSupabaseBrowserClient();
 const baseTabs = [
+  { id: 'all', name: 'All', icon: Library, kind: 'system' },
   { id: 'library', name: 'My Library', icon: BookMarked, kind: 'system' },
   { id: 'read', name: 'Read', icon: CheckCircle2, kind: 'system' },
   { id: 'unread', name: 'Unread', icon: Circle, kind: 'system' },
   { id: 'borrowed', name: 'Borrowed', icon: BookOpen, kind: 'system' },
   { id: 'lent', name: 'Lent', icon: UserRound, kind: 'system' },
-  { id: 'all', name: 'All', icon: Library, kind: 'system' },
 ];
 const emptyDraft = {
   id: null,
@@ -77,14 +76,14 @@ const themeOptions = [
   ['system', Monitor, 'System'],
 ];
 const defaultAvatarOptions = [
-  { id: 'male-1', label: 'Male avatar 1', bg: '#dceeff', hair: '#253445', shirt: '#315a7c', skin: '#f1c9a7' },
-  { id: 'male-2', label: 'Male avatar 2', bg: '#e8f4ec', hair: '#302b27', shirt: '#2f6f5f', skin: '#d8a77d' },
-  { id: 'male-3', label: 'Male avatar 3', bg: '#f3eaff', hair: '#4a342d', shirt: '#634f8f', skin: '#e7b88e' },
-  { id: 'male-4', label: 'Male avatar 4', bg: '#edf2f7', hair: '#1f2933', shirt: '#52606d', skin: '#c88f65' },
-  { id: 'female-1', label: 'Female avatar 1', bg: '#ffe8f0', hair: '#4b2634', shirt: '#b24770', skin: '#f0bf9a' },
-  { id: 'female-2', label: 'Female avatar 2', bg: '#e7f7ff', hair: '#2d2b55', shirt: '#357a96', skin: '#d9a176' },
-  { id: 'female-3', label: 'Female avatar 3', bg: '#fff3d8', hair: '#5b351f', shirt: '#b26b3f', skin: '#edc4a5' },
-  { id: 'female-4', label: 'Female avatar 4', bg: '#edf7ee', hair: '#2b3a2f', shirt: '#668f5b', skin: '#b98261' },
+  { id: 'male-1', label: 'Blonde man avatar', bg: '#dceeff', hair: '#d6a63a', shirt: '#315a7c', skin: '#f1c9a7', variant: 'short' },
+  { id: 'male-2', label: 'Black man avatar', bg: '#e8f4ec', hair: '#15191d', shirt: '#2f6f5f', skin: '#5f3927', variant: 'curly' },
+  { id: 'male-3', label: 'Bald man avatar', bg: '#f3eaff', hair: '#513626', shirt: '#634f8f', skin: '#d8a77d', variant: 'bald' },
+  { id: 'male-4', label: 'Bearded man avatar', bg: '#edf2f7', hair: '#1f2933', shirt: '#52606d', skin: '#c88f65', variant: 'beard' },
+  { id: 'female-1', label: 'Blonde woman avatar', bg: '#ffe8f0', hair: '#d8a53a', shirt: '#b24770', skin: '#f0bf9a', variant: 'long' },
+  { id: 'female-2', label: 'Black woman avatar', bg: '#e7f7ff', hair: '#18151d', shirt: '#357a96', skin: '#6a402c', variant: 'afro' },
+  { id: 'female-3', label: 'Woman with hijab avatar', bg: '#fff3d8', hair: '#6f4f9d', shirt: '#b26b3f', skin: '#edc4a5', variant: 'hijab' },
+  { id: 'female-4', label: 'Woman with glasses avatar', bg: '#edf7ee', hair: '#2b3a2f', shirt: '#668f5b', skin: '#b98261', variant: 'glasses' },
 ];
 
 export default function BookshelfApp() {
@@ -92,7 +91,7 @@ export default function BookshelfApp() {
   const [books, setBooks] = useState([]);
   const [tags, setTags] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [activeTab, setActiveTab] = useState('library');
+  const [activeTab, setActiveTab] = useState('all');
   const [sortBy, setSortBy] = useState('recent');
   const [searchText, setSearchText] = useState('');
   const [bookLookup, setBookLookup] = useState('');
@@ -119,6 +118,7 @@ export default function BookshelfApp() {
   const [profileImage, setProfileImage] = useState('');
   const [profileAvatarId, setProfileAvatarId] = useState('');
   const [lendingRequest, setLendingRequest] = useState(null);
+  const [confirmRequest, setConfirmRequest] = useState(null);
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [bulkProgress, setBulkProgress] = useState('');
@@ -412,6 +412,7 @@ export default function BookshelfApp() {
     setBulkProgress('');
     setFilterMenuOpen(false);
     setLendingRequest(null);
+    setConfirmRequest(null);
   }
 
   function showNotice(message, type = 'info') {
@@ -435,7 +436,7 @@ export default function BookshelfApp() {
   }
 
   async function saveProfileChanges(nextProfile) {
-    if (!supabase || !session?.user) return;
+    if (!supabase || !session?.user) return false;
     const profilePayload = {
       username: nextProfile.username,
       profileImage: nextProfile.profileImage,
@@ -445,7 +446,7 @@ export default function BookshelfApp() {
     const { data, error } = await supabase.auth.updateUser({ data: profilePayload });
     if (error) {
       showNotice(error.message, 'error');
-      return;
+      return false;
     }
     setUsername(nextProfile.username);
     setProfileImage(nextProfile.profileImage);
@@ -454,6 +455,7 @@ export default function BookshelfApp() {
     localStorage.setItem(preferenceKey, JSON.stringify({ ...saved, ...profilePayload, viewMode }));
     if (data?.user) setSession((current) => (current ? { ...current, user: data.user } : current));
     showNotice('Profile changes saved.', 'success');
+    return true;
   }
 
   function openAddBook() {
@@ -744,8 +746,19 @@ export default function BookshelfApp() {
   async function bulkDeleteBooks() {
     const ids = selectedVisibleBooks.map((book) => book.id);
     if (ids.length === 0) return;
-    if (!window.confirm(`Delete ${ids.length} selected book${ids.length === 1 ? '' : 's'} from your library?`)) return;
+    setConfirmRequest({
+      title: `Delete ${ids.length} selected book${ids.length === 1 ? '' : 's'}?`,
+      message: 'This removes them from your library.',
+      confirmLabel: 'Delete',
+      danger: true,
+      onConfirm: async () => {
+        setConfirmRequest(null);
+        await deleteSelectedBooks(ids);
+      },
+    });
+  }
 
+  async function deleteSelectedBooks(ids) {
     const { error } = await supabase.from('books').delete().in('id', ids);
     if (error) {
       showNotice(error.message, 'error');
@@ -758,7 +771,19 @@ export default function BookshelfApp() {
 
   async function deleteBook(bookId) {
     setOpenMenuId(null);
-    if (!window.confirm('Delete this book from your library?')) return;
+    setConfirmRequest({
+      title: 'Delete this book?',
+      message: 'This removes it from your library.',
+      confirmLabel: 'Delete',
+      danger: true,
+      onConfirm: async () => {
+        setConfirmRequest(null);
+        await deleteConfirmedBook(bookId);
+      },
+    });
+  }
+
+  async function deleteConfirmedBook(bookId) {
     const { error } = await supabase.from('books').delete().eq('id', bookId);
     if (error) {
       showNotice(error.message, 'error');
@@ -815,7 +840,7 @@ export default function BookshelfApp() {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <button className="brand-button" onClick={() => setActiveTab('library')}>
+        <button className="brand-button" onClick={() => setActiveTab('all')}>
           <Library size={22} />
           <span>Bookshelf</span>
         </button>
@@ -884,7 +909,6 @@ export default function BookshelfApp() {
               </form>
             ) : (
               <form onSubmit={signIn} className="auth-stack">
-                <LogIn size={22} />
                 <label className="auth-field" htmlFor="signin-email">
                   Email
                   <input id="signin-email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email" type="email" />
@@ -1078,6 +1102,13 @@ export default function BookshelfApp() {
           request={lendingRequest}
           onClose={() => setLendingRequest(null)}
           onConfirm={confirmLending}
+        />
+      )}
+
+      {confirmRequest && (
+        <ConfirmDialog
+          request={confirmRequest}
+          onClose={() => setConfirmRequest(null)}
         />
       )}
 
@@ -1619,20 +1650,63 @@ function LendingDialog({ request, onClose, onConfirm }) {
   );
 }
 
+function ConfirmDialog({ request, onClose }) {
+  useEffect(() => {
+    function closeOnEscape(event) {
+      if (event.key === 'Escape') onClose();
+    }
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [onClose]);
+
+  async function confirm() {
+    await request.onConfirm?.();
+  }
+
+  return (
+    <div className="confirm-backdrop" onPointerDown={onClose}>
+      <div className="confirm-dialog glass" onPointerDown={(event) => event.stopPropagation()}>
+        <h3>{request.title}</h3>
+        {request.message && <p className="confirm-message">{request.message}</p>}
+        <div className="confirm-actions">
+          <button type="button" className={request.danger ? 'danger-button' : 'primary-button'} onClick={confirm}>
+            {request.confirmLabel || 'Confirm'}
+          </button>
+          <button type="button" className="ghost-button" onClick={onClose}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ProfileModal({ email, profileImage, profileAvatarId, username, onClose, onSave, onSignOut }) {
   const [draftUsername, setDraftUsername] = useState(username || '');
   const [draftImage, setDraftImage] = useState(profileImage || '');
   const [draftAvatarId, setDraftAvatarId] = useState(profileAvatarId || defaultAvatarOptions[0].id);
+  const [savedProfile, setSavedProfile] = useState(() => ({
+    username: username || '',
+    profileImage: profileImage || '',
+    profileAvatarId: profileImage ? '' : (profileAvatarId || defaultAvatarOptions[0].id),
+  }));
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const dirty =
-    draftUsername !== (username || '') ||
-    draftImage !== (profileImage || '') ||
-    draftAvatarId !== (profileAvatarId || defaultAvatarOptions[0].id);
+    draftUsername !== savedProfile.username ||
+    draftImage !== savedProfile.profileImage ||
+    draftAvatarId !== savedProfile.profileAvatarId;
 
   useEffect(() => {
-    setDraftUsername(username || '');
-    setDraftImage(profileImage || '');
-    setDraftAvatarId(profileAvatarId || defaultAvatarOptions[0].id);
+    const nextSaved = {
+      username: username || '',
+      profileImage: profileImage || '',
+      profileAvatarId: profileImage ? '' : (profileAvatarId || defaultAvatarOptions[0].id),
+    };
+    setSavedProfile(nextSaved);
+    setDraftUsername(nextSaved.username);
+    setDraftImage(nextSaved.profileImage);
+    setDraftAvatarId(nextSaved.profileAvatarId);
   }, [profileAvatarId, profileImage, username]);
 
   useEffect(() => {
@@ -1654,7 +1728,11 @@ function ProfileModal({ email, profileImage, profileAvatarId, username, onClose,
   }, [confirmSignOut]);
 
   function closeProfile() {
-    if (!dirty || window.confirm('Discard unsaved profile changes?')) onClose();
+    if (!dirty) {
+      onClose();
+      return;
+    }
+    setConfirmDiscard(true);
   }
 
   function useDraftProfileImage(file) {
@@ -1667,8 +1745,10 @@ function ProfileModal({ email, profileImage, profileAvatarId, username, onClose,
     reader.readAsDataURL(file);
   }
 
-  function saveChanges() {
-    onSave({ username: draftUsername.trim(), profileImage: draftImage, profileAvatarId: draftAvatarId });
+  async function saveChanges() {
+    const nextProfile = { username: draftUsername.trim(), profileImage: draftImage, profileAvatarId: draftAvatarId };
+    const saved = await onSave(nextProfile);
+    if (saved) setSavedProfile(nextProfile);
   }
 
   return (
@@ -1760,6 +1840,22 @@ function ProfileModal({ email, profileImage, profileAvatarId, username, onClose,
             </div>
           </div>
         )}
+        {confirmDiscard && (
+          <div className="confirm-backdrop" onPointerDown={() => setConfirmDiscard(false)}>
+            <div className="confirm-dialog glass" onPointerDown={(event) => event.stopPropagation()}>
+              <h3>Discard unsaved profile changes?</h3>
+              <p className="confirm-message">Your current edits will not be saved.</p>
+              <div className="confirm-actions">
+                <button type="button" className="danger-button" onClick={onClose}>
+                  Discard
+                </button>
+                <button type="button" className="ghost-button" onClick={() => setConfirmDiscard(false)}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </section>
     </div>
   );
@@ -1792,14 +1888,29 @@ function Avatar({ email, username, src, avatarId, large = false }) {
 
 function buildDefaultAvatarSvg(avatar, large = false) {
   const size = large ? 88 : 38;
+  const hairParts = {
+    short: `<path d="M25 36c1-15 12-23 27-20 9 2 15 9 14 22-11-9-27-9-41-2z" fill="${avatar.hair}" />`,
+    curly: `<circle cx="29" cy="31" r="8" fill="${avatar.hair}" /><circle cx="39" cy="23" r="9" fill="${avatar.hair}" /><circle cx="51" cy="24" r="9" fill="${avatar.hair}" /><circle cx="60" cy="34" r="8" fill="${avatar.hair}" /><circle cx="27" cy="41" r="6" fill="${avatar.hair}" /><circle cx="62" cy="43" r="6" fill="${avatar.hair}" />`,
+    bald: `<path d="M30 28c5-9 23-9 28 0" fill="none" stroke="#b9835d" stroke-width="2" stroke-linecap="round" opacity=".55" />`,
+    beard: `<path d="M25 35c2-15 13-22 28-18 8 2 13 9 12 20-10-8-25-9-40-2z" fill="${avatar.hair}" /><path d="M29 44c5 17 26 17 31 0 0 15-6 25-16 25S28 59 29 44z" fill="${avatar.hair}" />`,
+    long: `<path d="M22 45c0-22 9-32 22-32s22 10 22 32c0 13-7 23-22 23S22 58 22 45z" fill="${avatar.hair}" /><path d="M28 35c5-17 27-17 33 0-11-8-22-8-33 0z" fill="${avatar.hair}" />`,
+    afro: `<circle cx="25" cy="36" r="9" fill="${avatar.hair}" /><circle cx="31" cy="25" r="10" fill="${avatar.hair}" /><circle cx="44" cy="20" r="11" fill="${avatar.hair}" /><circle cx="57" cy="25" r="10" fill="${avatar.hair}" /><circle cx="63" cy="36" r="9" fill="${avatar.hair}" /><circle cx="44" cy="35" r="18" fill="${avatar.hair}" />`,
+    hijab: `<path d="M22 82c0-12 2-27 7-42 3-12 11-20 15-20s12 8 15 20c5 15 7 30 7 42H22z" fill="${avatar.hair}" /><path d="M31 36c4-11 22-11 26 0-7-4-19-4-26 0z" fill="${avatar.bg}" opacity=".55" />`,
+    glasses: `<path d="M22 46c0-20 9-31 22-31s22 11 22 31c0 10-4 18-8 22-8-7-20-7-28 0-4-4-8-12-8-22z" fill="${avatar.hair}" /><path d="M28 35c5-16 27-16 32 0-10-7-22-7-32 0z" fill="${avatar.hair}" />`,
+  };
+  const accessory = avatar.variant === 'glasses'
+    ? '<circle cx="37" cy="39" r="6" fill="none" stroke="#1d2730" stroke-width="2" /><circle cx="51" cy="39" r="6" fill="none" stroke="#1d2730" stroke-width="2" /><path d="M43 39h2" stroke="#1d2730" stroke-width="2" stroke-linecap="round" />'
+    : '';
   return `
     <svg viewBox="0 0 88 88" width="${size}" height="${size}" role="img" aria-label="${avatar.label}" xmlns="http://www.w3.org/2000/svg">
       <rect width="88" height="88" rx="44" fill="${avatar.bg}" />
+      ${hairParts[avatar.variant] || hairParts.short}
       <circle cx="44" cy="37" r="16" fill="${avatar.skin}" />
-      <path d="M24 35c2-17 15-24 30-18 8 3 12 10 11 21-10-8-25-8-41-3z" fill="${avatar.hair}" />
+      ${avatar.variant === 'hijab' ? `<path d="M28 40c2-11 9-18 16-18s14 7 16 18c-9-5-23-5-32 0z" fill="${avatar.hair}" />` : ''}
       <path d="M19 82c3-19 14-29 25-29s22 10 25 29H19z" fill="${avatar.shirt}" />
       <circle cx="38" cy="39" r="2" fill="#1d2730" />
       <circle cx="50" cy="39" r="2" fill="#1d2730" />
+      ${accessory}
       <path d="M38 46c4 4 9 4 13 0" fill="none" stroke="#7a4a32" stroke-width="2" stroke-linecap="round" />
     </svg>
   `;

@@ -1315,6 +1315,13 @@ select {
   font-size: 1.05rem;
 }
 
+.confirm-message {
+  margin: 0;
+  color: #60737b;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
 .confirm-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1383,6 +1390,7 @@ select {
 [data-resolved-theme='dark'] .auth-copy p,
 [data-resolved-theme='dark'] .sign-in-panel p,
 [data-resolved-theme='dark'] .profile-card p,
+[data-resolved-theme='dark'] .confirm-message,
 [data-resolved-theme='dark'] .muted,
 [data-resolved-theme='dark'] .book-info p,
 [data-resolved-theme='dark'] .book-card.list .book-info h2 span,
