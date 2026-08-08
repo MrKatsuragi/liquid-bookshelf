@@ -223,6 +223,22 @@ export default function BookshelfApp() {
   }, [session?.user?.id, themePreference]);
 
   useEffect(() => {
+    if (!session?.user || !supabase) return;
+    const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
+    const metadata = session.user.user_metadata || {};
+    const backfill = {};
+    if (!metadata.username && saved.username) backfill.username = saved.username;
+    if (!metadata.profileImage && !metadata.profile_image && saved.profileImage) backfill.profileImage = saved.profileImage;
+    if (!metadata.profileAvatarId && !metadata.profile_avatar_id && saved.profileAvatarId) {
+      backfill.profileAvatarId = saved.profileAvatarId;
+    }
+    if (Object.keys(backfill).length === 0) return;
+    supabase.auth.updateUser({ data: backfill }).then(({ data, error }) => {
+      if (!error && data?.user) setSession((current) => (current ? { ...current, user: data.user } : current));
+    });
+  }, [preferenceKey, session?.user?.id]);
+
+  useEffect(() => {
     window.clearTimeout(noticeTimer.current);
     if (!notice?.message) return undefined;
 
