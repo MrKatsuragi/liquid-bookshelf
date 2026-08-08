@@ -202,7 +202,7 @@ export default function BookshelfApp() {
 
     const metadata = session.user.user_metadata || {};
     const savedTheme = normalizeTheme(metadata.themePreference || metadata.theme_preference);
-    setProfileImage(metadata.profileImage || metadata.profile_image || saved.profileImage || '');
+    setProfileImage(saved.profileImage || '');
     setProfileAvatarId(metadata.profileAvatarId || metadata.profile_avatar_id || saved.profileAvatarId || '');
     setUsername(metadata.username || saved.username || '');
     if (savedTheme && savedTheme !== themePreference) setThemePreference(savedTheme);
@@ -228,9 +228,12 @@ export default function BookshelfApp() {
     const metadata = session.user.user_metadata || {};
     const backfill = {};
     if (!metadata.username && saved.username) backfill.username = saved.username;
-    if (!metadata.profileImage && !metadata.profile_image && saved.profileImage) backfill.profileImage = saved.profileImage;
     if (!metadata.profileAvatarId && !metadata.profile_avatar_id && saved.profileAvatarId) {
       backfill.profileAvatarId = saved.profileAvatarId;
+    }
+    if (metadata.profileImage || metadata.profile_image) {
+      backfill.profileImage = null;
+      backfill.profile_image = null;
     }
     if (Object.keys(backfill).length === 0) return;
     supabase.auth.updateUser({ data: backfill }).then(({ data, error }) => {
@@ -381,7 +384,6 @@ export default function BookshelfApp() {
         data: {
           username: username.trim(),
           profileAvatarId: pickRandomDefaultAvatarId(),
-          profileImage: '',
           themePreference,
         },
       },
@@ -439,9 +441,10 @@ export default function BookshelfApp() {
     if (!supabase || !session?.user) return false;
     const profilePayload = {
       username: nextProfile.username,
-      profileImage: nextProfile.profileImage,
       profileAvatarId: nextProfile.profileAvatarId,
       themePreference,
+      profileImage: null,
+      profile_image: null,
     };
     const { data, error } = await supabase.auth.updateUser({ data: profilePayload });
     if (error) {
@@ -452,7 +455,17 @@ export default function BookshelfApp() {
     setProfileImage(nextProfile.profileImage);
     setProfileAvatarId(nextProfile.profileAvatarId);
     const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
-    localStorage.setItem(preferenceKey, JSON.stringify({ ...saved, ...profilePayload, viewMode }));
+    localStorage.setItem(
+      preferenceKey,
+      JSON.stringify({
+        ...saved,
+        username: nextProfile.username,
+        profileImage: nextProfile.profileImage,
+        profileAvatarId: nextProfile.profileAvatarId,
+        themePreference,
+        viewMode,
+      }),
+    );
     if (data?.user) setSession((current) => (current ? { ...current, user: data.user } : current));
     showNotice('Profile changes saved.', 'success');
     return true;
@@ -1802,6 +1815,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, username, onClose,
             Change profile picture
             <input type="file" accept="image/*" onChange={(event) => useDraftProfileImage(event.target.files?.[0])} />
           </label>
+          <p className="profile-sync-note">Built-in avatars sync across devices. Custom uploads stay on this device.</p>
           {draftImage && (
             <button
               type="button"

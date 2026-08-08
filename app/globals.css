@@ -1284,6 +1284,13 @@ select {
   padding-top: 16px;
 }
 
+.profile-sync-note {
+  margin: -2px 0 0;
+  color: #60737b;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
 .confirm-backdrop {
   position: fixed;
   inset: 0;
@@ -1391,6 +1398,7 @@ select {
 [data-resolved-theme='dark'] .sign-in-panel p,
 [data-resolved-theme='dark'] .profile-card p,
 [data-resolved-theme='dark'] .confirm-message,
+[data-resolved-theme='dark'] .profile-sync-note,
 [data-resolved-theme='dark'] .muted,
 [data-resolved-theme='dark'] .book-info p,
 [data-resolved-theme='dark'] .book-card.list .book-info h2 span,
