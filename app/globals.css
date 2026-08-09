@@ -1179,6 +1179,19 @@ select {
   margin-top: 10px;
   padding: 9px 10px;
   text-align: left;
+  animation: selected-note-soft-out 1.5s ease forwards;
+}
+
+@keyframes selected-note-soft-out {
+  0%,
+  72% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
 }
 
 .selected-result-note span,
@@ -1256,11 +1269,41 @@ select {
 }
 
 .selected-book-fields,
+.metadata-grid,
 .cover-url-field,
 .cover-picker {
   display: grid;
   gap: 10px;
   min-width: 0;
+}
+
+.metadata-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.metadata-grid input,
+.metadata-grid select,
+.profile-modal select {
+  min-width: 0;
+}
+
+.advanced-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  width: fit-content;
+  border: 0;
+  background: transparent;
+  color: #385360;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 900;
+  padding: 2px 0;
+}
+
+.advanced-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
 }
 
 .edit-panel label,
@@ -1302,6 +1345,7 @@ select {
 
 .cover-strip button.selected {
   border-color: #132838;
+  box-shadow: 0 0 0 2px rgba(140, 210, 225, 0.54);
 }
 
 .cover-picker > span {
@@ -2325,6 +2369,7 @@ select {
   .book-modal .search-box,
   .book-modal .selected-book-editor,
   .book-modal .selected-book-fields,
+  .book-modal .metadata-grid,
   .book-modal .cover-picker,
   .book-modal .cover-url-field {
     max-width: 100%;
@@ -2414,6 +2459,10 @@ select {
 
   .book-modal .selected-book-editor > .book-cover.large {
     width: 96px;
+  }
+
+  .book-modal .metadata-grid {
+    grid-template-columns: 1fr;
   }
 
   .toolbar {

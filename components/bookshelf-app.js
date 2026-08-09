@@ -17,6 +17,7 @@ import {
   Edit3,
   Grid2X2,
   ImageIcon,
+  Languages,
   Library,
   ListChecks,
   LogOut,
@@ -37,6 +38,7 @@ import {
   X,
 } from 'lucide-react';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/browser';
+import { appLanguages, createTranslator, normalizeAppLanguage } from '@/lib/i18n';
 
 const supabase = createSupabaseBrowserClient();
 const baseTabs = [
@@ -52,6 +54,10 @@ const emptyDraft = {
   title: '',
   author: '',
   cover_url: '',
+  language: '',
+  publisher: '',
+  publication_year: '',
+  isbn: '',
   status: 'owned',
   is_read: false,
   lent_to: '',
@@ -72,9 +78,17 @@ const viewOptions = [
   ['cover', ImageIcon, 'Covers'],
 ];
 const searchLanguageOptions = [
+  ['all', 'All Languages', 'All'],
   ['tr', 'Turkish', 'TR'],
   ['en', 'English', 'EN'],
-  ['all', 'All Languages', 'All'],
+  ['de', 'German', 'DE'],
+];
+const bookLanguageOptions = [
+  ['', ''],
+  ['tr', 'Turkish'],
+  ['en', 'English'],
+  ['de', 'German'],
+  ['other', 'Other'],
 ];
 const themeOptions = [
   ['light', Sun, 'Light'],
@@ -105,6 +119,7 @@ export default function BookshelfApp() {
   const [bookLookup, setBookLookup] = useState('');
   const [suggestions, setSuggestions] = useState([]);
   const [coverCandidates, setCoverCandidates] = useState([]);
+  const [selectedBookNotice, setSelectedBookNotice] = useState(false);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [draft, setDraft] = useState(emptyDraft);
   const [email, setEmail] = useState('');
@@ -128,6 +143,7 @@ export default function BookshelfApp() {
     const savedTheme = localStorage.getItem(themeStorageKey) || document.documentElement.dataset.theme || 'system';
     return ['light', 'dark', 'system'].includes(savedTheme) ? savedTheme : 'system';
   });
+  const [appLanguage, setAppLanguage] = useState('en');
   const [profileImage, setProfileImage] = useState('');
   const [profileAvatarId, setProfileAvatarId] = useState('');
   const [profileAvatarPath, setProfileAvatarPath] = useState('');
@@ -140,6 +156,7 @@ export default function BookshelfApp() {
   const lookupAbort = useRef(null);
   const lookupCache = useRef(new Map());
   const noticeTimer = useRef(null);
+  const selectedBookNoticeTimer = useRef(null);
   const filterMenuButtonRef = useRef(null);
   const filterMenuRef = useRef(null);
   const metadataSanitizeRef = useRef(new Set());
@@ -148,6 +165,39 @@ export default function BookshelfApp() {
 
   const configured = isSupabaseConfigured();
   const preferenceKey = session?.user?.id ? `liquid-bookshelf:${session.user.id}` : 'liquid-bookshelf:guest';
+  const t = useMemo(() => createTranslator(appLanguage), [appLanguage]);
+  const localizedTabs = useMemo(
+    () =>
+      baseTabs.map((tab) => ({
+        ...tab,
+        name: {
+          all: t('all'),
+          library: t('myLibrary'),
+          lent: t('lent'),
+          borrowed: t('borrowed'),
+          read: t('read'),
+          unread: t('unread'),
+        }[tab.id] || tab.name,
+      })),
+    [t],
+  );
+  const localizedSortOptions = useMemo(
+    () =>
+      sortOptions.map(([value, label]) => [
+        value,
+        value === 'recent' ? t('recentlyAdded') : label,
+      ]),
+    [t],
+  );
+  const localizedViewOptions = useMemo(
+    () =>
+      viewOptions.map(([value, Icon, label]) => [
+        value,
+        { list: t('list'), medium: t('grid'), cover: t('covers') }[value] || label,
+        Icon,
+      ]),
+    [t],
+  );
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -522,6 +572,7 @@ export default function BookshelfApp() {
     setProfileImage('');
     setProfileAvatarId('');
     setProfileAvatarPath('');
+    setAppLanguage('en');
     setUsername('');
     setEmail('');
     setPassword('');
@@ -530,6 +581,7 @@ export default function BookshelfApp() {
     setBookLookup('');
     setSuggestions([]);
     setCoverCandidates([]);
+    setSelectedBookNotice(false);
     setSuggestionsOpen(false);
     setDraft(emptyDraft);
     setNotice(null);
@@ -601,9 +653,19 @@ export default function BookshelfApp() {
 
     let { data: profile, error } = await supabase
       .from('profiles')
-      .select('username, avatar_path, profile_avatar_id')
+      .select('username, avatar_path, profile_avatar_id, app_language')
       .eq('user_id', user.id)
       .maybeSingle();
+
+    if (isMissingColumnError(error, 'app_language')) {
+      const fallbackResult = await supabase
+        .from('profiles')
+        .select('username, avatar_path, profile_avatar_id')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      profile = fallbackResult.data;
+      error = fallbackResult.error;
+    }
 
     if (error && error.code !== 'PGRST116') {
       console.warn('[Bookshelf profile] Profile fetch failed', { userId: user.id, error });
@@ -616,21 +678,36 @@ export default function BookshelfApp() {
     }
 
     if (!profile) {
-      const { data: inserted, error: insertError } = await supabase
+      let { data: inserted, error: insertError } = await supabase
         .from('profiles')
         .upsert({
           user_id: user.id,
           username: fallbackUsername,
           profile_avatar_id: fallbackAvatarId,
           avatar_path: null,
+          app_language: 'en',
         })
-        .select('username, avatar_path, profile_avatar_id')
+        .select('username, avatar_path, profile_avatar_id, app_language')
         .single();
+      if (isMissingColumnError(insertError, 'app_language')) {
+        const fallbackInsert = await supabase
+          .from('profiles')
+          .upsert({
+            user_id: user.id,
+            username: fallbackUsername,
+            profile_avatar_id: fallbackAvatarId,
+            avatar_path: null,
+          })
+          .select('username, avatar_path, profile_avatar_id')
+          .single();
+        inserted = fallbackInsert.data;
+        insertError = fallbackInsert.error;
+      }
       if (insertError) {
         console.warn('[Bookshelf profile] Profile creation failed', { userId: user.id, error: insertError });
         showNotice(`Profile could not be created: ${insertError.message}`, 'warning');
       }
-      profile = inserted || { username: fallbackUsername, profile_avatar_id: fallbackAvatarId, avatar_path: null };
+      profile = inserted || { username: fallbackUsername, profile_avatar_id: fallbackAvatarId, avatar_path: null, app_language: 'en' };
     }
 
     if (loadId !== profileLoadRef.current) {
@@ -642,6 +719,7 @@ export default function BookshelfApp() {
       return;
     }
     setUsername(profile.username || fallbackUsername);
+    setAppLanguage(normalizeAppLanguage(profile.app_language || 'en'));
     setProfileAvatarPath(profile.avatar_path || '');
     setProfileAvatarId(profile.avatar_path ? '' : (profile.profile_avatar_id || fallbackAvatarId));
     console.info('[Bookshelf profile] Profile loaded', {
@@ -744,16 +822,35 @@ export default function BookshelfApp() {
       }
     }
 
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('profiles')
       .upsert({
         user_id: session.user.id,
         username: nextProfile.username,
         avatar_path: nextAvatarPath || null,
         profile_avatar_id: nextAvatarPath ? null : nextProfile.profileAvatarId,
+        app_language: normalizeAppLanguage(nextProfile.appLanguage),
       })
-      .select('username, avatar_path, profile_avatar_id')
+      .select('username, avatar_path, profile_avatar_id, app_language')
       .single();
+
+    if (isMissingColumnError(error, 'app_language')) {
+      const fallbackSave = await supabase
+        .from('profiles')
+        .upsert({
+          user_id: session.user.id,
+          username: nextProfile.username,
+          avatar_path: nextAvatarPath || null,
+          profile_avatar_id: nextAvatarPath ? null : nextProfile.profileAvatarId,
+        })
+        .select('username, avatar_path, profile_avatar_id')
+        .single();
+      data = fallbackSave.data;
+      error = fallbackSave.error;
+      if (!error) {
+        showNotice('Profile saved. App language will sync after the approved database migration is applied.', 'warning');
+      }
+    }
 
     if (error) {
       if (uploadingCustomAvatar && nextAvatarPath) {
@@ -788,6 +885,7 @@ export default function BookshelfApp() {
     }
 
     setUsername(data.username || nextProfile.username);
+    setAppLanguage(normalizeAppLanguage(data.app_language || nextProfile.appLanguage || appLanguage));
     setProfileAvatarPath(data.avatar_path || '');
     setProfileImage(data.avatar_path ? nextAvatarUrl : '');
     setProfileAvatarId(data.avatar_path ? '' : (data.profile_avatar_id || nextProfile.profileAvatarId));
@@ -806,6 +904,7 @@ export default function BookshelfApp() {
       profileImage: data.avatar_path ? nextAvatarUrl : '',
       profileAvatarId: data.avatar_path ? '' : (data.profile_avatar_id || nextProfile.profileAvatarId),
       profileAvatarPath: data.avatar_path || '',
+      appLanguage: normalizeAppLanguage(data.app_language || nextProfile.appLanguage || appLanguage),
     };
   }
 
@@ -856,6 +955,7 @@ export default function BookshelfApp() {
     setSearchLanguage('all');
     setSuggestions([]);
     setCoverCandidates([]);
+    setSelectedBookNotice(false);
     setSuggestionsOpen(false);
     setOpenMenuId(null);
   }
@@ -867,6 +967,10 @@ export default function BookshelfApp() {
       title: book.title,
       author: book.author,
       cover_url: book.cover_url || '',
+      language: normalizeBookLanguage(book.language || ''),
+      publisher: book.publisher || '',
+      publication_year: book.publication_year || '',
+      isbn: book.isbn || '',
       status: book.status,
       is_read: Boolean(book.is_read),
       lent_to: book.lent_to || '',
@@ -878,6 +982,7 @@ export default function BookshelfApp() {
     setSearchLanguage('all');
     setSuggestions([]);
     setCoverCandidates([]);
+    setSelectedBookNotice(false);
     setSuggestionsOpen(false);
     setOpenMenuId(null);
   }
@@ -888,6 +993,7 @@ export default function BookshelfApp() {
     setBookLookup('');
     setSuggestions([]);
     setCoverCandidates([]);
+    setSelectedBookNotice(false);
     setSuggestionsOpen(false);
   }
 
@@ -897,15 +1003,23 @@ export default function BookshelfApp() {
     setLookupLoading(false);
     const selectedTitle = book.displayTitle || book.title;
     const selectedAuthor = book.displayAuthor || book.author;
+    const selectedLanguage = normalizeBookLanguage(book.editionLanguage || book.displayLanguage || book.language || '');
     setDraft((current) => ({
       ...current,
       title: selectedTitle,
       author: selectedAuthor,
       cover_url: book.displayCover || book.cover_url,
+      language: selectedLanguage,
+      publisher: book.editionPublisher || book.displayPublisher || book.publisher || '',
+      publication_year: book.editionYear || book.year || '',
+      isbn: book.editionISBN || book.isbn || '',
       metadataTags: book.metadataTags || [],
     }));
     setBookLookup(selectedTitle);
     setSuggestionsOpen(false);
+    setSelectedBookNotice(true);
+    window.clearTimeout(selectedBookNoticeTimer.current);
+    selectedBookNoticeTimer.current = window.setTimeout(() => setSelectedBookNotice(false), 1500);
   }
 
   async function signOut() {
@@ -939,14 +1053,34 @@ export default function BookshelfApp() {
       title: draft.title.trim(),
       author: draft.author.trim() || 'Unknown author',
       cover_url: draft.cover_url.trim() || null,
+      language: normalizeBookLanguage(draft.language) || null,
+      publisher: draft.publisher.trim() || null,
+      publication_year: draft.publication_year.trim() || null,
+      isbn: draft.isbn.trim() || null,
       status: draft.status,
       is_read: Boolean(draft.is_read),
       lent_to: draft.status === 'lent' ? draft.lent_to.trim() : null,
     };
 
-    const { data: book, error } = draft.id
+    let { data: book, error } = draft.id
       ? await supabase.from('books').update(payload).eq('id', draft.id).select().single()
       : await supabase.from('books').insert(payload).select().single();
+
+    if (isMissingBookMetadataColumnError(error)) {
+      const fallbackPayload = { ...payload };
+      delete fallbackPayload.language;
+      delete fallbackPayload.publisher;
+      delete fallbackPayload.publication_year;
+      delete fallbackPayload.isbn;
+      const fallbackResult = draft.id
+        ? await supabase.from('books').update(fallbackPayload).eq('id', draft.id).select().single()
+        : await supabase.from('books').insert(fallbackPayload).select().single();
+      book = fallbackResult.data;
+      error = fallbackResult.error;
+      if (!error) {
+        showNotice('Book saved. Metadata fields will sync after the approved database migration is applied.', 'warning');
+      }
+    }
 
     if (error) {
       showNotice(error.message, 'error');
@@ -1173,9 +1307,9 @@ export default function BookshelfApp() {
     const ids = selectedVisibleBooks.map((book) => book.id);
     if (ids.length === 0) return;
     setConfirmRequest({
-      title: `Delete ${ids.length} selected book${ids.length === 1 ? '' : 's'}?`,
+      title: t('confirmDeleteBulk'),
       message: 'This removes them from your library.',
-      confirmLabel: 'Delete',
+      confirmLabel: t('delete'),
       danger: true,
       onConfirm: async () => {
         setConfirmRequest(null);
@@ -1198,9 +1332,9 @@ export default function BookshelfApp() {
   async function deleteBook(bookId) {
     setOpenMenuId(null);
     setConfirmRequest({
-      title: 'Delete this book?',
+      title: t('confirmDelete'),
       message: 'This removes it from your library.',
-      confirmLabel: 'Delete',
+      confirmLabel: t('delete'),
       danger: true,
       onConfirm: async () => {
         setConfirmRequest(null);
@@ -1270,10 +1404,10 @@ export default function BookshelfApp() {
           readingStatus: book.is_read ? 'Read' : 'Unread',
           tags: regularTags.join(', '),
           metadataTags: metadataTags.join(', '),
-          language: inferred.language,
-          publisher: inferred.publisher,
-          year: inferred.year,
-          isbn: inferred.isbn,
+          language: localizeBookLanguageLabel(normalizeBookLanguage(book.language), t) || inferred.language,
+          publisher: book.publisher || inferred.publisher,
+          year: book.publication_year || inferred.year,
+          isbn: book.isbn || inferred.isbn,
           cover: book.cover_url || '',
           createdAt: book.created_at ? new Date(book.created_at) : '',
           updatedAt: book.updated_at ? new Date(book.updated_at) : '',
@@ -1338,7 +1472,7 @@ export default function BookshelfApp() {
     }
   }
 
-  const allTabs = baseTabs;
+  const allTabs = localizedTabs;
 
   const visibleBooks = useMemo(() => {
     const needle = normalizeSearchText(searchText);
@@ -1346,6 +1480,10 @@ export default function BookshelfApp() {
       const searchableText = [
         book.title,
         book.author,
+        book.language,
+        book.publisher,
+        book.publication_year,
+        book.isbn,
         book.is_read ? 'read' : 'unread',
         ...book.tags.map((tag) => tag.name.replace(/^meta:/i, '')),
         ...book.categories.map((category) => category.name),
@@ -1387,16 +1525,16 @@ export default function BookshelfApp() {
       <header className="topbar">
         <button className="brand-button" onClick={() => setActiveTab('all')}>
           <AppLogo />
-          <span>Liquid Bookshelf</span>
+          <span>{t('appName')}</span>
         </button>
         <div className="top-actions">
-          <ThemeSwitcher value={themePreference} onChange={handleThemePreferenceChange} />
+          <ThemeSwitcher value={themePreference} onChange={handleThemePreferenceChange} t={t} />
           {configured && session && (
             <>
             <button className="add-button" onClick={openAddBook}>
-              <BookPlus size={18} /> <span>Add Book</span>
+              <BookPlus size={18} /> <span>{t('addBook')}</span>
             </button>
-            <button className="profile-button" onClick={() => setModal('profile')} title="Profile">
+            <button className="profile-button" onClick={() => setModal('profile')} title={t('profile')}>
               <Avatar email={session.user.email} src={profileImage} avatarId={profileAvatarId} username={username} />
             </button>
             </>
@@ -1405,7 +1543,7 @@ export default function BookshelfApp() {
       </header>
 
       {!configured && (
-        <section className="setup-banner">Add Supabase environment variables in Vercel to enable sign-in and storage.</section>
+        <section className="setup-banner">{t('supabaseSetup')}</section>
       )}
 
       {configured && !session && (
@@ -1413,59 +1551,59 @@ export default function BookshelfApp() {
           <div className="auth-copy">
             <span className="auth-brand">
               <AppLogo />
-              Liquid Bookshelf
+              {t('appName')}
             </span>
-            <h1>Your private library, synced anywhere.</h1>
-            <p>Track books you own, borrow, lend, tag, and sort without showing your shelf to anyone else.</p>
+            <h1>{t('privateLibraryCopy')}</h1>
+            <p>{t('privateLibraryDescription')}</p>
           </div>
           <div className="glass auth-card">
             <div className="auth-tabs">
               <button className={authMode === 'signup' ? 'active' : ''} onClick={() => setAuthMode('signup')}>
-                Sign Up
+                {t('signUp')}
               </button>
               <button className={authMode === 'signin' ? 'active' : ''} onClick={() => setAuthMode('signin')}>
-                Sign In
+                {t('signIn')}
               </button>
             </div>
             {authMode === 'signup' ? (
               <form onSubmit={signUp} className="auth-stack">
                 <label className="auth-field" htmlFor="signup-username">
-                  Username
-                  <input id="signup-username" name="username" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder="Username" />
+                  {t('username')}
+                  <input id="signup-username" name="username" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder={t('username')} />
                 </label>
                 <label className="auth-field" htmlFor="signup-email">
-                  Email
-                  <input id="signup-email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email" type="email" />
+                  {t('email')}
+                  <input id="signup-email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t('email')} type="email" />
                 </label>
                 <label className="auth-field" htmlFor="signup-password">
-                  Password
-                  <input id="signup-password" name="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" type="password" />
+                  {t('password')}
+                  <input id="signup-password" name="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder={t('password')} type="password" />
                 </label>
                 <label className="auth-field" htmlFor="signup-confirm-password">
-                  Confirm Password
+                  {t('confirmPassword')}
                   <input
                     id="signup-confirm-password"
                     name="confirm_password"
                     autoComplete="new-password"
                     value={confirmPassword}
                     onChange={(event) => setConfirmPassword(event.target.value)}
-                    placeholder="Confirm Password"
+                    placeholder={t('confirmPassword')}
                     type="password"
                   />
                 </label>
-                <button className="primary-button">Create account</button>
+                <button className="primary-button">{t('createAccount')}</button>
               </form>
             ) : (
               <form onSubmit={signIn} className="auth-stack">
                 <label className="auth-field" htmlFor="signin-email">
-                  Email
-                  <input id="signin-email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email" type="email" />
+                  {t('email')}
+                  <input id="signin-email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t('email')} type="email" />
                 </label>
                 <label className="auth-field" htmlFor="signin-password">
-                  Password
-                  <input id="signin-password" name="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" type="password" />
+                  {t('password')}
+                  <input id="signin-password" name="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder={t('password')} type="password" />
                 </label>
-                <button className="primary-button">Sign in</button>
+                <button className="primary-button">{t('signIn')}</button>
               </form>
             )}
           </div>
@@ -1482,19 +1620,19 @@ export default function BookshelfApp() {
               onClick={() => setFilterMenuOpen((current) => !current)}
               aria-expanded={filterMenuOpen}
               aria-controls="library-filter-tabs"
-              aria-label="Library filters"
-              title="Library filters"
+              aria-label={t('libraryFilters')}
+              title={t('libraryFilters')}
             >
               <Menu size={18} />
             </button>
             <div className="search-filter">
               <Search size={18} />
-              <input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search your books" />
+              <input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder={t('searchBooks')} />
             </div>
             <label className="sort-control">
               <ArrowDownAZ className="sort-leading-icon" size={16} />
               <select value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
-                {sortOptions.map(([value, label]) => (
+                {localizedSortOptions.map(([value, label]) => (
                   <option value={value} key={value}>
                     {label}
                   </option>
@@ -1503,7 +1641,7 @@ export default function BookshelfApp() {
               <ChevronDown className="sort-chevron" size={16} />
             </label>
             <div className="view-switcher" aria-label="Library view mode">
-              {viewOptions.map(([value, Icon, label]) => (
+              {localizedViewOptions.map(([value, label, Icon]) => (
                 <button
                   key={value}
                   className={viewMode === value ? 'active' : ''}
@@ -1519,20 +1657,20 @@ export default function BookshelfApp() {
               onClick={() => (selectionMode ? clearSelection() : setSelectionMode(true))}
               type="button"
               aria-label={selectionMode ? 'Cancel selection' : 'Select books'}
-              title={selectionMode ? 'Cancel selection' : 'Select books'}
+              title={selectionMode ? t('cancel') : t('select')}
             >
               {selectionMode ? <X size={17} /> : <CheckSquare size={18} />}
-              <span>{selectionMode ? 'Cancel' : 'Select'}</span>
+              <span>{selectionMode ? t('cancel') : t('select')}</span>
             </button>
             <button
               className="export-button"
               onClick={exportLibraryToExcel}
               type="button"
-              aria-label="Export library to Excel"
-              title="Export library to Excel"
+              aria-label={t('export')}
+              title={t('export')}
             >
               <Download size={17} />
-              <span>Export</span>
+              <span>{t('export')}</span>
             </button>
           </section>
 
@@ -1540,7 +1678,7 @@ export default function BookshelfApp() {
             ref={filterMenuRef}
             id="library-filter-tabs"
             className={filterMenuOpen ? 'tabs open' : 'tabs'}
-            aria-label="Library filters"
+            aria-label={t('libraryFilters')}
           >
             {allTabs.map((tab) => {
               const TabIcon = tab.icon || Tag;
@@ -1572,11 +1710,12 @@ export default function BookshelfApp() {
               onFindCovers={bulkFindCovers}
               onMarkLent={bulkMarkLent}
               onDelete={bulkDeleteBooks}
+              t={t}
             />
           )}
 
           <section className={`library-view ${viewMode}`}>
-            {loading && <div className="empty-state">Loading your library...</div>}
+              {loading && <div className="empty-state">{t('loadingLibrary')}</div>}
             {!loading &&
               visibleBooks.map((book) => (
                 <BookCard
@@ -1597,12 +1736,13 @@ export default function BookshelfApp() {
                     setSelectionMode(true);
                     setSelectedIds(new Set([book.id]));
                   }}
+                  t={t}
                 />
               ))}
             {!loading && visibleBooks.length === 0 && (
               <div className="empty-state">
                 <Library size={42} />
-                <p>No books match this view.</p>
+                <p>{t('noBooksMatch')}</p>
               </div>
             )}
           </section>
@@ -1622,6 +1762,7 @@ export default function BookshelfApp() {
           suggestionsOpen={suggestionsOpen}
           suggestions={suggestions}
           coverCandidates={coverCandidates}
+          selectedBookNotice={selectedBookNotice}
           lookupLoading={lookupLoading}
           lookupDeepLoading={lookupDeepLoading}
           lookupDiagnostics={lookupDiagnostics}
@@ -1630,6 +1771,7 @@ export default function BookshelfApp() {
           onSelectSuggestion={useSuggestion}
           onClose={closeBookModal}
           onSubmit={saveBook}
+          t={t}
         />
       )}
 
@@ -1646,6 +1788,7 @@ export default function BookshelfApp() {
           suggestionsOpen={suggestionsOpen}
           suggestions={suggestions}
           coverCandidates={coverCandidates}
+          selectedBookNotice={selectedBookNotice}
           lookupLoading={lookupLoading}
           lookupDeepLoading={lookupDeepLoading}
           lookupDiagnostics={lookupDiagnostics}
@@ -1654,6 +1797,7 @@ export default function BookshelfApp() {
           onSelectSuggestion={useSuggestion}
           onClose={closeBookModal}
           onSubmit={saveBook}
+          t={t}
         />
       )}
 
@@ -1667,6 +1811,8 @@ export default function BookshelfApp() {
           onClose={() => setModal(null)}
           onSave={saveProfileChanges}
           onSignOut={signOut}
+          appLanguage={appLanguage}
+          t={t}
         />
       )}
 
@@ -1675,6 +1821,7 @@ export default function BookshelfApp() {
           request={lendingRequest}
           onClose={() => setLendingRequest(null)}
           onConfirm={confirmLending}
+          t={t}
         />
       )}
 
@@ -1682,6 +1829,7 @@ export default function BookshelfApp() {
         <ConfirmDialog
           request={confirmRequest}
           onClose={() => setConfirmRequest(null)}
+          t={t}
         />
       )}
 
@@ -1705,34 +1853,35 @@ function BulkActionBar({
   onFindCovers,
   onMarkLent,
   onDelete,
+  t,
 }) {
   const disabled = selectedCount === 0;
 
   return (
     <section className="bulk-bar glass" aria-label="Bulk actions">
-      <strong>{selectedCount} selected</strong>
+      <strong>{selectedCount} {t('selected')}</strong>
       {progress && <span className="bulk-progress">{progress}</span>}
       <div className="bulk-actions">
         <button type="button" onClick={onSelectAll} disabled={totalVisible === 0}>
-          <ListChecks size={15} /> Select All visible
+          <ListChecks size={15} /> {t('selectAllVisible')}
         </button>
         <button type="button" onClick={onClear}>
-          <Eraser size={15} /> Clear Selection
+          <Eraser size={15} /> {t('clearSelection')}
         </button>
         <button type="button" onClick={onMarkRead} disabled={disabled}>
-          <CheckCircle2 size={15} /> Mark Read
+          <CheckCircle2 size={15} /> {t('markRead')}
         </button>
         <button type="button" onClick={onMarkUnread} disabled={disabled}>
-          <Circle size={15} /> Mark Unread
+          <Circle size={15} /> {t('markUnread')}
         </button>
         <button type="button" onClick={onFindCovers} disabled={disabled}>
-          <WandSparkles size={15} /> Auto Find Covers
+          <WandSparkles size={15} /> {t('autoFindCovers')}
         </button>
         <button type="button" onClick={onMarkLent} disabled={disabled}>
-          <UserRound size={15} /> Mark Lent
+          <UserRound size={15} /> {t('markLent')}
         </button>
         <button type="button" className="danger" onClick={onDelete} disabled={disabled}>
-          <Trash2 size={15} /> Delete
+          <Trash2 size={15} /> {t('delete')}
         </button>
       </div>
     </section>
@@ -1747,9 +1896,9 @@ function AppLogo() {
   );
 }
 
-function ThemeSwitcher({ value, onChange }) {
+function ThemeSwitcher({ value, onChange, t }) {
   return (
-    <div className="theme-switcher" aria-label="Theme">
+    <div className="theme-switcher" aria-label={t('theme')}>
       {themeOptions.map(([nextValue, Icon, label]) => (
         <button
           key={nextValue}
@@ -1757,10 +1906,10 @@ function ThemeSwitcher({ value, onChange }) {
           className={value === nextValue ? 'active' : ''}
           aria-pressed={value === nextValue}
           onClick={() => onChange(nextValue)}
-          title={`${label} theme`}
+          title={t(nextValue)}
         >
           <Icon size={15} />
-          <span>{label}</span>
+          <span>{t(nextValue)}</span>
         </button>
       ))}
     </div>
@@ -1779,6 +1928,7 @@ function BookModal({
   suggestionsOpen,
   suggestions,
   coverCandidates,
+  selectedBookNotice,
   lookupLoading,
   lookupDeepLoading,
   lookupDiagnostics,
@@ -1787,18 +1937,20 @@ function BookModal({
   onSelectSuggestion,
   onClose,
   onSubmit,
+  t,
 }) {
-  const orderedCoverCandidates = coverPickerCandidates(coverCandidates, draft.cover_url);
+  const [customCoverOpen, setCustomCoverOpen] = useState(false);
+  const orderedCoverCandidates = useMemo(() => coverPickerCandidates(coverCandidates), [coverCandidates]);
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true">
       <form className="book-modal glass" onSubmit={onSubmit}>
         <div className="modal-header">
           <div>
-            <span>{mode === 'add' ? 'Add Book' : 'Edit Book'}</span>
-            <h2>{mode === 'add' ? 'Find a book or enter it manually' : 'Update this saved book'}</h2>
+            <span>{mode === 'add' ? t('addBook') : t('editBook')}</span>
+            <h2>{mode === 'add' ? t('findBook') : t('updateBook')}</h2>
           </div>
-          <button type="button" className="icon-button soft" onClick={onClose} title="Close">
+          <button type="button" className="icon-button soft" onClick={onClose} title={t('close')}>
             <X size={18} />
           </button>
         </div>
@@ -1818,11 +1970,11 @@ function BookModal({
                   onFocus={() => {
                     if (bookLookup.trim().length >= 3) setSuggestionsOpen(true);
                   }}
-                  placeholder="Search title, author, ISBN"
+                  placeholder={t('searchPlaceholder')}
                 />
               </div>
               <label className="search-language-control">
-                <span>Language</span>
+                <span>{t('bookSearchLanguage')}</span>
                 <select
                   value={searchLanguage}
                   onChange={(event) => {
@@ -1842,15 +1994,16 @@ function BookModal({
             </div>
             {suggestionsOpen ? (
               <div className="results-panel">
-                {lookupLoading && <p className="muted">Searching Turkish editions first...</p>}
+                {lookupLoading && <p className="muted">{t('searchingEditions')}</p>}
                 {!lookupLoading && suggestions.length === 0 && (
-                  <p className="muted">Type at least 3 characters. Search results will appear here.</p>
+                  <p className="muted">{t('typeToSearch')}</p>
                 )}
                 {!lookupLoading && lookupDiagnostics?.languageCounts && (
                   <div className="search-quality-line">
                     {[
                       ['tr', 'TR', lookupDiagnostics.languageCounts.turkish],
                       ['en', 'EN', lookupDiagnostics.languageCounts.english],
+                      ['de', 'DE', lookupDiagnostics.languageCounts.german],
                       ['all', 'ALL', lookupDiagnostics.languageCounts.all],
                     ].map(([value, label, count]) => (
                       <button
@@ -1878,7 +2031,7 @@ function BookModal({
                     <span>
                       <strong>{book.displayTitle || book.title}</strong>
                       <small>
-                        {[book.displayAuthor || book.author || 'Unknown author', book.series, book.languageLabel || book.displayLanguage || book.language, book.displayPublisher || book.publisher, book.year, book.isbn]
+                        {[book.displayAuthor || book.author || t('unknownAuthor'), book.series, book.languageLabel || book.displayLanguage || book.language, book.displayPublisher || book.publisher, book.year, book.isbn]
                           .filter(Boolean)
                           .join(' | ')}
                       </small>
@@ -1887,16 +2040,16 @@ function BookModal({
                 ))}
                 {!lookupLoading && suggestions.length > 0 && deepLookupAvailable && (
                   <button type="button" className="show-more-editions" onClick={onShowMoreEditions} disabled={lookupDeepLoading}>
-                    {lookupDeepLoading ? 'Searching deeper...' : 'Show more editions'}
+                    {lookupDeepLoading ? t('searchingDeeper') : t('showMoreEditions')}
                   </button>
                 )}
               </div>
             ) : (
-              draft.title && (
+              draft.title && selectedBookNotice && (
                 <button type="button" className="selected-result-note" onClick={() => setSuggestionsOpen(true)}>
                   <CheckCircle2 size={16} />
                   <span>
-                    <strong>Selected book</strong>
+                    <strong>{t('selectedBook')}</strong>
                     <small>{[draft.title, draft.author].filter(Boolean).join(' | ')}</small>
                   </span>
                 </button>
@@ -1909,19 +2062,44 @@ function BookModal({
               <Cover book={draft} large />
               <div className="selected-book-fields">
                 <label>
-                  Title
+                  {t('title')}
                   <input value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
                 </label>
                 <label>
-                  Author
+                  {t('author')}
                   <input value={draft.author} onChange={(event) => setDraft({ ...draft, author: event.target.value })} />
                 </label>
               </div>
             </div>
 
+            <div className="metadata-grid">
+              <label>
+                {t('language')}
+                <select value={draft.language || ''} onChange={(event) => setDraft({ ...draft, language: event.target.value })}>
+                  {bookLanguageOptions.map(([value, label]) => (
+                    <option value={value} key={value}>
+                      {label ? localizeBookLanguageLabel(value, t) : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t('publisher')}
+                <input value={draft.publisher || ''} onChange={(event) => setDraft({ ...draft, publisher: event.target.value })} />
+              </label>
+              <label>
+                {t('year')}
+                <input value={draft.publication_year || ''} onChange={(event) => setDraft({ ...draft, publication_year: event.target.value.replace(/[^\d]/g, '').slice(0, 4) })} inputMode="numeric" />
+              </label>
+              <label>
+                {t('isbn')}
+                <input value={draft.isbn || ''} onChange={(event) => setDraft({ ...draft, isbn: event.target.value })} inputMode="numeric" />
+              </label>
+            </div>
+
             {orderedCoverCandidates.length > 0 && (
               <div className="cover-picker">
-                <span>Other covers</span>
+                <span>{t('otherCovers')}</span>
                 <div className="cover-strip" aria-label="Choose another cover">
                   {orderedCoverCandidates
                     .map((book) => {
@@ -1943,20 +2121,25 @@ function BookModal({
             )}
 
             <div className="cover-url-field">
-              <label>
-                Custom cover URL
-                <input
-                  value={draft.cover_url}
-                  onChange={(event) => setDraft({ ...draft, cover_url: event.target.value })}
-                  placeholder="Paste a custom cover URL"
-                />
-              </label>
+              <button type="button" className="advanced-toggle" onClick={() => setCustomCoverOpen((current) => !current)} aria-expanded={customCoverOpen}>
+                <ChevronDown size={14} />
+                {t('customCoverUrl')}
+              </button>
+              {customCoverOpen && (
+                <label>
+                  <input
+                    value={draft.cover_url}
+                    onChange={(event) => setDraft({ ...draft, cover_url: event.target.value })}
+                    placeholder={t('customCoverPlaceholder')}
+                  />
+                </label>
+              )}
             </div>
 
             <div className="status-row" aria-label="Ownership status">
-              <StatusChoice draft={draft} setDraft={setDraft} value="owned" icon={<Library size={17} />} label="Owned" />
-              <StatusChoice draft={draft} setDraft={setDraft} value="borrowed" icon={<BookOpen size={17} />} label="Borrowed" />
-              <StatusChoice draft={draft} setDraft={setDraft} value="lent" icon={<UserRound size={17} />} label="Lent" />
+              <StatusChoice draft={draft} setDraft={setDraft} value="owned" icon={<Library size={17} />} label={t('owned')} />
+              <StatusChoice draft={draft} setDraft={setDraft} value="borrowed" icon={<BookOpen size={17} />} label={t('borrowed')} />
+              <StatusChoice draft={draft} setDraft={setDraft} value="lent" icon={<UserRound size={17} />} label={t('lent')} />
             </div>
 
             <div className="read-row" aria-label="Reading status">
@@ -1966,7 +2149,7 @@ function BookModal({
                 onClick={() => setDraft({ ...draft, is_read: false })}
               >
                 <Circle size={16} />
-                Unread
+                {t('unread')}
               </button>
               <button
                 type="button"
@@ -1974,7 +2157,7 @@ function BookModal({
                 onClick={() => setDraft({ ...draft, is_read: true })}
               >
                 <CheckCircle2 size={16} />
-                Read
+                {t('read')}
               </button>
             </div>
 
@@ -1983,13 +2166,13 @@ function BookModal({
                 className="full-input"
                 value={draft.lent_to}
                 onChange={(event) => setDraft({ ...draft, lent_to: event.target.value })}
-                placeholder="Who did you lend it to?"
+                placeholder={t('lentToQuestionOne')}
               />
             )}
 
             <label>
               <span className="label-with-icon">
-                <Tag size={14} /> Tags
+                <Tag size={14} /> {t('tags')}
               </span>
               <TagEditor
                 tags={draft.tags}
@@ -1997,12 +2180,13 @@ function BookModal({
                 onChange={(nextTags, nextInput = draft.tagInput) =>
                   setDraft({ ...draft, tags: nextTags, tagInput: nextInput })
                 }
+                t={t}
               />
             </label>
 
             <button className="primary-button">
               <Check size={18} />
-              {mode === 'add' ? 'Save book' : 'Save changes'}
+              {mode === 'add' ? t('saveBook') : t('saveChanges')}
             </button>
           </div>
         </div>
@@ -2025,6 +2209,7 @@ function BookCard({
   selected,
   onSelect,
   onEnterSelection,
+  t,
 }) {
   const pressTimer = useRef(null);
 
@@ -2054,7 +2239,7 @@ function BookCard({
             event.stopPropagation();
             onSelect();
           }}
-          title={selected ? 'Deselect book' : 'Select book'}
+          title={selected ? t('cancel') : t('select')}
         >
           {selected ? <CheckSquare size={19} /> : <Square size={19} />}
         </button>
@@ -2069,6 +2254,7 @@ function BookCard({
         onReadStatus={onReadStatus}
         onFindCover={onFindCover}
         disabled={selectionMode}
+        t={t}
       />
       {viewMode !== 'list' && (
         <div className="book-cover-wrap">
@@ -2082,13 +2268,13 @@ function BookCard({
               <h2>{book.title}</h2>
               <span className="list-author">- {book.author}</span>
             </div>
-            <Badges book={book} compact />
+            <Badges book={book} compact t={t} />
           </>
         ) : (
           <>
             <h2>{book.title}</h2>
             <p>{book.author}</p>
-            <Badges book={book} />
+            <Badges book={book} t={t} />
           </>
         )}
       </div>
@@ -2096,45 +2282,45 @@ function BookCard({
   );
 }
 
-function BookMenu({ book, open, onToggle, onEdit, onDelete, onStatus, onReadStatus, onFindCover, disabled }) {
+function BookMenu({ book, open, onToggle, onEdit, onDelete, onStatus, onReadStatus, onFindCover, disabled, t }) {
   return (
     <div className="book-menu" onPointerDown={(event) => event.stopPropagation()}>
-      <button onClick={onToggle} className="menu-trigger" title="Book actions" type="button" disabled={disabled}>
+      <button onClick={onToggle} className="menu-trigger" title={t('bookActions')} type="button" disabled={disabled}>
         <MoreVertical size={18} />
       </button>
       {open && (
         <div className="menu-popover">
           {!book.cover_url && (
             <button onClick={onFindCover} type="button">
-              <WandSparkles size={15} /> Find Cover
+              <WandSparkles size={15} /> {t('findCover')}
             </button>
           )}
           <button onClick={onEdit} type="button">
-            <Edit3 size={15} /> Edit
+            <Edit3 size={15} /> {t('edit')}
           </button>
           <button onClick={() => onReadStatus(!book.is_read)} type="button">
-            {book.is_read ? <Circle size={15} /> : <CheckCircle2 size={15} />} {book.is_read ? 'Mark Unread' : 'Mark Read'}
+            {book.is_read ? <Circle size={15} /> : <CheckCircle2 size={15} />} {book.is_read ? t('markUnread') : t('markRead')}
           </button>
           {book.status === 'lent' ? (
             <button onClick={() => onStatus('owned')} type="button">
-              <Undo2 size={15} /> Mark Returned
+              <Undo2 size={15} /> {t('markReturned')}
             </button>
           ) : book.status === 'borrowed' ? (
             <button onClick={() => onStatus('owned')} type="button">
-              <Library size={15} /> Mark Owned
+              <Library size={15} /> {t('markOwned')}
             </button>
           ) : (
             <>
               <button onClick={() => onStatus('lent')} type="button">
-                <UserRound size={15} /> Mark Lent
+                <UserRound size={15} /> {t('markLent')}
               </button>
               <button onClick={() => onStatus('borrowed')} type="button">
-                <BookOpen size={15} /> Mark Borrowed
+                <BookOpen size={15} /> {t('markBorrowed')}
               </button>
             </>
           )}
           <button onClick={onDelete} className="danger" type="button">
-            <Trash2 size={15} /> Delete
+            <Trash2 size={15} /> {t('delete')}
           </button>
         </div>
       )}
@@ -2142,7 +2328,7 @@ function BookMenu({ book, open, onToggle, onEdit, onDelete, onStatus, onReadStat
   );
 }
 
-function Badges({ book, compact = false }) {
+function Badges({ book, compact = false, t }) {
   const visibleTags = book.tags.filter((tag) => !isMetadataTag(tag.name));
   const shownTags = compact ? [] : visibleTags.slice(0, 3);
   const extraTagCount = compact ? 0 : visibleTags.length - shownTags.length;
@@ -2150,16 +2336,16 @@ function Badges({ book, compact = false }) {
     <div className="badges">
       <span className={book.is_read ? 'badge read' : 'badge unread'}>
         {book.is_read ? <CheckCircle2 size={11} /> : <Circle size={11} />}
-        {book.is_read ? 'READ' : 'UNREAD'}
+        {book.is_read ? t('read').toUpperCase() : t('unread').toUpperCase()}
       </span>
       {book.status === 'borrowed' && (
         <span className="badge borrowed">
-          <BookOpen size={11} /> BORROWED
+          <BookOpen size={11} /> {t('borrowed').toUpperCase()}
         </span>
       )}
       {book.status === 'lent' && (
         <span className="badge lent">
-          <UserRound size={11} /> LENT TO {book.lent_to}
+          <UserRound size={11} /> {t('lentTo').toUpperCase()} {book.lent_to}
         </span>
       )}
       {shownTags.map((tag) => (
@@ -2172,7 +2358,7 @@ function Badges({ book, compact = false }) {
   );
 }
 
-function TagEditor({ tags, inputValue, onChange }) {
+function TagEditor({ tags, inputValue, onChange, t = (key) => key }) {
   const inputRef = useRef(null);
 
   function addTag(value) {
@@ -2234,7 +2420,7 @@ function TagEditor({ tags, inputValue, onChange }) {
         onChange={handleInput}
         onKeyDown={handleKeyDown}
         onBlur={() => addTag(inputValue)}
-        placeholder={tags.length ? 'Add tag' : 'Novel, Fantasy'}
+        placeholder={tags.length ? t('addTag') : t('tagPlaceholder')}
       />
     </div>
   );
@@ -2254,7 +2440,7 @@ function StatusChoice({ draft, setDraft, value, icon, label }) {
   );
 }
 
-function LendingDialog({ request, onClose, onConfirm }) {
+function LendingDialog({ request, onClose, onConfirm, t }) {
   const [lentTo, setLentTo] = useState(request.defaultName || '');
   const inputRef = useRef(null);
   const count = request.books.length;
@@ -2277,23 +2463,23 @@ function LendingDialog({ request, onClose, onConfirm }) {
   return (
     <div className="confirm-backdrop lending-backdrop" onPointerDown={onClose}>
       <form className="confirm-dialog lending-dialog glass" onPointerDown={(event) => event.stopPropagation()} onSubmit={submit}>
-        <h3>{count === 1 ? 'Who did you lend this book to?' : `Who did you lend these ${count} books to?`}</h3>
+        <h3>{count === 1 ? t('lentToQuestionOne') : t('lentToQuestionMany')}</h3>
         <label className="auth-field" htmlFor="lent-to-name">
-          Name
+          {t('name')}
           <input
             ref={inputRef}
             id="lent-to-name"
             value={lentTo}
             onChange={(event) => setLentTo(event.target.value)}
-            placeholder="Person's name"
+            placeholder={t('personName')}
           />
         </label>
         <div className="confirm-actions">
           <button type="submit" className="primary-button" disabled={!lentTo.trim()}>
-            Mark Lent
+            {t('markLent')}
           </button>
           <button type="button" className="ghost-button" onClick={onClose}>
-            Cancel
+            {t('cancel')}
           </button>
         </div>
       </form>
@@ -2301,7 +2487,7 @@ function LendingDialog({ request, onClose, onConfirm }) {
   );
 }
 
-function ConfirmDialog({ request, onClose }) {
+function ConfirmDialog({ request, onClose, t }) {
   useEffect(() => {
     function closeOnEscape(event) {
       if (event.key === 'Escape') onClose();
@@ -2321,10 +2507,10 @@ function ConfirmDialog({ request, onClose }) {
         {request.message && <p className="confirm-message">{request.message}</p>}
         <div className="confirm-actions">
           <button type="button" className={request.danger ? 'danger-button' : 'primary-button'} onClick={confirm}>
-            {request.confirmLabel || 'Confirm'}
+            {request.confirmLabel || t('confirm')}
           </button>
           <button type="button" className="ghost-button" onClick={onClose}>
-            Cancel
+            {t('cancel')}
           </button>
         </div>
       </div>
@@ -2332,8 +2518,9 @@ function ConfirmDialog({ request, onClose }) {
   );
 }
 
-function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath, username, onClose, onSave, onSignOut }) {
+function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath, username, appLanguage, onClose, onSave, onSignOut, t }) {
   const [draftUsername, setDraftUsername] = useState(username || '');
+  const [draftAppLanguage, setDraftAppLanguage] = useState(normalizeAppLanguage(appLanguage));
   const [draftImage, setDraftImage] = useState(profileImage || '');
   const [draftFile, setDraftFile] = useState(null);
   const [draftAvatarPath, setDraftAvatarPath] = useState(profileAvatarPath || '');
@@ -2343,6 +2530,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
     profileImage: profileImage || '',
     profileAvatarPath: profileAvatarPath || '',
     profileAvatarId: profileAvatarPath ? '' : (profileAvatarId || defaultAvatarOptions[0].id),
+    appLanguage: normalizeAppLanguage(appLanguage),
   }));
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -2354,6 +2542,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
     draftUsername !== savedProfile.username ||
     draftAvatarPath !== savedProfile.profileAvatarPath ||
     draftAvatarId !== savedProfile.profileAvatarId ||
+    draftAppLanguage !== savedProfile.appLanguage ||
     hasPendingCustomAvatar;
 
   useEffect(() => {
@@ -2362,16 +2551,18 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
       profileImage: profileImage || '',
       profileAvatarPath: profileAvatarPath || '',
       profileAvatarId: profileAvatarPath ? '' : (profileAvatarId || defaultAvatarOptions[0].id),
+      appLanguage: normalizeAppLanguage(appLanguage),
     };
     setSavedProfile(nextSaved);
     setDraftUsername(nextSaved.username);
     setDraftImage(nextSaved.profileImage);
     setDraftAvatarPath(nextSaved.profileAvatarPath);
     setDraftAvatarId(nextSaved.profileAvatarId);
+    setDraftAppLanguage(nextSaved.appLanguage);
     setDraftFile(null);
     setProfileError('');
     setServerSaveState(profileAvatarPath ? 'saved' : 'idle');
-  }, [profileAvatarId, profileAvatarPath, profileImage, username]);
+  }, [appLanguage, profileAvatarId, profileAvatarPath, profileImage, username]);
 
   useEffect(() => {
     return () => {
@@ -2432,6 +2623,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
       avatarMode,
       profileAvatarPath: avatarMode === 'existing_custom' ? draftAvatarPath : '',
       profileAvatarId: draftAvatarId,
+      appLanguage: draftAppLanguage,
     };
     const saved = await onSave(nextProfile);
     setSaving(false);
@@ -2441,6 +2633,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
       setDraftImage(saved.profileImage);
       setDraftAvatarPath(saved.profileAvatarPath);
       setDraftAvatarId(saved.profileAvatarPath ? '' : (saved.profileAvatarId || defaultAvatarOptions[0].id));
+      setDraftAppLanguage(normalizeAppLanguage(saved.appLanguage));
       setDraftFile(null);
       setServerSaveState(saved.profileAvatarPath ? 'saved' : 'idle');
     } else {
@@ -2448,6 +2641,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
       setDraftImage(savedProfile.profileImage);
       setDraftAvatarPath(savedProfile.profileAvatarPath);
       setDraftAvatarId(savedProfile.profileAvatarId || defaultAvatarOptions[0].id);
+      setDraftAppLanguage(savedProfile.appLanguage);
       setDraftFile(null);
       setServerSaveState('failed');
       setProfileError('Profile picture was not saved. Your previous avatar is still active.');
@@ -2459,10 +2653,10 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
       <section className="profile-modal glass">
         <div className="modal-header">
           <div>
-            <span>Profile</span>
-            <h2>Your account</h2>
+            <span>{t('profile')}</span>
+            <h2>{t('profile')}</h2>
           </div>
-          <button type="button" className="icon-button soft" onClick={closeProfile} title="Close">
+          <button type="button" className="icon-button soft" onClick={closeProfile} title={t('close')}>
             <X size={18} />
           </button>
         </div>
@@ -2474,15 +2668,27 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
         </div>
         <div className="profile-edit-section">
           <label>
-            Username
+            {t('username')}
             <input
               id="profile-username"
               name="profile-username"
               autoComplete="username"
               value={draftUsername}
               onChange={(event) => setDraftUsername(event.target.value)}
-              placeholder="Username"
+              placeholder={t('username')}
             />
+          </label>
+          <label>
+            <span className="label-with-icon">
+              <Languages size={14} /> {t('appLanguage')}
+            </span>
+            <select value={draftAppLanguage} onChange={(event) => setDraftAppLanguage(normalizeAppLanguage(event.target.value))}>
+              {appLanguages.map(([value, label]) => (
+                <option value={value} key={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
           </label>
           <div className="avatar-picker" aria-label="Default profile pictures">
             {defaultAvatarOptions.map((avatar) => (
@@ -2534,26 +2740,26 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
             </button>
           )}
           <button type="button" className="primary-button" onClick={saveChanges} disabled={!dirty || saving}>
-            <Check size={17} /> {saving ? 'Saving...' : 'Save Changes'}
+            <Check size={17} /> {saving ? 'Saving...' : t('saveChanges')}
           </button>
         </div>
         {email && (
           <div className="profile-danger-section">
             <button type="button" className="danger-button" onClick={() => setConfirmSignOut(true)}>
-              <LogOut size={17} /> Sign out
+              <LogOut size={17} /> {t('signOut')}
             </button>
           </div>
         )}
         {confirmSignOut && (
           <div className="confirm-backdrop" onPointerDown={() => setConfirmSignOut(false)}>
             <div className="confirm-dialog glass" onPointerDown={(event) => event.stopPropagation()}>
-              <h3>Are you sure you want to sign out?</h3>
+              <h3>{t('confirmSignOut')}</h3>
               <div className="confirm-actions">
                 <button type="button" className="danger-button" onClick={onSignOut}>
-                  Yes, Sign Out
+                  {t('yesSignOut')}
                 </button>
                 <button type="button" className="ghost-button" onClick={() => setConfirmSignOut(false)}>
-                  Cancel
+                  {t('cancel')}
                 </button>
               </div>
             </div>
@@ -2562,14 +2768,14 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
         {confirmDiscard && (
           <div className="confirm-backdrop" onPointerDown={() => setConfirmDiscard(false)}>
             <div className="confirm-dialog glass" onPointerDown={(event) => event.stopPropagation()}>
-              <h3>Discard unsaved profile changes?</h3>
+              <h3>{t('discardChanges')}</h3>
               <p className="confirm-message">Your current edits will not be saved.</p>
               <div className="confirm-actions">
                 <button type="button" className="danger-button" onClick={onClose}>
-                  Discard
+                  {t('discard')}
                 </button>
                 <button type="button" className="ghost-button" onClick={() => setConfirmDiscard(false)}>
-                  Cancel
+                  {t('cancel')}
                 </button>
               </div>
             </div>
@@ -2661,6 +2867,33 @@ function normalizeTheme(value) {
   return ['light', 'dark', 'system'].includes(value) ? value : '';
 }
 
+function normalizeBookLanguage(value) {
+  const normalized = String(value || '').toLowerCase();
+  if (['tr', 'tur', 'turkish', 'turkce', 'türkçe'].includes(normalized)) return 'tr';
+  if (['en', 'eng', 'english'].includes(normalized)) return 'en';
+  if (['de', 'deu', 'ger', 'german', 'deutsch'].includes(normalized)) return 'de';
+  if (normalized === 'other') return 'other';
+  return '';
+}
+
+function localizeBookLanguageLabel(value, t) {
+  if (value === 'tr') return t('languageTurkish');
+  if (value === 'en') return t('languageEnglish');
+  if (value === 'de') return t('languageGerman');
+  if (value === 'other') return t('languageOther');
+  return '';
+}
+
+function isMissingColumnError(error, columnName) {
+  if (!error) return false;
+  const text = `${error.message || ''} ${error.details || ''} ${error.hint || ''}`;
+  return error.code === '42703' || error.code === 'PGRST204' || text.toLowerCase().includes(columnName.toLowerCase());
+}
+
+function isMissingBookMetadataColumnError(error) {
+  return ['language', 'publisher', 'publication_year', 'isbn'].some((column) => isMissingColumnError(error, column));
+}
+
 function resolveThemePreference(preference, systemDark) {
   return preference === 'system' ? (systemDark ? 'dark' : 'light') : preference;
 }
@@ -2711,7 +2944,7 @@ function normalizeSearchText(value = '') {
     .trim();
 }
 
-function coverPickerCandidates(candidates = [], selectedCover = '') {
+function coverPickerCandidates(candidates = []) {
   const keyed = new Map();
   candidates.forEach((candidate) => {
     const coverUrl = candidate.displayCover || candidate.cover_url || '';
@@ -2720,18 +2953,7 @@ function coverPickerCandidates(candidates = [], selectedCover = '') {
     keyed.set(key, { ...candidate, cover_url: coverUrl, displayCover: coverUrl });
   });
 
-  const selectedKey = coverCandidateKey(selectedCover);
-  const ordered = [...keyed.values()];
-  if (selectedCover && !keyed.has(selectedKey)) {
-    ordered.unshift({ id: `selected-${selectedKey}`, cover_url: selectedCover, displayCover: selectedCover, displayTitle: 'Selected cover' });
-  }
-
-  return ordered.sort((a, b) => {
-    const aSelected = coverCandidateKey(a.displayCover || a.cover_url, a) === selectedKey;
-    const bSelected = coverCandidateKey(b.displayCover || b.cover_url, b) === selectedKey;
-    if (aSelected === bSelected) return 0;
-    return aSelected ? -1 : 1;
-  });
+  return [...keyed.values()];
 }
 
 function coverCandidateKey(url = '', candidate = {}) {

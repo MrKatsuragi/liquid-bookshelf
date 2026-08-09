@@ -3,8 +3,9 @@ import { NextResponse } from 'next/server';
 const googleEndpoint = 'https://www.googleapis.com/books/v1/volumes';
 const openLibraryEndpoint = 'https://openlibrary.org/search.json';
 const kitapyurduSearchEndpoint = 'https://www.kitapyurdu.com/index.php';
+const dnbEndpoint = 'https://services.dnb.de/sru/dnb';
 const cache = new Map();
-const cacheVersion = 'edition-identity-covers-v1';
+const cacheVersion = 'de-edition-identity-covers-v3';
 const cacheTtl = 1000 * 60 * 20;
 const providerTimeoutMs = 3200;
 const kitapyurduTimeoutMs = 4200;
@@ -17,6 +18,8 @@ const searchProfiles = {
     openLibraryKeywordLimit: 18,
     kitapyurduQueries: 2,
     kitapyurduProducts: 14,
+    dnbQueries: 2,
+    dnbLimit: 12,
     resultLimit: 15,
   },
   deep: {
@@ -26,6 +29,8 @@ const searchProfiles = {
     openLibraryKeywordLimit: 18,
     kitapyurduQueries: 5,
     kitapyurduProducts: 22,
+    dnbQueries: 6,
+    dnbLimit: 24,
     resultLimit: 30,
   },
 };
@@ -46,6 +51,9 @@ const seriesIntents = [
       'Jeff Kinney Saftirik',
       "Jeff Kinney Saftirik Greg'in Günlüğü",
       'Jeff Kinney Diary of a Wimpy Kid',
+      'Gregs Tagebuch Jeff Kinney',
+      'Jeff Kinney Gregs Tagebuch',
+      'Jeff Kinney Baumhaus',
       'Saftirik Epsilon',
       'Jeff Kinney Saftirik Epsilon',
     ],
@@ -90,6 +98,16 @@ const seriesIntents = [
       'Andrzej Sapkowski Witcher',
       'Andrzej Sapkowski The Witcher',
       'Andrzej Sapkowski Pegasus',
+      'Andrzej Sapkowski Der Hexer',
+      'Andrzej Sapkowski Heyne',
+      'Der letzte Wunsch Andrzej Sapkowski',
+      'Das Schwert der Vorsehung Andrzej Sapkowski',
+      'Das Erbe der Elfen Andrzej Sapkowski',
+      'Die Zeit der Verachtung Andrzej Sapkowski',
+      'Feuertaufe Andrzej Sapkowski',
+      'Der Schwalbenturm Andrzej Sapkowski',
+      'Die Dame vom See Andrzej Sapkowski',
+      'Zeit des Sturms Andrzej Sapkowski',
       'Son Dilek Andrzej Sapkowski',
       'Kader Kılıcı Andrzej Sapkowski',
       'Elflerin Kanı Andrzej Sapkowski',
@@ -115,6 +133,14 @@ const seriesIntents = [
       'Kırlangıç Kulesi',
       'Gölün Hanımı',
       'Fırtına Mevsimi',
+      'Der letzte Wunsch',
+      'Das Schwert der Vorsehung',
+      'Das Erbe der Elfen',
+      'Die Zeit der Verachtung',
+      'Feuertaufe',
+      'Der Schwalbenturm',
+      'Die Dame vom See',
+      'Zeit des Sturms',
     ],
   },
   {
@@ -169,6 +195,7 @@ export async function GET(request) {
   try {
     const context = buildSearchContext({ query: searchInput, title, author, isbn, coverOnly, mode, languagePreference });
     const groups = await fetchProviderGroups(context);
+    groups.push(...(await fetchIsbnEnrichmentGroups(context, groups)));
     const rawRecords = groups.flatMap((group) => group.records);
     const aggregated = aggregateEditions(rawRecords, context);
     const ranked = rankEditions(aggregated, context);
@@ -226,6 +253,7 @@ async function fetchProviderGroups(context) {
   const profile = searchProfiles[context.mode];
   const googleTasks = [];
   const openLibraryTasks = [];
+  const dnbTasks = [];
 
   if (context.isbn) {
     openLibraryTasks.push(searchOpenLibraryByIsbn(context.isbn, context));
@@ -240,14 +268,45 @@ async function fetchProviderGroups(context) {
     openLibraryTasks.push(searchOpenLibrary(variant, context, { titleOnly, limit: titleOnly ? profile.openLibraryTitleLimit : profile.openLibraryKeywordLimit }));
   });
 
+  if (context.languagePreference === 'all' || context.languagePreference === 'de' || looksGerman(context.query)) {
+    context.variants.slice(0, profile.dnbQueries).forEach((variant) => {
+      dnbTasks.push(searchDnb(variant, context, { limit: profile.dnbLimit }));
+    });
+  }
+
   const kitapyurduTask = context.intent?.kitapyurduQueries ? searchKitapyurdu(context) : Promise.resolve(providerResult('Kitapyurdu', [], 0, 0));
   const groups = await Promise.all([
     ...googleTasks.slice(0, context.mode === 'deep' ? 24 : 12),
     ...openLibraryTasks.slice(0, 10),
+    ...dnbTasks,
     kitapyurduTask,
   ]);
 
   return groups;
+}
+
+async function fetchIsbnEnrichmentGroups(context, groups) {
+  if (context.mode !== 'deep') return [];
+  const discoveredIsbns = uniqueValues(
+    groups
+      .flatMap((group) => group.records)
+      .map((record) => record.isbn)
+      .filter((isbn) => String(isbn || '').length >= 10),
+  ).slice(0, 10);
+  if (discoveredIsbns.length === 0) return [];
+
+  const tasks = discoveredIsbns.flatMap((isbn) => [
+    searchGoogleBooks(`isbn:${isbn}`, context, { maxResults: 4, startIndex: 0, titleOnly: false, legacyFallback: true }),
+    searchOpenLibraryByIsbn(isbn, context),
+  ]);
+
+  if (context.languagePreference === 'all' || context.languagePreference === 'de') {
+    discoveredIsbns.slice(0, 5).forEach((isbn) => {
+      tasks.push(searchDnb(isbn, { ...context, isbn }, { limit: 6 }));
+    });
+  }
+
+  return Promise.all(tasks);
 }
 
 async function searchGoogleBooks(query, context, { maxResults = 12, startIndex = 0, titleOnly = false, legacyFallback = false } = {}) {
@@ -295,6 +354,85 @@ async function searchOpenLibraryByIsbn(isbn, context) {
   const data = await response.json();
   const records = (data.docs || []).map((book, index) => normalizeOpenLibraryBook(book, { context, query: isbn, index, titleOnly: false }));
   return providerResult('Open Library', records, startedAt, response.status, data.numFound || data.num_found);
+}
+
+async function searchDnb(query, context, { limit = 12 } = {}) {
+  const startedAt = Date.now();
+  const cql = dnbQuery(query, context);
+  const params = new URLSearchParams({
+    version: '1.1',
+    operation: 'searchRetrieve',
+    query: cql,
+    recordSchema: 'MARC21-xml',
+    maximumRecords: String(Math.min(limit, 100)),
+  });
+  const response = await fetchWithTimeout(`${dnbEndpoint}?${params}`, { Accept: 'application/xml,text/xml' }, providerTimeoutMs);
+  if (!response.ok) return providerResult('DNB SRU', [], startedAt, response.status);
+  const xml = await response.text();
+  const records = parseDnbRecords(xml, context, query);
+  const total = Number(firstMatch(xml, /<[^:>]*:?numberOfRecords[^>]*>(\d+)<\/[^:>]*:?numberOfRecords>/i) || records.length);
+  return providerResult('DNB SRU', records, startedAt, response.status, total);
+}
+
+function dnbQuery(query, context) {
+  const clean = cleanText(query || context.query).replace(/[^\p{L}\p{N}\s'"-]/gu, ' ').replace(/\s+/g, ' ').trim();
+  const author = cleanText(context.author || context.intent?.author || '').replace(/[^\p{L}\p{N}\s'"-]/gu, ' ').replace(/\s+/g, ' ').trim();
+  if (context.isbn) return `ISB="${context.isbn}"`;
+  if (author && clean) return `WOE="${clean}" and PER="${author}"`;
+  return `WOE="${clean || context.query}"`;
+}
+
+function parseDnbRecords(xml, context, query) {
+  return [...xml.matchAll(/<record[^>]*>([\s\S]*?)<\/record>/gi)]
+    .map((match, index) => normalizeDnbRecord(match[1], { context, query, index }))
+    .filter(Boolean);
+}
+
+function normalizeDnbRecord(recordXml, { context, query, index }) {
+  const title = cleanTitle(
+    marcSubfields(recordXml, '245', ['a', 'b'])
+      .join(' ')
+      .replace(/\s*\/\s*$/, ''),
+  );
+  if (!title) return null;
+  const author = cleanText(marcSubfields(recordXml, '100', ['a']).join(' ') || marcSubfields(recordXml, '700', ['a']).join(' ') || context.intent?.author || '');
+  const publisherParts = marcSubfields(recordXml, '264', ['b']);
+  const fallbackPublisherParts = marcSubfields(recordXml, '260', ['b']);
+  const publisher = cleanPublisherName(publisherParts[0] || fallbackPublisherParts[0] || '');
+  const year =
+    yearFromDate(marcSubfields(recordXml, '264', ['c'])[0] || marcSubfields(recordXml, '260', ['c'])[0] || marcControlField(recordXml, '008').slice(7, 11));
+  const isbn = preferIsbn(marcSubfields(recordXml, '020', ['a']).map((value) => value.replace(/[^0-9Xx]/g, '')).filter(Boolean));
+  const language = normalizeLanguage(marcControlField(recordXml, '008').slice(35, 38) || marcSubfields(recordXml, '041', ['a'])[0] || 'de');
+  return editionRecord({
+    id: `dnb-${isbn || normalize(`${title}-${publisher}-${year}`) || index}`,
+    source: 'DNB SRU',
+    providerRank: index + 4,
+    title,
+    author: bestAuthorName([author], query || context.query),
+    authorOriginal: author,
+    coverUrl: '',
+    language,
+    publisher,
+    year,
+    isbn,
+    categories: marcSubfields(recordXml, '650', ['a']),
+    series: seriesInfo(title, marcSubfields(recordXml, '490', ['a']).join(' '), context),
+    sourceWeight: -10,
+  });
+}
+
+function marcControlField(recordXml, tag) {
+  return htmlDecode(firstMatch(recordXml, new RegExp(`<[^>]*controlfield[^>]*tag=["']${tag}["'][^>]*>([\\s\\S]*?)<\\/[^>]*controlfield>`, 'i')) || '');
+}
+
+function marcSubfields(recordXml, tag, codes) {
+  return [...recordXml.matchAll(new RegExp(`<[^>]*datafield[^>]*tag=["']${tag}["'][^>]*>([\\s\\S]*?)<\\/[^>]*datafield>`, 'gi'))]
+    .flatMap((field) =>
+      [...field[1].matchAll(/<[^>]*subfield[^>]*code=["']([^"']+)["'][^>]*>([\s\S]*?)<\/[^>]*subfield>/gi)]
+        .filter((match) => codes.includes(match[1]))
+        .map((match) => htmlDecode(match[2]).trim()),
+    )
+    .filter(Boolean);
 }
 
 async function searchKitapyurdu(context) {
@@ -539,7 +677,40 @@ function aggregateEditions(records, context) {
       existing.productUrl = record.productUrl || existing.productUrl;
     }
   });
-  return [...groups.values()];
+  return collapseDuplicateEditions([...groups.values()], context);
+}
+
+function collapseDuplicateEditions(editions, context) {
+  const collapsed = new Map();
+  editions.forEach((edition) => {
+    const key = edition.isbn
+      ? `isbn:${normalize(edition.isbn)}`
+      : `display:${normalize(edition.title)}|${normalizePublisher(edition.publisher)}|${edition.year || ''}|${normalizeLanguage(edition.language)}`;
+    const existing = collapsed.get(key);
+    if (!existing) {
+      collapsed.set(key, edition);
+      return;
+    }
+    existing.sources = uniqueValues([...(existing.sources || [existing.source]), ...(edition.sources || [edition.source])]);
+    existing.rawCount = (existing.rawCount || 1) + (edition.rawCount || 1);
+    existing.coverUrl ||= edition.coverUrl;
+    existing.isbn ||= edition.isbn;
+    existing.publisher ||= edition.publisher;
+    existing.year ||= edition.year;
+    existing.language ||= edition.language;
+    existing.series ||= edition.series;
+    existing.sourceWeight = Math.min(existing.sourceWeight, edition.sourceWeight);
+    existing.providerRank = Math.min(existing.providerRank, edition.providerRank);
+    if (shouldPreferDisplayRecord(edition, existing, context)) {
+      existing.title = edition.title || existing.title;
+      existing.author = edition.author || existing.author;
+      existing.publisher = edition.publisher || existing.publisher;
+      existing.language = edition.language || existing.language;
+      existing.year = edition.year || existing.year;
+      existing.coverUrl = edition.coverUrl || existing.coverUrl;
+    }
+  });
+  return [...collapsed.values()];
 }
 
 function shouldPreferDisplayRecord(candidate, current, context) {
@@ -548,7 +719,10 @@ function shouldPreferDisplayRecord(candidate, current, context) {
   if (candidateSource.includes('kitapyurdu') && !currentSource.includes('kitapyurdu')) return true;
   const candidateLooksTurkish = isTurkishLanguage(candidate.language) || isLikelyTurkishPublisher(candidate.publisher) || containsTurkishChars(candidate.title);
   const currentLooksTurkish = isTurkishLanguage(current.language) || isLikelyTurkishPublisher(current.publisher) || containsTurkishChars(current.title);
-  return context.wantsTurkishEdition && candidateLooksTurkish && !currentLooksTurkish;
+  if (context.wantsTurkishEdition && candidateLooksTurkish && !currentLooksTurkish) return true;
+  const candidateLooksGerman = isGermanLanguage(candidate.language) && (candidateSource.includes('dnb') || looksGerman(`${candidate.title} ${candidate.publisher}`));
+  const currentLooksGerman = isGermanLanguage(current.language) && looksGerman(`${current.title} ${current.publisher}`);
+  return (context.languagePreference === 'de' || looksGerman(context.query)) && candidateLooksGerman && !currentLooksGerman;
 }
 
 function editionIdentity(record) {
@@ -596,6 +770,10 @@ function scoreEdition(book, context) {
     else if (wantedAuthor) score += seriesHit ? 160 : 95;
     if (intent.publishers?.some((value) => publisher.includes(normalizePublisher(value)))) score -= 36;
     if (author.includes(wantedAuthor) && isTurkishLanguage(book.language) && isIndividualVolume(book.title)) score -= 80;
+    if (intent.id === 'witcher' && isGermanLanguage(book.language)) {
+      if (title.includes('hexer') || title.includes('der letzte wunsch') || publisher.includes('heyne')) score -= 42;
+      if (publisher.includes('panini') || looksLikeComicEdition(book)) score += 58;
+    }
     if (context.languagePreference === 'tr' && orderedTitleIndex >= 0) {
       score -= 42;
       score += orderedTitleIndex * 0.4;
@@ -622,6 +800,10 @@ function scoreEdition(book, context) {
   } else if (context.languagePreference === 'en') {
     if (isEnglishLanguage(book.language)) score -= 34;
     if (isTurkishLanguage(book.language) || isLikelyTurkishPublisher(book.publisher) || containsTurkishChars(book.title)) score += 36;
+  } else if (context.languagePreference === 'de') {
+    if (isGermanLanguage(book.language)) score -= 38;
+    if (normalize(book.source).includes('dnb')) score -= 18;
+    if (isEnglishLanguage(book.language) || isTurkishLanguage(book.language)) score += 28;
   } else if (isEnglishLanguage(book.language)) {
     score -= 6;
   }
@@ -632,6 +814,7 @@ function scoreEdition(book, context) {
   if (book.series) score -= 8;
   if (isIndividualVolume(book.title)) score -= 22;
   if (looksLikeSet(book.title)) score += shouldPreferIndividual(context.query) ? 280 : 40;
+  if (looksLikeComicEdition(book) && !normalize(context.query).includes('comic')) score += 35;
   if (hasLatinLetters(context.query) && hasMostlyNonLatin(book.title)) score += 20;
   if (isDostoevskyText(`${context.query} ${book.author}`)) score -= 18;
   return score;
@@ -770,6 +953,7 @@ function countEditionLanguages(editions) {
   return {
     turkish: editions.filter(isConfidentTurkishEdition).length,
     english: editions.filter(isConfidentEnglishEdition).length,
+    german: editions.filter(isConfidentGermanEdition).length,
     all: editions.length,
   };
 }
@@ -777,6 +961,7 @@ function countEditionLanguages(editions) {
 function matchesLanguagePreference(book, preference) {
   if (preference === 'tr') return isConfidentTurkishEdition(book);
   if (preference === 'en') return isConfidentEnglishEdition(book);
+  if (preference === 'de') return isConfidentGermanEdition(book);
   return true;
 }
 
@@ -786,6 +971,10 @@ function isConfidentTurkishEdition(book) {
 
 function isConfidentEnglishEdition(book) {
   return isEnglishLanguage(book.language);
+}
+
+function isConfidentGermanEdition(book) {
+  return isGermanLanguage(book.language);
 }
 
 function buildDiagnostics({ mode, context, groups, rawRecords, aggregated, ranked, languageCounts, startedAt }) {
@@ -802,6 +991,7 @@ function buildDiagnostics({ mode, context, groups, rawRecords, aggregated, ranke
     languageCounts,
     turkishEditions: languageCounts.turkish,
     englishEditions: languageCounts.english,
+    germanEditions: languageCounts.german,
     uniquePublishers: uniqueValues(aggregated.map((book) => cleanPublisherName(book.publisher)).filter(Boolean)).length,
     mergeDebug: buildMergeDebug(rawRecords, aggregated, ['9789944821117', '9786052990186']),
     top15: ranked.slice(0, 15).map((book) => ({
@@ -863,6 +1053,7 @@ function publicDiagnostics(diagnostics) {
     dedupedEditions: diagnostics.dedupedEditions,
     turkishEditions: diagnostics.turkishEditions,
     englishEditions: diagnostics.englishEditions,
+    germanEditions: diagnostics.germanEditions,
     uniquePublishers: diagnostics.uniquePublishers,
   };
 }
@@ -871,10 +1062,11 @@ function emptyDiagnostics(mode) {
   return {
     mode,
     elapsedMs: 0,
-    languageCounts: { turkish: 0, english: 0, all: 0 },
+    languageCounts: { turkish: 0, english: 0, german: 0, all: 0 },
     dedupedEditions: 0,
     turkishEditions: 0,
     englishEditions: 0,
+    germanEditions: 0,
     uniquePublishers: 0,
   };
 }
@@ -986,6 +1178,7 @@ function authorMatchesIntent(book, context) {
 function bestLanguage(languages = [], query = '') {
   const values = (Array.isArray(languages) ? languages : [languages]).filter(Boolean).map(String);
   if (looksTurkish(query)) return values.find((language) => isTurkishLanguage(language)) || values[0] || '';
+  if (looksGerman(query)) return values.find((language) => isGermanLanguage(language)) || values[0] || '';
   return values.find((language) => isEnglishLanguage(language)) || values[0] || '';
 }
 
@@ -1126,22 +1319,39 @@ function isEnglishLanguage(language = '') {
   return ['en', 'eng', 'english'].includes(String(language).toLowerCase());
 }
 
+function isGermanLanguage(language = '') {
+  return ['de', 'deu', 'ger', 'german', 'deutsch'].includes(String(language).toLowerCase());
+}
+
 function languageLabel(language = '') {
   if (isTurkishLanguage(language)) return 'Turkish';
   if (isEnglishLanguage(language)) return 'English';
+  if (isGermanLanguage(language)) return 'German';
   return language;
 }
 
 function normalizeLanguage(value = '') {
   if (isTurkishLanguage(value)) return 'tr';
   if (isEnglishLanguage(value)) return 'en';
+  if (isGermanLanguage(value)) return 'de';
   return String(value || '').toLowerCase();
 }
 
 function normalizeLanguagePreference(value = '') {
+  if (value === 'tr') return 'tr';
   if (value === 'en') return 'en';
+  if (value === 'de') return 'de';
   if (value === 'all') return 'all';
-  return 'tr';
+  return 'all';
+}
+
+function looksGerman(value = '') {
+  const normalized = normalize(value);
+  return containsGermanChars(value) || ['tagebuch', 'gregs', 'hexer', 'metro', 'verlag', 'buch'].some((word) => normalized.includes(word));
+}
+
+function containsGermanChars(value = '') {
+  return /[äöüßÄÖÜẞ]/.test(value);
 }
 
 function seriesInfo(title = '', subtitle = '', context = {}) {
@@ -1184,6 +1394,11 @@ function looksLikeSet(value = '') {
   return /\b(set|box set|collection|complete|series|bundle|takim|seti|koleksiyon|tum seri|butun seri|kutulu|kitaplik set)\b/.test(normalize(value));
 }
 
+function looksLikeComicEdition(book = {}) {
+  const haystack = normalize([book.title, book.publisher, ...(book.categories || [])].filter(Boolean).join(' '));
+  return /\b(comic|comics|graphic novel|manga|dark horse|panini|volume 1|volume 2)\b/.test(haystack);
+}
+
 function shouldPreferIndividual(query = '') {
   return !looksLikeSet(query);
 }
@@ -1202,7 +1417,12 @@ function cleanTitle(title = '') {
 }
 
 function cleanText(value = '') {
-  return htmlDecode(String(value || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+  return htmlDecode(String(value || '')
+    .replace(/[\u0098\u009c\u009d]/g, '')
+    .replace(/[]/g, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim());
 }
 
 function htmlDecode(value = '') {
