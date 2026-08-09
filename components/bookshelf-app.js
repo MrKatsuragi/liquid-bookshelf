@@ -161,6 +161,7 @@ export default function BookshelfApp() {
   const [onboardingSkippedAt, setOnboardingSkippedAt] = useState('');
   const [tourActive, setTourActive] = useState(false);
   const [tourStep, setTourStep] = useState(0);
+  const [tourReplayMode, setTourReplayMode] = useState(false);
   const [profileExperienceAvailable, setProfileExperienceAvailable] = useState(false);
   const [lendingRequest, setLendingRequest] = useState(null);
   const [confirmRequest, setConfirmRequest] = useState(null);
@@ -184,6 +185,7 @@ export default function BookshelfApp() {
   const configured = isSupabaseConfigured();
   const preferenceKey = session?.user?.id ? `liquid-bookshelf:${session.user.id}` : 'liquid-bookshelf:guest';
   const t = useMemo(() => createTranslator(appLanguage), [appLanguage]);
+  const isTutorialTester = session?.user?.email?.toLowerCase() === 'tester@example.com';
   const localizedTabs = useMemo(
     () =>
       baseTabs.map((tab) => ({
@@ -656,6 +658,7 @@ export default function BookshelfApp() {
     setOnboardingSkippedAt('');
     setTourActive(false);
     setTourStep(0);
+    setTourReplayMode(false);
     setProfileExperienceAvailable(false);
     setBooksLoaded(false);
     setAppLanguage('en');
@@ -1780,9 +1783,15 @@ export default function BookshelfApp() {
   useEffect(() => {
     if (!session?.user || !booksLoaded || books.length > 0 || !profileExperienceAvailable) return;
     if (onboardingCompletedAt || onboardingSkippedAt || tourActive) return;
+    setTourReplayMode(false);
     setTourActive(true);
     setTourStep(0);
   }, [books.length, booksLoaded, onboardingCompletedAt, onboardingSkippedAt, profileExperienceAvailable, session?.user, tourActive]);
+
+  useEffect(() => {
+    if (!session?.user || !booksLoaded || books.length === 0 || !profileExperienceAvailable || onboardingCompletedAt) return;
+    persistOnboardingState('completed');
+  }, [books.length, booksLoaded, onboardingCompletedAt, profileExperienceAvailable, session?.user]);
 
   function selectAllVisible() {
     setSelectionMode(true);
@@ -1820,86 +1829,24 @@ export default function BookshelfApp() {
   async function finishOnboarding(kind = 'completed') {
     setTourActive(false);
     setTourStep(0);
+    if (tourReplayMode) {
+      setTourReplayMode(false);
+      return;
+    }
     await persistOnboardingState(kind);
   }
 
-  function restartOnboarding() {
+  function restartOnboarding({ replay = false } = {}) {
     setTourStep(0);
+    setTourReplayMode(replay);
     setTourActive(true);
     setModal(null);
+    setAccountMenuOpen(false);
+    setAccountMenuView('main');
   }
 
   return (
     <main className="app-shell">
-      <header className="topbar">
-        <button className="brand-button" onClick={() => setActiveTab('all')}>
-          <AppLogo />
-          <span>{t('appName')}</span>
-        </button>
-        <div className="top-actions">
-          {configured && session && (
-            <>
-            <button className="add-button" onClick={openAddBook} data-tour="add-book">
-              <BookPlus size={18} /> <span>{t('addBook')}</span>
-            </button>
-            <button
-              ref={accountButtonRef}
-              className="profile-button"
-              onClick={() => {
-                setAccountMenuOpen((current) => !current);
-                setAccountMenuView('main');
-              }}
-              title={t('profile')}
-              aria-haspopup="menu"
-              aria-expanded={accountMenuOpen}
-              data-tour="profile"
-            >
-              <Avatar email={session.user.email} src={profileImage} avatarId={profileAvatarId} username={username} />
-            </button>
-            {accountMenuOpen && (
-              <AccountMenu
-                refObject={accountMenuRef}
-                view={accountMenuView}
-                setView={setAccountMenuView}
-                email={session.user.email}
-                username={username}
-                profileImage={profileImage}
-                profileAvatarId={profileAvatarId}
-                themePreference={themePreference}
-                onThemeChange={handleThemePreferenceChange}
-                appLanguage={appLanguage}
-                onLanguageChange={handleAppLanguageQuickChange}
-                onEditProfile={() => {
-                  setAccountMenuOpen(false);
-                  setAccountMenuView('main');
-                  setModal('profile');
-                }}
-                onChangeEmail={() => {
-                  setAccountMenuOpen(false);
-                  setAccountMenuView('main');
-                  setModal('email-change');
-                }}
-                onSignOut={() => {
-                  setAccountMenuOpen(false);
-                  setAccountMenuView('main');
-                  setConfirmRequest({
-                    title: t('confirmSignOut'),
-                    confirmLabel: t('yesSignOut'),
-                    danger: true,
-                    onConfirm: async () => {
-                      setConfirmRequest(null);
-                      await signOut();
-                    },
-                  });
-                }}
-                t={t}
-              />
-            )}
-            </>
-          )}
-        </div>
-      </header>
-
       {!configured && (
         <section className="setup-banner">{t('supabaseSetup')}</section>
       )}
@@ -1971,18 +1918,45 @@ export default function BookshelfApp() {
       {configured && session && (
         <>
           <section className="toolbar glass" data-tour="controls">
-            <button
-              ref={filterMenuButtonRef}
-              type="button"
-              className={filterMenuOpen ? 'filter-menu-button active' : 'filter-menu-button'}
-              onClick={() => setFilterMenuOpen((current) => !current)}
-              aria-expanded={filterMenuOpen}
-              aria-controls="library-filter-tabs"
-              aria-label={t('libraryFilters')}
-              title={t('libraryFilters')}
-            >
-              <Menu size={18} />
-            </button>
+            <div className="filter-popover-root" data-tour="filters">
+              <button
+                ref={filterMenuButtonRef}
+                type="button"
+                className={filterMenuOpen ? 'filter-menu-button active' : 'filter-menu-button'}
+                onClick={() => setFilterMenuOpen((current) => !current)}
+                aria-expanded={filterMenuOpen}
+                aria-controls="library-filter-tabs"
+                aria-label={t('libraryFilters')}
+                title={t('libraryFilters')}
+              >
+                <Menu size={18} />
+              </button>
+              {filterMenuOpen && (
+                <nav
+                  ref={filterMenuRef}
+                  id="library-filter-tabs"
+                  className="tabs open"
+                  aria-label={t('libraryFilters')}
+                >
+                  {allTabs.map((tab) => {
+                    const TabIcon = tab.icon || Tag;
+                    return (
+                      <button
+                        key={tab.id}
+                        className={tab.id === activeTab ? 'active' : ''}
+                        onClick={() => {
+                          setActiveTab(tab.id);
+                          setFilterMenuOpen(false);
+                        }}
+                      >
+                        <TabIcon size={15} />
+                        {tab.name}
+                      </button>
+                    );
+                  })}
+                </nav>
+              )}
+            </div>
             <div className="search-filter" data-tour="search">
               <Search size={18} />
               <input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder={t('searchBooks')} />
@@ -2017,42 +1991,75 @@ export default function BookshelfApp() {
               {selectionMode ? <X size={17} /> : <CheckSquare size={18} />}
               <span>{selectionMode ? t('cancel') : t('select')}</span>
             </button>
-            <button
-              className="export-button"
-              onClick={exportLibraryToExcel}
-              type="button"
-              aria-label={t('export')}
-              title={t('export')}
-            >
-              <Download size={17} />
-              <span>{t('export')}</span>
+            <button className="add-button toolbar-add-button" onClick={openAddBook} data-tour="add-book">
+              <BookPlus size={18} /> <span>{t('addBook')}</span>
             </button>
-          </section>
-
-          <nav
-            ref={filterMenuRef}
-            id="library-filter-tabs"
-            className={filterMenuOpen ? 'tabs open' : 'tabs'}
-            aria-label={t('libraryFilters')}
-            data-tour="filters"
-          >
-            {allTabs.map((tab) => {
-              const TabIcon = tab.icon || Tag;
-              return (
-                <button
-                  key={tab.id}
-                  className={tab.id === activeTab ? 'active' : ''}
-                  onClick={() => {
-                    setActiveTab(tab.id);
-                    setFilterMenuOpen(false);
+            <div className="account-popover-root">
+              <button
+                ref={accountButtonRef}
+                className="profile-button"
+                onClick={() => {
+                  setAccountMenuOpen((current) => !current);
+                  setAccountMenuView('main');
+                }}
+                title={t('profile')}
+                aria-haspopup="menu"
+                aria-expanded={accountMenuOpen}
+                data-tour="profile"
+              >
+                <Avatar email={session.user.email} src={profileImage} avatarId={profileAvatarId} username={username} />
+              </button>
+              {accountMenuOpen && (
+                <AccountMenu
+                  refObject={accountMenuRef}
+                  view={accountMenuView}
+                  setView={setAccountMenuView}
+                  email={session.user.email}
+                  username={username}
+                  profileImage={profileImage}
+                  profileAvatarId={profileAvatarId}
+                  themePreference={themePreference}
+                  onThemeChange={handleThemePreferenceChange}
+                  appLanguage={appLanguage}
+                  onLanguageChange={handleAppLanguageQuickChange}
+                  onEditProfile={() => {
+                    setAccountMenuOpen(false);
+                    setAccountMenuView('main');
+                    setModal('profile');
                   }}
-                >
-                  <TabIcon size={15} />
-                  {tab.name}
-                </button>
-              );
-            })}
-          </nav>
+                  onChangeEmail={() => {
+                    setAccountMenuOpen(false);
+                    setAccountMenuView('main');
+                    setModal('email-change');
+                  }}
+                  onExport={() => {
+                    setAccountMenuOpen(false);
+                    setAccountMenuView('main');
+                    exportLibraryToExcel();
+                  }}
+                  onReplayTutorial={
+                    isTutorialTester
+                      ? () => restartOnboarding({ replay: true })
+                      : null
+                  }
+                  onSignOut={() => {
+                    setAccountMenuOpen(false);
+                    setAccountMenuView('main');
+                    setConfirmRequest({
+                      title: t('confirmSignOut'),
+                      confirmLabel: t('yesSignOut'),
+                      danger: true,
+                      onConfirm: async () => {
+                        setConfirmRequest(null);
+                        await signOut();
+                      },
+                    });
+                  }}
+                  t={t}
+                />
+              )}
+            </div>
+          </section>
 
           {selectionMode && (
             <BulkActionBar
@@ -2073,9 +2080,10 @@ export default function BookshelfApp() {
           <section className={`library-view ${viewMode}`}>
               {loading && <div className="empty-state">{t('loadingLibrary')}</div>}
             {!loading &&
-              visibleBooks.map((book) => (
+              visibleBooks.map((book, index) => (
                 <BookCard
                   key={book.id}
+                  index={index}
                   book={book}
                   viewMode={viewMode}
                   menuOpen={openMenuId === book.id}
@@ -2166,7 +2174,6 @@ export default function BookshelfApp() {
           username={username}
           onClose={() => setModal(null)}
           onSave={saveProfileChanges}
-          onRestartTour={restartOnboarding}
           appLanguage={appLanguage}
           t={t}
         />
@@ -2352,6 +2359,8 @@ function AccountMenu({
   onLanguageChange,
   onEditProfile,
   onChangeEmail,
+  onExport,
+  onReplayTutorial,
   onSignOut,
   t,
 }) {
@@ -2434,6 +2443,14 @@ function AccountMenu({
         <button type="button" className="account-menu-row" onClick={onChangeEmail} role="menuitem">
           <span><Mail size={16} /> {t('changeEmailAddress')}</span>
         </button>
+        <button type="button" className="account-menu-row" onClick={onExport} role="menuitem">
+          <span><Download size={16} /> {t('exportLibrary')}</span>
+        </button>
+        {onReplayTutorial && (
+          <button type="button" className="account-menu-row" onClick={onReplayTutorial} role="menuitem">
+            <span><HelpCircle size={16} /> {t('replayTutorial')}</span>
+          </button>
+        )}
       </div>
       <div className="account-menu-section danger-section">
         <button type="button" className="account-menu-row danger" onClick={onSignOut} role="menuitem">
@@ -2789,6 +2806,7 @@ function BookModal({
 }
 
 function BookCard({
+  index = 0,
   book,
   viewMode,
   menuOpen,
@@ -2823,6 +2841,7 @@ function BookCard({
   return (
     <article
       className={`book-card glass ${viewMode} ${selected ? 'selected' : ''}`}
+      data-tour={index === 0 ? 'book-card' : undefined}
       role="button"
       tabIndex={selectionMode ? -1 : 0}
       onClick={() => {
@@ -3193,14 +3212,17 @@ function ConfirmDialog({ request, onClose, t }) {
 
 function OnboardingTour({ step, setStep, onSkip, onFinish, t }) {
   const [targetRect, setTargetRect] = useState(null);
+  const [cardStyle, setCardStyle] = useState({});
   const steps = useMemo(
     () => [
-      { target: 'add-book', title: t('tourWelcomeTitle'), body: t('tourAddBook') },
+      { target: null, title: t('tourWelcomeTitle'), body: t('tourWelcome') },
+      { target: 'add-book', title: t('tourAddBookTitle'), body: t('tourAddBook') },
       { target: 'search', title: t('tourSearchTitle'), body: t('tourSearch') },
       { target: 'filters', title: t('tourFiltersTitle'), body: t('tourFilters') },
       { target: 'controls', title: t('tourControlsTitle'), body: t('tourControls') },
+      { target: 'book-card', fallbackTarget: 'controls', title: t('tourBookCardTitle'), body: t('tourBookCard') },
       { target: 'profile', title: t('tourProfileTitle'), body: t('tourProfile') },
-      { target: 'add-book', title: t('tourFinishTitle'), body: t('tourFinish') },
+      { target: null, title: t('tourFinishTitle'), body: t('tourFinish') },
     ],
     [t],
   );
@@ -3209,27 +3231,47 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, t }) {
 
   useEffect(() => {
     function measure() {
-      const target = document.querySelector(`[data-tour="${current.target}"]`);
+      if (!current.target) {
+        setTargetRect(null);
+        setCardStyle({});
+        return;
+      }
+      const target = document.querySelector(`[data-tour="${current.target}"]`) || (current.fallbackTarget ? document.querySelector(`[data-tour="${current.fallbackTarget}"]`) : null);
       if (!target) {
         setTargetRect(null);
+        setCardStyle({});
         return;
       }
       target.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
       const rect = target.getBoundingClientRect();
-      setTargetRect({
+      const spotlight = {
         top: Math.max(8, rect.top - 8),
         left: Math.max(8, rect.left - 8),
         width: Math.min(window.innerWidth - 16, rect.width + 16),
         height: rect.height + 16,
-      });
+      };
+      setTargetRect(spotlight);
+      const cardWidth = Math.min(390, window.innerWidth - 24);
+      const gap = 14;
+      let top = spotlight.top + spotlight.height + gap;
+      if (top + 230 > window.innerHeight) top = spotlight.top - 230 - gap;
+      if (top < 12) top = 12;
+      let left = Math.min(window.innerWidth - cardWidth - 12, Math.max(12, spotlight.left));
+      if (window.innerWidth >= 760 && spotlight.left + spotlight.width + cardWidth + gap < window.innerWidth) {
+        left = spotlight.left + spotlight.width + gap;
+        top = Math.min(window.innerHeight - 230 - 12, Math.max(12, spotlight.top));
+      }
+      setCardStyle({ top, left, width: cardWidth });
     }
     const timer = window.setTimeout(measure, 120);
     window.addEventListener('resize', measure);
+    window.addEventListener('scroll', measure, true);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', measure, true);
     };
-  }, [current.target]);
+  }, [current.fallbackTarget, current.target]);
 
   useEffect(() => {
     function closeOnEscape(event) {
@@ -3253,7 +3295,7 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, t }) {
           }}
         />
       )}
-      <section className="tour-card glass">
+      <section className="tour-card glass" style={cardStyle}>
         <span>{t('onboardingStep', { current: step + 1, total: steps.length })}</span>
         <h3>{current.title}</h3>
         <p>{current.body}</p>
@@ -3273,7 +3315,7 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, t }) {
   );
 }
 
-function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath, username, appLanguage, onClose, onSave, onRestartTour, t }) {
+function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath, username, appLanguage, onClose, onSave, t }) {
   const [draftUsername, setDraftUsername] = useState(username || '');
   const [draftAppLanguage, setDraftAppLanguage] = useState(normalizeAppLanguage(appLanguage));
   const [draftImage, setDraftImage] = useState(profileImage || '');
@@ -3477,9 +3519,6 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
           )}
           <button type="button" className="primary-button" onClick={saveChanges} disabled={!dirty || saving}>
             <Check size={17} /> {saving ? 'Saving...' : t('saveChanges')}
-          </button>
-          <button type="button" className="ghost-button" onClick={onRestartTour}>
-            <HelpCircle size={16} /> {t('restartTour')}
           </button>
         </div>
         {confirmDiscard && (
