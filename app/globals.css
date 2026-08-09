@@ -43,7 +43,7 @@ select {
 }
 
 .app-shell {
-  width: min(1180px, calc(100% - 28px));
+  width: min(1680px, calc(100% - clamp(28px, 4vw, 72px)));
   margin: 0 auto;
   padding: 16px 0 40px;
 }
@@ -372,7 +372,7 @@ select {
 
 .toolbar {
   display: grid;
-  grid-template-columns: auto minmax(220px, 1fr) auto auto auto;
+  grid-template-columns: auto minmax(260px, 1fr) minmax(170px, 220px) auto auto auto;
   gap: 10px;
   align-items: center;
   border-radius: 8px;
@@ -1069,6 +1069,51 @@ select {
   margin-top: 10px;
 }
 
+.book-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.search-language-control {
+  position: relative;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.62);
+  padding: 0 30px 0 10px;
+  color: #243d49;
+  font-weight: 900;
+}
+
+.search-language-control > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.search-language-control select {
+  min-width: 54px;
+  min-height: 44px;
+  appearance: none;
+  background: transparent;
+  color: inherit;
+  font-size: 0.84rem;
+  font-weight: 900;
+}
+
+.search-language-control svg {
+  position: absolute;
+  right: 9px;
+  pointer-events: none;
+}
+
 .search-quality-line {
   display: flex;
   flex-wrap: wrap;
@@ -1574,6 +1619,7 @@ select {
 [data-resolved-theme='dark'] .filter-menu-button,
 [data-resolved-theme='dark'] .search-filter,
 [data-resolved-theme='dark'] .search-box,
+[data-resolved-theme='dark'] .search-language-control,
 [data-resolved-theme='dark'] .sort-control,
 [data-resolved-theme='dark'] .view-switcher,
 [data-resolved-theme='dark'] .select-mode-button,
@@ -1651,6 +1697,7 @@ select {
 [data-resolved-theme='dark'] .search-filter input,
 [data-resolved-theme='dark'] .category-form input,
 [data-resolved-theme='dark'] .search-box input,
+[data-resolved-theme='dark'] .search-language-control select,
 [data-resolved-theme='dark'] .sort-control select,
 [data-resolved-theme='dark'] .tag-editor input {
   background: transparent;
@@ -1659,6 +1706,7 @@ select {
 
 [data-resolved-theme='dark'] .search-filter,
 [data-resolved-theme='dark'] .search-box,
+[data-resolved-theme='dark'] .search-language-control,
 [data-resolved-theme='dark'] .sort-control,
 [data-resolved-theme='dark'] .tag-editor {
   box-shadow: inset 0 0 0 1px rgba(235, 246, 248, 0.08);
@@ -2192,12 +2240,34 @@ select {
     padding-bottom: 72px;
   }
 
-  .book-modal .search-box {
-    position: sticky;
-    top: 70px;
-    z-index: 2;
+  .book-modal .book-search-row {
+    grid-template-columns: minmax(0, 1fr) 72px;
     margin-bottom: 10px;
+  }
+
+  .book-modal .search-box {
+    min-width: 0;
     background: rgba(255, 255, 255, 0.88);
+  }
+
+  .book-modal .results-panel {
+    max-height: min(42dvh, 360px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .search-language-control {
+    width: 72px;
+    min-width: 72px;
+    padding-right: 24px;
+    padding-left: 8px;
+  }
+
+  .search-language-control select {
+    min-width: 0;
+    width: 100%;
+    font-size: 0.78rem;
   }
 
   .results-panel {
@@ -2257,11 +2327,15 @@ select {
   [data-resolved-theme='dark'] .book-modal .search-box {
     background: rgba(37, 44, 50, 0.92);
   }
+
+  [data-resolved-theme='dark'] .book-modal .search-language-control {
+    background: rgba(37, 44, 50, 0.92);
+  }
 }
 
 @media (max-width: 360px) {
   .toolbar {
-    grid-template-columns: minmax(0, 1fr) auto 40px;
+    grid-template-columns: minmax(0, 1fr) 96px 40px 40px;
   }
 
   .view-switcher {
@@ -2273,6 +2347,11 @@ select {
   }
 
   .select-mode-button {
+    width: 40px;
+    min-width: 40px;
+  }
+
+  .export-button {
     width: 40px;
     min-width: 40px;
   }

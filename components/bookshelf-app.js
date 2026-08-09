@@ -71,6 +71,11 @@ const viewOptions = [
   ['medium', Grid2X2, 'Grid'],
   ['cover', ImageIcon, 'Covers'],
 ];
+const searchLanguageOptions = [
+  ['tr', 'Turkish', 'TR'],
+  ['en', 'English', 'EN'],
+  ['all', 'All Languages', 'All'],
+];
 const themeOptions = [
   ['light', Sun, 'Light'],
   ['dark', Moon, 'Dark'],
@@ -112,6 +117,7 @@ export default function BookshelfApp() {
   const [lookupDeepLoading, setLookupDeepLoading] = useState(false);
   const [lookupDiagnostics, setLookupDiagnostics] = useState(null);
   const [deepLookupAvailable, setDeepLookupAvailable] = useState(false);
+  const [searchLanguage, setSearchLanguage] = useState('tr');
   const [modal, setModal] = useState(null);
   const [openMenuId, setOpenMenuId] = useState(null);
   const [viewMode, setViewMode] = useState('medium');
@@ -273,7 +279,7 @@ export default function BookshelfApp() {
 
     lookupTimer.current = window.setTimeout(async () => {
       const query = bookLookup.trim();
-      const cacheKey = `${normalizeSearchText(query)}|fast`;
+      const cacheKey = `${normalizeSearchText(query)}|${searchLanguage}|fast`;
       const cached = lookupCache.current.get(cacheKey);
       if (cached) {
         setSuggestions(cached.results);
@@ -304,7 +310,7 @@ export default function BookshelfApp() {
         if (!controller.signal.aborted) setLookupLoading(false);
       }
     }, 280);
-  }, [bookLookup, modal, suggestionsOpen]);
+  }, [bookLookup, modal, searchLanguage, suggestionsOpen]);
 
   useEffect(() => {
     function closeMenus(event) {
@@ -357,7 +363,7 @@ export default function BookshelfApp() {
   }
 
   async function fetchBookSuggestions(query, mode = 'fast', signal) {
-    const params = new URLSearchParams({ q: query, mode });
+    const params = new URLSearchParams({ q: query, mode, language: searchLanguage });
     const response = await fetch(`/api/book-search?${params}`, { signal });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Book search failed');
@@ -374,7 +380,7 @@ export default function BookshelfApp() {
     lookupAbort.current?.abort();
     const controller = new AbortController();
     lookupAbort.current = controller;
-    const cacheKey = `${normalizeSearchText(query)}|deep`;
+    const cacheKey = `${normalizeSearchText(query)}|${searchLanguage}|deep`;
     const cached = lookupCache.current.get(cacheKey);
     if (cached) {
       setSuggestions(cached.results);
@@ -1594,6 +1600,8 @@ export default function BookshelfApp() {
           setDraft={setDraft}
           bookLookup={bookLookup}
           setBookLookup={setBookLookup}
+          searchLanguage={searchLanguage}
+          setSearchLanguage={setSearchLanguage}
           setSuggestionsOpen={setSuggestionsOpen}
           suggestionsOpen={suggestionsOpen}
           suggestions={suggestions}
@@ -1615,6 +1623,8 @@ export default function BookshelfApp() {
           setDraft={setDraft}
           bookLookup={bookLookup}
           setBookLookup={setBookLookup}
+          searchLanguage={searchLanguage}
+          setSearchLanguage={setSearchLanguage}
           setSuggestionsOpen={setSuggestionsOpen}
           suggestionsOpen={suggestionsOpen}
           suggestions={suggestions}
@@ -1745,6 +1755,8 @@ function BookModal({
   setDraft,
   bookLookup,
   setBookLookup,
+  searchLanguage,
+  setSearchLanguage,
   setSuggestionsOpen,
   suggestionsOpen,
   suggestions,
@@ -1772,20 +1784,40 @@ function BookModal({
 
         <div className="modal-layout">
           <div>
-            <div className="search-box">
-              <Search size={20} />
-              <input
-                value={bookLookup}
-                onChange={(event) => {
-                  setSuggestionsOpen(true);
-                  setBookLookup(event.target.value);
-                  setDraft((current) => ({ ...current, title: event.target.value }));
-                }}
-                onFocus={() => {
-                  if (bookLookup.trim().length >= 3) setSuggestionsOpen(true);
-                }}
-                placeholder="Search title, author, ISBN"
-              />
+            <div className="book-search-row">
+              <div className="search-box">
+                <Search size={20} />
+                <input
+                  value={bookLookup}
+                  onChange={(event) => {
+                    setSuggestionsOpen(true);
+                    setBookLookup(event.target.value);
+                    setDraft((current) => ({ ...current, title: event.target.value }));
+                  }}
+                  onFocus={() => {
+                    if (bookLookup.trim().length >= 3) setSuggestionsOpen(true);
+                  }}
+                  placeholder="Search title, author, ISBN"
+                />
+              </div>
+              <label className="search-language-control">
+                <span>Language</span>
+                <select
+                  value={searchLanguage}
+                  onChange={(event) => {
+                    setSearchLanguage(event.target.value);
+                    setSuggestionsOpen(bookLookup.trim().length >= 3);
+                  }}
+                  aria-label="Search language"
+                >
+                  {searchLanguageOptions.map(([value, label, shortLabel]) => (
+                    <option key={value} value={value}>
+                      {shortLabel || label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={14} />
+              </label>
             </div>
             {suggestionsOpen ? (
               <div className="results-panel">

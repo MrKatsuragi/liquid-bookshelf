@@ -141,6 +141,7 @@ export async function GET(request) {
   const isbn = searchParams.get('isbn')?.trim();
   const coverOnly = searchParams.get('coverOnly') === '1';
   const mode = searchParams.get('mode') === 'deep' ? 'deep' : 'fast';
+  const languagePreference = normalizeLanguagePreference(searchParams.get('language'));
   const debug = searchParams.get('debug') === '1';
   const searchInput = title || query;
 
@@ -148,14 +149,14 @@ export async function GET(request) {
     return NextResponse.json({ results: [], diagnostics: emptyDiagnostics(mode) });
   }
 
-  const cacheKey = normalize([mode, coverOnly ? 'cover' : 'book', searchInput, author, isbn].filter(Boolean).join('|'));
+  const cacheKey = normalize([mode, languagePreference, coverOnly ? 'cover' : 'book', searchInput, author, isbn].filter(Boolean).join('|'));
   const cached = cache.get(cacheKey);
   if (cached && Date.now() - cached.createdAt < cacheTtl) {
     return timedJson({ ...cached.payload, cached: true }, startedAt);
   }
 
   try {
-    const context = buildSearchContext({ query: searchInput, title, author, isbn, coverOnly, mode });
+    const context = buildSearchContext({ query: searchInput, title, author, isbn, coverOnly, mode, languagePreference });
     const groups = await fetchProviderGroups(context);
     const rawRecords = groups.flatMap((group) => group.records);
     const aggregated = aggregateEditions(rawRecords, context);
@@ -179,7 +180,7 @@ function timedJson(payload, startedAt) {
   return response;
 }
 
-function buildSearchContext({ query, title, author, isbn, coverOnly, mode }) {
+function buildSearchContext({ query, title, author, isbn, coverOnly, mode, languagePreference }) {
   const baseTitle = title || query || '';
   const intent = seriesIntentFor([baseTitle, author].filter(Boolean).join(' '));
   const variants = queryVariantsFromCandidates([
@@ -200,9 +201,10 @@ function buildSearchContext({ query, title, author, isbn, coverOnly, mode }) {
     isbn: isbn?.replace(/[^0-9Xx]/g, '') || '',
     coverOnly,
     mode,
+    languagePreference,
     intent,
     variants,
-    wantsTurkishEdition: Boolean(intent?.kitapyurduQueries) || looksTurkish([baseTitle, author].filter(Boolean).join(' ')),
+    wantsTurkishEdition: languagePreference === 'tr' || (languagePreference === 'all' && (Boolean(intent?.kitapyurduQueries) || looksTurkish([baseTitle, author].filter(Boolean).join(' ')))),
   };
 }
 
@@ -224,7 +226,7 @@ async function fetchProviderGroups(context) {
     openLibraryTasks.push(searchOpenLibrary(variant, context, { titleOnly, limit: titleOnly ? profile.openLibraryTitleLimit : profile.openLibraryKeywordLimit }));
   });
 
-  const kitapyurduTask = context.intent?.kitapyurduQueries ? searchKitapyurdu(context) : Promise.resolve(providerResult('Kitapyurdu', [], 0, 0));
+  const kitapyurduTask = context.languagePreference !== 'en' && context.intent?.kitapyurduQueries ? searchKitapyurdu(context) : Promise.resolve(providerResult('Kitapyurdu', [], 0, 0));
   const groups = await Promise.all([
     ...googleTasks.slice(0, context.mode === 'deep' ? 24 : 12),
     ...openLibraryTasks.slice(0, context.mode === 'deep' ? 10 : 5),
@@ -241,9 +243,10 @@ async function searchGoogleBooks(query, context, { maxResults = 12, startIndex =
     startIndex: String(startIndex),
     printType: 'books',
     orderBy: 'relevance',
-    country: context.wantsTurkishEdition ? 'TR' : 'US',
+    country: context.languagePreference === 'tr' ? 'TR' : 'US',
   });
-  if (context.wantsTurkishEdition) params.set('langRestrict', 'tr');
+  if (context.languagePreference === 'tr') params.set('langRestrict', 'tr');
+  if (context.languagePreference === 'en') params.set('langRestrict', 'en');
 
   const startedAt = Date.now();
   const response = await fetchWithTimeout(`${googleEndpoint}?${params}`, {}, providerTimeoutMs);
@@ -258,6 +261,8 @@ async function searchOpenLibrary(query, context, { titleOnly = false, limit = 10
     limit: String(limit),
     fields: 'key,title,author_name,cover_i,language,publisher,first_publish_year,isbn,subject,publish_year,publish_date,edition_key',
   });
+  if (context.languagePreference === 'tr') params.set('lang', 'tr');
+  if (context.languagePreference === 'en') params.set('lang', 'en');
   params.set(titleOnly ? 'title' : 'q', query);
 
   const startedAt = Date.now();
@@ -511,8 +516,26 @@ function aggregateEditions(records, context) {
     existing.sourceWeight = Math.min(existing.sourceWeight, record.sourceWeight);
     existing.providerRank = Math.min(existing.providerRank, record.providerRank);
     if (record.author && (!existing.author || authorMatchesIntent(record, context))) existing.author = record.author;
+    if (shouldPreferDisplayRecord(record, existing, context)) {
+      existing.title = record.title || existing.title;
+      existing.publisher = record.publisher || existing.publisher;
+      existing.language = record.language || existing.language;
+      existing.coverUrl = record.coverUrl || existing.coverUrl;
+      existing.series = record.series || existing.series;
+      existing.productUrl = record.productUrl || existing.productUrl;
+    }
   });
   return [...groups.values()];
+}
+
+function shouldPreferDisplayRecord(candidate, current, context) {
+  if (context.languagePreference !== 'tr') return false;
+  const candidateSource = normalize(candidate.source);
+  const currentSource = normalize(current.source);
+  if (candidateSource.includes('kitapyurdu') && !currentSource.includes('kitapyurdu')) return true;
+  const candidateLooksTurkish = isTurkishLanguage(candidate.language) || isLikelyTurkishPublisher(candidate.publisher) || containsTurkishChars(candidate.title);
+  const currentLooksTurkish = isTurkishLanguage(current.language) || isLikelyTurkishPublisher(current.publisher) || containsTurkishChars(current.title);
+  return candidateLooksTurkish && !currentLooksTurkish;
 }
 
 function editionIdentity(record) {
@@ -568,11 +591,14 @@ function scoreEdition(book, context) {
   score -= queryWords.filter((word) => author.includes(word)).length * 4;
   score -= queryWords.filter((word) => publisher.includes(word)).length * 3;
 
-  if (context.wantsTurkishEdition) {
+  if (context.languagePreference === 'tr') {
     if (isTurkishLanguage(book.language)) score -= 32;
     if (isLikelyTurkishPublisher(book.publisher)) score -= 20;
     if (containsTurkishChars(book.title) || containsTurkishChars(book.publisher)) score -= 8;
     if (isEnglishLanguage(book.language) && !isLikelyTurkishPublisher(book.publisher)) score += 8;
+  } else if (context.languagePreference === 'en') {
+    if (isEnglishLanguage(book.language)) score -= 34;
+    if (isTurkishLanguage(book.language) || isLikelyTurkishPublisher(book.publisher) || containsTurkishChars(book.title)) score += 36;
   } else if (isEnglishLanguage(book.language)) {
     score -= 6;
   }
@@ -644,6 +670,7 @@ function publicDiagnostics(diagnostics) {
   return {
     mode: diagnostics.mode,
     elapsedMs: diagnostics.elapsedMs,
+    providerCount: diagnostics.providers.length,
     rawRecords: diagnostics.rawRecords,
     dedupedEditions: diagnostics.dedupedEditions,
     turkishEditions: diagnostics.turkishEditions,
@@ -652,7 +679,7 @@ function publicDiagnostics(diagnostics) {
 }
 
 function emptyDiagnostics(mode) {
-  return { mode, elapsedMs: 0, rawRecords: 0, dedupedEditions: 0, turkishEditions: 0, uniquePublishers: 0 };
+  return { mode, elapsedMs: 0, providerCount: 0, rawRecords: 0, dedupedEditions: 0, turkishEditions: 0, uniquePublishers: 0 };
 }
 
 async function fetchWithTimeout(url, headers = {}, timeoutMs = providerTimeoutMs) {
@@ -912,6 +939,12 @@ function normalizeLanguage(value = '') {
   if (isTurkishLanguage(value)) return 'tr';
   if (isEnglishLanguage(value)) return 'en';
   return String(value || '').toLowerCase();
+}
+
+function normalizeLanguagePreference(value = '') {
+  if (value === 'en') return 'en';
+  if (value === 'all') return 'all';
+  return 'tr';
 }
 
 function seriesInfo(title = '', subtitle = '', context = {}) {
