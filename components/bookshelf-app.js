@@ -19,8 +19,6 @@ import {
   Grid2X2,
   HelpCircle,
   ImageIcon,
-  ImageOff,
-  Languages,
   Library,
   ListChecks,
   LogOut,
@@ -401,6 +399,7 @@ export default function BookshelfApp() {
         setOpenMenuId(null);
         setAccountMenuOpen(false);
         if (modal === 'add' || modal === 'edit') requestCloseBookModal();
+        else if (modal === 'profile') return;
         else if (modal) setModal(null);
       }
     }
@@ -1160,9 +1159,13 @@ export default function BookshelfApp() {
       setConfirmRequest({
         title: t('discardChanges'),
         message: t('discardChangesMessage'),
-        confirmLabel: t('discard'),
-        danger: true,
-        onConfirm: () => {
+        confirmLabel: t('save'),
+        secondaryLabel: t('discard'),
+        onConfirm: async () => {
+          setConfirmRequest(null);
+          await saveBook();
+        },
+        onSecondary: () => {
           setConfirmRequest(null);
           closeBookModal(true);
         },
@@ -1254,18 +1257,18 @@ export default function BookshelfApp() {
   }
 
   async function saveBook(event) {
-    event.preventDefault();
+    event?.preventDefault?.();
     if (!session?.user) {
       showNotice(t('signInFirst'), 'warning');
-      return;
+      return false;
     }
     if (!draft.title.trim()) {
       showNotice(t('addBookTitleFirst'), 'warning');
-      return;
+      return false;
     }
     if (draft.status === 'lent' && !draft.lent_to.trim()) {
       showNotice(t('lentNeedsName'), 'warning');
-      return;
+      return false;
     }
 
     const previousBook = books.find((item) => item.id === draft.id);
@@ -1288,7 +1291,7 @@ export default function BookshelfApp() {
         nextCoverPath = uploadedCoverPath;
       } catch (error) {
         showNotice(error.message || t('coverUploadFailed'), 'error');
-        return;
+        return false;
       }
     }
 
@@ -1313,9 +1316,9 @@ export default function BookshelfApp() {
 
     if (isMissingBookMetadataColumnError(error) || isMissingColumnError(error, 'cover_path')) {
       if (uploadedCoverPath) await supabase.storage.from(bookCoverBucket).remove([uploadedCoverPath]);
-      if (isMissingColumnError(error, 'cover_path') && (draft.coverFile || draft.removeCover)) {
+      if (isMissingColumnError(error, 'cover_path') && draft.coverFile) {
         showNotice(t('bookCoverNeedsMigration'), 'error');
-        return;
+        return false;
       }
       const fallbackPayload = { ...payload };
       delete fallbackPayload.language;
@@ -1336,7 +1339,7 @@ export default function BookshelfApp() {
     if (error) {
       if (uploadedCoverPath) await supabase.storage.from(bookCoverBucket).remove([uploadedCoverPath]);
       showNotice(error.message, 'error');
-      return;
+      return false;
     }
 
     let nextTags;
@@ -1344,7 +1347,7 @@ export default function BookshelfApp() {
       nextTags = await syncBookTags(book.id, draft.tags);
     } catch (syncError) {
       showNotice(syncError.message, 'error');
-      return;
+      return false;
     }
 
     rememberNewTags(nextTags);
@@ -1371,6 +1374,7 @@ export default function BookshelfApp() {
     if (!draft.id && !onboardingCompletedAt) {
       persistOnboardingState('completed');
     }
+    return true;
   }
 
   async function syncBookTags(bookId, rawTags) {
@@ -1961,15 +1965,17 @@ export default function BookshelfApp() {
               <Search size={18} />
               <input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder={t('searchBooks')} />
             </div>
-            <Dropdown
-              className="sort-control"
-              value={sortBy}
-              options={localizedSortOptions.map(([value, label]) => ({ value, label }))}
-              onChange={setSortBy}
-              label={t('sort')}
-              leadingIcon={<ArrowDownAZ size={16} />}
-            />
-            <div className="view-switcher" aria-label={t('libraryViewMode')}>
+            <div data-tour="sort">
+              <Dropdown
+                className="sort-control"
+                value={sortBy}
+                options={localizedSortOptions.map(([value, label]) => ({ value, label }))}
+                onChange={setSortBy}
+                label={t('sort')}
+                leadingIcon={<ArrowDownAZ size={16} />}
+              />
+            </div>
+            <div className="view-switcher" aria-label={t('libraryViewMode')} data-tour="view-switcher">
               {localizedViewOptions.map(([value, label, Icon]) => (
                 <button
                   key={value}
@@ -2484,7 +2490,6 @@ function BookModal({
   onSubmit,
   t,
 }) {
-  const [customCoverOpen, setCustomCoverOpen] = useState(false);
   const [coverUploadError, setCoverUploadError] = useState('');
   const orderedCoverCandidates = useMemo(() => coverPickerCandidates(coverCandidates), [coverCandidates]);
   const searchLanguageDropdownOptions = searchLanguageOptions.map(([value, label, shortLabel]) => ({
@@ -2514,9 +2519,12 @@ function BookModal({
       coverFile: file,
       coverPreviewUrl: URL.createObjectURL(file),
       cover_url: '',
+      cover_path: '',
       removeCover: false,
     });
   }
+
+  const hasVisibleCover = Boolean(coverPreviewBook.cover_url || draft.cover_path) && !draft.removeCover;
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" onPointerDown={onClose}>
@@ -2644,7 +2652,29 @@ function BookModal({
 
             <div className="edit-panel">
             <div className="selected-book-editor">
-              <Cover book={coverPreviewBook} large />
+              <div className="editable-cover">
+                <Cover book={coverPreviewBook} large />
+                <div className="cover-overlay-actions">
+                  <label className="cover-overlay-button" title={t('uploadCover')} aria-label={t('uploadCover')}>
+                    <Upload size={16} />
+                    <input type="file" accept="image/*" onChange={(event) => selectCoverFile(event.target.files?.[0])} />
+                  </label>
+                  {mode === 'edit' && hasVisibleCover && (
+                    <button
+                      type="button"
+                      className="cover-overlay-button danger"
+                      onClick={() => {
+                        if (draft.coverPreviewUrl?.startsWith('blob:')) URL.revokeObjectURL(draft.coverPreviewUrl);
+                        setDraft({ ...draft, cover_url: '', cover_path: '', coverFile: null, coverPreviewUrl: '', removeCover: true });
+                      }}
+                      title={t('removeCover')}
+                      aria-label={t('removeCover')}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  )}
+                </div>
+              </div>
               <div className="selected-book-fields">
                 <label>
                   {t('title')}
@@ -2695,7 +2725,7 @@ function BookModal({
                           className={draft.cover_url === coverUrl ? 'selected' : ''}
                           onClick={() => {
                             if (draft.coverPreviewUrl?.startsWith('blob:')) URL.revokeObjectURL(draft.coverPreviewUrl);
-                            setDraft({ ...draft, cover_url: coverUrl, coverFile: null, coverPreviewUrl: '', removeCover: false });
+                            setDraft({ ...draft, cover_url: coverUrl, cover_path: '', coverFile: null, coverPreviewUrl: '', removeCover: false });
                           }}
                           title={t('useCoverFrom', { title: book.displayTitle || book.title })}
                         >
@@ -2707,44 +2737,7 @@ function BookModal({
               </div>
             )}
 
-            <div className="cover-url-field">
-              <div className="cover-action-row">
-                <label className="file-picker cover-upload-picker">
-                  <Upload size={16} />
-                  {t('uploadCover')}
-                  <input type="file" accept="image/*" onChange={(event) => selectCoverFile(event.target.files?.[0])} />
-                </label>
-                {(draft.cover_url || draft.cover_path || draft.coverPreviewUrl) && (
-                  <button
-                    type="button"
-                    className="ghost-button remove-cover-button"
-                    onClick={() => {
-                      if (draft.coverPreviewUrl?.startsWith('blob:')) URL.revokeObjectURL(draft.coverPreviewUrl);
-                      setDraft({ ...draft, cover_url: '', cover_path: '', coverFile: null, coverPreviewUrl: '', removeCover: true });
-                    }}
-                  >
-                    <ImageOff size={16} /> {t('removeCover')}
-                  </button>
-                )}
-                <button type="button" className="ghost-button custom-cover-button" onClick={() => setCustomCoverOpen((current) => !current)} aria-expanded={customCoverOpen}>
-                  <ChevronDown size={14} />
-                  {t('customCoverUrl')}
-                </button>
-              </div>
-              {coverUploadError && <p className="profile-error">{coverUploadError}</p>}
-              {customCoverOpen && (
-                <label>
-                  <input
-                    value={draft.cover_url}
-                    onChange={(event) => {
-                      if (draft.coverPreviewUrl?.startsWith('blob:')) URL.revokeObjectURL(draft.coverPreviewUrl);
-                      setDraft({ ...draft, cover_url: event.target.value, coverFile: null, coverPreviewUrl: '', removeCover: false });
-                    }}
-                    placeholder={t('customCoverPlaceholder')}
-                  />
-                </label>
-              )}
-            </div>
+            {coverUploadError && <p className="profile-error">{coverUploadError}</p>}
 
             <div className="status-row" aria-label="Ownership status">
               <StatusChoice draft={draft} setDraft={setDraft} value="owned" icon={<Library size={17} />} label={t('owned')} />
@@ -3201,6 +3194,11 @@ function ConfirmDialog({ request, onClose, t }) {
           <button type="button" className={request.danger ? 'danger-button' : 'primary-button'} onClick={confirm}>
             {request.confirmLabel || t('confirm')}
           </button>
+          {request.secondaryLabel && (
+            <button type="button" className="danger-button secondary-danger" onClick={request.onSecondary}>
+              {request.secondaryLabel}
+            </button>
+          )}
           <button type="button" className="ghost-button" onClick={onClose}>
             {t('cancel')}
           </button>
@@ -3212,6 +3210,7 @@ function ConfirmDialog({ request, onClose, t }) {
 
 function OnboardingTour({ step, setStep, onSkip, onFinish, t }) {
   const [targetRect, setTargetRect] = useState(null);
+  const [targetCloneHtml, setTargetCloneHtml] = useState('');
   const [cardStyle, setCardStyle] = useState({});
   const steps = useMemo(
     () => [
@@ -3219,10 +3218,10 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, t }) {
       { target: 'add-book', title: t('tourAddBookTitle'), body: t('tourAddBook') },
       { target: 'search', title: t('tourSearchTitle'), body: t('tourSearch') },
       { target: 'filters', title: t('tourFiltersTitle'), body: t('tourFilters') },
-      { target: 'controls', title: t('tourControlsTitle'), body: t('tourControls') },
+      { target: 'sort', title: t('tourSortTitle'), body: t('tourSort') },
+      { target: 'view-switcher', title: t('tourViewTitle'), body: t('tourView') },
       { target: 'book-card', fallbackTarget: 'controls', title: t('tourBookCardTitle'), body: t('tourBookCard') },
       { target: 'profile', title: t('tourProfileTitle'), body: t('tourProfile') },
-      { target: null, title: t('tourFinishTitle'), body: t('tourFinish') },
     ],
     [t],
   );
@@ -3233,17 +3232,25 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, t }) {
     function measure() {
       if (!current.target) {
         setTargetRect(null);
-        setCardStyle({});
+        setTargetCloneHtml('');
+        setCardStyle({
+          top: '50%',
+          left: '50%',
+          width: Math.min(390, window.innerWidth - 24),
+          transform: 'translate(-50%, -50%)',
+        });
         return;
       }
       const target = document.querySelector(`[data-tour="${current.target}"]`) || (current.fallbackTarget ? document.querySelector(`[data-tour="${current.fallbackTarget}"]`) : null);
       if (!target) {
         setTargetRect(null);
+        setTargetCloneHtml('');
         setCardStyle({});
         return;
       }
       target.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
       const rect = target.getBoundingClientRect();
+      setTargetCloneHtml(target.outerHTML);
       const spotlight = {
         top: Math.max(8, rect.top - 8),
         left: Math.max(8, rect.left - 8),
@@ -3261,7 +3268,7 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, t }) {
         left = spotlight.left + spotlight.width + gap;
         top = Math.min(window.innerHeight - 230 - 12, Math.max(12, spotlight.top));
       }
-      setCardStyle({ top, left, width: cardWidth });
+      setCardStyle({ top, left, width: cardWidth, transform: 'none' });
     }
     const timer = window.setTimeout(measure, 120);
     window.addEventListener('resize', measure);
@@ -3272,6 +3279,24 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, t }) {
       window.removeEventListener('scroll', measure, true);
     };
   }, [current.fallbackTarget, current.target]);
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    const appShell = document.querySelector('.app-shell');
+    const surfaces = appShell ? [...appShell.children].filter((child) => !child.classList.contains('tour-layer')) : [];
+    surfaces.forEach((surface) => {
+      surface.inert = true;
+      surface.setAttribute('aria-hidden', 'true');
+    });
+    document.body.style.overflow = 'hidden';
+    return () => {
+      surfaces.forEach((surface) => {
+        surface.inert = false;
+        surface.removeAttribute('aria-hidden');
+      });
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
 
   useEffect(() => {
     function closeOnEscape(event) {
@@ -3285,15 +3310,29 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, t }) {
     <div className="tour-layer" role="dialog" aria-modal="true" aria-label={t('onboardingTour')}>
       <div className="tour-dim" />
       {targetRect && (
-        <div
-          className="tour-spotlight"
-          style={{
-            top: targetRect.top,
-            left: targetRect.left,
-            width: targetRect.width,
-            height: targetRect.height,
-          }}
-        />
+        <>
+          <div
+            className="tour-spotlight"
+            style={{
+              top: targetRect.top,
+              left: targetRect.left,
+              width: targetRect.width,
+              height: targetRect.height,
+            }}
+          />
+          {targetCloneHtml && (
+            <div
+              className="tour-target-clone"
+              style={{
+                top: targetRect.top + 8,
+                left: targetRect.left + 8,
+                width: Math.max(0, targetRect.width - 16),
+                height: Math.max(0, targetRect.height - 16),
+              }}
+              dangerouslySetInnerHTML={{ __html: targetCloneHtml }}
+            />
+          )}
+        </>
       )}
       <section className="tour-card glass" style={cardStyle}>
         <span>{t('onboardingStep', { current: step + 1, total: steps.length })}</span>
@@ -3307,7 +3346,7 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, t }) {
             {t('back')}
           </button>
           <button type="button" className="primary-button" onClick={() => (isLast ? onFinish() : setStep(step + 1))}>
-            {isLast ? t('finish') : t('next')}
+            {step === 0 ? t('startTour') : (isLast ? t('finish') : t('next'))}
           </button>
         </div>
       </section>
@@ -3361,6 +3400,14 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
   }, [appLanguage, profileAvatarId, profileAvatarPath, profileImage, username]);
 
   useEffect(() => {
+    function closeOnEscape(event) {
+      if (event.key === 'Escape') closeProfile();
+    }
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [dirty, saving, draftUsername, draftAvatarPath, draftAvatarId, draftAppLanguage, draftFile]);
+
+  useEffect(() => {
     return () => {
       if (draftImage?.startsWith('blob:')) URL.revokeObjectURL(draftImage);
     };
@@ -3390,7 +3437,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
   }
 
   async function saveChanges() {
-    if (!dirty || saving) return;
+    if (!dirty || saving) return false;
     setProfileError('');
     setSaving(true);
     setServerSaveState('saving');
@@ -3414,6 +3461,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
       setDraftAppLanguage(normalizeAppLanguage(saved.appLanguage));
       setDraftFile(null);
       setServerSaveState(saved.profileAvatarPath ? 'saved' : 'idle');
+      return true;
     } else {
       if (draftImage?.startsWith('blob:')) URL.revokeObjectURL(draftImage);
       setDraftImage(savedProfile.profileImage);
@@ -3423,12 +3471,13 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
       setDraftFile(null);
       setServerSaveState('failed');
       setProfileError('Profile picture was not saved. Your previous avatar is still active.');
+      return false;
     }
   }
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true">
-      <section className="profile-modal glass">
+    <div className="modal-backdrop" role="dialog" aria-modal="true" onPointerDown={closeProfile}>
+      <section className="profile-modal glass" onPointerDown={(event) => event.stopPropagation()}>
         <div className="modal-header">
           <div>
             <span>{t('profile')}</span>
@@ -3454,18 +3503,6 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
               value={draftUsername}
               onChange={(event) => setDraftUsername(event.target.value)}
               placeholder={t('username')}
-            />
-          </label>
-          <label>
-            <span className="label-with-icon">
-              <Languages size={14} /> {t('appLanguage')}
-            </span>
-            <Dropdown
-              value={draftAppLanguage}
-              options={appLanguages.map(([value, label]) => ({ value, label }))}
-              onChange={(nextValue) => setDraftAppLanguage(normalizeAppLanguage(nextValue))}
-              label={t('appLanguage')}
-              leadingIcon={<Globe2 size={15} />}
             />
           </label>
           <div className="avatar-picker" aria-label="Default profile pictures">
@@ -3500,23 +3537,6 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
           {serverSaveState === 'saving' && <p className="profile-server-state">{t('savingAvatarToServer')}</p>}
           {profileError && <p className="profile-error">{profileError}</p>}
           <p className="profile-sync-note">{t('avatarsSyncNote')}</p>
-          {draftImage && (
-            <button
-              type="button"
-              className="ghost-button"
-              onClick={() => {
-                if (draftImage?.startsWith('blob:')) URL.revokeObjectURL(draftImage);
-                setDraftImage('');
-                setDraftAvatarId(defaultAvatarOptions[0].id);
-                setDraftAvatarPath('');
-                setDraftFile(null);
-                setProfileError('');
-                setServerSaveState('idle');
-              }}
-            >
-              {t('useDefaultAvatar')}
-            </button>
-          )}
           <button type="button" className="primary-button" onClick={saveChanges} disabled={!dirty || saving}>
             <Check size={17} /> {saving ? 'Saving...' : t('saveChanges')}
           </button>
@@ -3527,6 +3547,19 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
               <h3>{t('discardChanges')}</h3>
               <p className="confirm-message">{t('discardChangesMessage')}</p>
               <div className="confirm-actions">
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={async () => {
+                    const saved = await saveChanges();
+                    if (saved) {
+                      setConfirmDiscard(false);
+                      onClose();
+                    }
+                  }}
+                >
+                  {t('save')}
+                </button>
                 <button type="button" className="danger-button" onClick={onClose}>
                   {t('discard')}
                 </button>
