@@ -12,6 +12,7 @@ import {
   CheckSquare,
   ChevronDown,
   Circle,
+  Download,
   Eraser,
   Edit3,
   Grid2X2,
@@ -344,6 +345,28 @@ export default function BookshelfApp() {
     );
     setTags(tagsResult.data);
     setCategories(categoriesResult.data);
+  }
+
+  function updateBookInState(bookId, changes) {
+    setBooks((currentBooks) =>
+      currentBooks.map((book) => (book.id === bookId ? { ...book, ...changes } : book)),
+    );
+  }
+
+  function removeBooksFromState(bookIds) {
+    const idSet = new Set(bookIds);
+    setBooks((currentBooks) => currentBooks.filter((book) => !idSet.has(book.id)));
+  }
+
+  function rememberNewTags(nextTags) {
+    if (!nextTags?.length) return;
+    setTags((currentTags) => {
+      const merged = [...currentTags];
+      nextTags.forEach((tag) => {
+        if (!merged.some((existing) => existing.id === tag.id)) merged.push(tag);
+      });
+      return merged.sort((a, b) => a.name.localeCompare(b.name));
+    });
   }
 
   async function signIn(event) {
@@ -858,16 +881,29 @@ export default function BookshelfApp() {
       return;
     }
 
+    let nextTags;
     try {
-      await syncBookTags(book.id, draft.tags);
+      nextTags = await syncBookTags(book.id, draft.tags);
     } catch (syncError) {
       showNotice(syncError.message, 'error');
       return;
     }
 
+    rememberNewTags(nextTags);
+    const previousBook = books.find((item) => item.id === book.id);
+    const hydratedBook = {
+      ...previousBook,
+      ...book,
+      tags: nextTags,
+      categories: previousBook?.categories || [],
+    };
     closeBookModal();
     showNotice(draft.id ? 'Book updated.' : 'Book added.', 'success');
-    await refreshLibrary();
+    setBooks((currentBooks) =>
+      draft.id
+        ? currentBooks.map((item) => (item.id === book.id ? hydratedBook : item))
+        : [hydratedBook, ...currentBooks],
+    );
   }
 
   async function syncBookTags(bookId, rawTags) {
@@ -878,7 +914,7 @@ export default function BookshelfApp() {
       ]),
     ];
     await supabase.from('book_tags').delete().eq('book_id', bookId);
-    if (names.length === 0) return;
+    if (names.length === 0) return [];
 
     const tagRows = [];
     for (const name of names) {
@@ -900,6 +936,7 @@ export default function BookshelfApp() {
       .from('book_tags')
       .insert(tagRows.map((tag) => ({ book_id: bookId, tag_id: tag.id })));
     if (error) throw error;
+    return tagRows;
   }
 
   async function updateBookStatus(book, status) {
@@ -919,7 +956,7 @@ export default function BookshelfApp() {
     }
     setOpenMenuId(null);
     showNotice(status === 'lent' ? 'Book marked as lent.' : 'Book status updated.', 'success');
-    await refreshLibrary();
+    updateBookInState(book.id, { status, lent_to: null });
   }
 
   async function updateReadStatus(book, isRead) {
@@ -930,7 +967,7 @@ export default function BookshelfApp() {
     }
     setOpenMenuId(null);
     showNotice(isRead ? 'Marked as read.' : 'Marked as unread.', 'success');
-    await refreshLibrary();
+    updateBookInState(book.id, { is_read: isRead });
   }
 
   async function findCoverCandidate(book) {
@@ -952,7 +989,7 @@ export default function BookshelfApp() {
 
     const { error } = await supabase.from('books').update({ cover_url: cover }).eq('id', book.id);
     if (error) return { status: 'failed', error };
-    return { status: 'found' };
+    return { status: 'found', cover };
   }
 
   async function findSingleCover(book) {
@@ -962,7 +999,7 @@ export default function BookshelfApp() {
       const result = await findAndSaveCover(book);
       if (result.status === 'found') {
         showNotice('Cover found.', 'success');
-        await refreshLibrary();
+        updateBookInState(book.id, { cover_url: result.cover });
       } else if (result.status === 'not-found') {
         showNotice('No cover found for this book.', 'warning');
       }
@@ -983,8 +1020,8 @@ export default function BookshelfApp() {
       return;
     }
     showNotice(isRead ? 'Selected books marked read.' : 'Selected books marked unread.', 'success');
+    setBooks((currentBooks) => currentBooks.map((book) => (ids.includes(book.id) ? { ...book, is_read: isRead } : book)));
     clearSelection();
-    await refreshLibrary();
   }
 
   async function bulkMarkLent() {
@@ -1014,8 +1051,14 @@ export default function BookshelfApp() {
     } else {
       showNotice('Book marked as lent.', 'success');
     }
+    setBooks((currentBooks) =>
+      currentBooks.map((book) =>
+        lendingRequest.books.some((lentBook) => lentBook.id === book.id)
+          ? { ...book, status: 'lent', lent_to: name }
+          : book,
+      ),
+    );
     setLendingRequest(null);
-    await refreshLibrary();
   }
 
   async function bulkFindCovers() {
@@ -1028,11 +1071,15 @@ export default function BookshelfApp() {
     let found = 0;
     let notFound = 0;
     let failed = 0;
+    const coverUpdates = new Map();
     for (const [index, book] of candidates.entries()) {
       setBulkProgress(`Finding covers ${index + 1}/${candidates.length}...`);
       try {
         const result = await findAndSaveCover(book);
-        if (result.status === 'found') found += 1;
+        if (result.status === 'found') {
+          found += 1;
+          coverUpdates.set(book.id, result.cover);
+        }
         else if (result.status === 'not-found') notFound += 1;
         else if (result.status === 'failed') failed += 1;
       } catch {
@@ -1042,8 +1089,12 @@ export default function BookshelfApp() {
 
     setBulkProgress('');
     showNotice(`${found} covers found. ${notFound + failed} not found.`, found ? 'success' : 'warning');
+    if (coverUpdates.size > 0) {
+      setBooks((currentBooks) =>
+        currentBooks.map((book) => (coverUpdates.has(book.id) ? { ...book, cover_url: coverUpdates.get(book.id) } : book)),
+      );
+    }
     clearSelection();
-    await refreshLibrary();
   }
 
   async function bulkDeleteBooks() {
@@ -1068,8 +1119,8 @@ export default function BookshelfApp() {
       return;
     }
     showNotice('Selected books deleted.', 'success');
+    removeBooksFromState(ids);
     clearSelection();
-    await refreshLibrary();
   }
 
   async function deleteBook(bookId) {
@@ -1093,7 +1144,126 @@ export default function BookshelfApp() {
       return;
     }
     setOpenMenuId(null);
-    await refreshLibrary();
+    removeBooksFromState([bookId]);
+    showNotice('Book deleted.', 'success');
+  }
+
+  async function exportLibraryToExcel() {
+    if (!supabase || !session?.user) return;
+    setBulkProgress('Preparing Excel export...');
+    try {
+      const { data, error } = await supabase
+        .from('books')
+        .select('*, book_tags(tags(*)), book_categories(categories(*))')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+
+      const ExcelJS = await import('exceljs');
+      const Workbook = ExcelJS.Workbook || ExcelJS.default?.Workbook;
+      const workbook = new Workbook();
+      workbook.creator = 'Liquid Bookshelf';
+      workbook.created = new Date();
+      workbook.modified = new Date();
+
+      const librarySheet = workbook.addWorksheet('Library', {
+        views: [{ state: 'frozen', ySplit: 1 }],
+      });
+      librarySheet.columns = [
+        { header: 'Title', key: 'title', width: 34 },
+        { header: 'Author', key: 'author', width: 24 },
+        { header: 'Status', key: 'status', width: 14 },
+        { header: 'Lent To', key: 'lentTo', width: 20 },
+        { header: 'Reading Status', key: 'readingStatus', width: 16 },
+        { header: 'Tags', key: 'tags', width: 30 },
+        { header: 'Metadata Tags', key: 'metadataTags', width: 36 },
+        { header: 'Language', key: 'language', width: 14 },
+        { header: 'Publisher', key: 'publisher', width: 24 },
+        { header: 'Publication Year', key: 'year', width: 16 },
+        { header: 'ISBN', key: 'isbn', width: 18 },
+        { header: 'Cover URL', key: 'cover', width: 40 },
+        { header: 'Date Added', key: 'createdAt', width: 18 },
+        { header: 'Last Updated', key: 'updatedAt', width: 18 },
+      ];
+
+      const rows = (data || []).map((book) => {
+        const tagNames = (book.book_tags || []).map((row) => row.tags?.name).filter(Boolean);
+        const regularTags = tagNames.filter((name) => !isMetadataTag(name));
+        const metadataTags = tagNames.filter(isMetadataTag).map((name) => name.replace(/^meta:/i, ''));
+        const inferred = inferMetadataFromTags(metadataTags);
+        return {
+          title: book.title,
+          author: book.author,
+          status: book.status === 'lent' ? 'Lent' : book.status === 'borrowed' ? 'Borrowed' : 'Owned',
+          lentTo: book.status === 'lent' ? book.lent_to || '' : '',
+          readingStatus: book.is_read ? 'Read' : 'Unread',
+          tags: regularTags.join(', '),
+          metadataTags: metadataTags.join(', '),
+          language: inferred.language,
+          publisher: inferred.publisher,
+          year: inferred.year,
+          isbn: inferred.isbn,
+          cover: book.cover_url || '',
+          createdAt: book.created_at ? new Date(book.created_at) : '',
+          updatedAt: book.updated_at ? new Date(book.updated_at) : '',
+        };
+      });
+
+      librarySheet.addRows(rows);
+      librarySheet.autoFilter = {
+        from: { row: 1, column: 1 },
+        to: { row: Math.max(rows.length + 1, 1), column: librarySheet.columns.length },
+      };
+      librarySheet.getRow(1).font = { bold: true };
+      librarySheet.getRow(1).alignment = { vertical: 'middle' };
+      librarySheet.getRow(1).height = 22;
+      librarySheet.eachRow((row, rowNumber) => {
+        row.eachCell((cell) => {
+          cell.alignment = { vertical: 'top', wrapText: true };
+          cell.border = { bottom: { style: 'thin', color: { argb: rowNumber === 1 ? 'FF9FB4C0' : 'FFE0E7EB' } } };
+        });
+      });
+      ['createdAt', 'updatedAt'].forEach((key) => {
+        librarySheet.getColumn(key).numFmt = 'yyyy-mm-dd';
+      });
+
+      const summarySheet = workbook.addWorksheet('Summary');
+      const totalBooks = rows.length;
+      const read = rows.filter((row) => row.readingStatus === 'Read').length;
+      summarySheet.columns = [
+        { header: 'Metric', key: 'metric', width: 24 },
+        { header: 'Value', key: 'value', width: 18 },
+      ];
+      summarySheet.addRows([
+        { metric: 'Total Books', value: totalBooks },
+        { metric: 'Owned', value: rows.filter((row) => row.status === 'Owned').length },
+        { metric: 'Borrowed', value: rows.filter((row) => row.status === 'Borrowed').length },
+        { metric: 'Lent', value: rows.filter((row) => row.status === 'Lent').length },
+        { metric: 'Read', value: read },
+        { metric: 'Unread', value: rows.filter((row) => row.readingStatus === 'Unread').length },
+        { metric: 'Percentage Read', value: totalBooks ? read / totalBooks : 0 },
+      ]);
+      summarySheet.getRow(1).font = { bold: true };
+      summarySheet.getCell('B8').numFmt = '0%';
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const date = new Date().toISOString().slice(0, 10);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Liquid-Bookshelf-Export-${date}.xlsx`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showNotice('Excel export ready.', 'success');
+    } catch (error) {
+      showNotice(error.message || 'Excel export failed.', 'error');
+    } finally {
+      setBulkProgress('');
+    }
   }
 
   const allTabs = baseTabs;
@@ -1281,6 +1451,16 @@ export default function BookshelfApp() {
             >
               {selectionMode ? <X size={17} /> : <CheckSquare size={18} />}
               <span>{selectionMode ? 'Cancel' : 'Select'}</span>
+            </button>
+            <button
+              className="export-button"
+              onClick={exportLibraryToExcel}
+              type="button"
+              aria-label="Export library to Excel"
+              title="Export library to Excel"
+            >
+              <Download size={17} />
+              <span>Export</span>
             </button>
           </section>
 
@@ -1562,7 +1742,7 @@ function BookModal({
                     <span>
                       <strong>{book.title}</strong>
                       <small>
-                        {[book.author || 'Unknown author', book.languageLabel || book.language, book.publisher, book.year]
+                        {[book.author || 'Unknown author', book.series, book.languageLabel || book.language, book.publisher, book.year, book.isbn]
                           .filter(Boolean)
                           .join(' | ')}
                       </small>
@@ -2355,11 +2535,22 @@ function isMetadataTag(name = '') {
   return name.toLowerCase().startsWith('meta:');
 }
 
+function inferMetadataFromTags(metadataTags = []) {
+  const knownLanguages = new Set(['Turkish', 'English']);
+  const year = metadataTags.find((tag) => /^\d{4}$/.test(tag)) || '';
+  const language = metadataTags.find((tag) => knownLanguages.has(tag)) || '';
+  const isbn = metadataTags.find((tag) => /^(97[89][-\dXx ]{10,}|[\dXx -]{10,17})$/.test(tag)) || '';
+  const categoryPattern = /^(Fiction|Novel|Literature|Classic|Fantasy|Science Fiction|Dystopian|Romance|Mystery|Thriller|History|Biography|Poetry|Drama|Horror|Young Adult|Children|Comics|Graphic Novel|Turkish Literature)$/i;
+  const publisher = metadataTags.find((tag) => tag !== year && tag !== language && tag !== isbn && !categoryPattern.test(tag)) || '';
+  return { language, publisher, year, isbn };
+}
+
 function normalizeSearchText(value = '') {
   return value
     .toLocaleLowerCase('tr')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ı/g, 'i')
     .replace(/ı/g, 'i')
     .replace(/ğ/g, 'g')
     .replace(/ü/g, 'u')
