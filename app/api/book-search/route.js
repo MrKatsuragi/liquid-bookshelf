@@ -4,6 +4,7 @@ const googleEndpoint = 'https://www.googleapis.com/books/v1/volumes';
 const openLibraryEndpoint = 'https://openlibrary.org/search.json';
 const kitapyurduSearchEndpoint = 'https://www.kitapyurdu.com/index.php';
 const cache = new Map();
+const cacheVersion = 'language-filter-v3';
 const cacheTtl = 1000 * 60 * 20;
 const providerTimeoutMs = 3200;
 const kitapyurduTimeoutMs = 4200;
@@ -12,8 +13,8 @@ const searchProfiles = {
   fast: {
     googleMaxResults: 12,
     googlePages: [0],
-    openLibraryTitleLimit: 12,
-    openLibraryKeywordLimit: 8,
+    openLibraryTitleLimit: 24,
+    openLibraryKeywordLimit: 18,
     kitapyurduQueries: 2,
     kitapyurduProducts: 14,
     resultLimit: 15,
@@ -159,7 +160,7 @@ export async function GET(request) {
     return NextResponse.json({ results: [], diagnostics: emptyDiagnostics(mode) });
   }
 
-  const cacheKey = normalize([mode, languagePreference, coverOnly ? 'cover' : 'book', searchInput, author, isbn].filter(Boolean).join('|'));
+  const cacheKey = normalize([cacheVersion, mode, languagePreference, coverOnly ? 'cover' : 'book', searchInput, author, isbn].filter(Boolean).join('|'));
   const cached = cache.get(cacheKey);
   if (cached && Date.now() - cached.createdAt < cacheTtl) {
     return timedJson({ ...cached.payload, cached: true }, startedAt);
@@ -171,11 +172,13 @@ export async function GET(request) {
     const rawRecords = groups.flatMap((group) => group.records);
     const aggregated = aggregateEditions(rawRecords, context);
     const ranked = rankEditions(aggregated, context);
+    const languageCounts = countEditionLanguages(aggregated);
     const results = ranked
+      .filter((book) => matchesLanguagePreference(book, context.languagePreference))
       .filter((book) => !coverOnly || book.coverUrl)
       .slice(0, coverOnly ? 8 : searchProfiles[mode].resultLimit)
-      .map(toClientBook);
-    const diagnostics = buildDiagnostics({ mode, context, groups, rawRecords, aggregated, ranked, startedAt });
+      .map((book) => toClientBook(book, context));
+    const diagnostics = buildDiagnostics({ mode, context, groups, rawRecords, aggregated, ranked, languageCounts, startedAt });
     const payload = { results, diagnostics: debug ? diagnostics : publicDiagnostics(diagnostics) };
     cache.set(cacheKey, { createdAt: Date.now(), payload });
     return timedJson(payload, startedAt);
@@ -214,7 +217,7 @@ function buildSearchContext({ query, title, author, isbn, coverOnly, mode, langu
     languagePreference,
     intent,
     variants,
-    wantsTurkishEdition: languagePreference === 'tr' || (languagePreference === 'all' && (Boolean(intent?.kitapyurduQueries) || looksTurkish([baseTitle, author].filter(Boolean).join(' ')))),
+    wantsTurkishEdition: languagePreference === 'tr' || languagePreference === 'all' || Boolean(intent?.kitapyurduQueries) || looksTurkish([baseTitle, author].filter(Boolean).join(' ')),
   };
 }
 
@@ -236,10 +239,10 @@ async function fetchProviderGroups(context) {
     openLibraryTasks.push(searchOpenLibrary(variant, context, { titleOnly, limit: titleOnly ? profile.openLibraryTitleLimit : profile.openLibraryKeywordLimit }));
   });
 
-  const kitapyurduTask = context.languagePreference !== 'en' && context.intent?.kitapyurduQueries ? searchKitapyurdu(context) : Promise.resolve(providerResult('Kitapyurdu', [], 0, 0));
+  const kitapyurduTask = context.intent?.kitapyurduQueries ? searchKitapyurdu(context) : Promise.resolve(providerResult('Kitapyurdu', [], 0, 0));
   const groups = await Promise.all([
     ...googleTasks.slice(0, context.mode === 'deep' ? 24 : 12),
-    ...openLibraryTasks.slice(0, context.mode === 'deep' ? 10 : 5),
+    ...openLibraryTasks.slice(0, 10),
     kitapyurduTask,
   ]);
 
@@ -253,10 +256,8 @@ async function searchGoogleBooks(query, context, { maxResults = 12, startIndex =
     startIndex: String(startIndex),
     printType: 'books',
     orderBy: 'relevance',
-    country: context.languagePreference === 'tr' ? 'TR' : 'US',
+    country: context.wantsTurkishEdition ? 'TR' : 'US',
   });
-  if (context.languagePreference === 'tr') params.set('langRestrict', 'tr');
-  if (context.languagePreference === 'en') params.set('langRestrict', 'en');
 
   const startedAt = Date.now();
   const response = await fetchWithTimeout(`${googleEndpoint}?${params}`, {}, providerTimeoutMs);
@@ -271,8 +272,6 @@ async function searchOpenLibrary(query, context, { titleOnly = false, limit = 10
     limit: String(limit),
     fields: 'key,title,author_name,cover_i,language,publisher,first_publish_year,isbn,subject,publish_year,publish_date,edition_key',
   });
-  if (context.languagePreference === 'tr') params.set('lang', 'tr');
-  if (context.languagePreference === 'en') params.set('lang', 'en');
   params.set(titleOnly ? 'title' : 'q', query);
 
   const startedAt = Date.now();
@@ -634,8 +633,8 @@ function scoreEdition(book, context) {
   return score;
 }
 
-function toClientBook(book) {
-  const display = displayBookFields(book);
+function toClientBook(book, context) {
+  const display = displayBookFields(book, context);
   return {
     id: `${book.source}-${book.id}`,
     source: book.sources.join(', '),
@@ -676,7 +675,29 @@ function displayBookFields(book) {
   };
 }
 
-function buildDiagnostics({ mode, context, groups, rawRecords, aggregated, ranked, startedAt }) {
+function countEditionLanguages(editions) {
+  return {
+    turkish: editions.filter(isConfidentTurkishEdition).length,
+    english: editions.filter(isConfidentEnglishEdition).length,
+    all: editions.length,
+  };
+}
+
+function matchesLanguagePreference(book, preference) {
+  if (preference === 'tr') return isConfidentTurkishEdition(book);
+  if (preference === 'en') return isConfidentEnglishEdition(book);
+  return true;
+}
+
+function isConfidentTurkishEdition(book) {
+  return isTurkishLanguage(book.language) || (Array.isArray(book.sources) && book.sources.some((source) => normalize(source).includes('kitapyurdu')));
+}
+
+function isConfidentEnglishEdition(book) {
+  return isEnglishLanguage(book.language);
+}
+
+function buildDiagnostics({ mode, context, groups, rawRecords, aggregated, ranked, languageCounts, startedAt }) {
   return {
     mode,
     elapsedMs: Date.now() - startedAt,
@@ -687,7 +708,9 @@ function buildDiagnostics({ mode, context, groups, rawRecords, aggregated, ranke
       .map((group) => ({ provider: group.provider, records: group.records.length, totalAvailable: group.totalAvailable, elapsedMs: group.elapsedMs, status: group.status })),
     rawRecords: rawRecords.length,
     dedupedEditions: aggregated.length,
-    turkishEditions: aggregated.filter((book) => isTurkishLanguage(book.language) || isLikelyTurkishPublisher(book.publisher) || containsTurkishChars(book.title)).length,
+    languageCounts,
+    turkishEditions: languageCounts.turkish,
+    englishEditions: languageCounts.english,
     uniquePublishers: uniqueValues(aggregated.map((book) => cleanPublisherName(book.publisher)).filter(Boolean)).length,
     top15: ranked.slice(0, 15).map((book) => ({
       title: book.title,
@@ -706,16 +729,24 @@ function publicDiagnostics(diagnostics) {
   return {
     mode: diagnostics.mode,
     elapsedMs: diagnostics.elapsedMs,
-    providerCount: diagnostics.providers.length,
-    rawRecords: diagnostics.rawRecords,
+    languageCounts: diagnostics.languageCounts,
     dedupedEditions: diagnostics.dedupedEditions,
     turkishEditions: diagnostics.turkishEditions,
+    englishEditions: diagnostics.englishEditions,
     uniquePublishers: diagnostics.uniquePublishers,
   };
 }
 
 function emptyDiagnostics(mode) {
-  return { mode, elapsedMs: 0, providerCount: 0, rawRecords: 0, dedupedEditions: 0, turkishEditions: 0, uniquePublishers: 0 };
+  return {
+    mode,
+    elapsedMs: 0,
+    languageCounts: { turkish: 0, english: 0, all: 0 },
+    dedupedEditions: 0,
+    turkishEditions: 0,
+    englishEditions: 0,
+    uniquePublishers: 0,
+  };
 }
 
 async function fetchWithTimeout(url, headers = {}, timeoutMs = providerTimeoutMs) {

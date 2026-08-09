@@ -1827,11 +1827,25 @@ function BookModal({
                 {!lookupLoading && suggestions.length === 0 && (
                   <p className="muted">Type at least 3 characters. Search results will appear here.</p>
                 )}
-                {!lookupLoading && suggestions.length > 0 && lookupDiagnostics && (
+                {!lookupLoading && lookupDiagnostics?.languageCounts && (
                   <div className="search-quality-line">
-                    <span>{lookupDiagnostics.dedupedEditions || suggestions.length} editions</span>
-                    <span>{lookupDiagnostics.providerCount || 1} sources</span>
-                    <span>{lookupDiagnostics.turkishEditions || 0} Turkish matches</span>
+                    {[
+                      ['tr', 'TR', lookupDiagnostics.languageCounts.turkish],
+                      ['en', 'EN', lookupDiagnostics.languageCounts.english],
+                      ['all', 'ALL', lookupDiagnostics.languageCounts.all],
+                    ].map(([value, label, count]) => (
+                      <button
+                        type="button"
+                        key={value}
+                        className={searchLanguage === value ? 'active' : ''}
+                        onClick={() => {
+                          setSearchLanguage(value);
+                          setSuggestionsOpen(bookLookup.trim().length >= 3);
+                        }}
+                      >
+                        {label} {count || 0}
+                      </button>
+                    ))}
                   </div>
                 )}
                 {suggestions.map((book) => (
