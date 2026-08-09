@@ -117,7 +117,7 @@ export default function BookshelfApp() {
   const [lookupDeepLoading, setLookupDeepLoading] = useState(false);
   const [lookupDiagnostics, setLookupDiagnostics] = useState(null);
   const [deepLookupAvailable, setDeepLookupAvailable] = useState(false);
-  const [searchLanguage, setSearchLanguage] = useState('tr');
+  const [searchLanguage, setSearchLanguage] = useState('all');
   const [modal, setModal] = useState(null);
   const [openMenuId, setOpenMenuId] = useState(null);
   const [viewMode, setViewMode] = useState('medium');
@@ -844,6 +844,7 @@ export default function BookshelfApp() {
     setModal('add');
     setDraft(emptyDraft);
     setBookLookup('');
+    setSearchLanguage('all');
     setSuggestions([]);
     setSuggestionsOpen(false);
     setOpenMenuId(null);
@@ -864,6 +865,7 @@ export default function BookshelfApp() {
       metadataTags: book.tags.filter((tag) => isMetadataTag(tag.name)).map((tag) => tag.name.replace(/^meta:/i, '')),
     });
     setBookLookup(book.title);
+    setSearchLanguage('all');
     setSuggestions([]);
     setSuggestionsOpen(false);
     setOpenMenuId(null);
@@ -1886,17 +1888,45 @@ function BookModal({
           </div>
 
           <div className="edit-panel">
-            <Cover book={draft} large />
-            <label>
-              Title
-              <input value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
-            </label>
-            <label>
-              Author
-              <input value={draft.author} onChange={(event) => setDraft({ ...draft, author: event.target.value })} />
-            </label>
-            <details className="advanced-cover">
-              <summary>Advanced cover URL</summary>
+            <div className="selected-book-editor">
+              <Cover book={draft} large />
+              <div className="selected-book-fields">
+                <label>
+                  Title
+                  <input value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
+                </label>
+                <label>
+                  Author
+                  <input value={draft.author} onChange={(event) => setDraft({ ...draft, author: event.target.value })} />
+                </label>
+              </div>
+            </div>
+
+            {suggestions.some((book) => book.displayCover || book.cover_url) && (
+              <div className="cover-picker">
+                <span>Other covers</span>
+                <div className="cover-strip" aria-label="Choose another cover">
+                  {suggestions
+                    .filter((book) => book.displayCover || book.cover_url)
+                    .map((book) => {
+                      const coverUrl = book.displayCover || book.cover_url;
+                      return (
+                        <button
+                          type="button"
+                          key={`${book.id}-cover`}
+                          className={draft.cover_url === coverUrl ? 'selected' : ''}
+                          onClick={() => setDraft({ ...draft, cover_url: coverUrl })}
+                          title={`Use cover from ${book.displayTitle || book.title}`}
+                        >
+                          <Cover book={{ ...book, cover_url: coverUrl }} />
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
+
+            <div className="cover-url-field">
               <label>
                 Custom cover URL
                 <input
@@ -1905,25 +1935,7 @@ function BookModal({
                   placeholder="Paste a custom cover URL"
                 />
               </label>
-            </details>
-
-            {suggestionsOpen && suggestions.some((book) => book.cover_url) && (
-              <div className="cover-strip" aria-label="Choose another cover">
-                {suggestions
-                  .filter((book) => book.cover_url)
-                  .map((book) => (
-                    <button
-                      type="button"
-                      key={`${book.id}-cover`}
-                      className={draft.cover_url === book.cover_url ? 'selected' : ''}
-                      onClick={() => setDraft({ ...draft, cover_url: book.cover_url })}
-                      title={`Use cover from ${book.title}`}
-                    >
-                      <Cover book={book} />
-                    </button>
-                  ))}
-              </div>
-            )}
+            </div>
 
             <div className="status-row" aria-label="Ownership status">
               <StatusChoice draft={draft} setDraft={setDraft} value="owned" icon={<Library size={17} />} label="Owned" />

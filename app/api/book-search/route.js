@@ -4,7 +4,7 @@ const googleEndpoint = 'https://www.googleapis.com/books/v1/volumes';
 const openLibraryEndpoint = 'https://openlibrary.org/search.json';
 const kitapyurduSearchEndpoint = 'https://www.kitapyurdu.com/index.php';
 const cache = new Map();
-const cacheVersion = 'language-filter-v3';
+const cacheVersion = 'language-buckets-v1';
 const cacheTtl = 1000 * 60 * 20;
 const providerTimeoutMs = 3200;
 const kitapyurduTimeoutMs = 4200;
@@ -177,7 +177,7 @@ export async function GET(request) {
       .filter((book) => matchesLanguagePreference(book, context.languagePreference))
       .filter((book) => !coverOnly || book.coverUrl)
       .slice(0, coverOnly ? 8 : searchProfiles[mode].resultLimit)
-      .map((book) => toClientBook(book, context));
+      .map(toClientBook);
     const diagnostics = buildDiagnostics({ mode, context, groups, rawRecords, aggregated, ranked, languageCounts, startedAt });
     const payload = { results, diagnostics: debug ? diagnostics : publicDiagnostics(diagnostics) };
     cache.set(cacheKey, { createdAt: Date.now(), payload });
@@ -538,13 +538,12 @@ function aggregateEditions(records, context) {
 }
 
 function shouldPreferDisplayRecord(candidate, current, context) {
-  if (context.languagePreference !== 'tr') return false;
   const candidateSource = normalize(candidate.source);
   const currentSource = normalize(current.source);
   if (candidateSource.includes('kitapyurdu') && !currentSource.includes('kitapyurdu')) return true;
   const candidateLooksTurkish = isTurkishLanguage(candidate.language) || isLikelyTurkishPublisher(candidate.publisher) || containsTurkishChars(candidate.title);
   const currentLooksTurkish = isTurkishLanguage(current.language) || isLikelyTurkishPublisher(current.publisher) || containsTurkishChars(current.title);
-  return candidateLooksTurkish && !currentLooksTurkish;
+  return context.wantsTurkishEdition && candidateLooksTurkish && !currentLooksTurkish;
 }
 
 function editionIdentity(record) {
@@ -633,8 +632,8 @@ function scoreEdition(book, context) {
   return score;
 }
 
-function toClientBook(book, context) {
-  const display = displayBookFields(book, context);
+function toClientBook(book) {
+  const display = displayBookFields(book);
   return {
     id: `${book.source}-${book.id}`,
     source: book.sources.join(', '),

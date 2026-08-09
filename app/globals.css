@@ -1243,8 +1243,24 @@ select {
   min-width: 0;
 }
 
-.edit-panel > .book-cover.large {
+.selected-book-editor {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  min-width: 0;
+}
+
+.selected-book-editor > .book-cover.large {
   width: 128px;
+}
+
+.selected-book-fields,
+.cover-url-field,
+.cover-picker {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
 }
 
 .edit-panel label,
@@ -1284,13 +1300,7 @@ select {
   border-color: #132838;
 }
 
-.advanced-cover {
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.46);
-  padding: 10px;
-}
-
-.advanced-cover summary {
+.cover-picker > span {
   color: #385360;
   font-size: 0.82rem;
   font-weight: 900;
@@ -1656,7 +1666,6 @@ select {
 [data-resolved-theme='dark'] .profile-uploader,
 [data-resolved-theme='dark'] .file-picker,
 [data-resolved-theme='dark'] .category-manager span,
-[data-resolved-theme='dark'] .advanced-cover,
 [data-resolved-theme='dark'] .profile-card {
   border-color: rgba(235, 246, 248, 0.12);
   background: rgba(255, 255, 255, 0.08);
@@ -1676,7 +1685,7 @@ select {
 [data-resolved-theme='dark'] .menu-popover button,
 [data-resolved-theme='dark'] .ghost-button,
 [data-resolved-theme='dark'] .category-manager button,
-[data-resolved-theme='dark'] .advanced-cover summary,
+[data-resolved-theme='dark'] .cover-picker > span,
 [data-resolved-theme='dark'] .auth-tabs button {
   color: #d8e4e7;
 }
@@ -2279,6 +2288,15 @@ select {
     padding-bottom: 72px;
   }
 
+  .book-modal .selected-book-editor {
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .book-modal .selected-book-editor > .book-cover.large {
+    width: 112px;
+  }
+
   .book-modal .book-search-row {
     grid-template-columns: minmax(0, 1fr) 72px;
     margin-bottom: 10px;
@@ -2300,7 +2318,11 @@ select {
 
   .book-modal .result-row,
   .book-modal .selected-result-note,
-  .book-modal .search-box {
+  .book-modal .search-box,
+  .book-modal .selected-book-editor,
+  .book-modal .selected-book-fields,
+  .book-modal .cover-picker,
+  .book-modal .cover-url-field {
     max-width: 100%;
     min-width: 0;
   }
@@ -2382,6 +2404,14 @@ select {
 }
 
 @media (max-width: 360px) {
+  .book-modal .selected-book-editor {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+
+  .book-modal .selected-book-editor > .book-cover.large {
+    width: 96px;
+  }
+
   .toolbar {
     grid-template-columns: minmax(0, 1fr) 96px 40px 40px;
   }
