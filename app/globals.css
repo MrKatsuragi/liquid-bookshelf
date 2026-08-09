@@ -1007,6 +1007,7 @@ select {
   display: grid;
   place-items: center;
   overflow: auto;
+  overflow-x: hidden;
   background: rgba(17, 33, 43, 0.32);
   padding: 18px;
 }
@@ -1016,6 +1017,7 @@ select {
   width: min(920px, 100%);
   max-height: min(760px, calc(100vh - 36px));
   overflow: auto;
+  overflow-x: hidden;
   border-radius: 8px;
   padding: 16px;
 }
@@ -1061,12 +1063,16 @@ select {
   grid-template-columns: minmax(260px, 1fr) minmax(300px, 360px);
   gap: 14px;
   align-items: start;
+  min-width: 0;
 }
 
 .results-panel {
   display: grid;
   gap: 8px;
   margin-top: 10px;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
 }
 
 .book-search-row {
@@ -1074,6 +1080,8 @@ select {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .search-language-control {
@@ -1145,10 +1153,12 @@ select {
 
 .selected-result-note {
   display: grid;
-  grid-template-columns: 18px 1fr;
+  grid-template-columns: 18px minmax(0, 1fr);
   gap: 8px;
   align-items: center;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: 48px;
   border: 0;
   border-radius: 8px;
@@ -1171,18 +1181,20 @@ select {
 }
 
 .selected-result-note small {
-  overflow: hidden;
+  overflow-wrap: anywhere;
   color: #326f50;
   font-weight: 760;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .result-row {
   display: grid;
-  grid-template-columns: 54px 1fr;
+  grid-template-columns: 54px minmax(0, 1fr);
   gap: 10px;
   align-items: center;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   border: 0;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.56);
@@ -1199,22 +1211,24 @@ select {
 .result-row strong,
 .result-row small {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .result-row strong {
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .result-row small {
   color: #60737b;
   line-height: 1.35;
+  white-space: normal;
 }
 
 .edit-panel {
   display: grid;
   gap: 10px;
+  min-width: 0;
 }
 
 .edit-panel > .book-cover.large {
@@ -1239,7 +1253,10 @@ select {
 .cover-strip {
   display: flex;
   gap: 8px;
+  max-width: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
   padding: 2px 0 4px;
 }
 
@@ -2208,6 +2225,7 @@ select {
   .book-modal,
   .profile-modal {
     width: 100%;
+    max-width: 100%;
     max-height: none;
     min-height: 100dvh;
     padding: 12px;
@@ -2216,6 +2234,7 @@ select {
   .book-modal {
     height: 100dvh;
     overflow-y: auto;
+    overflow-x: hidden;
     border-radius: 0;
     padding-bottom: calc(18px + env(safe-area-inset-bottom));
     -webkit-overflow-scrolling: touch;
@@ -2234,9 +2253,12 @@ select {
 
   .book-modal .modal-layout {
     display: block;
+    max-width: 100%;
+    overflow-x: hidden;
   }
 
   .book-modal .edit-panel {
+    max-width: 100%;
     padding-bottom: 72px;
   }
 
@@ -2251,10 +2273,19 @@ select {
   }
 
   .book-modal .results-panel {
+    max-width: 100%;
     max-height: min(42dvh, 360px);
     overflow-y: auto;
+    overflow-x: hidden;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
+  }
+
+  .book-modal .result-row,
+  .book-modal .selected-result-note,
+  .book-modal .search-box {
+    max-width: 100%;
+    min-width: 0;
   }
 
   .search-language-control {

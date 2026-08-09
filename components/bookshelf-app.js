@@ -881,14 +881,16 @@ export default function BookshelfApp() {
     window.clearTimeout(lookupTimer.current);
     lookupAbort.current?.abort();
     setLookupLoading(false);
+    const selectedTitle = book.displayTitle || book.title;
+    const selectedAuthor = book.displayAuthor || book.author;
     setDraft((current) => ({
       ...current,
-      title: book.title,
-      author: book.author,
-      cover_url: book.cover_url,
+      title: selectedTitle,
+      author: selectedAuthor,
+      cover_url: book.displayCover || book.cover_url,
       metadataTags: book.metadataTags || [],
     }));
-    setBookLookup(book.title);
+    setBookLookup(selectedTitle);
     setSuggestionsOpen(false);
   }
 
@@ -1836,14 +1838,14 @@ function BookModal({
                   <button
                     type="button"
                     key={book.id}
-                    className={draft.cover_url === book.cover_url && draft.title === book.title ? 'result-row selected' : 'result-row'}
+                    className={draft.cover_url === (book.displayCover || book.cover_url) && draft.title === (book.displayTitle || book.title) ? 'result-row selected' : 'result-row'}
                     onClick={() => onSelectSuggestion(book)}
                   >
                     <Cover book={book} />
                     <span>
-                      <strong>{book.title}</strong>
+                      <strong>{book.displayTitle || book.title}</strong>
                       <small>
-                        {[book.author || 'Unknown author', book.series, book.languageLabel || book.language, book.publisher, book.year, book.isbn]
+                        {[book.displayAuthor || book.author || 'Unknown author', book.series, book.languageLabel || book.displayLanguage || book.language, book.displayPublisher || book.publisher, book.year, book.isbn]
                           .filter(Boolean)
                           .join(' | ')}
                       </small>

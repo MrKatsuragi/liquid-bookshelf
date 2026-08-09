@@ -14,8 +14,8 @@ const searchProfiles = {
     googlePages: [0],
     openLibraryTitleLimit: 12,
     openLibraryKeywordLimit: 8,
-    kitapyurduQueries: 1,
-    kitapyurduProducts: 8,
+    kitapyurduQueries: 2,
+    kitapyurduProducts: 14,
     resultLimit: 15,
   },
   deep: {
@@ -104,6 +104,16 @@ const seriesIntents = [
       'Andrzej Sapkowski Son Dilek',
       'Andrzej Sapkowski Kader Kılıcı',
       'Andrzej Sapkowski Elflerin Kanı',
+    ],
+    orderedTitles: [
+      'Son Dilek',
+      'Kader Kılıcı',
+      'Elflerin Kanı',
+      'Nefret Çağı',
+      'Ateşle İmtihan',
+      'Kırlangıç Kulesi',
+      'Gölün Hanımı',
+      'Fırtına Mevsimi',
     ],
   },
   {
@@ -575,12 +585,22 @@ function scoreEdition(book, context) {
     const localSeries = normalize(intent.localSeries || '');
     const originalSeries = normalize(intent.originalSeries || '');
     const seriesHit = (localSeries && title.includes(localSeries)) || (originalSeries && title.includes(originalSeries));
+    const orderedTitleIndex = orderedSeriesIndex(book, intent);
+    const requestedVolume = requestedSeriesVolume(context.query);
     if (seriesHit) score -= 60;
     if (intent.variants?.some((variant) => title.includes(normalize(variant)))) score -= 30;
     if (wantedAuthor && author.includes(wantedAuthor)) score -= 90;
     else if (wantedAuthor) score += seriesHit ? 160 : 95;
     if (intent.publishers?.some((value) => publisher.includes(normalizePublisher(value)))) score -= 36;
     if (author.includes(wantedAuthor) && isTurkishLanguage(book.language) && isIndividualVolume(book.title)) score -= 80;
+    if (context.languagePreference === 'tr' && orderedTitleIndex >= 0) {
+      score -= 42;
+      score += orderedTitleIndex * 0.4;
+      if (requestedVolume) {
+        if (orderedTitleIndex + 1 === requestedVolume) score -= 95;
+        else score += 16;
+      }
+    }
   } else if (wantedAuthor) {
     if (author.includes(wantedAuthor) || wantedAuthor.includes(author)) score -= 42;
     else score += 16;
@@ -615,28 +635,44 @@ function scoreEdition(book, context) {
 }
 
 function toClientBook(book) {
+  const display = displayBookFields(book);
   return {
     id: `${book.source}-${book.id}`,
     source: book.sources.join(', '),
-    title: book.title,
-    author: book.author,
+    title: display.displayTitle,
+    author: display.displayAuthor,
     author_original: book.authorOriginal,
-    cover_url: book.coverUrl,
-    language: book.language,
-    languageLabel: languageLabel(book.language),
-    publisher: book.publisher,
+    cover_url: display.displayCover,
+    language: display.displayLanguage,
+    languageLabel: languageLabel(display.displayLanguage),
+    publisher: display.displayPublisher,
+    displayTitle: display.displayTitle,
+    displayAuthor: display.displayAuthor,
+    displayPublisher: display.displayPublisher,
+    displayLanguage: display.displayLanguage,
+    displayCover: display.displayCover,
     year: book.year,
     isbn: book.isbn,
     series: book.series,
     metadataTags: metadataTags({
       year: book.year,
-      language: book.language,
+      language: display.displayLanguage,
       categories: book.categories,
-      publisher: book.publisher,
+      publisher: display.displayPublisher,
       isbn: book.isbn,
       series: book.series,
     }),
     score: Math.round(book.score * 100) / 100,
+  };
+}
+
+function displayBookFields(book) {
+  return {
+    displayTitle: book.title,
+    displayAuthor: book.author,
+    displayPublisher: book.publisher,
+    displayLanguage: book.language,
+    displayCover: book.coverUrl,
   };
 }
 
@@ -964,6 +1000,19 @@ function volumeNumber(value = '') {
     value.match(/\b(20[0-9]{2})\b/)?.[1] ||
     ''
   );
+}
+
+function requestedSeriesVolume(query = '') {
+  const number = normalize(query).match(/\b(\d{1,2})\b/)?.[1];
+  if (!number) return 0;
+  const parsed = Number(number);
+  return parsed > 0 && parsed < 40 ? parsed : 0;
+}
+
+function orderedSeriesIndex(book, intent = {}) {
+  if (!intent.orderedTitles?.length) return -1;
+  const title = normalize(book.title);
+  return intent.orderedTitles.findIndex((orderedTitle) => title.includes(normalize(orderedTitle)));
 }
 
 function isIndividualVolume(value = '') {
