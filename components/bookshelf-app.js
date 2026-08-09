@@ -104,6 +104,7 @@ export default function BookshelfApp() {
   const [searchText, setSearchText] = useState('');
   const [bookLookup, setBookLookup] = useState('');
   const [suggestions, setSuggestions] = useState([]);
+  const [coverCandidates, setCoverCandidates] = useState([]);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [draft, setDraft] = useState(emptyDraft);
   const [email, setEmail] = useState('');
@@ -273,6 +274,7 @@ export default function BookshelfApp() {
     lookupAbort.current?.abort();
     if (!modal || !suggestionsOpen || bookLookup.trim().length < 3) {
       if (!modal || bookLookup.trim().length < 3) setSuggestions([]);
+      if (!modal || bookLookup.trim().length < 3) setCoverCandidates([]);
       setLookupLoading(false);
       return;
     }
@@ -283,6 +285,7 @@ export default function BookshelfApp() {
       const cached = lookupCache.current.get(cacheKey);
       if (cached) {
         setSuggestions(cached.results);
+        setCoverCandidates(cached.coverCandidates || []);
         setLookupDiagnostics(cached.diagnostics || null);
         setDeepLookupAvailable(true);
         setLookupLoading(false);
@@ -298,11 +301,13 @@ export default function BookshelfApp() {
         const data = await fetchBookSuggestions(query, 'fast', controller.signal);
         lookupCache.current.set(cacheKey, data);
         setSuggestions(data.results);
+        setCoverCandidates(data.coverCandidates || []);
         setLookupDiagnostics(data.diagnostics || null);
         setDeepLookupAvailable(true);
       } catch (error) {
         if (error.name === 'AbortError') return;
         setSuggestions([]);
+        setCoverCandidates([]);
         setLookupDiagnostics(null);
         setDeepLookupAvailable(false);
         showNotice(`${error.message}. You can still type the details manually.`, 'warning');
@@ -369,6 +374,7 @@ export default function BookshelfApp() {
     if (!response.ok) throw new Error(data.error || 'Book search failed');
     return {
       results: data.results || [],
+      coverCandidates: data.coverCandidates || [],
       diagnostics: data.diagnostics || null,
     };
   }
@@ -384,6 +390,7 @@ export default function BookshelfApp() {
     const cached = lookupCache.current.get(cacheKey);
     if (cached) {
       setSuggestions(cached.results);
+      setCoverCandidates(cached.coverCandidates || []);
       setLookupDiagnostics(cached.diagnostics || null);
       setDeepLookupAvailable(false);
       return;
@@ -394,6 +401,7 @@ export default function BookshelfApp() {
       const data = await fetchBookSuggestions(query, 'deep', controller.signal);
       lookupCache.current.set(cacheKey, data);
       setSuggestions(data.results);
+      setCoverCandidates(data.coverCandidates || []);
       setLookupDiagnostics(data.diagnostics || null);
       setDeepLookupAvailable(false);
     } catch (error) {
@@ -521,6 +529,7 @@ export default function BookshelfApp() {
     setAuthMode('signup');
     setBookLookup('');
     setSuggestions([]);
+    setCoverCandidates([]);
     setSuggestionsOpen(false);
     setDraft(emptyDraft);
     setNotice(null);
@@ -846,6 +855,7 @@ export default function BookshelfApp() {
     setBookLookup('');
     setSearchLanguage('all');
     setSuggestions([]);
+    setCoverCandidates([]);
     setSuggestionsOpen(false);
     setOpenMenuId(null);
   }
@@ -867,6 +877,7 @@ export default function BookshelfApp() {
     setBookLookup(book.title);
     setSearchLanguage('all');
     setSuggestions([]);
+    setCoverCandidates([]);
     setSuggestionsOpen(false);
     setOpenMenuId(null);
   }
@@ -876,6 +887,7 @@ export default function BookshelfApp() {
     setDraft(emptyDraft);
     setBookLookup('');
     setSuggestions([]);
+    setCoverCandidates([]);
     setSuggestionsOpen(false);
   }
 
@@ -1609,6 +1621,7 @@ export default function BookshelfApp() {
           setSuggestionsOpen={setSuggestionsOpen}
           suggestionsOpen={suggestionsOpen}
           suggestions={suggestions}
+          coverCandidates={coverCandidates}
           lookupLoading={lookupLoading}
           lookupDeepLoading={lookupDeepLoading}
           lookupDiagnostics={lookupDiagnostics}
@@ -1632,6 +1645,7 @@ export default function BookshelfApp() {
           setSuggestionsOpen={setSuggestionsOpen}
           suggestionsOpen={suggestionsOpen}
           suggestions={suggestions}
+          coverCandidates={coverCandidates}
           lookupLoading={lookupLoading}
           lookupDeepLoading={lookupDeepLoading}
           lookupDiagnostics={lookupDiagnostics}
@@ -1764,6 +1778,7 @@ function BookModal({
   setSuggestionsOpen,
   suggestionsOpen,
   suggestions,
+  coverCandidates,
   lookupLoading,
   lookupDeepLoading,
   lookupDiagnostics,
@@ -1773,6 +1788,8 @@ function BookModal({
   onClose,
   onSubmit,
 }) {
+  const orderedCoverCandidates = coverPickerCandidates(coverCandidates, draft.cover_url);
+
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true">
       <form className="book-modal glass" onSubmit={onSubmit}>
@@ -1902,12 +1919,11 @@ function BookModal({
               </div>
             </div>
 
-            {suggestions.some((book) => book.displayCover || book.cover_url) && (
+            {orderedCoverCandidates.length > 0 && (
               <div className="cover-picker">
                 <span>Other covers</span>
                 <div className="cover-strip" aria-label="Choose another cover">
-                  {suggestions
-                    .filter((book) => book.displayCover || book.cover_url)
+                  {orderedCoverCandidates
                     .map((book) => {
                       const coverUrl = book.displayCover || book.cover_url;
                       return (
@@ -2693,6 +2709,50 @@ function normalizeSearchText(value = '') {
     .replace(/ç/g, 'c')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
+}
+
+function coverPickerCandidates(candidates = [], selectedCover = '') {
+  const keyed = new Map();
+  candidates.forEach((candidate) => {
+    const coverUrl = candidate.displayCover || candidate.cover_url || '';
+    const key = coverCandidateKey(coverUrl, candidate);
+    if (!coverUrl || keyed.has(key)) return;
+    keyed.set(key, { ...candidate, cover_url: coverUrl, displayCover: coverUrl });
+  });
+
+  const selectedKey = coverCandidateKey(selectedCover);
+  const ordered = [...keyed.values()];
+  if (selectedCover && !keyed.has(selectedKey)) {
+    ordered.unshift({ id: `selected-${selectedKey}`, cover_url: selectedCover, displayCover: selectedCover, displayTitle: 'Selected cover' });
+  }
+
+  return ordered.sort((a, b) => {
+    const aSelected = coverCandidateKey(a.displayCover || a.cover_url, a) === selectedKey;
+    const bSelected = coverCandidateKey(b.displayCover || b.cover_url, b) === selectedKey;
+    if (aSelected === bSelected) return 0;
+    return aSelected ? -1 : 1;
+  });
+}
+
+function coverCandidateKey(url = '', candidate = {}) {
+  const coverUrl = stripUrlQuery(url || candidate.displayCover || candidate.cover_url || '');
+  const openLibraryId = coverUrl.match(/covers\.openlibrary\.org\/b\/id\/([^/?#]+)/i)?.[1];
+  if (openLibraryId) return `ol:${openLibraryId}`;
+  const kitapyurduId = coverUrl.match(/kitapyurdu\.com\/v1\/getImage\/fn:([^/?#]+)/i)?.[1];
+  if (kitapyurduId) return `ky:${kitapyurduId}`;
+  if (coverUrl) return normalizeSearchText(coverUrl);
+  return `${candidate.isbn || ''}:${candidate.source || ''}`;
+}
+
+function stripUrlQuery(url = '') {
+  try {
+    const parsed = new URL(url);
+    parsed.search = '';
+    parsed.hash = '';
+    return parsed.toString();
+  } catch {
+    return String(url).split(/[?#]/)[0];
+  }
 }
 
 function normalizeTagList(value) {

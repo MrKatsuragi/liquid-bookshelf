@@ -4,7 +4,7 @@ const googleEndpoint = 'https://www.googleapis.com/books/v1/volumes';
 const openLibraryEndpoint = 'https://openlibrary.org/search.json';
 const kitapyurduSearchEndpoint = 'https://www.kitapyurdu.com/index.php';
 const cache = new Map();
-const cacheVersion = 'language-buckets-v1';
+const cacheVersion = 'edition-identity-covers-v1';
 const cacheTtl = 1000 * 60 * 20;
 const providerTimeoutMs = 3200;
 const kitapyurduTimeoutMs = 4200;
@@ -173,13 +173,14 @@ export async function GET(request) {
     const aggregated = aggregateEditions(rawRecords, context);
     const ranked = rankEditions(aggregated, context);
     const languageCounts = countEditionLanguages(aggregated);
+    const coverCandidates = buildCoverCandidates(ranked);
     const results = ranked
       .filter((book) => matchesLanguagePreference(book, context.languagePreference))
       .filter((book) => !coverOnly || book.coverUrl)
       .slice(0, coverOnly ? 8 : searchProfiles[mode].resultLimit)
       .map(toClientBook);
     const diagnostics = buildDiagnostics({ mode, context, groups, rawRecords, aggregated, ranked, languageCounts, startedAt });
-    const payload = { results, diagnostics: debug ? diagnostics : publicDiagnostics(diagnostics) };
+    const payload = { results, coverCandidates, diagnostics: debug ? diagnostics : publicDiagnostics(diagnostics) };
     cache.set(cacheKey, { createdAt: Date.now(), payload });
     return timedJson(payload, startedAt);
   } catch (error) {
@@ -527,8 +528,12 @@ function aggregateEditions(records, context) {
     if (record.author && (!existing.author || authorMatchesIntent(record, context))) existing.author = record.author;
     if (shouldPreferDisplayRecord(record, existing, context)) {
       existing.title = record.title || existing.title;
+      existing.author = record.author || existing.author;
+      existing.authorOriginal = record.authorOriginal || existing.authorOriginal;
       existing.publisher = record.publisher || existing.publisher;
       existing.language = record.language || existing.language;
+      existing.year = record.year || existing.year;
+      existing.isbn = record.isbn || existing.isbn;
       existing.coverUrl = record.coverUrl || existing.coverUrl;
       existing.series = record.series || existing.series;
       existing.productUrl = record.productUrl || existing.productUrl;
@@ -634,9 +639,20 @@ function scoreEdition(book, context) {
 
 function toClientBook(book) {
   const display = displayBookFields(book);
+  const editionIdentity = editionIdentityObject(book);
   return {
     id: `${book.source}-${book.id}`,
     source: book.sources.join(', '),
+    editionIdentity,
+    editionTitle: book.title,
+    editionAuthor: book.author,
+    editionLanguage: book.language,
+    editionPublisher: book.publisher,
+    editionYear: book.year,
+    editionISBN: book.isbn,
+    editionCover: book.coverUrl,
+    editionSeries: book.series,
+    editionSource: book.sources.join(', '),
     title: display.displayTitle,
     author: display.displayAuthor,
     author_original: book.authorOriginal,
@@ -664,6 +680,25 @@ function toClientBook(book) {
   };
 }
 
+function toCoverCandidate(book) {
+  const display = displayBookFields(book);
+  return {
+    id: `${book.source}-${book.id}`,
+    editionIdentity: editionIdentityObject(book),
+    cover_url: display.displayCover,
+    displayCover: display.displayCover,
+    title: display.displayTitle,
+    displayTitle: display.displayTitle,
+    author: display.displayAuthor,
+    language: display.displayLanguage,
+    languageLabel: languageLabel(display.displayLanguage),
+    publisher: display.displayPublisher,
+    isbn: book.isbn,
+    series: book.series,
+    source: book.sources.join(', '),
+  };
+}
+
 function displayBookFields(book) {
   return {
     displayTitle: book.title,
@@ -672,6 +707,63 @@ function displayBookFields(book) {
     displayLanguage: book.language,
     displayCover: book.coverUrl,
   };
+}
+
+function editionIdentityObject(book) {
+  return {
+    editionTitle: book.title,
+    editionAuthor: book.author,
+    editionLanguage: book.language,
+    editionPublisher: book.publisher,
+    editionYear: book.year,
+    editionISBN: book.isbn,
+    editionCover: book.coverUrl,
+    editionSeries: book.series,
+    editionSource: Array.isArray(book.sources) ? book.sources.join(', ') : book.source,
+  };
+}
+
+function buildCoverCandidates(ranked) {
+  const seen = new Set();
+  const selected = [];
+  const sameSeries = [];
+  const otherLanguage = [];
+
+  ranked.forEach((book) => {
+    const coverUrl = book.coverUrl || '';
+    if (!coverUrl) return;
+    const key = coverIdentity(book);
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    const candidate = toCoverCandidate(book);
+    if (book.providerRank <= 2 || isConfidentTurkishEdition(book)) selected.push(candidate);
+    else if (book.series) sameSeries.push(candidate);
+    else otherLanguage.push(candidate);
+  });
+
+  return [...selected, ...sameSeries, ...otherLanguage].slice(0, 36);
+}
+
+function coverIdentity(book) {
+  const coverUrl = stripImageQuery(book.coverUrl);
+  const openLibraryCover = coverUrl.match(/covers\.openlibrary\.org\/b\/id\/([^/?#]+)/i)?.[1];
+  if (openLibraryCover) return `ol:${openLibraryCover}`;
+  const kitapyurduImage = coverUrl.match(/kitapyurdu\.com\/v1\/getImage\/fn:([^/?#]+)/i)?.[1];
+  if (kitapyurduImage) return `ky:${kitapyurduImage}`;
+  if (coverUrl) return `url:${normalize(coverUrl)}`;
+  if (book.isbn && book.source) return `isbn-source:${normalize(book.isbn)}:${normalize(book.source)}`;
+  return '';
+}
+
+function stripImageQuery(url = '') {
+  try {
+    const parsed = new URL(url);
+    parsed.search = '';
+    parsed.hash = '';
+    return parsed.toString();
+  } catch {
+    return String(url).split(/[?#]/)[0];
+  }
 }
 
 function countEditionLanguages(editions) {
@@ -711,6 +803,7 @@ function buildDiagnostics({ mode, context, groups, rawRecords, aggregated, ranke
     turkishEditions: languageCounts.turkish,
     englishEditions: languageCounts.english,
     uniquePublishers: uniqueValues(aggregated.map((book) => cleanPublisherName(book.publisher)).filter(Boolean)).length,
+    mergeDebug: buildMergeDebug(rawRecords, aggregated, ['9789944821117', '9786052990186']),
     top15: ranked.slice(0, 15).map((book) => ({
       title: book.title,
       author: book.author,
@@ -722,6 +815,44 @@ function buildDiagnostics({ mode, context, groups, rawRecords, aggregated, ranke
       score: Math.round(book.score * 100) / 100,
     })),
   };
+}
+
+function buildMergeDebug(rawRecords, aggregated, isbns) {
+  return isbns
+    .map((isbn) => {
+      const normalizedIsbn = normalize(isbn);
+      const providerRecords = rawRecords
+        .filter((record) => normalize(record.isbn) === normalizedIsbn)
+        .map((record) => ({
+          source: record.source,
+          title: record.title,
+          author: record.author,
+          language: record.language,
+          publisher: record.publisher,
+          year: record.year,
+          isbn: record.isbn,
+          coverUrl: record.coverUrl,
+        }));
+      const merged = aggregated.find((record) => normalize(record.isbn) === normalizedIsbn);
+      return {
+        isbn,
+        providerRecords,
+        mergedEdition: merged
+          ? {
+              title: merged.title,
+              author: merged.author,
+              language: merged.language,
+              publisher: merged.publisher,
+              year: merged.year,
+              isbn: merged.isbn,
+              coverUrl: merged.coverUrl,
+              source: merged.sources.join(', '),
+            }
+          : null,
+        finalDisplay: merged ? toClientBook(merged) : null,
+      };
+    })
+    .filter((entry) => entry.providerRecords.length > 0 || entry.mergedEdition);
 }
 
 function publicDiagnostics(diagnostics) {
