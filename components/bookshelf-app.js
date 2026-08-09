@@ -109,6 +109,9 @@ export default function BookshelfApp() {
   const [notice, setNotice] = useState(null);
   const [loading, setLoading] = useState(false);
   const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupDeepLoading, setLookupDeepLoading] = useState(false);
+  const [lookupDiagnostics, setLookupDiagnostics] = useState(null);
+  const [deepLookupAvailable, setDeepLookupAvailable] = useState(false);
   const [modal, setModal] = useState(null);
   const [openMenuId, setOpenMenuId] = useState(null);
   const [viewMode, setViewMode] = useState('medium');
@@ -270,10 +273,12 @@ export default function BookshelfApp() {
 
     lookupTimer.current = window.setTimeout(async () => {
       const query = bookLookup.trim();
-      const cacheKey = normalizeSearchText(query);
+      const cacheKey = `${normalizeSearchText(query)}|fast`;
       const cached = lookupCache.current.get(cacheKey);
       if (cached) {
-        setSuggestions(cached);
+        setSuggestions(cached.results);
+        setLookupDiagnostics(cached.diagnostics || null);
+        setDeepLookupAvailable(true);
         setLookupLoading(false);
         return;
       }
@@ -281,15 +286,19 @@ export default function BookshelfApp() {
       const controller = new AbortController();
       lookupAbort.current = controller;
       setLookupLoading(true);
+      setLookupDiagnostics(null);
+      setDeepLookupAvailable(false);
       try {
-        const response = await fetch(`/api/book-search?q=${encodeURIComponent(query)}`, { signal: controller.signal });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Book search failed');
-        lookupCache.current.set(cacheKey, data.results || []);
-        setSuggestions(data.results || []);
+        const data = await fetchBookSuggestions(query, 'fast', controller.signal);
+        lookupCache.current.set(cacheKey, data);
+        setSuggestions(data.results);
+        setLookupDiagnostics(data.diagnostics || null);
+        setDeepLookupAvailable(true);
       } catch (error) {
         if (error.name === 'AbortError') return;
         setSuggestions([]);
+        setLookupDiagnostics(null);
+        setDeepLookupAvailable(false);
         showNotice(`${error.message}. You can still type the details manually.`, 'warning');
       } finally {
         if (!controller.signal.aborted) setLookupLoading(false);
@@ -345,6 +354,47 @@ export default function BookshelfApp() {
     );
     setTags(tagsResult.data);
     setCategories(categoriesResult.data);
+  }
+
+  async function fetchBookSuggestions(query, mode = 'fast', signal) {
+    const params = new URLSearchParams({ q: query, mode });
+    const response = await fetch(`/api/book-search?${params}`, { signal });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Book search failed');
+    return {
+      results: data.results || [],
+      diagnostics: data.diagnostics || null,
+    };
+  }
+
+  async function showMoreEditions() {
+    const query = bookLookup.trim();
+    if (query.length < 3 || lookupDeepLoading) return;
+
+    lookupAbort.current?.abort();
+    const controller = new AbortController();
+    lookupAbort.current = controller;
+    const cacheKey = `${normalizeSearchText(query)}|deep`;
+    const cached = lookupCache.current.get(cacheKey);
+    if (cached) {
+      setSuggestions(cached.results);
+      setLookupDiagnostics(cached.diagnostics || null);
+      setDeepLookupAvailable(false);
+      return;
+    }
+
+    setLookupDeepLoading(true);
+    try {
+      const data = await fetchBookSuggestions(query, 'deep', controller.signal);
+      lookupCache.current.set(cacheKey, data);
+      setSuggestions(data.results);
+      setLookupDiagnostics(data.diagnostics || null);
+      setDeepLookupAvailable(false);
+    } catch (error) {
+      if (error.name !== 'AbortError') showNotice(`${error.message}. Fast results are still available.`, 'warning');
+    } finally {
+      if (!controller.signal.aborted) setLookupDeepLoading(false);
+    }
   }
 
   function updateBookInState(bookId, changes) {
@@ -1548,6 +1598,10 @@ export default function BookshelfApp() {
           suggestionsOpen={suggestionsOpen}
           suggestions={suggestions}
           lookupLoading={lookupLoading}
+          lookupDeepLoading={lookupDeepLoading}
+          lookupDiagnostics={lookupDiagnostics}
+          deepLookupAvailable={deepLookupAvailable}
+          onShowMoreEditions={showMoreEditions}
           onSelectSuggestion={useSuggestion}
           onClose={closeBookModal}
           onSubmit={saveBook}
@@ -1565,6 +1619,10 @@ export default function BookshelfApp() {
           suggestionsOpen={suggestionsOpen}
           suggestions={suggestions}
           lookupLoading={lookupLoading}
+          lookupDeepLoading={lookupDeepLoading}
+          lookupDiagnostics={lookupDiagnostics}
+          deepLookupAvailable={deepLookupAvailable}
+          onShowMoreEditions={showMoreEditions}
           onSelectSuggestion={useSuggestion}
           onClose={closeBookModal}
           onSubmit={saveBook}
@@ -1691,6 +1749,10 @@ function BookModal({
   suggestionsOpen,
   suggestions,
   lookupLoading,
+  lookupDeepLoading,
+  lookupDiagnostics,
+  deepLookupAvailable,
+  onShowMoreEditions,
   onSelectSuggestion,
   onClose,
   onSubmit,
@@ -1731,6 +1793,13 @@ function BookModal({
                 {!lookupLoading && suggestions.length === 0 && (
                   <p className="muted">Type at least 3 characters. Search results will appear here.</p>
                 )}
+                {!lookupLoading && suggestions.length > 0 && lookupDiagnostics && (
+                  <div className="search-quality-line">
+                    <span>{lookupDiagnostics.dedupedEditions || suggestions.length} editions</span>
+                    <span>{lookupDiagnostics.providerCount || 1} sources</span>
+                    <span>{lookupDiagnostics.turkishEditions || 0} Turkish matches</span>
+                  </div>
+                )}
                 {suggestions.map((book) => (
                   <button
                     type="button"
@@ -1749,6 +1818,11 @@ function BookModal({
                     </span>
                   </button>
                 ))}
+                {!lookupLoading && suggestions.length > 0 && deepLookupAvailable && (
+                  <button type="button" className="show-more-editions" onClick={onShowMoreEditions} disabled={lookupDeepLoading}>
+                    {lookupDeepLoading ? 'Searching deeper...' : 'Show more editions'}
+                  </button>
+                )}
               </div>
             ) : (
               draft.title && (
