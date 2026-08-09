@@ -1296,6 +1296,10 @@ select {
   padding: 0;
 }
 
+.cover-strip .book-cover {
+  width: 66px;
+}
+
 .cover-strip button.selected {
   border-color: #132838;
 }
