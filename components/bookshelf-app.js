@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowDownAZ,
   BookMarked,
@@ -147,6 +148,7 @@ export default function BookshelfApp() {
   const [modal, setModal] = useState(null);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [accountMenuView, setAccountMenuView] = useState('main');
+  const [accountMenuPosition, setAccountMenuPosition] = useState({ top: '64px', left: '12px' });
   const [openMenuId, setOpenMenuId] = useState(null);
   const [viewMode, setViewMode] = useState('medium');
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
@@ -414,6 +416,25 @@ export default function BookshelfApp() {
   useEffect(() => {
     if (!accountMenuOpen) return undefined;
 
+    function positionAccountMenu() {
+      const rect = accountButtonRef.current?.getBoundingClientRect();
+      if (!rect) return;
+
+      const menuWidth = Math.min(360, window.innerWidth - 20);
+      const left = Math.min(
+        window.innerWidth - menuWidth - 10,
+        Math.max(10, rect.right - menuWidth),
+      );
+      setAccountMenuPosition({
+        top: `${Math.max(10, rect.bottom + 10)}px`,
+        left: `${left}px`,
+      });
+    }
+
+    positionAccountMenu();
+    window.addEventListener('resize', positionAccountMenu);
+    window.addEventListener('scroll', positionAccountMenu, true);
+
     function closeAccountMenu(event) {
       const target = event.target;
       if (accountMenuRef.current?.contains(target) || accountButtonRef.current?.contains(target)) return;
@@ -431,6 +452,8 @@ export default function BookshelfApp() {
     document.addEventListener('pointerdown', closeAccountMenu);
     document.addEventListener('keydown', closeAccountMenuOnEscape);
     return () => {
+      window.removeEventListener('resize', positionAccountMenu);
+      window.removeEventListener('scroll', positionAccountMenu, true);
       document.removeEventListener('pointerdown', closeAccountMenu);
       document.removeEventListener('keydown', closeAccountMenuOnEscape);
     };
@@ -2000,7 +2023,7 @@ export default function BookshelfApp() {
               <Search size={18} />
               <input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder={t('searchBooks')} />
             </div>
-            <div data-tour="sort">
+            <div className="toolbar-sort-wrapper" data-tour="sort">
               <Dropdown
                 className="sort-control"
                 value={sortBy}
@@ -2050,57 +2073,63 @@ export default function BookshelfApp() {
               >
                 <Avatar email={session.user.email} src={profileImage} avatarId={profileAvatarId} username={username} />
               </button>
-              {accountMenuOpen && (
-                <AccountMenu
-                  refObject={accountMenuRef}
-                  view={accountMenuView}
-                  setView={setAccountMenuView}
-                  email={session.user.email}
-                  username={username}
-                  profileImage={profileImage}
-                  profileAvatarId={profileAvatarId}
-                  themePreference={themePreference}
-                  onThemeChange={handleThemePreferenceChange}
-                  appLanguage={appLanguage}
-                  onLanguageChange={handleAppLanguageQuickChange}
-                  onEditProfile={() => {
-                    setAccountMenuOpen(false);
-                    setAccountMenuView('main');
-                    setModal('profile');
-                  }}
-                  onChangeEmail={() => {
-                    setAccountMenuOpen(false);
-                    setAccountMenuView('main');
-                    setModal('email-change');
-                  }}
-                  onExport={() => {
-                    setAccountMenuOpen(false);
-                    setAccountMenuView('main');
-                    exportLibraryToExcel();
-                  }}
-                  onReplayTutorial={
-                    isTutorialTester
-                      ? () => restartOnboarding({ replay: true })
-                      : null
-                  }
-                  onSignOut={() => {
-                    setAccountMenuOpen(false);
-                    setAccountMenuView('main');
-                    setConfirmRequest({
-                      title: t('confirmSignOut'),
-                      confirmLabel: t('yesSignOut'),
-                      danger: true,
-                      onConfirm: async () => {
-                        setConfirmRequest(null);
-                        await signOut();
-                      },
-                    });
-                  }}
-                  t={t}
-                />
-              )}
             </div>
           </section>
+
+          {accountMenuOpen && createPortal(
+            <AccountMenu
+              refObject={accountMenuRef}
+              style={{
+                '--account-menu-top': accountMenuPosition.top,
+                '--account-menu-left': accountMenuPosition.left,
+              }}
+              view={accountMenuView}
+              setView={setAccountMenuView}
+              email={session.user.email}
+              username={username}
+              profileImage={profileImage}
+              profileAvatarId={profileAvatarId}
+              themePreference={themePreference}
+              onThemeChange={handleThemePreferenceChange}
+              appLanguage={appLanguage}
+              onLanguageChange={handleAppLanguageQuickChange}
+              onEditProfile={() => {
+                setAccountMenuOpen(false);
+                setAccountMenuView('main');
+                setModal('profile');
+              }}
+              onChangeEmail={() => {
+                setAccountMenuOpen(false);
+                setAccountMenuView('main');
+                setModal('email-change');
+              }}
+              onExport={() => {
+                setAccountMenuOpen(false);
+                setAccountMenuView('main');
+                exportLibraryToExcel();
+              }}
+              onReplayTutorial={
+                isTutorialTester
+                  ? () => restartOnboarding({ replay: true })
+                  : null
+              }
+              onSignOut={() => {
+                setAccountMenuOpen(false);
+                setAccountMenuView('main');
+                setConfirmRequest({
+                  title: t('confirmSignOut'),
+                  confirmLabel: t('yesSignOut'),
+                  danger: true,
+                  onConfirm: async () => {
+                    setConfirmRequest(null);
+                    await signOut();
+                  },
+                });
+              }}
+              t={t}
+            />,
+            document.body,
+          )}
 
           {selectionMode && (
             <BulkActionBar
@@ -2388,6 +2417,7 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
 
 function AccountMenu({
   refObject,
+  style,
   view,
   setView,
   email,
@@ -2410,7 +2440,7 @@ function AccountMenu({
 
   if (view === 'appearance') {
     return (
-      <div className="account-menu glass" ref={refObject} role="menu">
+      <div className="account-menu glass" ref={refObject} role="menu" style={style}>
         <button type="button" className="account-back-row" onClick={() => setView('main')}>
           <ChevronRight size={15} />
           {t('appearance')}
@@ -2436,7 +2466,7 @@ function AccountMenu({
 
   if (view === 'language') {
     return (
-      <div className="account-menu glass" ref={refObject} role="menu">
+      <div className="account-menu glass" ref={refObject} role="menu" style={style}>
         <button type="button" className="account-back-row" onClick={() => setView('main')}>
           <ChevronRight size={15} />
           {t('language')}
@@ -2461,7 +2491,7 @@ function AccountMenu({
   }
 
   return (
-    <div className="account-menu glass" ref={refObject} role="menu">
+    <div className="account-menu glass" ref={refObject} role="menu" style={style}>
       <div className="account-menu-profile">
         <Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} large />
         <div>
