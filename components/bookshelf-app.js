@@ -1724,11 +1724,12 @@ export default function BookshelfApp() {
       const blob = new Blob([buffer], {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       });
-      const date = new Date().toISOString().slice(0, 10);
+      const timestamp = formatExportTimestamp(new Date());
+      const filenameUser = sanitizeFilenamePart(username) || 'LiquidBookshelf';
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `Liquid-Bookshelf-Export-${date}.xlsx`;
+      link.download = `${filenameUser}-liquidBookshelf-${timestamp}.xlsx`;
       document.body.append(link);
       link.click();
       link.remove();
@@ -1942,6 +1943,7 @@ export default function BookshelfApp() {
                   className="tabs open"
                   aria-label={t('libraryFilters')}
                 >
+                  <div className="mobile-menu-label">{t('libraryFilters')}</div>
                   {allTabs.map((tab) => {
                     const TabIcon = tab.icon || Tag;
                     return (
@@ -1958,6 +1960,39 @@ export default function BookshelfApp() {
                       </button>
                     );
                   })}
+                  <div className="mobile-menu-controls">
+                    <div className="mobile-menu-label">{t('sort')}</div>
+                    <Dropdown
+                      className="mobile-menu-dropdown"
+                      value={sortBy}
+                      options={localizedSortOptions.map(([value, label]) => ({ value, label }))}
+                      onChange={setSortBy}
+                      label={t('sort')}
+                    />
+                    <div className="mobile-menu-label">{t('libraryViewMode')}</div>
+                    <div className="mobile-menu-view-buttons" aria-label={t('libraryViewMode')}>
+                      {localizedViewOptions.map(([value, label, Icon]) => (
+                        <button
+                          type="button"
+                          key={value}
+                          className={viewMode === value ? 'active' : ''}
+                          onClick={() => setViewMode(value)}
+                          title={label}
+                        >
+                          <Icon size={16} />
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      className={selectionMode ? 'mobile-menu-select active' : 'mobile-menu-select'}
+                      onClick={() => (selectionMode ? clearSelection() : setSelectionMode(true))}
+                    >
+                      {selectionMode ? <X size={16} /> : <CheckSquare size={16} />}
+                      {selectionMode ? t('cancelSelection') : t('selectBooks')}
+                    </button>
+                  </div>
                 </nav>
               )}
             </div>
@@ -3794,6 +3829,24 @@ function stripUrlQuery(url = '') {
   } catch {
     return String(url).split(/[?#]/)[0];
   }
+}
+
+function sanitizeFilenamePart(value = '') {
+  return String(value)
+    .normalize('NFKD')
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/^\.+|\.+$/g, '')
+    .slice(0, 80);
+}
+
+function formatExportTimestamp(date) {
+  const pad = (value) => String(value).padStart(2, '0');
+  return [
+    date.getFullYear(),
+    pad(date.getMonth() + 1),
+    pad(date.getDate()),
+  ].join('-') + `-${pad(date.getHours())}-${pad(date.getMinutes())}`;
 }
 
 function normalizeTagList(value) {

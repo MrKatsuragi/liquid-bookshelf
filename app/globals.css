@@ -1,4 +1,9 @@
 :root {
+  --z-toolbar: 40;
+  --z-popover: 80;
+  --z-modal: 100;
+  --z-confirm: 120;
+  --z-tour: 140;
   color: #182433;
   background: #eef6f8;
   color-scheme: light;
@@ -131,7 +136,7 @@ select {
   position: absolute;
   top: calc(100% + 10px);
   right: 0;
-  z-index: 90;
+  z-index: var(--z-popover);
   display: grid;
   width: min(360px, calc(100vw - 20px));
   gap: 12px;
@@ -338,7 +343,7 @@ select {
   position: absolute;
   top: calc(100% + 7px);
   right: 0;
-  z-index: 85;
+  z-index: var(--z-popover);
   display: grid;
   min-width: 170px;
   gap: 3px;
@@ -605,7 +610,7 @@ select {
 .toolbar {
   position: sticky;
   top: env(safe-area-inset-top);
-  z-index: 45;
+  z-index: var(--z-toolbar);
   display: grid;
   grid-template-columns: auto minmax(220px, 1fr) minmax(160px, 210px) auto auto auto auto;
   gap: 10px;
@@ -810,7 +815,7 @@ select {
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
-  z-index: 88;
+  z-index: var(--z-popover);
   display: none;
   width: min(230px, calc(100vw - 20px));
   max-height: min(70vh, 420px);
@@ -991,14 +996,16 @@ select {
   place-items: center;
   overflow: hidden;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.78);
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.82), rgba(224, 238, 242, 0.72));
   box-shadow: 0 10px 24px rgba(31, 58, 72, 0.18);
 }
 
 .book-cover img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  object-position: center;
 }
 
 .book-cover.large {
@@ -1257,7 +1264,7 @@ select {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: var(--z-modal);
   display: grid;
   place-items: center;
   overflow: auto;
@@ -1936,7 +1943,7 @@ select {
 .confirm-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 70;
+  z-index: var(--z-confirm);
   display: grid;
   place-items: center;
   background: rgba(17, 33, 43, 0.38);
@@ -1972,7 +1979,7 @@ select {
 .tour-layer {
   position: fixed;
   inset: 0;
-  z-index: 90;
+  z-index: var(--z-tour);
   pointer-events: auto;
   touch-action: none;
 }
@@ -1996,7 +2003,7 @@ select {
 
 .tour-target-clone {
   position: fixed;
-  z-index: 91;
+  z-index: calc(var(--z-tour) + 1);
   overflow: hidden;
   pointer-events: none;
   filter: none;
@@ -2008,7 +2015,7 @@ select {
 
 .tour-card {
   position: fixed;
-  z-index: 92;
+  z-index: calc(var(--z-tour) + 2);
   display: grid;
   width: min(390px, calc(100vw - 24px));
   max-width: calc(100vw - 24px);
@@ -2071,6 +2078,15 @@ select {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+}
+
+.confirm-actions .ghost-button:last-child:nth-child(3) {
+  grid-column: 1 / -1;
+}
+
+.mobile-menu-label,
+.mobile-menu-controls {
+  display: none;
 }
 
 .notice {
@@ -2461,6 +2477,11 @@ select {
   color: #edf3f4;
 }
 
+[data-resolved-theme='dark'] .book-cover {
+  background:
+    linear-gradient(135deg, rgba(58, 68, 76, 0.92), rgba(22, 28, 34, 0.82));
+}
+
 [data-resolved-theme='dark'] .search-quality-line button.active {
   border-color: rgba(205, 220, 224, 0.24);
   background: rgba(231, 239, 241, 0.14);
@@ -2703,6 +2724,8 @@ select {
 
   .toolbar {
     grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
+    gap: 7px;
+    padding: 8px;
   }
 
   .sort-control,
@@ -2712,6 +2735,74 @@ select {
 
   .select-mode-button {
     display: none;
+  }
+
+  .tabs {
+    width: min(320px, calc(100vw - 16px));
+    max-height: min(74dvh, 560px);
+    padding: 9px;
+  }
+
+  .mobile-menu-label {
+    display: block;
+    padding: 4px 7px 2px;
+    color: #60737b;
+    font-size: 0.72rem;
+    font-weight: 950;
+    text-transform: uppercase;
+  }
+
+  .mobile-menu-controls {
+    display: grid;
+    gap: 7px;
+    margin-top: 8px;
+    border-top: 1px solid rgba(19, 40, 56, 0.1);
+    padding-top: 8px;
+  }
+
+  .mobile-menu-dropdown {
+    width: 100%;
+  }
+
+  .mobile-menu-dropdown .dropdown-trigger {
+    background: rgba(255, 255, 255, 0.62);
+  }
+
+  .mobile-menu-dropdown .dropdown-popover {
+    position: static;
+    width: 100%;
+    min-width: 0;
+    margin-top: 6px;
+    box-shadow: none;
+  }
+
+  .mobile-menu-view-buttons {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+
+  .mobile-menu-view-buttons button,
+  .mobile-menu-select {
+    display: flex;
+    min-height: 40px;
+    width: 100%;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #395560;
+    padding: 0 13px;
+    font-weight: 850;
+    text-align: left;
+  }
+
+  .mobile-menu-view-buttons button.active,
+  .mobile-menu-select.active {
+    background: #132838;
+    color: white;
   }
 
   .theme-switcher button {
@@ -2735,11 +2826,11 @@ select {
     width: 44px;
     height: 44px;
     min-height: 44px;
-    border: 1px solid rgba(255, 255, 255, 0.64);
+    border: 1px solid rgba(19, 40, 56, 0.22);
     border-radius: 12px;
-    background: rgba(255, 255, 255, 0.62);
-    color: #132838;
-    box-shadow: none;
+    background: #132838;
+    color: #ffffff;
+    box-shadow: 0 10px 22px rgba(19, 40, 56, 0.18);
     padding: 0;
     transform: translateX(-0.25px);
   }
@@ -2866,15 +2957,20 @@ select {
     width: 100%;
     max-width: 100%;
     max-height: none;
-    min-height: 100dvh;
+    min-height: calc(100dvh - env(safe-area-inset-top));
     padding: 12px;
   }
 
   .account-menu {
-    right: 0;
-    width: min(340px, calc(100vw - 12px));
-    max-height: calc(100dvh - 86px);
+    position: fixed;
+    top: auto;
+    right: max(8px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    left: max(8px, env(safe-area-inset-left));
+    width: auto;
+    max-height: min(78dvh, 580px);
     overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .book-modal {
@@ -2981,6 +3077,7 @@ select {
     place-items: stretch;
     overflow: hidden;
     padding: 0;
+    padding-top: env(safe-area-inset-top);
   }
 
   .auth-welcome {
@@ -3016,9 +3113,29 @@ select {
   }
 
   [data-resolved-theme='dark'] .add-button {
-    border-color: rgba(235, 246, 248, 0.12);
-    background: rgba(255, 255, 255, 0.08);
-    color: #edf3f4;
+    border-color: rgba(205, 220, 224, 0.26);
+    background: #cddce0;
+    color: #142027;
+  }
+
+  [data-resolved-theme='dark'] .mobile-menu-label {
+    color: #a8b7bc;
+  }
+
+  [data-resolved-theme='dark'] .mobile-menu-controls {
+    border-top-color: rgba(235, 246, 248, 0.12);
+  }
+
+  [data-resolved-theme='dark'] .mobile-menu-dropdown .dropdown-trigger,
+  [data-resolved-theme='dark'] .mobile-menu-view-buttons button,
+  [data-resolved-theme='dark'] .mobile-menu-select {
+    color: #d8e4e7;
+  }
+
+  [data-resolved-theme='dark'] .mobile-menu-view-buttons button.active,
+  [data-resolved-theme='dark'] .mobile-menu-select.active {
+    background: #cddce0;
+    color: #142027;
   }
 
   [data-resolved-theme='dark'] .book-modal .modal-header {
