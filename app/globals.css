@@ -121,9 +121,151 @@ select {
 }
 
 .top-actions {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 9px;
+}
+
+.account-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 75;
+  display: grid;
+  width: min(340px, calc(100vw - 20px));
+  gap: 10px;
+  border-radius: 8px;
+  padding: 10px;
+}
+
+.account-menu-profile {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 4px 4px 10px;
+}
+
+.account-menu-profile .avatar.large {
+  width: 58px;
+  height: 58px;
+  margin: 0;
+}
+
+.account-menu-profile div {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.account-menu-profile strong,
+.account-menu-profile span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-menu-profile strong {
+  color: #132838;
+  font-size: 0.96rem;
+}
+
+.account-menu-profile span,
+.account-menu-row small {
+  color: #60737b;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.account-menu-profile button,
+.account-back-row,
+.account-menu-row,
+.appearance-icon-grid button {
+  border: 0;
+  border-radius: 8px;
+}
+
+.account-menu-profile button {
+  width: fit-content;
+  background: transparent;
+  color: #1f6f8a;
+  padding: 0;
+  font-size: 0.8rem;
+  font-weight: 900;
+  text-align: left;
+}
+
+.account-menu-section {
+  display: grid;
+  gap: 3px;
+}
+
+.account-menu-section + .danger-section {
+  border-top: 1px solid rgba(19, 40, 56, 0.1);
+  padding-top: 8px;
+}
+
+.account-menu-row,
+.account-back-row {
+  display: flex;
+  min-height: 42px;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  color: #1b3340;
+  padding: 0 9px;
+  text-align: left;
+  font-weight: 900;
+}
+
+.account-menu-row:hover,
+.account-back-row:hover {
+  background: rgba(19, 40, 56, 0.08);
+}
+
+.account-menu-row > span {
+  display: inline-flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+}
+
+.account-menu-row > small {
+  flex: 0 0 auto;
+}
+
+.account-menu-row.danger {
+  color: #9f2430;
+}
+
+.account-back-row {
+  justify-content: flex-start;
+}
+
+.account-back-row svg {
+  transform: rotate(180deg);
+}
+
+.appearance-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.appearance-icon-grid button {
+  display: grid;
+  min-height: 44px;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.6);
+  color: #395560;
+}
+
+.appearance-icon-grid button.selected {
+  background: #132838;
+  color: white;
 }
 
 .theme-block {
@@ -1360,8 +1502,57 @@ select {
   cursor: pointer;
 }
 
-.remove-cover-button {
+.cover-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.remove-cover-button,
+.custom-cover-button {
   width: fit-content;
+  min-height: 40px;
+}
+
+.custom-cover-button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.desktop-selected-preview {
+  display: none;
+  gap: 12px;
+  align-items: start;
+  margin-top: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.54);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.32);
+  padding: 12px;
+}
+
+.desktop-selected-preview .book-cover.large {
+  width: 110px;
+}
+
+.desktop-selected-preview div {
+  min-width: 0;
+}
+
+.desktop-selected-preview h3,
+.desktop-selected-preview p {
+  margin: 0;
+}
+
+.desktop-selected-preview h3 {
+  color: #132838;
+  font-size: 1.02rem;
+  line-height: 1.2;
+}
+
+.desktop-selected-preview p {
+  margin-top: 4px;
+  color: #60737b;
+  font-weight: 750;
 }
 
 .metadata-grid input,
@@ -1429,6 +1620,13 @@ select {
 .cover-strip button.selected {
   border-color: #132838;
   box-shadow: 0 0 0 2px rgba(140, 210, 225, 0.54);
+}
+
+@media (min-width: 981px) {
+  .desktop-selected-preview {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+  }
 }
 
 .cover-picker > span {
@@ -1813,7 +2011,9 @@ select {
 }
 
 [data-resolved-theme='dark'] .dropdown-trigger,
-[data-resolved-theme='dark'] .cover-upload-picker {
+[data-resolved-theme='dark'] .cover-upload-picker,
+[data-resolved-theme='dark'] .appearance-icon-grid button,
+[data-resolved-theme='dark'] .desktop-selected-preview {
   border-color: rgba(235, 246, 248, 0.1);
   background: rgba(255, 255, 255, 0.08);
   color: #edf3f4;
@@ -1830,8 +2030,40 @@ select {
 }
 
 [data-resolved-theme='dark'] .dropdown-popover button:hover,
-[data-resolved-theme='dark'] .dropdown-popover button.active {
+[data-resolved-theme='dark'] .dropdown-popover button.active,
+[data-resolved-theme='dark'] .account-menu-row:hover,
+[data-resolved-theme='dark'] .account-back-row:hover {
   background: rgba(255, 255, 255, 0.08);
+}
+
+[data-resolved-theme='dark'] .account-menu-profile strong,
+[data-resolved-theme='dark'] .account-menu-row,
+[data-resolved-theme='dark'] .account-back-row,
+[data-resolved-theme='dark'] .desktop-selected-preview h3 {
+  color: #edf3f4;
+}
+
+[data-resolved-theme='dark'] .account-menu-profile span,
+[data-resolved-theme='dark'] .account-menu-row small,
+[data-resolved-theme='dark'] .desktop-selected-preview p {
+  color: #a8b7bc;
+}
+
+[data-resolved-theme='dark'] .account-menu-profile button {
+  color: #8dd8ea;
+}
+
+[data-resolved-theme='dark'] .account-menu-section + .danger-section {
+  border-top-color: rgba(235, 246, 248, 0.12);
+}
+
+[data-resolved-theme='dark'] .account-menu-row.danger {
+  color: #ffb5bd;
+}
+
+[data-resolved-theme='dark'] .appearance-icon-grid button.selected {
+  background: #cddce0;
+  color: #142027;
 }
 
 [data-resolved-theme='dark'] .tour-card h3 {
@@ -2490,6 +2722,13 @@ select {
     max-height: none;
     min-height: 100dvh;
     padding: 12px;
+  }
+
+  .account-menu {
+    right: 0;
+    width: min(340px, calc(100vw - 12px));
+    max-height: calc(100dvh - 86px);
+    overflow-y: auto;
   }
 
   .book-modal {
