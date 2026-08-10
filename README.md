@@ -2,6 +2,12 @@
 
 > **Your personal library, beautifully organized.**
 
+<p align="center">
+  <a href="https://liquid-bookshelf.vercel.app"><b>🚀 Try Liquid Bookshelf</b></a>
+  &nbsp;&nbsp;•&nbsp;&nbsp;
+  <a href="https://github.com/MrKatsuragi/liquid-bookshelf/releases"><b>📦 Releases & Update Notes</b></a>
+</p>
+
 Liquid Bookshelf is a modern personal library for keeping your books organized across devices.
 
 Search for books and editions, choose the cover you want, track what you have read, manage lending and borrowing, organize everything with tags, and make your bookshelf feel like your own.
