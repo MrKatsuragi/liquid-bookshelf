@@ -2840,6 +2840,70 @@ select {
     color: white;
   }
 
+  .tour-spotlight {
+    border-width: 1px;
+    border-radius: 10px;
+    box-shadow:
+      0 0 0 9999px rgba(12, 23, 32, 0.42),
+      0 10px 24px rgba(0, 0, 0, 0.2);
+  }
+
+  .tour-card {
+    width: min(326px, calc(100vw - 28px));
+    gap: 7px;
+    padding: 12px;
+  }
+
+  .tour-card > span {
+    font-size: 0.68rem;
+  }
+
+  .tour-card h3 {
+    font-size: 0.96rem;
+  }
+
+  .tour-card p {
+    font-size: 0.82rem;
+    line-height: 1.34;
+  }
+
+  .tour-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 7px;
+    margin-top: 2px;
+  }
+
+  .tour-actions button {
+    min-height: 40px;
+    border-radius: 8px;
+    padding: 0 12px;
+    font-size: 0.83rem;
+  }
+
+  .tour-actions .tour-skip-button {
+    justify-self: start;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: #667a83;
+    padding: 0 6px;
+    font-weight: 850;
+  }
+
+  .tour-actions .tour-back-button {
+    background: rgba(255, 255, 255, 0.72);
+  }
+
+  .tour-actions .tour-next-button {
+    padding-inline: 15px;
+  }
+
+  [data-resolved-theme='dark'] .tour-actions .tour-skip-button {
+    color: #a8b7bc;
+  }
+
   .theme-switcher button {
     width: 34px;
     min-height: 34px;

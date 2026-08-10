@@ -471,25 +471,29 @@ export default function BookshelfApp() {
     };
   }, [accountMenuOpen]);
 
-  function consumeDismissEvent(event) {
+  function absorbDismissEvent(event) {
+    event.stopPropagation();
+  }
+
+  function consumeDismissClick(event) {
     event.preventDefault();
     event.stopPropagation();
   }
 
-  function closeFilterMenuFromBackdrop(event) {
-    consumeDismissEvent(event);
+  function closeFilterMenuFromBackdropClick(event) {
+    consumeDismissClick(event);
     tourOpenedFilterMenu.current = false;
     setFilterMenuOpen(false);
   }
 
-  function closeAccountMenuFromBackdrop(event) {
-    consumeDismissEvent(event);
+  function closeAccountMenuFromBackdropClick(event) {
+    consumeDismissClick(event);
     setAccountMenuOpen(false);
     setAccountMenuView('main');
   }
 
-  function closeBookMenuFromBackdrop(event) {
-    consumeDismissEvent(event);
+  function closeBookMenuFromBackdropClick(event) {
+    consumeDismissClick(event);
     setOpenMenuId(null);
   }
 
@@ -2016,8 +2020,11 @@ export default function BookshelfApp() {
                 <div
                   className="filter-dismiss-backdrop"
                   aria-hidden="true"
-                  onPointerDown={closeFilterMenuFromBackdrop}
-                  onClick={consumeDismissEvent}
+                  onPointerDown={absorbDismissEvent}
+                  onPointerUp={absorbDismissEvent}
+                  onTouchStart={absorbDismissEvent}
+                  onTouchEnd={absorbDismissEvent}
+                  onClick={closeFilterMenuFromBackdropClick}
                 />,
                 document.body,
               )}
@@ -2145,8 +2152,11 @@ export default function BookshelfApp() {
               <div
                 className="menu-dismiss-backdrop"
                 aria-hidden="true"
-                onPointerDown={closeAccountMenuFromBackdrop}
-                onClick={consumeDismissEvent}
+                onPointerDown={absorbDismissEvent}
+                onPointerUp={absorbDismissEvent}
+                onTouchStart={absorbDismissEvent}
+                onTouchEnd={absorbDismissEvent}
+                onClick={closeAccountMenuFromBackdropClick}
               />
               <AccountMenu
                 refObject={accountMenuRef}
@@ -2207,8 +2217,11 @@ export default function BookshelfApp() {
             <div
               className="book-menu-dismiss-backdrop"
               aria-hidden="true"
-              onPointerDown={closeBookMenuFromBackdrop}
-              onClick={consumeDismissEvent}
+              onPointerDown={absorbDismissEvent}
+              onPointerUp={absorbDismissEvent}
+              onTouchStart={absorbDismissEvent}
+              onTouchEnd={absorbDismissEvent}
+              onClick={closeBookMenuFromBackdropClick}
             />,
             document.body,
           )}
@@ -2484,13 +2497,21 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
             className="dropdown-dismiss-backdrop"
             aria-hidden="true"
             onPointerDown={(event) => {
-              event.preventDefault();
               event.stopPropagation();
-              setOpen(false);
+            }}
+            onPointerUp={(event) => {
+              event.stopPropagation();
+            }}
+            onTouchStart={(event) => {
+              event.stopPropagation();
+            }}
+            onTouchEnd={(event) => {
+              event.stopPropagation();
             }}
             onClick={(event) => {
               event.preventDefault();
               event.stopPropagation();
+              setOpen(false);
             }}
           />
           <div className="dropdown-popover" role="listbox" aria-label={label}>
@@ -3434,22 +3455,25 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
       target.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
       const rect = target.getBoundingClientRect();
       setTargetCloneHtml(target.outerHTML);
+      const isMobileTarget = mobileTargets && (targetName === 'mobile-sort' || targetName === 'mobile-view-switcher');
+      const targetPadding = isMobileTarget ? 5 : 8;
       const spotlight = {
-        top: Math.max(8, rect.top - 8),
-        left: Math.max(8, rect.left - 8),
-        width: Math.min(window.innerWidth - 16, rect.width + 16),
-        height: rect.height + 16,
+        top: Math.max(8, rect.top - targetPadding),
+        left: Math.max(8, rect.left - targetPadding),
+        width: Math.min(window.innerWidth - 16, rect.width + targetPadding * 2),
+        height: rect.height + targetPadding * 2,
       };
       setTargetRect(spotlight);
-      const cardWidth = Math.min(390, window.innerWidth - 24);
-      const gap = 14;
+      const cardWidth = isMobileTarget ? Math.min(326, window.innerWidth - 28) : Math.min(390, window.innerWidth - 24);
+      const estimatedCardHeight = isMobileTarget ? 168 : 230;
+      const gap = isMobileTarget ? 8 : 14;
       let top = spotlight.top + spotlight.height + gap;
-      if (top + 230 > window.innerHeight) top = spotlight.top - 230 - gap;
+      if (top + estimatedCardHeight > window.innerHeight) top = spotlight.top - estimatedCardHeight - gap;
       if (top < 12) top = 12;
       let left = Math.min(window.innerWidth - cardWidth - 12, Math.max(12, spotlight.left));
       if (window.innerWidth >= 760 && spotlight.left + spotlight.width + cardWidth + gap < window.innerWidth) {
         left = spotlight.left + spotlight.width + gap;
-        top = Math.min(window.innerHeight - 230 - 12, Math.max(12, spotlight.top));
+        top = Math.min(window.innerHeight - estimatedCardHeight - 12, Math.max(12, spotlight.top));
       }
       setCardStyle({ top, left, width: cardWidth, transform: 'none' });
     }
@@ -3461,7 +3485,7 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
     };
-  }, [current.fallbackTarget, targetName]);
+  }, [current.fallbackTarget, mobileTargets, targetName]);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -3522,13 +3546,13 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
         <h3>{current.title}</h3>
         <p>{current.body}</p>
         <div className="tour-actions">
-          <button type="button" className="ghost-button" onClick={onSkip}>
+          <button type="button" className="ghost-button tour-skip-button" onClick={onSkip}>
             {t('skipTour')}
           </button>
-          <button type="button" className="ghost-button" onClick={() => setStep(Math.max(0, step - 1))} disabled={step === 0}>
+          <button type="button" className="ghost-button tour-back-button" onClick={() => setStep(Math.max(0, step - 1))} disabled={step === 0}>
             {t('back')}
           </button>
-          <button type="button" className="primary-button" onClick={() => (isLast ? onFinish() : setStep(step + 1))}>
+          <button type="button" className="primary-button tour-next-button" onClick={() => (isLast ? onFinish() : setStep(step + 1))}>
             {step === 0 ? t('startTour') : (isLast ? t('finish') : t('next'))}
           </button>
         </div>
