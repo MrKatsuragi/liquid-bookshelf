@@ -3,9 +3,13 @@
 > **Your personal library, beautifully organized.**
 
 <p align="center">
-  <a href="https://liquid-bookshelf.vercel.app"><b>🚀 Try Liquid Bookshelf</b></a>
+  <a href="YOUR-LIVE-URL"><b>🚀 Try Liquid Bookshelf</b></a>
   &nbsp;&nbsp;•&nbsp;&nbsp;
-  <a href="https://github.com/MrKatsuragi/liquid-bookshelf/releases"><b>📦 Releases & Update Notes</b></a>
+  <a href="https://github.com/MrKatsuragi/liquid-bookshelf/releases"><b>📦 Releases</b></a>
+  &nbsp;&nbsp;•&nbsp;&nbsp;
+  <a href="./KNOWN_ISSUES.md"><b>🐛 Known Issues</b></a>
+  &nbsp;&nbsp;•&nbsp;&nbsp;
+  <a href="./ROADMAP.md"><b>🗺️ Roadmap</b></a>
 </p>
 
 Liquid Bookshelf is a modern personal library for keeping your books organized across devices.
