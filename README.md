@@ -166,6 +166,16 @@ And we're keeping it that way.
 
 ---
 
+## ©️ Copyright
+
+Liquid Bookshelf is source-available for viewing and transparency.
+
+Unless permission is explicitly granted, the source code may not be copied, redistributed, modified, republished, or used commercially.
+
+© 2026 Liquid Bookshelf. All rights reserved.
+
+---
+
 <p align="center">
   <b>Made for people who like books.</b><br>
   <sub>Reading them is technically optional.</sub>
