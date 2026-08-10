@@ -135,6 +135,17 @@ See the repository releases for detailed update notes.
 
 ---
 
+## 🗺️ Project Status
+
+Want to see what’s currently broken or what might be coming next?
+
+- 🐛 [Known Issues](./KNOWN_ISSUES.md)
+- 🚀 [Roadmap](./ROADMAP.md)
+
+If you find something new, feel free to open an Issue.
+
+---
+
 ## ❤️ About the project
 
 Liquid Bookshelf started as a simple way to keep track of a personal book collection.
