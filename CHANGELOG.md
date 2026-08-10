@@ -1,5 +1,22 @@
 # Changelog
 
+## v2.0.0
+
+Major Liquid Bookshelf release with the preview improvements promoted to stable.
+
+### Added
+
+- Expanded multilingual book search flow with All/TR/EN/DE modes.
+- App UI localization support for English, Turkish, and German.
+- Saved book metadata fields for language, publisher, publication year, and ISBN.
+- Excel library export and private Storage-backed custom book covers.
+- Mobile onboarding/tutorial flow and preview-tested toolbar/account menu refinements.
+
+### Fixed
+
+- Improved mobile menu dismissal so outside taps do not open book cards underneath.
+- Improved mobile Add/Edit layout, cover handling, and metadata persistence.
+
 ## v1.0.0
 
 First stable public Liquid Bookshelf release.
