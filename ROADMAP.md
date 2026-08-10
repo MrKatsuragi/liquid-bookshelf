@@ -1,34 +1,66 @@
-# Roadmap
+# Liquid Bookshelf Roadmap 🚀
 
-This roadmap is separate from the stable `v1.0.0` feature set.
+Ideas, improvements, and features planned for future versions of Liquid Bookshelf.
 
-## Near-Term Polish
+Priorities may change as the app develops.
 
-- More refined empty states for first-time libraries.
-- Optional book notes or ratings.
-- Better category management UI for custom tabs.
-- Import/export for backup.
-- More keyboard shortcuts for desktop workflows.
+## Priority Guide
 
-## Later Ideas
+★★★★★ — Highest priority  
+★★★★☆ — High priority  
+★★★☆☆ — Medium priority  
+★★☆☆☆ — Lower priority  
+★☆☆☆☆ — Nice to have
 
-- Book series tracking.
-- Reading dates and reading history.
-- Wishlist mode.
-- Bulk import from CSV.
-- Optional public share page for selected books.
-- Better cover editing/cropping tools.
+---
 
-## Completed In v1.0.0
+## Planned
 
-- Supabase-backed private library data.
-- Auth, profile sync, avatar sync, and theme sync.
-- Read/Unread, Lent/Returned, Borrowed, tags, search, cover lookup, bulk actions, and responsive views.
-- Final Liquid Bookshelf logo and app icon.
+### ★★★★★ Better Search & Discovery
 
-## Not Planned For v1.0
+Improve the book search system and ranking algorithm to make finding the correct book and edition easier.
 
-- Paid features.
-- Public multi-user social features.
-- Storing private keys or image data in Auth metadata.
-- Replacing Supabase Auth or Vercel deployment.
+Planned improvements include:
+
+- Better search result ranking
+- Better edition matching
+- Improved localized results
+- Better handling of series
+- Comic and graphic novel support
+- More reliable cover discovery
+- Better results for less common books
+
+---
+
+### ★★☆☆☆ Update Splash Screen
+
+Show a small What's New screen after Liquid Bookshelf receives an update.
+
+The screen should:
+
+- Appear only once per release
+- Show the most important changes
+- Include the current version
+- Allow the user to dismiss it
+- Link to the full release notes
+
+No need to make people read the patch notes every time they open their bookshelf. 😭
+
+---
+
+### ★★☆☆☆ Improved Tutorial & Replay
+
+Expand the onboarding system so that:
+
+- Existing users receive the tutorial once when the feature becomes available
+- New users automatically receive the tutorial
+- The tutorial can be replayed from the account/settings menu
+- Completing or skipping the tutorial is remembered across devices
+
+---
+
+## Future Ideas
+
+More ideas will inevitably appear.
+
+This is software. The to-do list has a natural tendency to reproduce.
