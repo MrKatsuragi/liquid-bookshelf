@@ -1114,17 +1114,27 @@ export default function BookshelfApp() {
 
   function loadImageForCanvas(file) {
     return new Promise((resolve, reject) => {
-      const objectUrl = URL.createObjectURL(file);
       const image = new Image();
+      let objectUrl = '';
       image.onload = () => {
-        URL.revokeObjectURL(objectUrl);
+        revokeLocalObjectUrl(objectUrl);
         resolve(image);
       };
       image.onerror = () => {
-        URL.revokeObjectURL(objectUrl);
+        revokeLocalObjectUrl(objectUrl);
         reject(new Error('That image could not be opened.'));
       };
-      image.src = objectUrl;
+      if (canUseObjectUrls()) {
+        objectUrl = window.URL.createObjectURL(file);
+        image.src = objectUrl;
+      } else {
+        const reader = new FileReader();
+        reader.onload = () => {
+          image.src = String(reader.result || '');
+        };
+        reader.onerror = () => reject(new Error('That image could not be opened.'));
+        reader.readAsDataURL(file);
+      }
     });
   }
 
@@ -1203,7 +1213,7 @@ export default function BookshelfApp() {
       requestCloseBookModal();
       return;
     }
-    if (draft.coverPreviewUrl?.startsWith('blob:')) URL.revokeObjectURL(draft.coverPreviewUrl);
+    revokeLocalObjectUrl(draft.coverPreviewUrl);
     setModal(null);
     setDraft(emptyDraft);
     setDraftBaseline(emptyDraft);
@@ -1344,17 +1354,21 @@ export default function BookshelfApp() {
         return false;
       }
       const fallbackPayload = { ...payload };
-      delete fallbackPayload.language;
-      delete fallbackPayload.publisher;
-      delete fallbackPayload.publication_year;
-      delete fallbackPayload.isbn;
-      delete fallbackPayload.cover_path;
+      const missingMetadataColumns = isMissingBookMetadataColumnError(error);
+      const missingCoverPathColumn = isMissingColumnError(error, 'cover_path');
+      if (missingMetadataColumns) {
+        delete fallbackPayload.language;
+        delete fallbackPayload.publisher;
+        delete fallbackPayload.publication_year;
+        delete fallbackPayload.isbn;
+      }
+      if (missingCoverPathColumn) delete fallbackPayload.cover_path;
       const fallbackResult = draft.id
         ? await supabase.from('books').update(fallbackPayload).eq('id', draft.id).select().single()
         : await supabase.from('books').insert(fallbackPayload).select().single();
       book = fallbackResult.data;
       error = fallbackResult.error;
-      if (!error) {
+      if (!error && missingMetadataColumns) {
         showNotice(t('bookMetadataNeedsMigration'), 'warning');
       }
     }
@@ -1749,14 +1763,15 @@ export default function BookshelfApp() {
       });
       const timestamp = formatExportTimestamp(new Date());
       const filenameUser = sanitizeFilenamePart(username) || 'LiquidBookshelf';
-      const url = URL.createObjectURL(blob);
+      if (!canUseObjectUrls()) throw new Error(t('excelExportFailed'));
+      const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
       link.download = `${filenameUser}-liquidBookshelf-${timestamp}.xlsx`;
       document.body.append(link);
       link.click();
       link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      window.setTimeout(() => revokeLocalObjectUrl(url), 1000);
       showNotice(t('excelExportReady'), 'success');
     } catch (error) {
       showNotice(error.message || t('excelExportFailed'), 'error');
@@ -2285,10 +2300,11 @@ export default function BookshelfApp() {
         />
       )}
 
-      {notice && (
+      {notice && createPortal(
         <button className={`notice ${notice.type || 'info'}`} onClick={() => setNotice(null)}>
           {notice.message}
-        </button>
+        </button>,
+        document.body,
       )}
     </main>
   );
@@ -2571,22 +2587,35 @@ function BookModal({
     cover_url: draft.coverPreviewUrl || (draft.removeCover ? '' : draft.cover_url),
   };
 
-  function selectCoverFile(file) {
+  async function selectCoverFile(file) {
     setCoverUploadError('');
     if (!file) return;
     if (!file.type?.startsWith('image/')) {
       setCoverUploadError(t('chooseImageFile'));
       return;
     }
-    if (draft.coverPreviewUrl?.startsWith('blob:')) URL.revokeObjectURL(draft.coverPreviewUrl);
-    setDraft({
-      ...draft,
-      coverFile: file,
-      coverPreviewUrl: URL.createObjectURL(file),
-      cover_url: '',
-      cover_path: '',
-      removeCover: false,
-    });
+    try {
+      const previewUrl = await createLocalImagePreview(file);
+      revokeLocalObjectUrl(draft.coverPreviewUrl);
+      setDraft((currentDraft) => ({
+        ...currentDraft,
+        coverFile: file,
+        coverPreviewUrl: previewUrl,
+        cover_url: '',
+        cover_path: '',
+        removeCover: false,
+      }));
+    } catch {
+      setCoverUploadError(t('chooseImageFile'));
+      setDraft((currentDraft) => ({
+        ...currentDraft,
+        coverFile: file,
+        coverPreviewUrl: '',
+        cover_url: '',
+        cover_path: '',
+        removeCover: false,
+      }));
+    }
   }
 
   const hasVisibleCover = Boolean(coverPreviewBook.cover_url || draft.cover_path) && !draft.removeCover;
@@ -2729,7 +2758,7 @@ function BookModal({
                       type="button"
                       className="cover-overlay-button danger"
                       onClick={() => {
-                        if (draft.coverPreviewUrl?.startsWith('blob:')) URL.revokeObjectURL(draft.coverPreviewUrl);
+                        revokeLocalObjectUrl(draft.coverPreviewUrl);
                         setDraft({ ...draft, cover_url: '', cover_path: '', coverFile: null, coverPreviewUrl: '', removeCover: true });
                       }}
                       title={t('removeCover')}
@@ -2789,7 +2818,7 @@ function BookModal({
                           key={`${book.id}-cover`}
                           className={draft.cover_url === coverUrl ? 'selected' : ''}
                           onClick={() => {
-                            if (draft.coverPreviewUrl?.startsWith('blob:')) URL.revokeObjectURL(draft.coverPreviewUrl);
+                            revokeLocalObjectUrl(draft.coverPreviewUrl);
                             setDraft({ ...draft, cover_url: coverUrl, cover_path: '', coverFile: null, coverPreviewUrl: '', removeCover: false });
                           }}
                           title={t('useCoverFrom', { title: book.displayTitle || book.title })}
@@ -3474,7 +3503,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
 
   useEffect(() => {
     return () => {
-      if (draftImage?.startsWith('blob:')) URL.revokeObjectURL(draftImage);
+      revokeLocalObjectUrl(draftImage);
     };
   }, [draftImage]);
 
@@ -3486,7 +3515,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
     setConfirmDiscard(true);
   }
 
-  function useDraftProfileImage(file) {
+  async function useDraftProfileImage(file) {
     setProfileError('');
     setServerSaveState('idle');
     if (!file) return;
@@ -3494,11 +3523,16 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
       setProfileError('Choose a real image file.');
       return;
     }
-    if (draftImage?.startsWith('blob:')) URL.revokeObjectURL(draftImage);
-    setDraftImage(URL.createObjectURL(file));
-    setDraftFile(file);
-    setDraftAvatarId('');
-    setDraftAvatarPath('');
+    try {
+      const previewUrl = await createLocalImagePreview(file);
+      revokeLocalObjectUrl(draftImage);
+      setDraftImage(previewUrl);
+      setDraftFile(file);
+      setDraftAvatarId('');
+      setDraftAvatarPath('');
+    } catch {
+      setProfileError('Choose a real image file.');
+    }
   }
 
   async function saveChanges() {
@@ -3528,7 +3562,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
       setServerSaveState(saved.profileAvatarPath ? 'saved' : 'idle');
       return true;
     } else {
-      if (draftImage?.startsWith('blob:')) URL.revokeObjectURL(draftImage);
+      revokeLocalObjectUrl(draftImage);
       setDraftImage(savedProfile.profileImage);
       setDraftAvatarPath(savedProfile.profileAvatarPath);
       setDraftAvatarId(savedProfile.profileAvatarId || defaultAvatarOptions[0].id);
@@ -3577,7 +3611,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
                 type="button"
                 className={draftAvatarId === avatar.id && !draftImage ? 'selected' : ''}
                 onClick={() => {
-                  if (draftImage?.startsWith('blob:')) URL.revokeObjectURL(draftImage);
+                  revokeLocalObjectUrl(draftImage);
                   setDraftAvatarId(avatar.id);
                   setDraftImage('');
                   setDraftAvatarPath('');
@@ -3719,6 +3753,28 @@ function pickRandomDefaultAvatarId() {
 
 function normalizeTheme(value) {
   return ['light', 'dark', 'system'].includes(value) ? value : '';
+}
+
+function canUseObjectUrls() {
+  return typeof window !== 'undefined' && typeof window.URL?.createObjectURL === 'function';
+}
+
+function revokeLocalObjectUrl(url) {
+  if (typeof url !== 'string' || !url.startsWith('blob:')) return;
+  if (typeof window !== 'undefined' && typeof window.URL?.revokeObjectURL === 'function') {
+    window.URL.revokeObjectURL(url);
+  }
+}
+
+function createLocalImagePreview(file) {
+  if (canUseObjectUrls()) return Promise.resolve(window.URL.createObjectURL(file));
+
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('Image preview failed.'));
+    reader.readAsDataURL(file);
+  });
 }
 
 function normalizeBookLanguage(value) {
