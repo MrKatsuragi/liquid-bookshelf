@@ -4,7 +4,7 @@ Liquid Bookshelf is a private personal library app built with Next.js for Vercel
 
 ## Stable Release
 
-Current stable version: `v1.0.0`
+Current stable version: `v2.0.0`
 
 ## Features
 

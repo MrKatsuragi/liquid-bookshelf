@@ -6,11 +6,19 @@ create table public.books (
   title text not null,
   author text not null default 'Unknown author',
   cover_url text,
+  cover_path text,
+  language text,
+  publisher text,
+  publication_year text,
+  isbn text,
   status public.book_status not null default 'owned',
   is_read boolean not null default false,
   lent_to text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
+  constraint books_cover_path_not_data_check check (cover_path is null or cover_path !~* '^(data:image/|blob:)'),
+  constraint books_language_known_check check (language is null or language in ('tr', 'en', 'de', 'other')),
+  constraint books_publication_year_format_check check (publication_year is null or publication_year ~ '^\d{4}$'),
   constraint lent_books_need_name check (status <> 'lent' or nullif(btrim(lent_to), '') is not null),
   constraint non_lent_books_have_no_lent_to check (status = 'lent' or lent_to is null)
 );
@@ -54,8 +62,12 @@ create table public.profiles (
   username text,
   avatar_path text,
   profile_avatar_id text,
+  app_language text not null default 'en',
+  onboarding_completed_at timestamptz,
+  onboarding_skipped_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
+  constraint profiles_app_language_check check (app_language in ('en', 'tr', 'de')),
   constraint profiles_avatar_path_not_data check (avatar_path is null or avatar_path !~* '^(data:image/|blob:)')
 );
 

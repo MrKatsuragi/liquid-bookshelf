@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowDownAZ,
   BookMarked,
@@ -11,18 +12,23 @@ import {
   CheckCircle2,
   CheckSquare,
   ChevronDown,
+  ChevronRight,
   Circle,
+  Download,
   Eraser,
-  Edit3,
+  Globe2,
   Grid2X2,
+  HelpCircle,
   ImageIcon,
   Library,
   ListChecks,
   LogOut,
+  Mail,
   Menu,
   Monitor,
   MoreVertical,
   Moon,
+  Palette,
   Rows3,
   Search,
   Square,
@@ -30,12 +36,14 @@ import {
   Tag,
   Trash2,
   Undo2,
+  Upload,
   UserCircle,
   UserRound,
   WandSparkles,
   X,
 } from 'lucide-react';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/browser';
+import { appLanguages, createTranslator, normalizeAppLanguage } from '@/lib/i18n';
 
 const supabase = createSupabaseBrowserClient();
 const baseTabs = [
@@ -51,6 +59,14 @@ const emptyDraft = {
   title: '',
   author: '',
   cover_url: '',
+  cover_path: '',
+  coverFile: null,
+  coverPreviewUrl: '',
+  removeCover: false,
+  language: '',
+  publisher: '',
+  publication_year: '',
+  isbn: '',
   status: 'owned',
   is_read: false,
   lent_to: '',
@@ -70,13 +86,28 @@ const viewOptions = [
   ['medium', Grid2X2, 'Grid'],
   ['cover', ImageIcon, 'Covers'],
 ];
+const searchLanguageOptions = [
+  ['all', 'All Languages', 'All'],
+  ['tr', 'Turkish', 'TR'],
+  ['en', 'English', 'EN'],
+  ['de', 'German', 'DE'],
+];
+const bookLanguageOptions = [
+  ['', ''],
+  ['tr', 'Turkish'],
+  ['en', 'English'],
+  ['de', 'German'],
+  ['other', 'Other'],
+];
 const themeOptions = [
   ['light', Sun, 'Light'],
   ['dark', Moon, 'Dark'],
   ['system', Monitor, 'System'],
 ];
+const bookCoverBucket = 'book-covers';
 const themeStorageKey = 'liquid-bookshelf:theme';
 const largeMetadataKeyPattern = /(profile_?image|image|avatar|photo|picture|pfp)/i;
+const mobileTourMenuSteps = new Set([4, 5]);
 const defaultAvatarOptions = [
   { id: 'male-1', label: 'Blonde man avatar', bg: '#dceeff', hair: '#d6a63a', shirt: '#315a7c', skin: '#f1c9a7', variant: 'short' },
   { id: 'male-2', label: 'Dark-haired man avatar', bg: '#edf2f7', hair: '#1f2933', shirt: '#52606d', skin: '#c88f65', variant: 'beard' },
@@ -98,8 +129,11 @@ export default function BookshelfApp() {
   const [searchText, setSearchText] = useState('');
   const [bookLookup, setBookLookup] = useState('');
   const [suggestions, setSuggestions] = useState([]);
+  const [coverCandidates, setCoverCandidates] = useState([]);
+  const [selectedBookNotice, setSelectedBookNotice] = useState(false);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [draft, setDraft] = useState(emptyDraft);
+  const [draftBaseline, setDraftBaseline] = useState(emptyDraft);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -108,35 +142,90 @@ export default function BookshelfApp() {
   const [notice, setNotice] = useState(null);
   const [loading, setLoading] = useState(false);
   const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupDeepLoading, setLookupDeepLoading] = useState(false);
+  const [lookupDiagnostics, setLookupDiagnostics] = useState(null);
+  const [deepLookupAvailable, setDeepLookupAvailable] = useState(false);
+  const [searchLanguage, setSearchLanguage] = useState('all');
   const [modal, setModal] = useState(null);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [accountMenuView, setAccountMenuView] = useState('main');
+  const [accountMenuPosition, setAccountMenuPosition] = useState({ top: '64px', left: '12px' });
   const [openMenuId, setOpenMenuId] = useState(null);
   const [viewMode, setViewMode] = useState('medium');
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
-  const [themePreference, setThemePreference] = useState(() => {
-    if (typeof window === 'undefined') return 'system';
-    const savedTheme = localStorage.getItem(themeStorageKey) || document.documentElement.dataset.theme || 'system';
-    return ['light', 'dark', 'system'].includes(savedTheme) ? savedTheme : 'system';
-  });
+  const [themePreference, setThemePreference] = useState('system');
+  const [appLanguage, setAppLanguage] = useState('en');
   const [profileImage, setProfileImage] = useState('');
   const [profileAvatarId, setProfileAvatarId] = useState('');
   const [profileAvatarPath, setProfileAvatarPath] = useState('');
+  const [onboardingCompletedAt, setOnboardingCompletedAt] = useState('');
+  const [onboardingSkippedAt, setOnboardingSkippedAt] = useState('');
+  const [tourActive, setTourActive] = useState(false);
+  const [tourStep, setTourStep] = useState(0);
+  const [tourReplayMode, setTourReplayMode] = useState(false);
+  const [mobileTourLayout, setMobileTourLayout] = useState(false);
+  const [profileExperienceAvailable, setProfileExperienceAvailable] = useState(false);
   const [lendingRequest, setLendingRequest] = useState(null);
   const [confirmRequest, setConfirmRequest] = useState(null);
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [bulkProgress, setBulkProgress] = useState('');
+  const [booksLoaded, setBooksLoaded] = useState(false);
   const lookupTimer = useRef(null);
   const lookupAbort = useRef(null);
   const lookupCache = useRef(new Map());
   const noticeTimer = useRef(null);
+  const selectedBookNoticeTimer = useRef(null);
   const filterMenuButtonRef = useRef(null);
   const filterMenuRef = useRef(null);
+  const accountButtonRef = useRef(null);
+  const accountMenuRef = useRef(null);
+  const tourOpenedFilterMenu = useRef(false);
   const metadataSanitizeRef = useRef(new Set());
   const profileLoadRef = useRef(0);
   const pendingThemePreferenceRef = useRef(null);
 
   const configured = isSupabaseConfigured();
   const preferenceKey = session?.user?.id ? `liquid-bookshelf:${session.user.id}` : 'liquid-bookshelf:guest';
+  const t = useMemo(() => createTranslator(appLanguage), [appLanguage]);
+  const isTutorialTester = session?.user?.email?.toLowerCase() === 'tester@example.com';
+  const localizedTabs = useMemo(
+    () =>
+      baseTabs.map((tab) => ({
+        ...tab,
+        name: {
+          all: t('all'),
+          library: t('myLibrary'),
+          lent: t('lent'),
+          borrowed: t('borrowed'),
+          read: t('read'),
+          unread: t('unread'),
+        }[tab.id] || tab.name,
+      })),
+    [t],
+  );
+  const localizedSortOptions = useMemo(
+    () =>
+      sortOptions.map(([value, label]) => [
+        value,
+        value === 'recent' ? t('recentlyAdded') : label,
+      ]),
+    [t],
+  );
+  const localizedViewOptions = useMemo(
+    () =>
+      viewOptions.map(([value, Icon, label]) => [
+        value,
+        { list: t('list'), medium: t('grid'), cover: t('covers') }[value] || label,
+        Icon,
+      ]),
+    [t],
+  );
+
+  useEffect(() => {
+    const savedTheme = normalizeTheme(localStorage.getItem(themeStorageKey) || document.documentElement.dataset.theme);
+    if (savedTheme) setThemePreference(savedTheme);
+  }, []);
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -145,7 +234,6 @@ export default function BookshelfApp() {
       document.documentElement.dataset.theme = themePreference;
       document.documentElement.dataset.resolvedTheme = resolved;
       document.documentElement.style.colorScheme = resolved;
-      localStorage.setItem(themeStorageKey, themePreference);
     }
 
     applyTheme();
@@ -188,6 +276,32 @@ export default function BookshelfApp() {
   }, []);
 
   useEffect(() => {
+    const media = window.matchMedia('(max-width: 860px)');
+    function updateMobileTourLayout() {
+      setMobileTourLayout(media.matches);
+    }
+    updateMobileTourLayout();
+    media.addEventListener('change', updateMobileTourLayout);
+    return () => media.removeEventListener('change', updateMobileTourLayout);
+  }, []);
+
+  useEffect(() => {
+    const needsMobileMenu = tourActive && mobileTourLayout && mobileTourMenuSteps.has(tourStep);
+    if (needsMobileMenu) {
+      if (!filterMenuOpen) {
+        tourOpenedFilterMenu.current = true;
+        setFilterMenuOpen(true);
+      }
+      return;
+    }
+
+    if (tourOpenedFilterMenu.current) {
+      tourOpenedFilterMenu.current = false;
+      setFilterMenuOpen(false);
+    }
+  }, [filterMenuOpen, mobileTourLayout, tourActive, tourStep]);
+
+  useEffect(() => {
     if (!filterMenuOpen) return undefined;
 
     function handleFilterMenuKeydown(event) {
@@ -196,17 +310,9 @@ export default function BookshelfApp() {
       }
     }
 
-    function handleFilterMenuPointerDown(event) {
-      const target = event.target;
-      if (filterMenuRef.current?.contains(target) || filterMenuButtonRef.current?.contains(target)) return;
-      setFilterMenuOpen(false);
-    }
-
     document.addEventListener('keydown', handleFilterMenuKeydown);
-    document.addEventListener('pointerdown', handleFilterMenuPointerDown);
     return () => {
       document.removeEventListener('keydown', handleFilterMenuKeydown);
-      document.removeEventListener('pointerdown', handleFilterMenuPointerDown);
     };
   }, [filterMenuOpen]);
 
@@ -263,16 +369,20 @@ export default function BookshelfApp() {
     lookupAbort.current?.abort();
     if (!modal || !suggestionsOpen || bookLookup.trim().length < 3) {
       if (!modal || bookLookup.trim().length < 3) setSuggestions([]);
+      if (!modal || bookLookup.trim().length < 3) setCoverCandidates([]);
       setLookupLoading(false);
       return;
     }
 
     lookupTimer.current = window.setTimeout(async () => {
       const query = bookLookup.trim();
-      const cacheKey = normalizeSearchText(query);
+      const cacheKey = `${normalizeSearchText(query)}|${searchLanguage}|fast`;
       const cached = lookupCache.current.get(cacheKey);
       if (cached) {
-        setSuggestions(cached);
+        setSuggestions(cached.results);
+        setCoverCandidates(cached.coverCandidates || []);
+        setLookupDiagnostics(cached.diagnostics || null);
+        setDeepLookupAvailable(true);
         setLookupLoading(false);
         return;
       }
@@ -280,21 +390,27 @@ export default function BookshelfApp() {
       const controller = new AbortController();
       lookupAbort.current = controller;
       setLookupLoading(true);
+      setLookupDiagnostics(null);
+      setDeepLookupAvailable(false);
       try {
-        const response = await fetch(`/api/book-search?q=${encodeURIComponent(query)}`, { signal: controller.signal });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Book search failed');
-        lookupCache.current.set(cacheKey, data.results || []);
-        setSuggestions(data.results || []);
+        const data = await fetchBookSuggestions(query, 'fast', controller.signal);
+        lookupCache.current.set(cacheKey, data);
+        setSuggestions(data.results);
+        setCoverCandidates(data.coverCandidates || []);
+        setLookupDiagnostics(data.diagnostics || null);
+        setDeepLookupAvailable(true);
       } catch (error) {
         if (error.name === 'AbortError') return;
         setSuggestions([]);
+        setCoverCandidates([]);
+        setLookupDiagnostics(null);
+        setDeepLookupAvailable(false);
         showNotice(`${error.message}. You can still type the details manually.`, 'warning');
       } finally {
         if (!controller.signal.aborted) setLookupLoading(false);
       }
     }, 280);
-  }, [bookLookup, modal, suggestionsOpen]);
+  }, [bookLookup, modal, searchLanguage, suggestionsOpen]);
 
   useEffect(() => {
     function closeMenus(event) {
@@ -304,7 +420,10 @@ export default function BookshelfApp() {
       if (event.key === 'Escape') {
         if (document.querySelector('.confirm-dialog')) return;
         setOpenMenuId(null);
-        if (modal) setModal(null);
+        setAccountMenuOpen(false);
+        if (modal === 'add' || modal === 'edit') requestCloseBookModal();
+        else if (modal === 'profile') return;
+        else if (modal) setModal(null);
       }
     }
     document.addEventListener('pointerdown', closeMenus);
@@ -313,11 +432,75 @@ export default function BookshelfApp() {
       document.removeEventListener('pointerdown', closeMenus);
       document.removeEventListener('keydown', closeOnEscape);
     };
-  }, [modal]);
+  }, [modal, draft, draftBaseline]);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return undefined;
+
+    function positionAccountMenu() {
+      const rect = accountButtonRef.current?.getBoundingClientRect();
+      if (!rect) return;
+
+      const menuWidth = Math.min(360, window.innerWidth - 20);
+      const left = Math.min(
+        window.innerWidth - menuWidth - 10,
+        Math.max(10, rect.right - menuWidth),
+      );
+      setAccountMenuPosition({
+        top: `${Math.max(10, rect.bottom + 10)}px`,
+        left: `${left}px`,
+      });
+    }
+
+    positionAccountMenu();
+    window.addEventListener('resize', positionAccountMenu);
+    window.addEventListener('scroll', positionAccountMenu, true);
+
+    function closeAccountMenuOnEscape(event) {
+      if (event.key === 'Escape') {
+        setAccountMenuOpen(false);
+        setAccountMenuView('main');
+      }
+    }
+
+    document.addEventListener('keydown', closeAccountMenuOnEscape);
+    return () => {
+      window.removeEventListener('resize', positionAccountMenu);
+      window.removeEventListener('scroll', positionAccountMenu, true);
+      document.removeEventListener('keydown', closeAccountMenuOnEscape);
+    };
+  }, [accountMenuOpen]);
+
+  function absorbDismissEvent(event) {
+    event.stopPropagation();
+  }
+
+  function consumeDismissClick(event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  function closeFilterMenuFromBackdropClick(event) {
+    consumeDismissClick(event);
+    tourOpenedFilterMenu.current = false;
+    setFilterMenuOpen(false);
+  }
+
+  function closeAccountMenuFromBackdropClick(event) {
+    consumeDismissClick(event);
+    setAccountMenuOpen(false);
+    setAccountMenuView('main');
+  }
+
+  function closeBookMenuFromBackdropClick(event) {
+    consumeDismissClick(event);
+    setOpenMenuId(null);
+  }
 
   async function refreshLibrary() {
     if (!supabase || !session?.user) return;
     setLoading(true);
+    setBooksLoaded(false);
 
     const [booksResult, tagsResult, categoriesResult] = await Promise.all([
       supabase
@@ -332,18 +515,114 @@ export default function BookshelfApp() {
     const error = booksResult.error || tagsResult.error || categoriesResult.error;
     if (error) {
       showNotice(error.message, 'error');
+      setBooksLoaded(true);
       return;
     }
 
-    setBooks(
+    const hydratedBooks = await hydrateBookCoverUrls(
       booksResult.data.map((book) => ({
         ...book,
         tags: book.book_tags.map((row) => row.tags).filter(Boolean),
         categories: book.book_categories.map((row) => row.categories).filter(Boolean),
       })),
     );
+    setBooks(hydratedBooks);
     setTags(tagsResult.data);
     setCategories(categoriesResult.data);
+    setBooksLoaded(true);
+  }
+
+  async function hydrateBookCoverUrls(rawBooks) {
+    if (!supabase) return rawBooks;
+    const paths = [...new Set(rawBooks.map((book) => book.cover_path).filter(Boolean))];
+    if (paths.length === 0) return rawBooks;
+    const signedUrls = new Map();
+    await Promise.all(
+      paths.map(async (path) => {
+        const url = await getBookCoverSignedUrl(path);
+        if (url) signedUrls.set(path, url);
+      }),
+    );
+    return rawBooks.map((book) => ({
+      ...book,
+      cover_url: book.cover_path ? (signedUrls.get(book.cover_path) || '') : book.cover_url,
+    }));
+  }
+
+  async function getBookCoverSignedUrl(path) {
+    if (!supabase || !path) return '';
+    const { data, error } = await supabase.storage.from(bookCoverBucket).createSignedUrl(path, 60 * 60);
+    if (error) {
+      console.warn('[Bookshelf covers] Signed cover URL failed', { path, error });
+      return '';
+    }
+    return data?.signedUrl || '';
+  }
+
+  async function fetchBookSuggestions(query, mode = 'fast', signal) {
+    const params = new URLSearchParams({ q: query, mode, language: searchLanguage });
+    const response = await fetch(`/api/book-search?${params}`, { signal });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Book search failed');
+    return {
+      results: data.results || [],
+      coverCandidates: data.coverCandidates || [],
+      diagnostics: data.diagnostics || null,
+    };
+  }
+
+  async function showMoreEditions() {
+    const query = bookLookup.trim();
+    if (query.length < 3 || lookupDeepLoading) return;
+
+    lookupAbort.current?.abort();
+    const controller = new AbortController();
+    lookupAbort.current = controller;
+    const cacheKey = `${normalizeSearchText(query)}|${searchLanguage}|deep`;
+    const cached = lookupCache.current.get(cacheKey);
+    if (cached) {
+      setSuggestions(cached.results);
+      setCoverCandidates(cached.coverCandidates || []);
+      setLookupDiagnostics(cached.diagnostics || null);
+      setDeepLookupAvailable(false);
+      return;
+    }
+
+    setLookupDeepLoading(true);
+    try {
+      const data = await fetchBookSuggestions(query, 'deep', controller.signal);
+      lookupCache.current.set(cacheKey, data);
+      setSuggestions(data.results);
+      setCoverCandidates(data.coverCandidates || []);
+      setLookupDiagnostics(data.diagnostics || null);
+      setDeepLookupAvailable(false);
+    } catch (error) {
+      if (error.name !== 'AbortError') showNotice(`${error.message}. Fast results are still available.`, 'warning');
+    } finally {
+      if (!controller.signal.aborted) setLookupDeepLoading(false);
+    }
+  }
+
+  function updateBookInState(bookId, changes) {
+    setBooks((currentBooks) =>
+      currentBooks.map((book) => (book.id === bookId ? { ...book, ...changes } : book)),
+    );
+  }
+
+  function removeBooksFromState(bookIds) {
+    const idSet = new Set(bookIds);
+    setBooks((currentBooks) => currentBooks.filter((book) => !idSet.has(book.id)));
+  }
+
+  function rememberNewTags(nextTags) {
+    if (!nextTags?.length) return;
+    setTags((currentTags) => {
+      const merged = [...currentTags];
+      nextTags.forEach((tag) => {
+        if (!merged.some((existing) => existing.id === tag.id)) merged.push(tag);
+      });
+      return merged.sort((a, b) => a.name.localeCompare(b.name));
+    });
   }
 
   async function signIn(event) {
@@ -435,6 +714,14 @@ export default function BookshelfApp() {
     setProfileImage('');
     setProfileAvatarId('');
     setProfileAvatarPath('');
+    setOnboardingCompletedAt('');
+    setOnboardingSkippedAt('');
+    setTourActive(false);
+    setTourStep(0);
+    setTourReplayMode(false);
+    setProfileExperienceAvailable(false);
+    setBooksLoaded(false);
+    setAppLanguage('en');
     setUsername('');
     setEmail('');
     setPassword('');
@@ -442,6 +729,8 @@ export default function BookshelfApp() {
     setAuthMode('signup');
     setBookLookup('');
     setSuggestions([]);
+    setCoverCandidates([]);
+    setSelectedBookNotice(false);
     setSuggestionsOpen(false);
     setDraft(emptyDraft);
     setNotice(null);
@@ -491,12 +780,32 @@ export default function BookshelfApp() {
     supabase.auth.updateUser({ data: { themePreference: nextThemePreference } }).then(({ data, error }) => {
       if (error) {
         pendingThemePreferenceRef.current = null;
-        showNotice(`Theme could not be saved: ${error.message}`, 'warning');
+        showNotice(t('themeSaveFailed', { message: error.message }), 'warning');
         return;
       }
       pendingThemePreferenceRef.current = null;
       if (data?.user) setSession((current) => (current ? { ...current, user: data.user } : current));
     });
+  }
+
+  async function handleAppLanguageQuickChange(nextLanguage) {
+    const normalizedLanguage = normalizeAppLanguage(nextLanguage);
+    setAppLanguage(normalizedLanguage);
+    if (!supabase || !session?.user) return;
+    const { error } = await supabase
+      .from('profiles')
+      .upsert({
+        user_id: session.user.id,
+        username,
+        avatar_path: profileAvatarPath || null,
+        profile_avatar_id: profileAvatarPath ? null : profileAvatarId,
+        app_language: normalizedLanguage,
+      });
+    if (isMissingColumnError(error, 'app_language')) {
+      showNotice(t('appLanguageNeedsMigration'), 'warning');
+      return;
+    }
+    if (error) showNotice(error.message, 'warning');
   }
 
   async function loadUserProfile(user = session?.user) {
@@ -513,9 +822,20 @@ export default function BookshelfApp() {
 
     let { data: profile, error } = await supabase
       .from('profiles')
-      .select('username, avatar_path, profile_avatar_id')
+      .select('username, avatar_path, profile_avatar_id, app_language, onboarding_completed_at, onboarding_skipped_at')
       .eq('user_id', user.id)
       .maybeSingle();
+
+    if (isMissingColumnError(error, 'app_language') || isMissingProfileExperienceColumnError(error)) {
+      setProfileExperienceAvailable(false);
+      const fallbackResult = await supabase
+        .from('profiles')
+        .select('username, avatar_path, profile_avatar_id')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      profile = fallbackResult.data;
+      error = fallbackResult.error;
+    }
 
     if (error && error.code !== 'PGRST116') {
       console.warn('[Bookshelf profile] Profile fetch failed', { userId: user.id, error });
@@ -528,21 +848,38 @@ export default function BookshelfApp() {
     }
 
     if (!profile) {
-      const { data: inserted, error: insertError } = await supabase
+      let { data: inserted, error: insertError } = await supabase
         .from('profiles')
         .upsert({
           user_id: user.id,
           username: fallbackUsername,
           profile_avatar_id: fallbackAvatarId,
           avatar_path: null,
+          app_language: 'en',
+          onboarding_completed_at: null,
+          onboarding_skipped_at: null,
         })
-        .select('username, avatar_path, profile_avatar_id')
+        .select('username, avatar_path, profile_avatar_id, app_language, onboarding_completed_at, onboarding_skipped_at')
         .single();
+      if (isMissingColumnError(insertError, 'app_language') || isMissingProfileExperienceColumnError(insertError)) {
+        const fallbackInsert = await supabase
+          .from('profiles')
+          .upsert({
+            user_id: user.id,
+            username: fallbackUsername,
+            profile_avatar_id: fallbackAvatarId,
+            avatar_path: null,
+          })
+          .select('username, avatar_path, profile_avatar_id')
+          .single();
+        inserted = fallbackInsert.data;
+        insertError = fallbackInsert.error;
+      }
       if (insertError) {
         console.warn('[Bookshelf profile] Profile creation failed', { userId: user.id, error: insertError });
         showNotice(`Profile could not be created: ${insertError.message}`, 'warning');
       }
-      profile = inserted || { username: fallbackUsername, profile_avatar_id: fallbackAvatarId, avatar_path: null };
+      profile = inserted || { username: fallbackUsername, profile_avatar_id: fallbackAvatarId, avatar_path: null, app_language: 'en' };
     }
 
     if (loadId !== profileLoadRef.current) {
@@ -554,6 +891,10 @@ export default function BookshelfApp() {
       return;
     }
     setUsername(profile.username || fallbackUsername);
+    setProfileExperienceAvailable('onboarding_completed_at' in profile || 'onboarding_skipped_at' in profile);
+    setAppLanguage(normalizeAppLanguage(profile.app_language || 'en'));
+    setOnboardingCompletedAt(profile.onboarding_completed_at || '');
+    setOnboardingSkippedAt(profile.onboarding_skipped_at || '');
     setProfileAvatarPath(profile.avatar_path || '');
     setProfileAvatarId(profile.avatar_path ? '' : (profile.profile_avatar_id || fallbackAvatarId));
     console.info('[Bookshelf profile] Profile loaded', {
@@ -627,7 +968,7 @@ export default function BookshelfApp() {
 
     if (uploadingCustomAvatar) {
       if (!nextProfile.profileFile) {
-        showNotice('Choose an image before saving a custom profile picture.', 'warning');
+      showNotice(t('chooseImageBeforeSavingProfile'), 'warning');
         return false;
       }
       try {
@@ -651,21 +992,40 @@ export default function BookshelfApp() {
         });
       } catch (error) {
         console.warn('[Bookshelf profile] Custom avatar upload failed', { error });
-        showNotice(error.message || 'Profile picture upload failed. Your previous avatar is unchanged.', 'error');
+        showNotice(error.message || t('profilePictureUploadFailed'), 'error');
         return false;
       }
     }
 
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('profiles')
       .upsert({
         user_id: session.user.id,
         username: nextProfile.username,
         avatar_path: nextAvatarPath || null,
         profile_avatar_id: nextAvatarPath ? null : nextProfile.profileAvatarId,
+        app_language: normalizeAppLanguage(nextProfile.appLanguage),
       })
-      .select('username, avatar_path, profile_avatar_id')
+      .select('username, avatar_path, profile_avatar_id, app_language')
       .single();
+
+    if (isMissingColumnError(error, 'app_language')) {
+      const fallbackSave = await supabase
+        .from('profiles')
+        .upsert({
+          user_id: session.user.id,
+          username: nextProfile.username,
+          avatar_path: nextAvatarPath || null,
+          profile_avatar_id: nextAvatarPath ? null : nextProfile.profileAvatarId,
+        })
+        .select('username, avatar_path, profile_avatar_id')
+        .single();
+      data = fallbackSave.data;
+      error = fallbackSave.error;
+      if (!error) {
+        showNotice(t('appLanguageNeedsMigration'), 'warning');
+      }
+    }
 
     if (error) {
       if (uploadingCustomAvatar && nextAvatarPath) {
@@ -679,7 +1039,7 @@ export default function BookshelfApp() {
     if (data.avatar_path) {
       nextAvatarUrl = await getAvatarSignedUrl(data.avatar_path);
       if (!nextAvatarUrl) {
-        showNotice('Profile picture saved, but the image could not be loaded yet. Refresh and try again.', 'warning');
+        showNotice(t('profilePictureLoadWarning'), 'warning');
       }
     }
 
@@ -700,6 +1060,7 @@ export default function BookshelfApp() {
     }
 
     setUsername(data.username || nextProfile.username);
+    setAppLanguage(normalizeAppLanguage(data.app_language || nextProfile.appLanguage || appLanguage));
     setProfileAvatarPath(data.avatar_path || '');
     setProfileImage(data.avatar_path ? nextAvatarUrl : '');
     setProfileAvatarId(data.avatar_path ? '' : (data.profile_avatar_id || nextProfile.profileAvatarId));
@@ -712,20 +1073,21 @@ export default function BookshelfApp() {
         viewMode,
       }),
     );
-    showNotice('Profile changes saved.', 'success');
+    showNotice(t('profileSaved'), 'success');
     return {
       username: data.username || nextProfile.username,
       profileImage: data.avatar_path ? nextAvatarUrl : '',
       profileAvatarId: data.avatar_path ? '' : (data.profile_avatar_id || nextProfile.profileAvatarId),
       profileAvatarPath: data.avatar_path || '',
+      appLanguage: normalizeAppLanguage(data.app_language || nextProfile.appLanguage || appLanguage),
     };
   }
 
   async function prepareAvatarUpload(file) {
-    if (!file?.type?.startsWith('image/')) throw new Error('Choose a real image file.');
+    if (!file?.type?.startsWith('image/')) throw new Error(t('chooseImageFile'));
     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
-    if (!allowedTypes.includes(file.type)) throw new Error('Use a JPEG, PNG, or WebP profile picture.');
-    if (file.size > 8 * 1024 * 1024) throw new Error('Choose an image smaller than 8 MB.');
+    if (!allowedTypes.includes(file.type)) throw new Error(t('profileImageType'));
+    if (file.size > 8 * 1024 * 1024) throw new Error(t('profileImageTooLarge'));
 
     const image = await loadImageForCanvas(file);
     const size = 512;
@@ -733,7 +1095,7 @@ export default function BookshelfApp() {
     canvas.width = size;
     canvas.height = size;
     const context = canvas.getContext('2d');
-    if (!context) throw new Error('This browser could not prepare the image.');
+    if (!context) throw new Error(t('imagePrepareFailed'));
 
     const sourceSize = Math.min(image.naturalWidth || image.width, image.naturalHeight || image.height);
     const sourceX = ((image.naturalWidth || image.width) - sourceSize) / 2;
@@ -741,60 +1103,162 @@ export default function BookshelfApp() {
     context.drawImage(image, sourceX, sourceY, sourceSize, sourceSize, 0, 0, size, size);
 
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.86));
-    if (!blob) throw new Error('This browser could not compress the image.');
+    if (!blob) throw new Error(t('imageCompressFailed'));
     return blob;
+  }
+
+  async function prepareBookCoverUpload(file) {
+    if (!file?.type?.startsWith('image/')) throw new Error(t('chooseImageFile'));
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) throw new Error(t('coverUploadType'));
+    if (file.size > 12 * 1024 * 1024) throw new Error(t('coverUploadTooLarge'));
+
+    const image = await loadImageForCanvas(file);
+    const sourceWidth = image.naturalWidth || image.width;
+    const sourceHeight = image.naturalHeight || image.height;
+    const maxWidth = 900;
+    const maxHeight = 1400;
+    const scale = Math.min(1, maxWidth / sourceWidth, maxHeight / sourceHeight);
+    const width = Math.max(1, Math.round(sourceWidth * scale));
+    const height = Math.max(1, Math.round(sourceHeight * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error(t('imagePrepareFailed'));
+    context.drawImage(image, 0, 0, width, height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.88));
+    if (!blob) throw new Error(t('imageCompressFailed'));
+    return blob;
+  }
+
+  async function removeBookCoverIfUnreferenced(path, currentBookId = '') {
+    if (!supabase || !path) return;
+    const { data, error } = await supabase
+      .from('books')
+      .select('id')
+      .eq('cover_path', path)
+      .limit(2);
+    if (isMissingColumnError(error, 'cover_path')) return;
+    if (error) {
+      console.warn('[Bookshelf covers] Could not check cover references', { path, error });
+      return;
+    }
+    const stillReferenced = (data || []).some((book) => book.id !== currentBookId);
+    if (!stillReferenced) {
+      await supabase.storage.from(bookCoverBucket).remove([path]);
+    }
   }
 
   function loadImageForCanvas(file) {
     return new Promise((resolve, reject) => {
-      const objectUrl = URL.createObjectURL(file);
       const image = new Image();
+      let objectUrl = '';
       image.onload = () => {
-        URL.revokeObjectURL(objectUrl);
+        revokeLocalObjectUrl(objectUrl);
         resolve(image);
       };
       image.onerror = () => {
-        URL.revokeObjectURL(objectUrl);
+        revokeLocalObjectUrl(objectUrl);
         reject(new Error('That image could not be opened.'));
       };
-      image.src = objectUrl;
+      if (canUseObjectUrls()) {
+        objectUrl = window.URL.createObjectURL(file);
+        image.src = objectUrl;
+      } else {
+        const reader = new FileReader();
+        reader.onload = () => {
+          image.src = String(reader.result || '');
+        };
+        reader.onerror = () => reject(new Error('That image could not be opened.'));
+        reader.readAsDataURL(file);
+      }
     });
   }
 
   function openAddBook() {
+    const nextDraft = { ...emptyDraft };
     setModal('add');
-    setDraft(emptyDraft);
+    setDraft(nextDraft);
+    setDraftBaseline(nextDraft);
     setBookLookup('');
+    setSearchLanguage('all');
     setSuggestions([]);
+    setCoverCandidates([]);
+    setSelectedBookNotice(false);
     setSuggestionsOpen(false);
     setOpenMenuId(null);
+    setAccountMenuOpen(false);
   }
 
   function openEditBook(book) {
-    setModal('edit');
-    setDraft({
+    const nextDraft = {
       id: book.id,
       title: book.title,
       author: book.author,
       cover_url: book.cover_url || '',
+      cover_path: book.cover_path || '',
+      coverFile: null,
+      coverPreviewUrl: '',
+      removeCover: false,
+      language: normalizeBookLanguage(book.language || ''),
+      publisher: book.publisher || '',
+      publication_year: book.publication_year || '',
+      isbn: book.isbn || '',
       status: book.status,
       is_read: Boolean(book.is_read),
       lent_to: book.lent_to || '',
       tags: book.tags.filter((tag) => !isMetadataTag(tag.name)).map((tag) => tag.name),
       tagInput: '',
       metadataTags: book.tags.filter((tag) => isMetadataTag(tag.name)).map((tag) => tag.name.replace(/^meta:/i, '')),
-    });
+    };
+    setModal('edit');
+    setDraft(nextDraft);
+    setDraftBaseline(nextDraft);
     setBookLookup(book.title);
+    setSearchLanguage('all');
     setSuggestions([]);
+    setCoverCandidates([]);
+    setSelectedBookNotice(false);
     setSuggestionsOpen(false);
     setOpenMenuId(null);
+    setAccountMenuOpen(false);
   }
 
-  function closeBookModal() {
+  function requestCloseBookModal() {
+    if (isBookDraftDirty(draft, draftBaseline)) {
+      setConfirmRequest({
+        title: t('discardChanges'),
+        message: t('discardChangesMessage'),
+        confirmLabel: t('save'),
+        secondaryLabel: t('discard'),
+        onConfirm: async () => {
+          setConfirmRequest(null);
+          await saveBook();
+        },
+        onSecondary: () => {
+          setConfirmRequest(null);
+          closeBookModal(true);
+        },
+      });
+      return;
+    }
+    closeBookModal(true);
+  }
+
+  function closeBookModal(force = false) {
+    if (!force && isBookDraftDirty(draft, draftBaseline)) {
+      requestCloseBookModal();
+      return;
+    }
+    revokeLocalObjectUrl(draft.coverPreviewUrl);
     setModal(null);
     setDraft(emptyDraft);
+    setDraftBaseline(emptyDraft);
     setBookLookup('');
     setSuggestions([]);
+    setCoverCandidates([]);
+    setSelectedBookNotice(false);
     setSuggestionsOpen(false);
   }
 
@@ -802,15 +1266,29 @@ export default function BookshelfApp() {
     window.clearTimeout(lookupTimer.current);
     lookupAbort.current?.abort();
     setLookupLoading(false);
+    const selectedTitle = book.displayTitle || book.title;
+    const selectedAuthor = book.displayAuthor || book.author;
+    const selectedLanguage = normalizeBookLanguage(book.editionLanguage || book.displayLanguage || book.language || '');
     setDraft((current) => ({
       ...current,
-      title: book.title,
-      author: book.author,
-      cover_url: book.cover_url,
+      title: selectedTitle,
+      author: selectedAuthor,
+      cover_url: book.displayCover || book.cover_url,
+      cover_path: '',
+      coverFile: null,
+      coverPreviewUrl: '',
+      removeCover: false,
+      language: selectedLanguage,
+      publisher: book.editionPublisher || book.displayPublisher || book.publisher || '',
+      publication_year: book.editionYear || book.year || '',
+      isbn: book.editionISBN || book.isbn || '',
       metadataTags: book.metadataTags || [],
     }));
-    setBookLookup(book.title);
+    setBookLookup(selectedTitle);
     setSuggestionsOpen(false);
+    setSelectedBookNotice(true);
+    window.clearTimeout(selectedBookNoticeTimer.current);
+    selectedBookNoticeTimer.current = window.setTimeout(() => setSelectedBookNotice(false), 1500);
   }
 
   async function signOut() {
@@ -820,54 +1298,158 @@ export default function BookshelfApp() {
       showNotice(error.message, 'error');
       return;
     }
+    setAccountMenuOpen(false);
+    setAccountMenuView('main');
+    setModal(null);
     resetSignedOutState();
     setSession(null);
   }
 
+  async function changeEmailAddress(nextEmail) {
+    if (!supabase || !session?.user) return false;
+    const emailToSave = nextEmail.trim().toLowerCase();
+    if (!emailToSave || emailToSave === session.user.email?.toLowerCase()) {
+      showNotice(t('enterDifferentEmail'), 'warning');
+      return false;
+    }
+    const redirectTo = `${window.location.origin}/auth/confirm`;
+    const { data, error } = await supabase.auth.updateUser(
+      { email: emailToSave },
+      { emailRedirectTo: redirectTo },
+    );
+    if (error) {
+      showNotice(error.message, 'error');
+      return false;
+    }
+    if (data?.user) setSession((current) => (current ? { ...current, user: data.user } : current));
+    showNotice(t('emailChangeSubmitted'), 'success');
+    setModal(null);
+    return true;
+  }
+
   async function saveBook(event) {
-    event.preventDefault();
+    event?.preventDefault?.();
     if (!session?.user) {
-      showNotice('Sign in first so this can save privately to Supabase.', 'warning');
-      return;
+      showNotice(t('signInFirst'), 'warning');
+      return false;
     }
     if (!draft.title.trim()) {
-      showNotice('Add a book title first.', 'warning');
-      return;
+      showNotice(t('addBookTitleFirst'), 'warning');
+      return false;
     }
     if (draft.status === 'lent' && !draft.lent_to.trim()) {
-      showNotice('Lent books need the name of the person who has it.', 'warning');
-      return;
+      showNotice(t('lentNeedsName'), 'warning');
+      return false;
+    }
+
+    const previousBook = books.find((item) => item.id === draft.id);
+    const previousCoverPath = previousBook?.cover_path || draft.cover_path || '';
+    let nextCoverPath = draft.removeCover ? '' : previousCoverPath;
+    let uploadedCoverPath = '';
+
+    if (draft.coverFile) {
+      try {
+        const compressedCover = await prepareBookCoverUpload(draft.coverFile);
+        uploadedCoverPath = `${session.user.id}/cover-${Date.now()}.webp`;
+        const { error: uploadError } = await supabase.storage
+          .from(bookCoverBucket)
+          .upload(uploadedCoverPath, compressedCover, {
+            contentType: 'image/webp',
+            cacheControl: '3600',
+            upsert: true,
+          });
+        if (uploadError) throw uploadError;
+        nextCoverPath = uploadedCoverPath;
+      } catch (error) {
+        showNotice(error.message || t('coverUploadFailed'), 'error');
+        return false;
+      }
     }
 
     const payload = {
       user_id: session.user.id,
       title: draft.title.trim(),
       author: draft.author.trim() || 'Unknown author',
-      cover_url: draft.cover_url.trim() || null,
+      cover_url: nextCoverPath ? null : (draft.removeCover ? null : (draft.cover_url.trim() || null)),
+      cover_path: nextCoverPath || null,
+      language: normalizeBookLanguage(draft.language) || null,
+      publisher: draft.publisher.trim() || null,
+      publication_year: draft.publication_year.trim() || null,
+      isbn: draft.isbn.trim() || null,
       status: draft.status,
       is_read: Boolean(draft.is_read),
       lent_to: draft.status === 'lent' ? draft.lent_to.trim() : null,
     };
 
-    const { data: book, error } = draft.id
+    let { data: book, error } = draft.id
       ? await supabase.from('books').update(payload).eq('id', draft.id).select().single()
       : await supabase.from('books').insert(payload).select().single();
 
-    if (error) {
-      showNotice(error.message, 'error');
-      return;
+    if (isMissingBookMetadataColumnError(error) || isMissingColumnError(error, 'cover_path')) {
+      if (uploadedCoverPath) await supabase.storage.from(bookCoverBucket).remove([uploadedCoverPath]);
+      if (isMissingColumnError(error, 'cover_path') && draft.coverFile) {
+        showNotice(t('bookCoverNeedsMigration'), 'error');
+        return false;
+      }
+      const fallbackPayload = { ...payload };
+      const missingMetadataColumns = isMissingBookMetadataColumnError(error);
+      const missingCoverPathColumn = isMissingColumnError(error, 'cover_path');
+      if (missingMetadataColumns) {
+        delete fallbackPayload.language;
+        delete fallbackPayload.publisher;
+        delete fallbackPayload.publication_year;
+        delete fallbackPayload.isbn;
+      }
+      if (missingCoverPathColumn) delete fallbackPayload.cover_path;
+      const fallbackResult = draft.id
+        ? await supabase.from('books').update(fallbackPayload).eq('id', draft.id).select().single()
+        : await supabase.from('books').insert(fallbackPayload).select().single();
+      book = fallbackResult.data;
+      error = fallbackResult.error;
+      if (!error && missingMetadataColumns) {
+        showNotice(t('bookMetadataNeedsMigration'), 'warning');
+      }
     }
 
+    if (error) {
+      if (uploadedCoverPath) await supabase.storage.from(bookCoverBucket).remove([uploadedCoverPath]);
+      showNotice(error.message, 'error');
+      return false;
+    }
+
+    let nextTags;
     try {
-      await syncBookTags(book.id, draft.tags);
+      nextTags = await syncBookTags(book.id, draft.tags);
     } catch (syncError) {
       showNotice(syncError.message, 'error');
-      return;
+      return false;
     }
 
-    closeBookModal();
-    showNotice(draft.id ? 'Book updated.' : 'Book added.', 'success');
-    await refreshLibrary();
+    rememberNewTags(nextTags);
+    if (previousCoverPath && previousCoverPath !== book.cover_path) {
+      await removeBookCoverIfUnreferenced(previousCoverPath, book.id);
+    }
+    if (book.cover_path) {
+      const signedCoverUrl = await getBookCoverSignedUrl(book.cover_path);
+      book = { ...book, cover_url: signedCoverUrl || '' };
+    }
+    const hydratedBook = {
+      ...previousBook,
+      ...book,
+      tags: nextTags,
+      categories: previousBook?.categories || [],
+    };
+    closeBookModal(true);
+    showNotice(draft.id ? t('bookUpdated') : t('bookAdded'), 'success');
+    setBooks((currentBooks) =>
+      draft.id
+        ? currentBooks.map((item) => (item.id === book.id ? hydratedBook : item))
+        : [hydratedBook, ...currentBooks],
+    );
+    if (!draft.id && !onboardingCompletedAt) {
+      persistOnboardingState('completed');
+    }
+    return true;
   }
 
   async function syncBookTags(bookId, rawTags) {
@@ -878,7 +1460,7 @@ export default function BookshelfApp() {
       ]),
     ];
     await supabase.from('book_tags').delete().eq('book_id', bookId);
-    if (names.length === 0) return;
+    if (names.length === 0) return [];
 
     const tagRows = [];
     for (const name of names) {
@@ -900,6 +1482,7 @@ export default function BookshelfApp() {
       .from('book_tags')
       .insert(tagRows.map((tag) => ({ book_id: bookId, tag_id: tag.id })));
     if (error) throw error;
+    return tagRows;
   }
 
   async function updateBookStatus(book, status) {
@@ -919,7 +1502,7 @@ export default function BookshelfApp() {
     }
     setOpenMenuId(null);
     showNotice(status === 'lent' ? 'Book marked as lent.' : 'Book status updated.', 'success');
-    await refreshLibrary();
+    updateBookInState(book.id, { status, lent_to: null });
   }
 
   async function updateReadStatus(book, isRead) {
@@ -930,7 +1513,7 @@ export default function BookshelfApp() {
     }
     setOpenMenuId(null);
     showNotice(isRead ? 'Marked as read.' : 'Marked as unread.', 'success');
-    await refreshLibrary();
+    updateBookInState(book.id, { is_read: isRead });
   }
 
   async function findCoverCandidate(book) {
@@ -952,7 +1535,7 @@ export default function BookshelfApp() {
 
     const { error } = await supabase.from('books').update({ cover_url: cover }).eq('id', book.id);
     if (error) return { status: 'failed', error };
-    return { status: 'found' };
+    return { status: 'found', cover };
   }
 
   async function findSingleCover(book) {
@@ -962,7 +1545,7 @@ export default function BookshelfApp() {
       const result = await findAndSaveCover(book);
       if (result.status === 'found') {
         showNotice('Cover found.', 'success');
-        await refreshLibrary();
+        updateBookInState(book.id, { cover_url: result.cover });
       } else if (result.status === 'not-found') {
         showNotice('No cover found for this book.', 'warning');
       }
@@ -983,8 +1566,8 @@ export default function BookshelfApp() {
       return;
     }
     showNotice(isRead ? 'Selected books marked read.' : 'Selected books marked unread.', 'success');
+    setBooks((currentBooks) => currentBooks.map((book) => (ids.includes(book.id) ? { ...book, is_read: isRead } : book)));
     clearSelection();
-    await refreshLibrary();
   }
 
   async function bulkMarkLent() {
@@ -1014,8 +1597,14 @@ export default function BookshelfApp() {
     } else {
       showNotice('Book marked as lent.', 'success');
     }
+    setBooks((currentBooks) =>
+      currentBooks.map((book) =>
+        lendingRequest.books.some((lentBook) => lentBook.id === book.id)
+          ? { ...book, status: 'lent', lent_to: name }
+          : book,
+      ),
+    );
     setLendingRequest(null);
-    await refreshLibrary();
   }
 
   async function bulkFindCovers() {
@@ -1028,11 +1617,15 @@ export default function BookshelfApp() {
     let found = 0;
     let notFound = 0;
     let failed = 0;
+    const coverUpdates = new Map();
     for (const [index, book] of candidates.entries()) {
-      setBulkProgress(`Finding covers ${index + 1}/${candidates.length}...`);
+      setBulkProgress(t('findingCoversProgress', { current: index + 1, total: candidates.length }));
       try {
         const result = await findAndSaveCover(book);
-        if (result.status === 'found') found += 1;
+        if (result.status === 'found') {
+          found += 1;
+          coverUpdates.set(book.id, result.cover);
+        }
         else if (result.status === 'not-found') notFound += 1;
         else if (result.status === 'failed') failed += 1;
       } catch {
@@ -1041,18 +1634,22 @@ export default function BookshelfApp() {
     }
 
     setBulkProgress('');
-    showNotice(`${found} covers found. ${notFound + failed} not found.`, found ? 'success' : 'warning');
+    showNotice(t('coverSearchFinished', { found, missing: notFound + failed }), found ? 'success' : 'warning');
+    if (coverUpdates.size > 0) {
+      setBooks((currentBooks) =>
+        currentBooks.map((book) => (coverUpdates.has(book.id) ? { ...book, cover_url: coverUpdates.get(book.id) } : book)),
+      );
+    }
     clearSelection();
-    await refreshLibrary();
   }
 
   async function bulkDeleteBooks() {
     const ids = selectedVisibleBooks.map((book) => book.id);
     if (ids.length === 0) return;
     setConfirmRequest({
-      title: `Delete ${ids.length} selected book${ids.length === 1 ? '' : 's'}?`,
-      message: 'This removes them from your library.',
-      confirmLabel: 'Delete',
+      title: t('confirmDeleteBulk'),
+      message: t('confirmDeleteBulkMessage'),
+      confirmLabel: t('delete'),
       danger: true,
       onConfirm: async () => {
         setConfirmRequest(null);
@@ -1062,22 +1659,24 @@ export default function BookshelfApp() {
   }
 
   async function deleteSelectedBooks(ids) {
+    const coverPaths = books.filter((book) => ids.includes(book.id)).map((book) => book.cover_path).filter(Boolean);
     const { error } = await supabase.from('books').delete().in('id', ids);
     if (error) {
       showNotice(error.message, 'error');
       return;
     }
-    showNotice('Selected books deleted.', 'success');
+    await Promise.all(coverPaths.map((path) => removeBookCoverIfUnreferenced(path)));
+    showNotice(t('selectedBooksDeleted'), 'success');
+    removeBooksFromState(ids);
     clearSelection();
-    await refreshLibrary();
   }
 
   async function deleteBook(bookId) {
     setOpenMenuId(null);
     setConfirmRequest({
-      title: 'Delete this book?',
-      message: 'This removes it from your library.',
-      confirmLabel: 'Delete',
+      title: t('confirmDelete'),
+      message: t('confirmDeleteMessage'),
+      confirmLabel: t('delete'),
       danger: true,
       onConfirm: async () => {
         setConfirmRequest(null);
@@ -1087,16 +1686,139 @@ export default function BookshelfApp() {
   }
 
   async function deleteConfirmedBook(bookId) {
+    const coverPath = books.find((book) => book.id === bookId)?.cover_path || '';
     const { error } = await supabase.from('books').delete().eq('id', bookId);
     if (error) {
       showNotice(error.message, 'error');
       return;
     }
     setOpenMenuId(null);
-    await refreshLibrary();
+    await removeBookCoverIfUnreferenced(coverPath);
+    removeBooksFromState([bookId]);
+    showNotice(t('bookDeleted'), 'success');
   }
 
-  const allTabs = baseTabs;
+  async function exportLibraryToExcel() {
+    if (!supabase || !session?.user) return;
+    setBulkProgress(t('preparingExcelExport'));
+    try {
+      const { data, error } = await supabase
+        .from('books')
+        .select('*, book_tags(tags(*)), book_categories(categories(*))')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+
+      const ExcelJS = await import('exceljs');
+      const Workbook = ExcelJS.Workbook || ExcelJS.default?.Workbook;
+      const workbook = new Workbook();
+      workbook.creator = 'Liquid Bookshelf';
+      workbook.created = new Date();
+      workbook.modified = new Date();
+
+      const librarySheet = workbook.addWorksheet('Library', {
+        views: [{ state: 'frozen', ySplit: 1 }],
+      });
+      librarySheet.columns = [
+        { header: 'Title', key: 'title', width: 34 },
+        { header: 'Author', key: 'author', width: 24 },
+        { header: 'Status', key: 'status', width: 14 },
+        { header: 'Lent To', key: 'lentTo', width: 20 },
+        { header: 'Reading Status', key: 'readingStatus', width: 16 },
+        { header: 'Tags', key: 'tags', width: 30 },
+        { header: 'Metadata Tags', key: 'metadataTags', width: 36 },
+        { header: 'Language', key: 'language', width: 14 },
+        { header: 'Publisher', key: 'publisher', width: 24 },
+        { header: 'Publication Year', key: 'year', width: 16 },
+        { header: 'ISBN', key: 'isbn', width: 18 },
+        { header: 'Cover URL', key: 'cover', width: 40 },
+        { header: 'Date Added', key: 'createdAt', width: 18 },
+        { header: 'Last Updated', key: 'updatedAt', width: 18 },
+      ];
+
+      const rows = (data || []).map((book) => {
+        const tagNames = (book.book_tags || []).map((row) => row.tags?.name).filter(Boolean);
+        const regularTags = tagNames.filter((name) => !isMetadataTag(name));
+        const metadataTags = tagNames.filter(isMetadataTag).map((name) => name.replace(/^meta:/i, ''));
+        const inferred = inferMetadataFromTags(metadataTags);
+        return {
+          title: book.title,
+          author: book.author,
+          status: book.status === 'lent' ? 'Lent' : book.status === 'borrowed' ? 'Borrowed' : 'Owned',
+          lentTo: book.status === 'lent' ? book.lent_to || '' : '',
+          readingStatus: book.is_read ? 'Read' : 'Unread',
+          tags: regularTags.join(', '),
+          metadataTags: metadataTags.join(', '),
+          language: localizeBookLanguageLabel(normalizeBookLanguage(book.language), t) || inferred.language,
+          publisher: book.publisher || inferred.publisher,
+          year: book.publication_year || inferred.year,
+          isbn: book.isbn || inferred.isbn,
+          cover: book.cover_url || '',
+          createdAt: book.created_at ? new Date(book.created_at) : '',
+          updatedAt: book.updated_at ? new Date(book.updated_at) : '',
+        };
+      });
+
+      librarySheet.addRows(rows);
+      librarySheet.autoFilter = {
+        from: { row: 1, column: 1 },
+        to: { row: Math.max(rows.length + 1, 1), column: librarySheet.columns.length },
+      };
+      librarySheet.getRow(1).font = { bold: true };
+      librarySheet.getRow(1).alignment = { vertical: 'middle' };
+      librarySheet.getRow(1).height = 22;
+      librarySheet.eachRow((row, rowNumber) => {
+        row.eachCell((cell) => {
+          cell.alignment = { vertical: 'top', wrapText: true };
+          cell.border = { bottom: { style: 'thin', color: { argb: rowNumber === 1 ? 'FF9FB4C0' : 'FFE0E7EB' } } };
+        });
+      });
+      ['createdAt', 'updatedAt'].forEach((key) => {
+        librarySheet.getColumn(key).numFmt = 'yyyy-mm-dd';
+      });
+
+      const summarySheet = workbook.addWorksheet('Summary');
+      const totalBooks = rows.length;
+      const read = rows.filter((row) => row.readingStatus === 'Read').length;
+      summarySheet.columns = [
+        { header: 'Metric', key: 'metric', width: 24 },
+        { header: 'Value', key: 'value', width: 18 },
+      ];
+      summarySheet.addRows([
+        { metric: 'Total Books', value: totalBooks },
+        { metric: 'Owned', value: rows.filter((row) => row.status === 'Owned').length },
+        { metric: 'Borrowed', value: rows.filter((row) => row.status === 'Borrowed').length },
+        { metric: 'Lent', value: rows.filter((row) => row.status === 'Lent').length },
+        { metric: 'Read', value: read },
+        { metric: 'Unread', value: rows.filter((row) => row.readingStatus === 'Unread').length },
+        { metric: 'Percentage Read', value: totalBooks ? read / totalBooks : 0 },
+      ]);
+      summarySheet.getRow(1).font = { bold: true };
+      summarySheet.getCell('B8').numFmt = '0%';
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const timestamp = formatExportTimestamp(new Date());
+      const filenameUser = sanitizeFilenamePart(username) || 'LiquidBookshelf';
+      if (!canUseObjectUrls()) throw new Error(t('excelExportFailed'));
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${filenameUser}-liquidBookshelf-${timestamp}.xlsx`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => revokeLocalObjectUrl(url), 1000);
+      showNotice(t('excelExportReady'), 'success');
+    } catch (error) {
+      showNotice(error.message || t('excelExportFailed'), 'error');
+    } finally {
+      setBulkProgress('');
+    }
+  }
+
+  const allTabs = localizedTabs;
 
   const visibleBooks = useMemo(() => {
     const needle = normalizeSearchText(searchText);
@@ -1104,6 +1826,10 @@ export default function BookshelfApp() {
       const searchableText = [
         book.title,
         book.author,
+        book.language,
+        book.publisher,
+        book.publication_year,
+        book.isbn,
         book.is_read ? 'read' : 'unread',
         ...book.tags.map((tag) => tag.name.replace(/^meta:/i, '')),
         ...book.categories.map((category) => category.name),
@@ -1135,35 +1861,79 @@ export default function BookshelfApp() {
     [selectedIds, visibleBooks],
   );
 
+  useEffect(() => {
+    if (!session?.user || !booksLoaded || books.length > 0 || !profileExperienceAvailable) return;
+    if (onboardingCompletedAt || onboardingSkippedAt || tourActive) return;
+    setTourReplayMode(false);
+    setTourActive(true);
+    setTourStep(0);
+  }, [books.length, booksLoaded, onboardingCompletedAt, onboardingSkippedAt, profileExperienceAvailable, session?.user, tourActive]);
+
+  useEffect(() => {
+    if (!session?.user || !booksLoaded || books.length === 0 || !profileExperienceAvailable || onboardingCompletedAt) return;
+    persistOnboardingState('completed');
+  }, [books.length, booksLoaded, onboardingCompletedAt, profileExperienceAvailable, session?.user]);
+
   function selectAllVisible() {
     setSelectionMode(true);
     setSelectedIds(new Set(visibleBooks.map((book) => book.id)));
   }
 
+  async function persistOnboardingState(kind) {
+    if (!supabase || !session?.user) return false;
+    const timestamp = new Date().toISOString();
+    const payload =
+      kind === 'completed'
+        ? { onboarding_completed_at: timestamp, onboarding_skipped_at: null }
+        : { onboarding_skipped_at: timestamp };
+    const { error } = await supabase
+      .from('profiles')
+      .update(payload)
+      .eq('user_id', session.user.id);
+    if (isMissingProfileExperienceColumnError(error)) {
+      showNotice(t('onboardingNeedsMigration'), 'warning');
+      return false;
+    }
+    if (error) {
+      showNotice(error.message, 'warning');
+      return false;
+    }
+    if (kind === 'completed') {
+      setOnboardingCompletedAt(timestamp);
+      setOnboardingSkippedAt('');
+    } else {
+      setOnboardingSkippedAt(timestamp);
+    }
+    return true;
+  }
+
+  async function finishOnboarding(kind = 'completed') {
+    setTourActive(false);
+    setTourStep(0);
+    if (tourOpenedFilterMenu.current) {
+      tourOpenedFilterMenu.current = false;
+      setFilterMenuOpen(false);
+    }
+    if (tourReplayMode) {
+      setTourReplayMode(false);
+      return;
+    }
+    await persistOnboardingState(kind);
+  }
+
+  function restartOnboarding({ replay = false } = {}) {
+    setTourStep(0);
+    setTourReplayMode(replay);
+    setTourActive(true);
+    setModal(null);
+    setAccountMenuOpen(false);
+    setAccountMenuView('main');
+  }
+
   return (
     <main className="app-shell">
-      <header className="topbar">
-        <button className="brand-button" onClick={() => setActiveTab('all')}>
-          <AppLogo />
-          <span>Liquid Bookshelf</span>
-        </button>
-        <div className="top-actions">
-          <ThemeSwitcher value={themePreference} onChange={handleThemePreferenceChange} />
-          {configured && session && (
-            <>
-            <button className="add-button" onClick={openAddBook}>
-              <BookPlus size={18} /> <span>Add Book</span>
-            </button>
-            <button className="profile-button" onClick={() => setModal('profile')} title="Profile">
-              <Avatar email={session.user.email} src={profileImage} avatarId={profileAvatarId} username={username} />
-            </button>
-            </>
-          )}
-        </div>
-      </header>
-
       {!configured && (
-        <section className="setup-banner">Add Supabase environment variables in Vercel to enable sign-in and storage.</section>
+        <section className="setup-banner">{t('supabaseSetup')}</section>
       )}
 
       {configured && !session && (
@@ -1171,59 +1941,59 @@ export default function BookshelfApp() {
           <div className="auth-copy">
             <span className="auth-brand">
               <AppLogo />
-              Liquid Bookshelf
+              {t('appName')}
             </span>
-            <h1>Your private library, synced anywhere.</h1>
-            <p>Track books you own, borrow, lend, tag, and sort without showing your shelf to anyone else.</p>
+            <h1>{t('privateLibraryCopy')}</h1>
+            <p>{t('privateLibraryDescription')}</p>
           </div>
           <div className="glass auth-card">
             <div className="auth-tabs">
               <button className={authMode === 'signup' ? 'active' : ''} onClick={() => setAuthMode('signup')}>
-                Sign Up
+                {t('signUp')}
               </button>
               <button className={authMode === 'signin' ? 'active' : ''} onClick={() => setAuthMode('signin')}>
-                Sign In
+                {t('signIn')}
               </button>
             </div>
             {authMode === 'signup' ? (
               <form onSubmit={signUp} className="auth-stack">
                 <label className="auth-field" htmlFor="signup-username">
-                  Username
-                  <input id="signup-username" name="username" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder="Username" />
+                  {t('username')}
+                  <input id="signup-username" name="username" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder={t('username')} />
                 </label>
                 <label className="auth-field" htmlFor="signup-email">
-                  Email
-                  <input id="signup-email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email" type="email" />
+                  {t('email')}
+                  <input id="signup-email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t('email')} type="email" />
                 </label>
                 <label className="auth-field" htmlFor="signup-password">
-                  Password
-                  <input id="signup-password" name="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" type="password" />
+                  {t('password')}
+                  <input id="signup-password" name="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder={t('password')} type="password" />
                 </label>
                 <label className="auth-field" htmlFor="signup-confirm-password">
-                  Confirm Password
+                  {t('confirmPassword')}
                   <input
                     id="signup-confirm-password"
                     name="confirm_password"
                     autoComplete="new-password"
                     value={confirmPassword}
                     onChange={(event) => setConfirmPassword(event.target.value)}
-                    placeholder="Confirm Password"
+                    placeholder={t('confirmPassword')}
                     type="password"
                   />
                 </label>
-                <button className="primary-button">Create account</button>
+                <button className="primary-button">{t('createAccount')}</button>
               </form>
             ) : (
               <form onSubmit={signIn} className="auth-stack">
                 <label className="auth-field" htmlFor="signin-email">
-                  Email
-                  <input id="signin-email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email" type="email" />
+                  {t('email')}
+                  <input id="signin-email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t('email')} type="email" />
                 </label>
                 <label className="auth-field" htmlFor="signin-password">
-                  Password
-                  <input id="signin-password" name="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" type="password" />
+                  {t('password')}
+                  <input id="signin-password" name="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder={t('password')} type="password" />
                 </label>
-                <button className="primary-button">Sign in</button>
+                <button className="primary-button">{t('signIn')}</button>
               </form>
             )}
           </div>
@@ -1232,36 +2002,110 @@ export default function BookshelfApp() {
 
       {configured && session && (
         <>
-          <section className="toolbar glass">
-            <button
-              ref={filterMenuButtonRef}
-              type="button"
-              className={filterMenuOpen ? 'filter-menu-button active' : 'filter-menu-button'}
-              onClick={() => setFilterMenuOpen((current) => !current)}
-              aria-expanded={filterMenuOpen}
-              aria-controls="library-filter-tabs"
-              aria-label="Library filters"
-              title="Library filters"
-            >
-              <Menu size={18} />
-            </button>
-            <div className="search-filter">
-              <Search size={18} />
-              <input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search your books" />
+          <section className="toolbar glass" data-tour="controls">
+            <div className="filter-popover-root" data-tour="filters">
+              <button
+                ref={filterMenuButtonRef}
+                type="button"
+                className={filterMenuOpen ? 'filter-menu-button active' : 'filter-menu-button'}
+                onClick={() => setFilterMenuOpen((current) => !current)}
+                aria-expanded={filterMenuOpen}
+                aria-controls="library-filter-tabs"
+                aria-label={t('libraryFilters')}
+                title={t('libraryFilters')}
+              >
+                <Menu size={18} />
+              </button>
+              {filterMenuOpen && createPortal(
+                <div
+                  className="filter-dismiss-backdrop"
+                  aria-hidden="true"
+                  onPointerDown={absorbDismissEvent}
+                  onPointerUp={absorbDismissEvent}
+                  onTouchStart={absorbDismissEvent}
+                  onTouchEnd={absorbDismissEvent}
+                  onClick={closeFilterMenuFromBackdropClick}
+                />,
+                document.body,
+              )}
+              {filterMenuOpen && (
+                <nav
+                  ref={filterMenuRef}
+                  id="library-filter-tabs"
+                  className="tabs open"
+                  aria-label={t('libraryFilters')}
+                >
+                  <div className="mobile-menu-label">{t('libraryFilters')}</div>
+                  {allTabs.map((tab) => {
+                    const TabIcon = tab.icon || Tag;
+                    return (
+                      <button
+                        key={tab.id}
+                        className={tab.id === activeTab ? 'active' : ''}
+                        onClick={() => {
+                          setActiveTab(tab.id);
+                          setFilterMenuOpen(false);
+                        }}
+                      >
+                        <TabIcon size={15} />
+                        {tab.name}
+                      </button>
+                    );
+                  })}
+                  <div className="mobile-menu-controls">
+                    <div className="mobile-menu-label">{t('sort')}</div>
+                    <div className="mobile-tour-target mobile-tour-sort" data-tour="mobile-sort">
+                      <Dropdown
+                        className="mobile-menu-dropdown"
+                        value={sortBy}
+                        options={localizedSortOptions.map(([value, label]) => ({ value, label }))}
+                        onChange={setSortBy}
+                        label={t('sort')}
+                      />
+                    </div>
+                    <div className="mobile-menu-label">{t('libraryViewMode')}</div>
+                    <div className="mobile-menu-view-buttons mobile-tour-target" aria-label={t('libraryViewMode')} data-tour="mobile-view-switcher">
+                      {localizedViewOptions.map(([value, label, Icon]) => (
+                        <button
+                          type="button"
+                          key={value}
+                          className={viewMode === value ? 'active' : ''}
+                          onClick={() => setViewMode(value)}
+                          title={label}
+                        >
+                          <Icon size={16} />
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      className={selectionMode ? 'mobile-menu-select active' : 'mobile-menu-select'}
+                      onClick={() => (selectionMode ? clearSelection() : setSelectionMode(true))}
+                    >
+                      {selectionMode ? <X size={16} /> : <CheckSquare size={16} />}
+                      {selectionMode ? t('cancelSelection') : t('selectBooks')}
+                    </button>
+                  </div>
+                </nav>
+              )}
             </div>
-            <label className="sort-control">
-              <ArrowDownAZ className="sort-leading-icon" size={16} />
-              <select value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
-                {sortOptions.map(([value, label]) => (
-                  <option value={value} key={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="sort-chevron" size={16} />
-            </label>
-            <div className="view-switcher" aria-label="Library view mode">
-              {viewOptions.map(([value, Icon, label]) => (
+            <div className="search-filter" data-tour="search">
+              <Search size={18} />
+              <input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder={t('searchBooks')} />
+            </div>
+            <div className="toolbar-sort-wrapper" data-tour="sort">
+              <Dropdown
+                className="sort-control"
+                value={sortBy}
+                options={localizedSortOptions.map(([value, label]) => ({ value, label }))}
+                onChange={setSortBy}
+                label={t('sort')}
+                leadingIcon={<ArrowDownAZ size={16} />}
+              />
+            </div>
+            <div className="view-switcher" aria-label={t('libraryViewMode')} data-tour="view-switcher">
+              {localizedViewOptions.map(([value, label, Icon]) => (
                 <button
                   key={value}
                   className={viewMode === value ? 'active' : ''}
@@ -1276,37 +2120,111 @@ export default function BookshelfApp() {
               className={selectionMode ? 'select-mode-button active' : 'select-mode-button'}
               onClick={() => (selectionMode ? clearSelection() : setSelectionMode(true))}
               type="button"
-              aria-label={selectionMode ? 'Cancel selection' : 'Select books'}
-              title={selectionMode ? 'Cancel selection' : 'Select books'}
+              aria-label={selectionMode ? t('cancelSelection') : t('selectBooks')}
+              title={selectionMode ? t('cancel') : t('select')}
             >
               {selectionMode ? <X size={17} /> : <CheckSquare size={18} />}
-              <span>{selectionMode ? 'Cancel' : 'Select'}</span>
+              <span>{selectionMode ? t('cancel') : t('select')}</span>
             </button>
+            <button className="add-button toolbar-add-button" onClick={openAddBook} data-tour="add-book">
+              <BookPlus size={18} /> <span>{t('addBook')}</span>
+            </button>
+            <div className="account-popover-root">
+              <button
+                ref={accountButtonRef}
+                className="profile-button"
+                onClick={() => {
+                  setAccountMenuOpen((current) => !current);
+                  setAccountMenuView('main');
+                }}
+                title={t('profile')}
+                aria-haspopup="menu"
+                aria-expanded={accountMenuOpen}
+                data-tour="profile"
+              >
+                <Avatar email={session.user.email} src={profileImage} avatarId={profileAvatarId} username={username} />
+              </button>
+            </div>
           </section>
 
-          <nav
-            ref={filterMenuRef}
-            id="library-filter-tabs"
-            className={filterMenuOpen ? 'tabs open' : 'tabs'}
-            aria-label="Library filters"
-          >
-            {allTabs.map((tab) => {
-              const TabIcon = tab.icon || Tag;
-              return (
-                <button
-                  key={tab.id}
-                  className={tab.id === activeTab ? 'active' : ''}
-                  onClick={() => {
-                    setActiveTab(tab.id);
-                    setFilterMenuOpen(false);
-                  }}
-                >
-                  <TabIcon size={15} />
-                  {tab.name}
-                </button>
-              );
-            })}
-          </nav>
+          {accountMenuOpen && createPortal(
+            <>
+              <div
+                className="menu-dismiss-backdrop"
+                aria-hidden="true"
+                onPointerDown={absorbDismissEvent}
+                onPointerUp={absorbDismissEvent}
+                onTouchStart={absorbDismissEvent}
+                onTouchEnd={absorbDismissEvent}
+                onClick={closeAccountMenuFromBackdropClick}
+              />
+              <AccountMenu
+                refObject={accountMenuRef}
+                style={{
+                  '--account-menu-top': accountMenuPosition.top,
+                  '--account-menu-left': accountMenuPosition.left,
+                }}
+                view={accountMenuView}
+                setView={setAccountMenuView}
+                email={session.user.email}
+                username={username}
+                profileImage={profileImage}
+                profileAvatarId={profileAvatarId}
+                themePreference={themePreference}
+                onThemeChange={handleThemePreferenceChange}
+                appLanguage={appLanguage}
+                onLanguageChange={handleAppLanguageQuickChange}
+                onEditProfile={() => {
+                  setAccountMenuOpen(false);
+                  setAccountMenuView('main');
+                  setModal('profile');
+                }}
+                onChangeEmail={() => {
+                  setAccountMenuOpen(false);
+                  setAccountMenuView('main');
+                  setModal('email-change');
+                }}
+                onExport={() => {
+                  setAccountMenuOpen(false);
+                  setAccountMenuView('main');
+                  exportLibraryToExcel();
+                }}
+                onReplayTutorial={
+                  isTutorialTester
+                    ? () => restartOnboarding({ replay: true })
+                    : null
+                }
+                onSignOut={() => {
+                  setAccountMenuOpen(false);
+                  setAccountMenuView('main');
+                  setConfirmRequest({
+                    title: t('confirmSignOut'),
+                    confirmLabel: t('yesSignOut'),
+                    danger: true,
+                    onConfirm: async () => {
+                      setConfirmRequest(null);
+                      await signOut();
+                    },
+                  });
+                }}
+                t={t}
+              />
+            </>,
+            document.body,
+          )}
+
+          {openMenuId && createPortal(
+            <div
+              className="book-menu-dismiss-backdrop"
+              aria-hidden="true"
+              onPointerDown={absorbDismissEvent}
+              onPointerUp={absorbDismissEvent}
+              onTouchStart={absorbDismissEvent}
+              onTouchEnd={absorbDismissEvent}
+              onClick={closeBookMenuFromBackdropClick}
+            />,
+            document.body,
+          )}
 
           {selectionMode && (
             <BulkActionBar
@@ -1320,15 +2238,17 @@ export default function BookshelfApp() {
               onFindCovers={bulkFindCovers}
               onMarkLent={bulkMarkLent}
               onDelete={bulkDeleteBooks}
+              t={t}
             />
           )}
 
           <section className={`library-view ${viewMode}`}>
-            {loading && <div className="empty-state">Loading your library...</div>}
+              {loading && <div className="empty-state">{t('loadingLibrary')}</div>}
             {!loading &&
-              visibleBooks.map((book) => (
+              visibleBooks.map((book, index) => (
                 <BookCard
                   key={book.id}
+                  index={index}
                   book={book}
                   viewMode={viewMode}
                   menuOpen={openMenuId === book.id}
@@ -1345,12 +2265,13 @@ export default function BookshelfApp() {
                     setSelectionMode(true);
                     setSelectedIds(new Set([book.id]));
                   }}
+                  t={t}
                 />
               ))}
             {!loading && visibleBooks.length === 0 && (
               <div className="empty-state">
                 <Library size={42} />
-                <p>No books match this view.</p>
+                <p>{t('noBooksMatch')}</p>
               </div>
             )}
           </section>
@@ -1364,13 +2285,22 @@ export default function BookshelfApp() {
           setDraft={setDraft}
           bookLookup={bookLookup}
           setBookLookup={setBookLookup}
+          searchLanguage={searchLanguage}
+          setSearchLanguage={setSearchLanguage}
           setSuggestionsOpen={setSuggestionsOpen}
           suggestionsOpen={suggestionsOpen}
           suggestions={suggestions}
+          coverCandidates={coverCandidates}
+          selectedBookNotice={selectedBookNotice}
           lookupLoading={lookupLoading}
+          lookupDeepLoading={lookupDeepLoading}
+          lookupDiagnostics={lookupDiagnostics}
+          deepLookupAvailable={deepLookupAvailable}
+          onShowMoreEditions={showMoreEditions}
           onSelectSuggestion={useSuggestion}
-          onClose={closeBookModal}
+          onClose={requestCloseBookModal}
           onSubmit={saveBook}
+          t={t}
         />
       )}
 
@@ -1381,13 +2311,22 @@ export default function BookshelfApp() {
           setDraft={setDraft}
           bookLookup={bookLookup}
           setBookLookup={setBookLookup}
+          searchLanguage={searchLanguage}
+          setSearchLanguage={setSearchLanguage}
           setSuggestionsOpen={setSuggestionsOpen}
           suggestionsOpen={suggestionsOpen}
           suggestions={suggestions}
+          coverCandidates={coverCandidates}
+          selectedBookNotice={selectedBookNotice}
           lookupLoading={lookupLoading}
+          lookupDeepLoading={lookupDeepLoading}
+          lookupDiagnostics={lookupDiagnostics}
+          deepLookupAvailable={deepLookupAvailable}
+          onShowMoreEditions={showMoreEditions}
           onSelectSuggestion={useSuggestion}
-          onClose={closeBookModal}
+          onClose={requestCloseBookModal}
           onSubmit={saveBook}
+          t={t}
         />
       )}
 
@@ -1400,7 +2339,17 @@ export default function BookshelfApp() {
           username={username}
           onClose={() => setModal(null)}
           onSave={saveProfileChanges}
-          onSignOut={signOut}
+          appLanguage={appLanguage}
+          t={t}
+        />
+      )}
+
+      {modal === 'email-change' && (
+        <EmailChangeDialog
+          currentEmail={session?.user?.email || ''}
+          onClose={() => setModal(null)}
+          onSubmit={changeEmailAddress}
+          t={t}
         />
       )}
 
@@ -1409,6 +2358,7 @@ export default function BookshelfApp() {
           request={lendingRequest}
           onClose={() => setLendingRequest(null)}
           onConfirm={confirmLending}
+          t={t}
         />
       )}
 
@@ -1416,13 +2366,26 @@ export default function BookshelfApp() {
         <ConfirmDialog
           request={confirmRequest}
           onClose={() => setConfirmRequest(null)}
+          t={t}
         />
       )}
 
-      {notice && (
+      {tourActive && (
+        <OnboardingTour
+          step={tourStep}
+          setStep={setTourStep}
+          onSkip={() => finishOnboarding('skipped')}
+          onFinish={() => finishOnboarding('completed')}
+          mobileTargets={mobileTourLayout}
+          t={t}
+        />
+      )}
+
+      {notice && createPortal(
         <button className={`notice ${notice.type || 'info'}`} onClick={() => setNotice(null)}>
           {notice.message}
-        </button>
+        </button>,
+        document.body,
       )}
     </main>
   );
@@ -1439,34 +2402,35 @@ function BulkActionBar({
   onFindCovers,
   onMarkLent,
   onDelete,
+  t,
 }) {
   const disabled = selectedCount === 0;
 
   return (
-    <section className="bulk-bar glass" aria-label="Bulk actions">
-      <strong>{selectedCount} selected</strong>
+    <section className="bulk-bar glass" aria-label={t('bulkActions')}>
+      <strong>{selectedCount} {t('selected')}</strong>
       {progress && <span className="bulk-progress">{progress}</span>}
       <div className="bulk-actions">
         <button type="button" onClick={onSelectAll} disabled={totalVisible === 0}>
-          <ListChecks size={15} /> Select All visible
+          <ListChecks size={15} /> {t('selectAllVisible')}
         </button>
         <button type="button" onClick={onClear}>
-          <Eraser size={15} /> Clear Selection
+          <Eraser size={15} /> {t('clearSelection')}
         </button>
         <button type="button" onClick={onMarkRead} disabled={disabled}>
-          <CheckCircle2 size={15} /> Mark Read
+          <CheckCircle2 size={15} /> {t('markRead')}
         </button>
         <button type="button" onClick={onMarkUnread} disabled={disabled}>
-          <Circle size={15} /> Mark Unread
+          <Circle size={15} /> {t('markUnread')}
         </button>
         <button type="button" onClick={onFindCovers} disabled={disabled}>
-          <WandSparkles size={15} /> Auto Find Covers
+          <WandSparkles size={15} /> {t('autoFindCovers')}
         </button>
         <button type="button" onClick={onMarkLent} disabled={disabled}>
-          <UserRound size={15} /> Mark Lent
+          <UserRound size={15} /> {t('markLent')}
         </button>
         <button type="button" className="danger" onClick={onDelete} disabled={disabled}>
-          <Trash2 size={15} /> Delete
+          <Trash2 size={15} /> {t('delete')}
         </button>
       </div>
     </section>
@@ -1481,22 +2445,209 @@ function AppLogo() {
   );
 }
 
-function ThemeSwitcher({ value, onChange }) {
+function Dropdown({ value, options, onChange, label, leadingIcon, compact = false, className = '' }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+  const selected = options.find((option) => option.value === value) || options[0];
+
+  useEffect(() => {
+    function close(event) {
+      if (!rootRef.current?.contains(event.target)) setOpen(false);
+    }
+    function closeOnEscape(event) {
+      if (event.key === 'Escape') setOpen(false);
+    }
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, []);
+
+  function choose(nextValue) {
+    onChange(nextValue);
+    setOpen(false);
+  }
+
   return (
-    <div className="theme-switcher" aria-label="Theme">
-      {themeOptions.map(([nextValue, Icon, label]) => (
-        <button
-          key={nextValue}
-          type="button"
-          className={value === nextValue ? 'active' : ''}
-          aria-pressed={value === nextValue}
-          onClick={() => onChange(nextValue)}
-          title={`${label} theme`}
-        >
-          <Icon size={15} />
-          <span>{label}</span>
+    <div className={`bookshelf-dropdown ${compact ? 'compact' : ''} ${className}`} ref={rootRef}>
+      <button
+        type="button"
+        className="dropdown-trigger"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={label}
+        title={label}
+        onClick={() => setOpen((current) => !current)}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            setOpen(true);
+          }
+        }}
+      >
+        {leadingIcon}
+        <span>{compact ? (selected?.shortLabel || selected?.label) : selected?.label}</span>
+        <ChevronDown size={14} />
+      </button>
+      {open && (
+        <>
+          <div
+            className="dropdown-dismiss-backdrop"
+            aria-hidden="true"
+            onPointerDown={(event) => {
+              event.stopPropagation();
+            }}
+            onPointerUp={(event) => {
+              event.stopPropagation();
+            }}
+            onTouchStart={(event) => {
+              event.stopPropagation();
+            }}
+            onTouchEnd={(event) => {
+              event.stopPropagation();
+            }}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              setOpen(false);
+            }}
+          />
+          <div className="dropdown-popover" role="listbox" aria-label={label}>
+            {options.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                role="option"
+                aria-selected={option.value === value}
+                className={option.value === value ? 'active' : ''}
+                onClick={() => choose(option.value)}
+              >
+                <span>{option.label}</span>
+                {option.value === value && <Check size={14} />}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function AccountMenu({
+  refObject,
+  style,
+  view,
+  setView,
+  email,
+  username,
+  profileImage,
+  profileAvatarId,
+  themePreference,
+  onThemeChange,
+  appLanguage,
+  onLanguageChange,
+  onEditProfile,
+  onChangeEmail,
+  onExport,
+  onReplayTutorial,
+  onSignOut,
+  t,
+}) {
+  const currentLanguage = appLanguages.find(([value]) => value === appLanguage)?.[1] || 'English';
+  const themeLabel = t(themePreference || 'system');
+
+  if (view === 'appearance') {
+    return (
+      <div className="account-menu glass" ref={refObject} role="menu" style={style}>
+        <button type="button" className="account-back-row" onClick={() => setView('main')}>
+          <ChevronRight size={15} />
+          {t('appearance')}
         </button>
-      ))}
+        <div className="appearance-icon-grid" aria-label={t('appearance')}>
+          {themeOptions.map(([value, Icon]) => (
+            <button
+              key={value}
+              type="button"
+              className={themePreference === value ? 'selected' : ''}
+              onClick={() => onThemeChange(value)}
+              aria-label={t(value)}
+              aria-pressed={themePreference === value}
+              title={t(value)}
+            >
+              <Icon size={18} />
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (view === 'language') {
+    return (
+      <div className="account-menu glass" ref={refObject} role="menu" style={style}>
+        <button type="button" className="account-back-row" onClick={() => setView('main')}>
+          <ChevronRight size={15} />
+          {t('language')}
+        </button>
+        <div className="account-menu-section">
+          {appLanguages.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              className="account-menu-row"
+              onClick={() => onLanguageChange(value)}
+              role="menuitemradio"
+              aria-checked={appLanguage === value}
+            >
+              <span>{label}</span>
+              {appLanguage === value && <Check size={15} />}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="account-menu glass" ref={refObject} role="menu" style={style}>
+      <div className="account-menu-profile">
+        <Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} large />
+        <div>
+          <strong>{username || t('profile')}</strong>
+          <span>{email}</span>
+          <button type="button" onClick={onEditProfile}>{t('editYourProfile')}</button>
+        </div>
+      </div>
+      <div className="account-menu-section">
+        <button type="button" className="account-menu-row" onClick={() => setView('appearance')} role="menuitem">
+          <span><Palette size={16} /> {t('appearance')}</span>
+          <small>{themeLabel}</small>
+          <ChevronRight size={15} />
+        </button>
+        <button type="button" className="account-menu-row" onClick={() => setView('language')} role="menuitem">
+          <span><Globe2 size={16} /> {t('language')}</span>
+          <small>{currentLanguage}</small>
+          <ChevronRight size={15} />
+        </button>
+        <button type="button" className="account-menu-row" onClick={onChangeEmail} role="menuitem">
+          <span><Mail size={16} /> {t('changeEmailAddress')}</span>
+        </button>
+        <button type="button" className="account-menu-row" onClick={onExport} role="menuitem">
+          <span><Download size={16} /> {t('exportLibrary')}</span>
+        </button>
+        {onReplayTutorial && (
+          <button type="button" className="account-menu-row" onClick={onReplayTutorial} role="menuitem">
+            <span><HelpCircle size={16} /> {t('replayTutorial')}</span>
+          </button>
+        )}
+      </div>
+      <div className="account-menu-section danger-section">
+        <button type="button" className="account-menu-row danger" onClick={onSignOut} role="menuitem">
+          <span><LogOut size={16} /> {t('signOut')}</span>
+        </button>
+      </div>
     </div>
   );
 }
@@ -1507,126 +2658,289 @@ function BookModal({
   setDraft,
   bookLookup,
   setBookLookup,
+  searchLanguage,
+  setSearchLanguage,
   setSuggestionsOpen,
   suggestionsOpen,
   suggestions,
+  coverCandidates,
+  selectedBookNotice,
   lookupLoading,
+  lookupDeepLoading,
+  lookupDiagnostics,
+  deepLookupAvailable,
+  onShowMoreEditions,
   onSelectSuggestion,
   onClose,
   onSubmit,
+  t,
 }) {
+  const [coverUploadError, setCoverUploadError] = useState('');
+  const orderedCoverCandidates = useMemo(() => coverPickerCandidates(coverCandidates), [coverCandidates]);
+  const searchLanguageDropdownOptions = searchLanguageOptions.map(([value, label, shortLabel]) => ({
+    value,
+    label,
+    shortLabel,
+  }));
+  const bookLanguageDropdownOptions = bookLanguageOptions.map(([value]) => ({
+    value,
+    label: value ? localizeBookLanguageLabel(value, t) : t('languageUnknown'),
+  }));
+  const coverPreviewBook = {
+    ...draft,
+    cover_url: draft.coverPreviewUrl || (draft.removeCover ? '' : draft.cover_url),
+  };
+
+  async function selectCoverFile(file) {
+    setCoverUploadError('');
+    if (!file) return;
+    if (!file.type?.startsWith('image/')) {
+      setCoverUploadError(t('chooseImageFile'));
+      return;
+    }
+    try {
+      const previewUrl = await createLocalImagePreview(file);
+      revokeLocalObjectUrl(draft.coverPreviewUrl);
+      setDraft((currentDraft) => ({
+        ...currentDraft,
+        coverFile: file,
+        coverPreviewUrl: previewUrl,
+        cover_url: '',
+        cover_path: '',
+        removeCover: false,
+      }));
+    } catch {
+      setCoverUploadError(t('chooseImageFile'));
+      setDraft((currentDraft) => ({
+        ...currentDraft,
+        coverFile: file,
+        coverPreviewUrl: '',
+        cover_url: '',
+        cover_path: '',
+        removeCover: false,
+      }));
+    }
+  }
+
+  const hasVisibleCover = Boolean(coverPreviewBook.cover_url || draft.cover_path) && !draft.removeCover;
+
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true">
-      <form className="book-modal glass" onSubmit={onSubmit}>
+    <div className="modal-backdrop" role="dialog" aria-modal="true" onPointerDown={onClose}>
+      <form className="book-modal glass" onSubmit={onSubmit} onPointerDown={(event) => event.stopPropagation()}>
         <div className="modal-header">
           <div>
-            <span>{mode === 'add' ? 'Add Book' : 'Edit Book'}</span>
-            <h2>{mode === 'add' ? 'Find a book or enter it manually' : 'Update this saved book'}</h2>
+            <span>{mode === 'add' ? t('addBook') : t('editBook')}</span>
+            <h2>{mode === 'add' ? t('findBook') : t('updateBook')}</h2>
           </div>
-          <button type="button" className="icon-button soft" onClick={onClose} title="Close">
+          <button type="button" className="icon-button soft" onClick={onClose} title={t('close')}>
             <X size={18} />
           </button>
         </div>
 
         <div className="modal-layout">
           <div>
-            <div className="search-box">
-              <Search size={20} />
-              <input
-                value={bookLookup}
-                onChange={(event) => {
-                  setSuggestionsOpen(true);
-                  setBookLookup(event.target.value);
-                  setDraft((current) => ({ ...current, title: event.target.value }));
+            <div className="book-search-row">
+              <div className="search-box">
+                <Search size={20} />
+                <input
+                  value={bookLookup}
+                  onChange={(event) => {
+                    setSuggestionsOpen(true);
+                    setBookLookup(event.target.value);
+                    setDraft((current) => ({ ...current, title: event.target.value }));
+                  }}
+                  onFocus={() => {
+                    if (bookLookup.trim().length >= 3) setSuggestionsOpen(true);
+                  }}
+                  placeholder={t('searchPlaceholder')}
+                />
+              </div>
+              <Dropdown
+                className="search-language-control"
+                value={searchLanguage}
+                options={searchLanguageDropdownOptions}
+                onChange={(nextValue) => {
+                  setSearchLanguage(nextValue);
+                  setSuggestionsOpen(bookLookup.trim().length >= 3);
                 }}
-                onFocus={() => {
-                  if (bookLookup.trim().length >= 3) setSuggestionsOpen(true);
-                }}
-                placeholder="Search title, author, ISBN"
+                label={t('bookSearchLanguage')}
+                compact
               />
             </div>
             {suggestionsOpen ? (
               <div className="results-panel">
-                {lookupLoading && <p className="muted">Searching Turkish editions first...</p>}
+                {lookupLoading && <p className="muted">{t('searchingEditions')}</p>}
                 {!lookupLoading && suggestions.length === 0 && (
-                  <p className="muted">Type at least 3 characters. Search results will appear here.</p>
+                  <p className="muted">{t('typeToSearch')}</p>
+                )}
+                {!lookupLoading && lookupDiagnostics?.languageCounts && (
+                  <div className="search-quality-line">
+                    {[
+                      ['tr', 'TR', lookupDiagnostics.languageCounts.turkish],
+                      ['en', 'EN', lookupDiagnostics.languageCounts.english],
+                      ['de', 'DE', lookupDiagnostics.languageCounts.german],
+                      ['all', 'ALL', lookupDiagnostics.languageCounts.all],
+                    ].map(([value, label, count]) => (
+                      <button
+                        type="button"
+                        key={value}
+                        className={searchLanguage === value ? 'active' : ''}
+                        onClick={() => {
+                          setSearchLanguage(value);
+                          setSuggestionsOpen(bookLookup.trim().length >= 3);
+                        }}
+                      >
+                        {label} {count || 0}
+                      </button>
+                    ))}
+                  </div>
                 )}
                 {suggestions.map((book) => (
                   <button
                     type="button"
                     key={book.id}
-                    className={draft.cover_url === book.cover_url && draft.title === book.title ? 'result-row selected' : 'result-row'}
+                    className={draft.cover_url === (book.displayCover || book.cover_url) && draft.title === (book.displayTitle || book.title) ? 'result-row selected' : 'result-row'}
                     onClick={() => onSelectSuggestion(book)}
                   >
                     <Cover book={book} />
                     <span>
-                      <strong>{book.title}</strong>
+                      <strong>{book.displayTitle || book.title}</strong>
                       <small>
-                        {[book.author || 'Unknown author', book.languageLabel || book.language, book.publisher, book.year]
+                        {[book.displayAuthor || book.author || t('unknownAuthor'), book.series, book.languageLabel || book.displayLanguage || book.language, book.displayPublisher || book.publisher, book.year, book.isbn]
                           .filter(Boolean)
                           .join(' | ')}
                       </small>
                     </span>
                   </button>
                 ))}
+                {!lookupLoading && suggestions.length > 0 && deepLookupAvailable && (
+                  <button type="button" className="show-more-editions" onClick={onShowMoreEditions} disabled={lookupDeepLoading}>
+                    {lookupDeepLoading ? t('searchingDeeper') : t('showMoreEditions')}
+                  </button>
+                )}
               </div>
             ) : (
-              draft.title && (
+              draft.title && selectedBookNotice && (
                 <button type="button" className="selected-result-note" onClick={() => setSuggestionsOpen(true)}>
                   <CheckCircle2 size={16} />
                   <span>
-                    <strong>Selected book</strong>
+                    <strong>{t('selectedBook')}</strong>
                     <small>{[draft.title, draft.author].filter(Boolean).join(' | ')}</small>
                   </span>
                 </button>
               )
             )}
+            {draft.title && (
+              <div className="desktop-selected-preview">
+                <Cover book={coverPreviewBook} large />
+                <div>
+                  <h3>{draft.title}</h3>
+                  <p>{draft.author || t('unknownAuthor')}</p>
+                  <Badges
+                    book={{
+                      ...draft,
+                      tags: draft.tags.map((name) => ({ id: name, name })),
+                    }}
+                    t={t}
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
-          <div className="edit-panel">
-            <Cover book={draft} large />
-            <label>
-              Title
-              <input value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
-            </label>
-            <label>
-              Author
-              <input value={draft.author} onChange={(event) => setDraft({ ...draft, author: event.target.value })} />
-            </label>
-            <details className="advanced-cover">
-              <summary>Advanced cover URL</summary>
-              <label>
-                Custom cover URL
-                <input
-                  value={draft.cover_url}
-                  onChange={(event) => setDraft({ ...draft, cover_url: event.target.value })}
-                  placeholder="Paste a custom cover URL"
-                />
-              </label>
-            </details>
-
-            {suggestionsOpen && suggestions.some((book) => book.cover_url) && (
-              <div className="cover-strip" aria-label="Choose another cover">
-                {suggestions
-                  .filter((book) => book.cover_url)
-                  .map((book) => (
+            <div className="edit-panel">
+            <div className="selected-book-editor">
+              <div className="editable-cover">
+                <Cover book={coverPreviewBook} large />
+                <div className="cover-overlay-actions">
+                  <label className="cover-overlay-button" title={t('uploadCover')} aria-label={t('uploadCover')}>
+                    <Upload size={16} />
+                    <input type="file" accept="image/*" onChange={(event) => selectCoverFile(event.target.files?.[0])} />
+                  </label>
+                  {mode === 'edit' && hasVisibleCover && (
                     <button
                       type="button"
-                      key={`${book.id}-cover`}
-                      className={draft.cover_url === book.cover_url ? 'selected' : ''}
-                      onClick={() => setDraft({ ...draft, cover_url: book.cover_url })}
-                      title={`Use cover from ${book.title}`}
+                      className="cover-overlay-button danger"
+                      onClick={() => {
+                        revokeLocalObjectUrl(draft.coverPreviewUrl);
+                        setDraft({ ...draft, cover_url: '', cover_path: '', coverFile: null, coverPreviewUrl: '', removeCover: true });
+                      }}
+                      title={t('removeCover')}
+                      aria-label={t('removeCover')}
                     >
-                      <Cover book={book} />
+                      <Trash2 size={16} />
                     </button>
-                  ))}
+                  )}
+                </div>
+              </div>
+              <div className="selected-book-fields">
+                <label>
+                  {t('title')}
+                  <input value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
+                </label>
+                <label>
+                  {t('author')}
+                  <input value={draft.author} onChange={(event) => setDraft({ ...draft, author: event.target.value })} />
+                </label>
+              </div>
+            </div>
+
+            <div className="metadata-grid">
+              <label>
+                {t('language')}
+                <Dropdown
+                  value={draft.language || ''}
+                  options={bookLanguageDropdownOptions}
+                  onChange={(nextValue) => setDraft({ ...draft, language: nextValue })}
+                  label={t('language')}
+                />
+              </label>
+              <label>
+                {t('publisher')}
+                <input value={draft.publisher || ''} onChange={(event) => setDraft({ ...draft, publisher: event.target.value })} />
+              </label>
+              <label>
+                {t('year')}
+                <input value={draft.publication_year || ''} onChange={(event) => setDraft({ ...draft, publication_year: event.target.value.replace(/[^\d]/g, '').slice(0, 4) })} inputMode="numeric" />
+              </label>
+              <label>
+                {t('isbn')}
+                <input value={draft.isbn || ''} onChange={(event) => setDraft({ ...draft, isbn: event.target.value })} inputMode="numeric" />
+              </label>
+            </div>
+
+            {orderedCoverCandidates.length > 0 && (
+              <div className="cover-picker">
+                <span>{t('otherCovers')}</span>
+                <div className="cover-strip" aria-label={t('chooseAnotherCover')}>
+                  {orderedCoverCandidates
+                    .map((book) => {
+                      const coverUrl = book.displayCover || book.cover_url;
+                      return (
+                        <button
+                          type="button"
+                          key={`${book.id}-cover`}
+                          className={draft.cover_url === coverUrl ? 'selected' : ''}
+                          onClick={() => {
+                            revokeLocalObjectUrl(draft.coverPreviewUrl);
+                            setDraft({ ...draft, cover_url: coverUrl, cover_path: '', coverFile: null, coverPreviewUrl: '', removeCover: false });
+                          }}
+                          title={t('useCoverFrom', { title: book.displayTitle || book.title })}
+                        >
+                          <Cover book={{ ...book, cover_url: coverUrl }} />
+                        </button>
+                      );
+                    })}
+                </div>
               </div>
             )}
 
+            {coverUploadError && <p className="profile-error">{coverUploadError}</p>}
+
             <div className="status-row" aria-label="Ownership status">
-              <StatusChoice draft={draft} setDraft={setDraft} value="owned" icon={<Library size={17} />} label="Owned" />
-              <StatusChoice draft={draft} setDraft={setDraft} value="borrowed" icon={<BookOpen size={17} />} label="Borrowed" />
-              <StatusChoice draft={draft} setDraft={setDraft} value="lent" icon={<UserRound size={17} />} label="Lent" />
+              <StatusChoice draft={draft} setDraft={setDraft} value="owned" icon={<Library size={17} />} label={t('owned')} />
+              <StatusChoice draft={draft} setDraft={setDraft} value="borrowed" icon={<BookOpen size={17} />} label={t('borrowed')} />
+              <StatusChoice draft={draft} setDraft={setDraft} value="lent" icon={<UserRound size={17} />} label={t('lent')} />
             </div>
 
             <div className="read-row" aria-label="Reading status">
@@ -1636,7 +2950,7 @@ function BookModal({
                 onClick={() => setDraft({ ...draft, is_read: false })}
               >
                 <Circle size={16} />
-                Unread
+                {t('unread')}
               </button>
               <button
                 type="button"
@@ -1644,7 +2958,7 @@ function BookModal({
                 onClick={() => setDraft({ ...draft, is_read: true })}
               >
                 <CheckCircle2 size={16} />
-                Read
+                {t('read')}
               </button>
             </div>
 
@@ -1653,13 +2967,13 @@ function BookModal({
                 className="full-input"
                 value={draft.lent_to}
                 onChange={(event) => setDraft({ ...draft, lent_to: event.target.value })}
-                placeholder="Who did you lend it to?"
+                placeholder={t('lentToQuestionOne')}
               />
             )}
 
             <label>
               <span className="label-with-icon">
-                <Tag size={14} /> Tags
+                <Tag size={14} /> {t('tags')}
               </span>
               <TagEditor
                 tags={draft.tags}
@@ -1667,12 +2981,13 @@ function BookModal({
                 onChange={(nextTags, nextInput = draft.tagInput) =>
                   setDraft({ ...draft, tags: nextTags, tagInput: nextInput })
                 }
+                t={t}
               />
             </label>
 
             <button className="primary-button">
               <Check size={18} />
-              {mode === 'add' ? 'Save book' : 'Save changes'}
+              {mode === 'add' ? t('saveBook') : t('saveChanges')}
             </button>
           </div>
         </div>
@@ -1682,6 +2997,7 @@ function BookModal({
 }
 
 function BookCard({
+  index = 0,
   book,
   viewMode,
   menuOpen,
@@ -1695,12 +3011,18 @@ function BookCard({
   selected,
   onSelect,
   onEnterSelection,
+  t,
 }) {
   const pressTimer = useRef(null);
+  const longPressRef = useRef(false);
 
   function startPress() {
+    longPressRef.current = false;
     window.clearTimeout(pressTimer.current);
-    pressTimer.current = window.setTimeout(onEnterSelection, 520);
+    pressTimer.current = window.setTimeout(() => {
+      longPressRef.current = true;
+      onEnterSelection();
+    }, 520);
   }
 
   function endPress() {
@@ -1710,7 +3032,24 @@ function BookCard({
   return (
     <article
       className={`book-card glass ${viewMode} ${selected ? 'selected' : ''}`}
-      onClick={selectionMode ? onSelect : undefined}
+      data-tour={index === 0 ? 'book-card' : undefined}
+      role="button"
+      tabIndex={selectionMode ? -1 : 0}
+      onClick={() => {
+        if (selectionMode) {
+          onSelect();
+          return;
+        }
+        if (longPressRef.current) return;
+        onEdit();
+      }}
+      onKeyDown={(event) => {
+        if (selectionMode) return;
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onEdit();
+        }
+      }}
       onPointerDown={selectionMode ? undefined : startPress}
       onPointerUp={endPress}
       onPointerCancel={endPress}
@@ -1724,7 +3063,7 @@ function BookCard({
             event.stopPropagation();
             onSelect();
           }}
-          title={selected ? 'Deselect book' : 'Select book'}
+          title={selected ? t('cancel') : t('select')}
         >
           {selected ? <CheckSquare size={19} /> : <Square size={19} />}
         </button>
@@ -1733,12 +3072,12 @@ function BookCard({
         book={book}
         open={menuOpen}
         onToggle={onToggleMenu}
-        onEdit={onEdit}
         onDelete={onDelete}
         onStatus={onStatus}
         onReadStatus={onReadStatus}
         onFindCover={onFindCover}
         disabled={selectionMode}
+        t={t}
       />
       {viewMode !== 'list' && (
         <div className="book-cover-wrap">
@@ -1752,13 +3091,13 @@ function BookCard({
               <h2>{book.title}</h2>
               <span className="list-author">- {book.author}</span>
             </div>
-            <Badges book={book} compact />
+            <Badges book={book} compact t={t} />
           </>
         ) : (
           <>
             <h2>{book.title}</h2>
             <p>{book.author}</p>
-            <Badges book={book} />
+            <Badges book={book} t={t} />
           </>
         )}
       </div>
@@ -1766,45 +3105,42 @@ function BookCard({
   );
 }
 
-function BookMenu({ book, open, onToggle, onEdit, onDelete, onStatus, onReadStatus, onFindCover, disabled }) {
+function BookMenu({ book, open, onToggle, onDelete, onStatus, onReadStatus, onFindCover, disabled, t }) {
   return (
-    <div className="book-menu" onPointerDown={(event) => event.stopPropagation()}>
-      <button onClick={onToggle} className="menu-trigger" title="Book actions" type="button" disabled={disabled}>
+    <div className="book-menu" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
+      <button onClick={onToggle} className="menu-trigger" title={t('bookActions')} type="button" disabled={disabled}>
         <MoreVertical size={18} />
       </button>
       {open && (
         <div className="menu-popover">
           {!book.cover_url && (
             <button onClick={onFindCover} type="button">
-              <WandSparkles size={15} /> Find Cover
+              <WandSparkles size={15} /> {t('findCover')}
             </button>
           )}
-          <button onClick={onEdit} type="button">
-            <Edit3 size={15} /> Edit
-          </button>
           <button onClick={() => onReadStatus(!book.is_read)} type="button">
-            {book.is_read ? <Circle size={15} /> : <CheckCircle2 size={15} />} {book.is_read ? 'Mark Unread' : 'Mark Read'}
+            {book.is_read ? <Circle size={15} /> : <CheckCircle2 size={15} />} {book.is_read ? t('markUnread') : t('markRead')}
           </button>
           {book.status === 'lent' ? (
             <button onClick={() => onStatus('owned')} type="button">
-              <Undo2 size={15} /> Mark Returned
+              <Undo2 size={15} /> {t('markReturned')}
             </button>
           ) : book.status === 'borrowed' ? (
             <button onClick={() => onStatus('owned')} type="button">
-              <Library size={15} /> Mark Owned
+              <Library size={15} /> {t('markOwned')}
             </button>
           ) : (
             <>
               <button onClick={() => onStatus('lent')} type="button">
-                <UserRound size={15} /> Mark Lent
+                <UserRound size={15} /> {t('markLent')}
               </button>
               <button onClick={() => onStatus('borrowed')} type="button">
-                <BookOpen size={15} /> Mark Borrowed
+                <BookOpen size={15} /> {t('markBorrowed')}
               </button>
             </>
           )}
           <button onClick={onDelete} className="danger" type="button">
-            <Trash2 size={15} /> Delete
+            <Trash2 size={15} /> {t('delete')}
           </button>
         </div>
       )}
@@ -1812,7 +3148,7 @@ function BookMenu({ book, open, onToggle, onEdit, onDelete, onStatus, onReadStat
   );
 }
 
-function Badges({ book, compact = false }) {
+function Badges({ book, compact = false, t }) {
   const visibleTags = book.tags.filter((tag) => !isMetadataTag(tag.name));
   const shownTags = compact ? [] : visibleTags.slice(0, 3);
   const extraTagCount = compact ? 0 : visibleTags.length - shownTags.length;
@@ -1820,16 +3156,16 @@ function Badges({ book, compact = false }) {
     <div className="badges">
       <span className={book.is_read ? 'badge read' : 'badge unread'}>
         {book.is_read ? <CheckCircle2 size={11} /> : <Circle size={11} />}
-        {book.is_read ? 'READ' : 'UNREAD'}
+        {book.is_read ? t('read').toUpperCase() : t('unread').toUpperCase()}
       </span>
       {book.status === 'borrowed' && (
         <span className="badge borrowed">
-          <BookOpen size={11} /> BORROWED
+          <BookOpen size={11} /> {t('borrowed').toUpperCase()}
         </span>
       )}
       {book.status === 'lent' && (
         <span className="badge lent">
-          <UserRound size={11} /> LENT TO {book.lent_to}
+          <UserRound size={11} /> {t('lentTo').toUpperCase()} {book.lent_to}
         </span>
       )}
       {shownTags.map((tag) => (
@@ -1842,7 +3178,7 @@ function Badges({ book, compact = false }) {
   );
 }
 
-function TagEditor({ tags, inputValue, onChange }) {
+function TagEditor({ tags, inputValue, onChange, t = (key) => key }) {
   const inputRef = useRef(null);
 
   function addTag(value) {
@@ -1904,7 +3240,7 @@ function TagEditor({ tags, inputValue, onChange }) {
         onChange={handleInput}
         onKeyDown={handleKeyDown}
         onBlur={() => addTag(inputValue)}
-        placeholder={tags.length ? 'Add tag' : 'Novel, Fantasy'}
+        placeholder={tags.length ? t('addTag') : t('tagPlaceholder')}
       />
     </div>
   );
@@ -1924,7 +3260,70 @@ function StatusChoice({ draft, setDraft, value, icon, label }) {
   );
 }
 
-function LendingDialog({ request, onClose, onConfirm }) {
+function EmailChangeDialog({ currentEmail, onClose, onSubmit, t }) {
+  const [newEmail, setNewEmail] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    function closeOnEscape(event) {
+      if (event.key === 'Escape') onClose();
+    }
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [onClose]);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!confirming) {
+      setConfirming(true);
+      return;
+    }
+    setSaving(true);
+    const saved = await onSubmit(newEmail);
+    setSaving(false);
+    if (!saved) setConfirming(false);
+  }
+
+  return (
+    <div className="confirm-backdrop" onPointerDown={onClose} role="dialog" aria-modal="true">
+      <form className="confirm-dialog email-change-dialog glass" onPointerDown={(event) => event.stopPropagation()} onSubmit={submit}>
+        <h3>{t('changeEmailAddress')}</h3>
+        <p className="confirm-message">{t('emailChangeExplanation')}</p>
+        <label className="auth-field" htmlFor="current-email">
+          {t('currentEmail')}
+          <input id="current-email" value={currentEmail} disabled readOnly />
+        </label>
+        <label className="auth-field" htmlFor="new-email">
+          {t('newEmail')}
+          <input
+            id="new-email"
+            value={newEmail}
+            onChange={(event) => {
+              setNewEmail(event.target.value);
+              setConfirming(false);
+            }}
+            type="email"
+            autoComplete="email"
+            placeholder="name@example.com"
+            required
+          />
+        </label>
+        {confirming && <p className="profile-sync-note">{t('emailChangeConfirmation')}</p>}
+        <div className="confirm-actions">
+          <button type="submit" className="primary-button" disabled={saving || !newEmail.trim()}>
+            {saving ? t('saving') : (confirming ? t('confirmEmailChange') : t('continue'))}
+          </button>
+          <button type="button" className="ghost-button" onClick={onClose}>
+            {t('cancel')}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function LendingDialog({ request, onClose, onConfirm, t }) {
   const [lentTo, setLentTo] = useState(request.defaultName || '');
   const inputRef = useRef(null);
   const count = request.books.length;
@@ -1947,23 +3346,23 @@ function LendingDialog({ request, onClose, onConfirm }) {
   return (
     <div className="confirm-backdrop lending-backdrop" onPointerDown={onClose}>
       <form className="confirm-dialog lending-dialog glass" onPointerDown={(event) => event.stopPropagation()} onSubmit={submit}>
-        <h3>{count === 1 ? 'Who did you lend this book to?' : `Who did you lend these ${count} books to?`}</h3>
+        <h3>{count === 1 ? t('lentToQuestionOne') : t('lentToQuestionMany')}</h3>
         <label className="auth-field" htmlFor="lent-to-name">
-          Name
+          {t('name')}
           <input
             ref={inputRef}
             id="lent-to-name"
             value={lentTo}
             onChange={(event) => setLentTo(event.target.value)}
-            placeholder="Person's name"
+            placeholder={t('personName')}
           />
         </label>
         <div className="confirm-actions">
           <button type="submit" className="primary-button" disabled={!lentTo.trim()}>
-            Mark Lent
+            {t('markLent')}
           </button>
           <button type="button" className="ghost-button" onClick={onClose}>
-            Cancel
+            {t('cancel')}
           </button>
         </div>
       </form>
@@ -1971,7 +3370,7 @@ function LendingDialog({ request, onClose, onConfirm }) {
   );
 }
 
-function ConfirmDialog({ request, onClose }) {
+function ConfirmDialog({ request, onClose, t }) {
   useEffect(() => {
     function closeOnEscape(event) {
       if (event.key === 'Escape') onClose();
@@ -1991,10 +3390,15 @@ function ConfirmDialog({ request, onClose }) {
         {request.message && <p className="confirm-message">{request.message}</p>}
         <div className="confirm-actions">
           <button type="button" className={request.danger ? 'danger-button' : 'primary-button'} onClick={confirm}>
-            {request.confirmLabel || 'Confirm'}
+            {request.confirmLabel || t('confirm')}
           </button>
+          {request.secondaryLabel && (
+            <button type="button" className="danger-button secondary-danger" onClick={request.onSecondary}>
+              {request.secondaryLabel}
+            </button>
+          )}
           <button type="button" className="ghost-button" onClick={onClose}>
-            Cancel
+            {t('cancel')}
           </button>
         </div>
       </div>
@@ -2002,8 +3406,164 @@ function ConfirmDialog({ request, onClose }) {
   );
 }
 
-function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath, username, onClose, onSave, onSignOut }) {
+function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false, t }) {
+  const [targetRect, setTargetRect] = useState(null);
+  const [targetCloneHtml, setTargetCloneHtml] = useState('');
+  const [cardStyle, setCardStyle] = useState({});
+  const steps = useMemo(
+    () => [
+      { target: null, title: t('tourWelcomeTitle'), body: t('tourWelcome') },
+      { target: 'add-book', title: t('tourAddBookTitle'), body: t('tourAddBook') },
+      { target: 'search', title: t('tourSearchTitle'), body: t('tourSearch') },
+      { target: 'filters', title: t('tourFiltersTitle'), body: t('tourFilters') },
+      { target: 'sort', title: t('tourSortTitle'), body: t('tourSort') },
+      { target: 'view-switcher', title: t('tourViewTitle'), body: t('tourView') },
+      { target: 'book-card', fallbackTarget: 'controls', title: t('tourBookCardTitle'), body: t('tourBookCard') },
+      { target: 'profile', title: t('tourProfileTitle'), body: t('tourProfile') },
+    ],
+    [t],
+  );
+  const current = steps[step] || steps[0];
+  const targetName =
+    mobileTargets && current.target === 'sort'
+      ? 'mobile-sort'
+      : mobileTargets && current.target === 'view-switcher'
+        ? 'mobile-view-switcher'
+        : current.target;
+  const isLast = step >= steps.length - 1;
+
+  useEffect(() => {
+    function measure() {
+      if (!targetName) {
+        setTargetRect(null);
+        setTargetCloneHtml('');
+        setCardStyle({
+          top: '50%',
+          left: '50%',
+          width: Math.min(390, window.innerWidth - 24),
+          transform: 'translate(-50%, -50%)',
+        });
+        return;
+      }
+      const target = document.querySelector(`[data-tour="${targetName}"]`) || (current.fallbackTarget ? document.querySelector(`[data-tour="${current.fallbackTarget}"]`) : null);
+      if (!target) {
+        setTargetRect(null);
+        setTargetCloneHtml('');
+        setCardStyle({});
+        return;
+      }
+      target.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+      const rect = target.getBoundingClientRect();
+      setTargetCloneHtml(target.outerHTML);
+      const isMobileTarget = mobileTargets && (targetName === 'mobile-sort' || targetName === 'mobile-view-switcher');
+      const targetPadding = isMobileTarget ? 5 : 8;
+      const spotlight = {
+        top: Math.max(8, rect.top - targetPadding),
+        left: Math.max(8, rect.left - targetPadding),
+        width: Math.min(window.innerWidth - 16, rect.width + targetPadding * 2),
+        height: rect.height + targetPadding * 2,
+      };
+      setTargetRect(spotlight);
+      const cardWidth = isMobileTarget ? Math.min(326, window.innerWidth - 28) : Math.min(390, window.innerWidth - 24);
+      const estimatedCardHeight = isMobileTarget ? 168 : 230;
+      const gap = isMobileTarget ? 8 : 14;
+      let top = spotlight.top + spotlight.height + gap;
+      if (top + estimatedCardHeight > window.innerHeight) top = spotlight.top - estimatedCardHeight - gap;
+      if (top < 12) top = 12;
+      let left = Math.min(window.innerWidth - cardWidth - 12, Math.max(12, spotlight.left));
+      if (window.innerWidth >= 760 && spotlight.left + spotlight.width + cardWidth + gap < window.innerWidth) {
+        left = spotlight.left + spotlight.width + gap;
+        top = Math.min(window.innerHeight - estimatedCardHeight - 12, Math.max(12, spotlight.top));
+      }
+      setCardStyle({ top, left, width: cardWidth, transform: 'none' });
+    }
+    const timer = window.setTimeout(measure, 120);
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', measure, true);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', measure, true);
+    };
+  }, [current.fallbackTarget, mobileTargets, targetName]);
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    const appShell = document.querySelector('.app-shell');
+    const surfaces = appShell ? [...appShell.children].filter((child) => !child.classList.contains('tour-layer')) : [];
+    surfaces.forEach((surface) => {
+      surface.inert = true;
+      surface.setAttribute('aria-hidden', 'true');
+    });
+    document.body.style.overflow = 'hidden';
+    return () => {
+      surfaces.forEach((surface) => {
+        surface.inert = false;
+        surface.removeAttribute('aria-hidden');
+      });
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
+
+  useEffect(() => {
+    function closeOnEscape(event) {
+      if (event.key === 'Escape') onSkip();
+    }
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [onSkip]);
+
+  return (
+    <div className="tour-layer" role="dialog" aria-modal="true" aria-label={t('onboardingTour')}>
+      <div className="tour-dim" />
+      {targetRect && (
+        <>
+          <div
+            className="tour-spotlight"
+            style={{
+              top: targetRect.top,
+              left: targetRect.left,
+              width: targetRect.width,
+              height: targetRect.height,
+            }}
+          />
+          {targetCloneHtml && (
+            <div
+              className="tour-target-clone"
+              style={{
+                top: targetRect.top + 8,
+                left: targetRect.left + 8,
+                width: Math.max(0, targetRect.width - 16),
+                height: Math.max(0, targetRect.height - 16),
+              }}
+              dangerouslySetInnerHTML={{ __html: targetCloneHtml }}
+            />
+          )}
+        </>
+      )}
+      <section className="tour-card glass" style={cardStyle}>
+        <span>{t('onboardingStep', { current: step + 1, total: steps.length })}</span>
+        <h3>{current.title}</h3>
+        <p>{current.body}</p>
+        <div className="tour-actions">
+          <button type="button" className="ghost-button tour-skip-button" onClick={onSkip}>
+            {t('skipTour')}
+          </button>
+          <button type="button" className="ghost-button tour-back-button" onClick={() => setStep(Math.max(0, step - 1))} disabled={step === 0}>
+            {t('back')}
+          </button>
+          <button type="button" className="primary-button tour-next-button" onClick={() => (isLast ? onFinish() : setStep(step + 1))}>
+            {step === 0 ? t('startTour') : (isLast ? t('finish') : t('next'))}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath, username, appLanguage, onClose, onSave, t }) {
   const [draftUsername, setDraftUsername] = useState(username || '');
+  const [draftAppLanguage, setDraftAppLanguage] = useState(normalizeAppLanguage(appLanguage));
   const [draftImage, setDraftImage] = useState(profileImage || '');
   const [draftFile, setDraftFile] = useState(null);
   const [draftAvatarPath, setDraftAvatarPath] = useState(profileAvatarPath || '');
@@ -2013,8 +3573,8 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
     profileImage: profileImage || '',
     profileAvatarPath: profileAvatarPath || '',
     profileAvatarId: profileAvatarPath ? '' : (profileAvatarId || defaultAvatarOptions[0].id),
+    appLanguage: normalizeAppLanguage(appLanguage),
   }));
-  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [saving, setSaving] = useState(false);
   const [profileError, setProfileError] = useState('');
@@ -2024,6 +3584,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
     draftUsername !== savedProfile.username ||
     draftAvatarPath !== savedProfile.profileAvatarPath ||
     draftAvatarId !== savedProfile.profileAvatarId ||
+    draftAppLanguage !== savedProfile.appLanguage ||
     hasPendingCustomAvatar;
 
   useEffect(() => {
@@ -2032,40 +3593,32 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
       profileImage: profileImage || '',
       profileAvatarPath: profileAvatarPath || '',
       profileAvatarId: profileAvatarPath ? '' : (profileAvatarId || defaultAvatarOptions[0].id),
+      appLanguage: normalizeAppLanguage(appLanguage),
     };
     setSavedProfile(nextSaved);
     setDraftUsername(nextSaved.username);
     setDraftImage(nextSaved.profileImage);
     setDraftAvatarPath(nextSaved.profileAvatarPath);
     setDraftAvatarId(nextSaved.profileAvatarId);
+    setDraftAppLanguage(nextSaved.appLanguage);
     setDraftFile(null);
     setProfileError('');
     setServerSaveState(profileAvatarPath ? 'saved' : 'idle');
-  }, [profileAvatarId, profileAvatarPath, profileImage, username]);
+  }, [appLanguage, profileAvatarId, profileAvatarPath, profileImage, username]);
+
+  useEffect(() => {
+    function closeOnEscape(event) {
+      if (event.key === 'Escape') closeProfile();
+    }
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [dirty, saving, draftUsername, draftAvatarPath, draftAvatarId, draftAppLanguage, draftFile]);
 
   useEffect(() => {
     return () => {
-      if (draftImage?.startsWith('blob:')) URL.revokeObjectURL(draftImage);
+      revokeLocalObjectUrl(draftImage);
     };
   }, [draftImage]);
-
-  useEffect(() => {
-    function cancelSignOut(event) {
-      if (event.key === 'Escape') setConfirmSignOut(false);
-    }
-    if (!confirmSignOut) return undefined;
-    document.addEventListener('keydown', cancelSignOut);
-    return () => document.removeEventListener('keydown', cancelSignOut);
-  }, [confirmSignOut]);
-
-  useEffect(() => {
-    function cancelOutsideSignOut(event) {
-      if (!event.target.closest?.('.confirm-dialog')) setConfirmSignOut(false);
-    }
-    if (!confirmSignOut) return undefined;
-    document.addEventListener('pointerdown', cancelOutsideSignOut);
-    return () => document.removeEventListener('pointerdown', cancelOutsideSignOut);
-  }, [confirmSignOut]);
 
   function closeProfile() {
     if (!dirty) {
@@ -2075,7 +3628,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
     setConfirmDiscard(true);
   }
 
-  function useDraftProfileImage(file) {
+  async function useDraftProfileImage(file) {
     setProfileError('');
     setServerSaveState('idle');
     if (!file) return;
@@ -2083,15 +3636,20 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
       setProfileError('Choose a real image file.');
       return;
     }
-    if (draftImage?.startsWith('blob:')) URL.revokeObjectURL(draftImage);
-    setDraftImage(URL.createObjectURL(file));
-    setDraftFile(file);
-    setDraftAvatarId('');
-    setDraftAvatarPath('');
+    try {
+      const previewUrl = await createLocalImagePreview(file);
+      revokeLocalObjectUrl(draftImage);
+      setDraftImage(previewUrl);
+      setDraftFile(file);
+      setDraftAvatarId('');
+      setDraftAvatarPath('');
+    } catch {
+      setProfileError('Choose a real image file.');
+    }
   }
 
   async function saveChanges() {
-    if (!dirty || saving) return;
+    if (!dirty || saving) return false;
     setProfileError('');
     setSaving(true);
     setServerSaveState('saving');
@@ -2102,6 +3660,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
       avatarMode,
       profileAvatarPath: avatarMode === 'existing_custom' ? draftAvatarPath : '',
       profileAvatarId: draftAvatarId,
+      appLanguage: draftAppLanguage,
     };
     const saved = await onSave(nextProfile);
     setSaving(false);
@@ -2111,28 +3670,32 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
       setDraftImage(saved.profileImage);
       setDraftAvatarPath(saved.profileAvatarPath);
       setDraftAvatarId(saved.profileAvatarPath ? '' : (saved.profileAvatarId || defaultAvatarOptions[0].id));
+      setDraftAppLanguage(normalizeAppLanguage(saved.appLanguage));
       setDraftFile(null);
       setServerSaveState(saved.profileAvatarPath ? 'saved' : 'idle');
+      return true;
     } else {
-      if (draftImage?.startsWith('blob:')) URL.revokeObjectURL(draftImage);
+      revokeLocalObjectUrl(draftImage);
       setDraftImage(savedProfile.profileImage);
       setDraftAvatarPath(savedProfile.profileAvatarPath);
       setDraftAvatarId(savedProfile.profileAvatarId || defaultAvatarOptions[0].id);
+      setDraftAppLanguage(savedProfile.appLanguage);
       setDraftFile(null);
       setServerSaveState('failed');
       setProfileError('Profile picture was not saved. Your previous avatar is still active.');
+      return false;
     }
   }
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true">
-      <section className="profile-modal glass">
+    <div className="modal-backdrop" role="dialog" aria-modal="true" onPointerDown={closeProfile}>
+      <section className="profile-modal glass" onPointerDown={(event) => event.stopPropagation()}>
         <div className="modal-header">
           <div>
-            <span>Profile</span>
-            <h2>Your account</h2>
+            <span>{t('profile')}</span>
+            <h2>{t('profile')}</h2>
           </div>
-          <button type="button" className="icon-button soft" onClick={closeProfile} title="Close">
+          <button type="button" className="icon-button soft" onClick={closeProfile} title={t('close')}>
             <X size={18} />
           </button>
         </div>
@@ -2144,14 +3707,14 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
         </div>
         <div className="profile-edit-section">
           <label>
-            Username
+            {t('username')}
             <input
               id="profile-username"
               name="profile-username"
               autoComplete="username"
               value={draftUsername}
               onChange={(event) => setDraftUsername(event.target.value)}
-              placeholder="Username"
+              placeholder={t('username')}
             />
           </label>
           <div className="avatar-picker" aria-label="Default profile pictures">
@@ -2161,7 +3724,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
                 type="button"
                 className={draftAvatarId === avatar.id && !draftImage ? 'selected' : ''}
                 onClick={() => {
-                  if (draftImage?.startsWith('blob:')) URL.revokeObjectURL(draftImage);
+                  revokeLocalObjectUrl(draftImage);
                   setDraftAvatarId(avatar.id);
                   setDraftImage('');
                   setDraftAvatarPath('');
@@ -2177,69 +3740,43 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
           </div>
           <label className="file-picker">
             <Camera size={16} />
-            Change profile picture
+            {t('changeProfilePicture')}
             <input type="file" accept="image/*" onChange={(event) => useDraftProfileImage(event.target.files?.[0])} />
           </label>
-          {hasPendingCustomAvatar && <p className="profile-sync-note">Custom image selected. Click Save Changes to upload it.</p>}
-          {serverSaveState === 'saved' && <p className="profile-server-state saved">Avatar saved to server</p>}
-          {serverSaveState === 'failed' && <p className="profile-server-state failed">Avatar not saved</p>}
-          {serverSaveState === 'saving' && <p className="profile-server-state">Saving avatar to server...</p>}
+          {hasPendingCustomAvatar && <p className="profile-sync-note">{t('customImageSelected')}</p>}
+          {serverSaveState === 'saved' && <p className="profile-server-state saved">{t('avatarSavedToServer')}</p>}
+          {serverSaveState === 'failed' && <p className="profile-server-state failed">{t('avatarNotSaved')}</p>}
+          {serverSaveState === 'saving' && <p className="profile-server-state">{t('savingAvatarToServer')}</p>}
           {profileError && <p className="profile-error">{profileError}</p>}
-          <p className="profile-sync-note">Built-in and custom avatars sync across your devices after saving.</p>
-          {draftImage && (
-            <button
-              type="button"
-              className="ghost-button"
-              onClick={() => {
-                if (draftImage?.startsWith('blob:')) URL.revokeObjectURL(draftImage);
-                setDraftImage('');
-                setDraftAvatarId(defaultAvatarOptions[0].id);
-                setDraftAvatarPath('');
-                setDraftFile(null);
-                setProfileError('');
-                setServerSaveState('idle');
-              }}
-            >
-              Use default avatar
-            </button>
-          )}
+          <p className="profile-sync-note">{t('avatarsSyncNote')}</p>
           <button type="button" className="primary-button" onClick={saveChanges} disabled={!dirty || saving}>
-            <Check size={17} /> {saving ? 'Saving...' : 'Save Changes'}
+            <Check size={17} /> {saving ? 'Saving...' : t('saveChanges')}
           </button>
         </div>
-        {email && (
-          <div className="profile-danger-section">
-            <button type="button" className="danger-button" onClick={() => setConfirmSignOut(true)}>
-              <LogOut size={17} /> Sign out
-            </button>
-          </div>
-        )}
-        {confirmSignOut && (
-          <div className="confirm-backdrop" onPointerDown={() => setConfirmSignOut(false)}>
-            <div className="confirm-dialog glass" onPointerDown={(event) => event.stopPropagation()}>
-              <h3>Are you sure you want to sign out?</h3>
-              <div className="confirm-actions">
-                <button type="button" className="danger-button" onClick={onSignOut}>
-                  Yes, Sign Out
-                </button>
-                <button type="button" className="ghost-button" onClick={() => setConfirmSignOut(false)}>
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
         {confirmDiscard && (
           <div className="confirm-backdrop" onPointerDown={() => setConfirmDiscard(false)}>
             <div className="confirm-dialog glass" onPointerDown={(event) => event.stopPropagation()}>
-              <h3>Discard unsaved profile changes?</h3>
-              <p className="confirm-message">Your current edits will not be saved.</p>
+              <h3>{t('discardChanges')}</h3>
+              <p className="confirm-message">{t('discardChangesMessage')}</p>
               <div className="confirm-actions">
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={async () => {
+                    const saved = await saveChanges();
+                    if (saved) {
+                      setConfirmDiscard(false);
+                      onClose();
+                    }
+                  }}
+                >
+                  {t('save')}
+                </button>
                 <button type="button" className="danger-button" onClick={onClose}>
-                  Discard
+                  {t('discard')}
                 </button>
                 <button type="button" className="ghost-button" onClick={() => setConfirmDiscard(false)}>
-                  Cancel
+                  {t('cancel')}
                 </button>
               </div>
             </div>
@@ -2331,6 +3868,85 @@ function normalizeTheme(value) {
   return ['light', 'dark', 'system'].includes(value) ? value : '';
 }
 
+function canUseObjectUrls() {
+  return typeof window !== 'undefined' && typeof window.URL?.createObjectURL === 'function';
+}
+
+function revokeLocalObjectUrl(url) {
+  if (typeof url !== 'string' || !url.startsWith('blob:')) return;
+  if (typeof window !== 'undefined' && typeof window.URL?.revokeObjectURL === 'function') {
+    window.URL.revokeObjectURL(url);
+  }
+}
+
+function createLocalImagePreview(file) {
+  if (canUseObjectUrls()) return Promise.resolve(window.URL.createObjectURL(file));
+
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('Image preview failed.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function normalizeBookLanguage(value) {
+  const normalized = String(value || '').toLowerCase();
+  if (['tr', 'tur', 'turkish', 'turkce', 'türkçe'].includes(normalized)) return 'tr';
+  if (['en', 'eng', 'english'].includes(normalized)) return 'en';
+  if (['de', 'deu', 'ger', 'german', 'deutsch'].includes(normalized)) return 'de';
+  if (normalized === 'other') return 'other';
+  return '';
+}
+
+function localizeBookLanguageLabel(value, t) {
+  if (value === 'tr') return t('languageTurkish');
+  if (value === 'en') return t('languageEnglish');
+  if (value === 'de') return t('languageGerman');
+  if (value === 'other') return t('languageOther');
+  return '';
+}
+
+function isBookDraftDirty(draft, baseline) {
+  return serializeBookDraft(draft) !== serializeBookDraft(baseline);
+}
+
+function serializeBookDraft(draft) {
+  return JSON.stringify({
+    id: draft.id || null,
+    title: draft.title || '',
+    author: draft.author || '',
+    cover_url: draft.cover_url || '',
+    cover_path: draft.cover_path || '',
+    hasCoverFile: Boolean(draft.coverFile),
+    removeCover: Boolean(draft.removeCover),
+    language: draft.language || '',
+    publisher: draft.publisher || '',
+    publication_year: draft.publication_year || '',
+    isbn: draft.isbn || '',
+    status: draft.status || 'owned',
+    is_read: Boolean(draft.is_read),
+    lent_to: draft.lent_to || '',
+    tags: [...(draft.tags || [])].sort(),
+    tagInput: draft.tagInput || '',
+    metadataTags: [...(draft.metadataTags || [])].sort(),
+  });
+}
+
+function isMissingColumnError(error, columnName) {
+  if (!error) return false;
+  const text = `${error.message || ''} ${error.details || ''} ${error.hint || ''}`;
+  return error.code === '42703' || error.code === 'PGRST204' || text.toLowerCase().includes(columnName.toLowerCase());
+}
+
+function isMissingBookMetadataColumnError(error) {
+  return ['language', 'publisher', 'publication_year', 'isbn'].some((column) => isMissingColumnError(error, column));
+}
+
+function isMissingProfileExperienceColumnError(error) {
+  return ['onboarding_completed_at', 'onboarding_skipped_at'].some((column) => isMissingColumnError(error, column));
+}
+
 function resolveThemePreference(preference, systemDark) {
   return preference === 'system' ? (systemDark ? 'dark' : 'light') : preference;
 }
@@ -2355,11 +3971,22 @@ function isMetadataTag(name = '') {
   return name.toLowerCase().startsWith('meta:');
 }
 
+function inferMetadataFromTags(metadataTags = []) {
+  const knownLanguages = new Set(['Turkish', 'English']);
+  const year = metadataTags.find((tag) => /^\d{4}$/.test(tag)) || '';
+  const language = metadataTags.find((tag) => knownLanguages.has(tag)) || '';
+  const isbn = metadataTags.find((tag) => /^(97[89][-\dXx ]{10,}|[\dXx -]{10,17})$/.test(tag)) || '';
+  const categoryPattern = /^(Fiction|Novel|Literature|Classic|Fantasy|Science Fiction|Dystopian|Romance|Mystery|Thriller|History|Biography|Poetry|Drama|Horror|Young Adult|Children|Comics|Graphic Novel|Turkish Literature)$/i;
+  const publisher = metadataTags.find((tag) => tag !== year && tag !== language && tag !== isbn && !categoryPattern.test(tag)) || '';
+  return { language, publisher, year, isbn };
+}
+
 function normalizeSearchText(value = '') {
   return value
     .toLocaleLowerCase('tr')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ı/g, 'i')
     .replace(/ı/g, 'i')
     .replace(/ğ/g, 'g')
     .replace(/ü/g, 'u')
@@ -2368,6 +3995,57 @@ function normalizeSearchText(value = '') {
     .replace(/ç/g, 'c')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
+}
+
+function coverPickerCandidates(candidates = []) {
+  const keyed = new Map();
+  candidates.forEach((candidate) => {
+    const coverUrl = candidate.displayCover || candidate.cover_url || '';
+    const key = coverCandidateKey(coverUrl, candidate);
+    if (!coverUrl || keyed.has(key)) return;
+    keyed.set(key, { ...candidate, cover_url: coverUrl, displayCover: coverUrl });
+  });
+
+  return [...keyed.values()];
+}
+
+function coverCandidateKey(url = '', candidate = {}) {
+  const coverUrl = stripUrlQuery(url || candidate.displayCover || candidate.cover_url || '');
+  const openLibraryId = coverUrl.match(/covers\.openlibrary\.org\/b\/id\/([^/?#]+)/i)?.[1];
+  if (openLibraryId) return `ol:${openLibraryId}`;
+  const kitapyurduId = coverUrl.match(/kitapyurdu\.com\/v1\/getImage\/fn:([^/?#]+)/i)?.[1];
+  if (kitapyurduId) return `ky:${kitapyurduId}`;
+  if (coverUrl) return normalizeSearchText(coverUrl);
+  return `${candidate.isbn || ''}:${candidate.source || ''}`;
+}
+
+function stripUrlQuery(url = '') {
+  try {
+    const parsed = new URL(url);
+    parsed.search = '';
+    parsed.hash = '';
+    return parsed.toString();
+  } catch {
+    return String(url).split(/[?#]/)[0];
+  }
+}
+
+function sanitizeFilenamePart(value = '') {
+  return String(value)
+    .normalize('NFKD')
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/^\.+|\.+$/g, '')
+    .slice(0, 80);
+}
+
+function formatExportTimestamp(date) {
+  const pad = (value) => String(value).padStart(2, '0');
+  return [
+    date.getFullYear(),
+    pad(date.getMonth() + 1),
+    pad(date.getDate()),
+  ].join('-') + `-${pad(date.getHours())}-${pad(date.getMinutes())}`;
 }
 
 function normalizeTagList(value) {
