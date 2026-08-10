@@ -1,82 +1,141 @@
 # Changelog
 
-## v2.0.0
+All notable Liquid Bookshelf updates are documented here.
 
-Major Liquid Bookshelf release with the preview improvements promoted to stable.
+---
+
+## v2.0.0 — Liquid Bookshelf 2.0
+
+The biggest Liquid Bookshelf update so far.
+
+Version 2.0 focuses on a redesigned experience, much better book discovery, multilingual support, stronger mobile usability, improved customization, and a large number of quality-of-life fixes.
 
 ### Added
 
-- Expanded multilingual book search flow with All/TR/EN/DE modes.
-- App UI localization support for English, Turkish, and German.
-- Saved book metadata fields for language, publisher, publication year, and ISBN.
-- Excel library export and private Storage-backed custom book covers.
-- Mobile onboarding/tutorial flow and preview-tested toolbar/account menu refinements.
+- Full interface support for English, Turkish, and German.
+- Book search modes for All, Turkish, English, and German editions.
+- Expanded book metadata including language, publisher, publication year, and ISBN.
+- Much broader book and edition discovery.
+- Improved Turkish edition support for series such as Saftirik, Metro, and The Witcher.
+- Multiple cover choices with improved cover discovery.
+- Custom uploaded book covers.
+- Manual book language editing.
+- Excel library export.
+- Redesigned profile and account menu.
+- Easier theme and language switching.
+- Custom and built-in profile pictures.
+- First-time interactive onboarding tour.
+- Improved desktop layout with wider library views.
+- Major mobile UI redesign and toolbar improvements.
+- Improved book editing flow.
+- Clickable book cards for faster editing.
+- Improved lending and borrowing controls.
+- Better handling of book metadata and edition information.
+- Improved notification and confirmation dialogs.
+
+### Improved
+
+- Search ranking and edition matching.
+- Turkish and German localized book results.
+- Cover selection and duplicate-cover handling.
+- Mobile Add/Edit Book layout.
+- Mobile account and settings menus.
+- Library view controls and sorting.
+- Responsive layouts across phones, tablets, and desktop.
+- Theme consistency across menus and dialogs.
+- Book card sizing and cover display.
+- Scroll position preservation after editing books.
+- Profile synchronization across devices.
+- Export file naming and structure.
+- UI text and translations across all supported languages.
 
 ### Fixed
 
-- Improved mobile menu dismissal so outside taps do not open book cards underneath.
-- Improved mobile Add/Edit layout, cover handling, and metadata persistence.
+- Book edits no longer jump the page back to the top.
+- Three-dot book action menu interaction.
+- Mobile menu dismissal accidentally opening book cards underneath.
+- Horizontal scrolling issues on mobile.
+- Mobile settings menus appearing outside the viewport.
+- Edit menus appearing behind the toolbar.
+- Cover uploads and cover removal flow.
+- Book metadata not persisting correctly.
+- Missing or incorrect delete confirmation text.
+- Lending dialog input styling.
+- Duplicate or stale language-search results.
+- Turkish edition titles being replaced by English titles.
+- Search regressions affecting Metro and The Witcher editions.
+- Duplicate cover entries in cover selection.
+- Long-lasting selected-book notifications.
+- Mobile tutorial positioning and highlighted controls.
+- Various modal, popover, toolbar, and z-index issues.
 
-## v1.0.0
+---
 
-First stable public Liquid Bookshelf release.
+## v1.0.0 — First Stable Release
 
-### Added
-
-- Final Liquid Bookshelf branding, logo, and favicon assets.
-- Account-synced profile records with private Supabase Storage-backed custom avatars.
-- Stable release documentation for setup, project context, changelog, and roadmap.
-- Release lint script for JavaScript source validation.
-
-### Stable Features
-
-- Private Supabase Auth sign-in/sign-up with email confirmation.
-- Supabase Postgres persistence for books, tags, categories, profiles, and reading/lending state.
-- Add, edit, delete, search, sort, filter, and bulk action workflows.
-- Google Books-powered automatic title, author, and cover lookup.
-- Owned, Lent, Borrowed, Read, and Unread states with compact badges and quick actions.
-- Tag chips with comma/Enter creation, duplicate prevention, removal, and edit support.
-- Dense List view, Medium Grid view, and Large Cover view.
-- Light, Dark, and System themes with account synchronization.
-- Built-in avatars plus cross-device custom profile picture sync.
-- SSR cookie cleanup to avoid oversized auth cookies and Vercel 494 errors.
-
-### Completed From Pre-Release
-
-- v0.5.0 beta/stabilization milestone is complete and superseded by v1.0.0.
-
-## v0.5.0
-
-Beta/stabilization release completed before v1.0.0.
+The first stable public version of Liquid Bookshelf.
 
 ### Added
 
-- Private Supabase-backed personal library with books, tags, categories, and profile records.
-- Book add/edit/delete/search/sort/filter workflows.
-- Google Books-powered cover, title, and author lookup.
-- Lent/Borrowed/Owned book states with in-app lending flow.
-- Read/Unread status with badges, filters, and quick actions.
-- Tag chip entry with comma/Enter support and duplicate prevention.
-- List, medium grid, and large cover views.
+- Final Liquid Bookshelf branding, logo, and app icon.
+- Private personal libraries with account synchronization.
+- Book add, edit, delete, search, sort, and filter workflows.
+- Automatic book title, author, and cover lookup.
+- Read and Unread tracking.
+- Owned, Lent, and Borrowed states.
+- Lending workflow with borrower information.
+- Tags and custom categories.
+- Bulk book actions.
+- List, Grid, and Large Cover views.
 - Light, Dark, and System themes.
-- Built-in avatars and private Supabase Storage-backed custom profile pictures.
-- Auth-only email confirmation route at `/auth/confirm`.
+- Built-in profile avatars.
+- Custom profile picture support.
+- Email confirmation flow.
+- Cross-device profile synchronization.
+
+### Improved
+
+- Mobile navigation and segmented controls.
+- Profile editing and save/discard behavior.
+- Authentication reliability.
+- Responsive layouts.
+- Account synchronization.
 
 ### Fixed
 
-- Prevented custom profile image data from being stored in Supabase Auth metadata.
-- Added SSR cookie cleanup to avoid oversized auth cookies and Vercel 494 errors.
-- Reworked profile save/discard behavior so saved changes become the new baseline.
-- Replaced browser-native prompts/confirms with in-app dialogs for normal app actions.
-- Improved mobile segmented controls, toolbar sizing, and tab ordering.
-- Hardened the new-user profile trigger so it is not callable through the public API.
+- Oversized authentication cookie issues.
+- Profile image storage issues.
+- Browser-native prompts replaced with in-app dialogs.
+- New-user profile creation flow.
+- Various mobile layout and toolbar issues.
 
-### Database
+---
 
-- Added `public.profiles`.
-- Added private `avatars` Storage bucket.
-- Added per-user profile RLS policies.
-- Added per-user Storage object policies using the user's folder.
-- Added existing-user profile migration.
-- Added safe `handle_new_user()` trigger for future signups.
-- Cleaned old image-related Auth metadata keys.
+## v0.5.0 — Beta
+
+The main beta and stabilization milestone before the first stable release.
+
+### Added
+
+- Personal book library.
+- Book search and management.
+- Automatic cover lookup.
+- Read and Unread tracking.
+- Owned, Lent, and Borrowed states.
+- Tags and categories.
+- Multiple library views.
+- Theme support.
+- Profile avatars.
+- Email confirmation.
+
+### Fixed
+
+- Profile image synchronization.
+- Authentication cookie size problems.
+- Profile save/discard behavior.
+- Mobile toolbar and control layout.
+- New-user profile creation.
+
+---
+
+> Older beta work is preserved here for historical reference, but `v1.0.0` and newer represent the stable Liquid Bookshelf releases.
