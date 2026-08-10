@@ -107,6 +107,7 @@ const themeOptions = [
 const bookCoverBucket = 'book-covers';
 const themeStorageKey = 'liquid-bookshelf:theme';
 const largeMetadataKeyPattern = /(profile_?image|image|avatar|photo|picture|pfp)/i;
+const mobileTourMenuSteps = new Set([4, 5]);
 const defaultAvatarOptions = [
   { id: 'male-1', label: 'Blonde man avatar', bg: '#dceeff', hair: '#d6a63a', shirt: '#315a7c', skin: '#f1c9a7', variant: 'short' },
   { id: 'male-2', label: 'Dark-haired man avatar', bg: '#edf2f7', hair: '#1f2933', shirt: '#52606d', skin: '#c88f65', variant: 'beard' },
@@ -162,6 +163,7 @@ export default function BookshelfApp() {
   const [tourActive, setTourActive] = useState(false);
   const [tourStep, setTourStep] = useState(0);
   const [tourReplayMode, setTourReplayMode] = useState(false);
+  const [mobileTourLayout, setMobileTourLayout] = useState(false);
   const [profileExperienceAvailable, setProfileExperienceAvailable] = useState(false);
   const [lendingRequest, setLendingRequest] = useState(null);
   const [confirmRequest, setConfirmRequest] = useState(null);
@@ -178,6 +180,7 @@ export default function BookshelfApp() {
   const filterMenuRef = useRef(null);
   const accountButtonRef = useRef(null);
   const accountMenuRef = useRef(null);
+  const tourOpenedFilterMenu = useRef(false);
   const metadataSanitizeRef = useRef(new Set());
   const profileLoadRef = useRef(0);
   const pendingThemePreferenceRef = useRef(null);
@@ -273,6 +276,32 @@ export default function BookshelfApp() {
   }, []);
 
   useEffect(() => {
+    const media = window.matchMedia('(max-width: 860px)');
+    function updateMobileTourLayout() {
+      setMobileTourLayout(media.matches);
+    }
+    updateMobileTourLayout();
+    media.addEventListener('change', updateMobileTourLayout);
+    return () => media.removeEventListener('change', updateMobileTourLayout);
+  }, []);
+
+  useEffect(() => {
+    const needsMobileMenu = tourActive && mobileTourLayout && mobileTourMenuSteps.has(tourStep);
+    if (needsMobileMenu) {
+      if (!filterMenuOpen) {
+        tourOpenedFilterMenu.current = true;
+        setFilterMenuOpen(true);
+      }
+      return;
+    }
+
+    if (tourOpenedFilterMenu.current) {
+      tourOpenedFilterMenu.current = false;
+      setFilterMenuOpen(false);
+    }
+  }, [filterMenuOpen, mobileTourLayout, tourActive, tourStep]);
+
+  useEffect(() => {
     if (!filterMenuOpen) return undefined;
 
     function handleFilterMenuKeydown(event) {
@@ -281,17 +310,9 @@ export default function BookshelfApp() {
       }
     }
 
-    function handleFilterMenuPointerDown(event) {
-      const target = event.target;
-      if (filterMenuRef.current?.contains(target) || filterMenuButtonRef.current?.contains(target)) return;
-      setFilterMenuOpen(false);
-    }
-
     document.addEventListener('keydown', handleFilterMenuKeydown);
-    document.addEventListener('pointerdown', handleFilterMenuPointerDown);
     return () => {
       document.removeEventListener('keydown', handleFilterMenuKeydown);
-      document.removeEventListener('pointerdown', handleFilterMenuPointerDown);
     };
   }, [filterMenuOpen]);
 
@@ -435,13 +456,6 @@ export default function BookshelfApp() {
     window.addEventListener('resize', positionAccountMenu);
     window.addEventListener('scroll', positionAccountMenu, true);
 
-    function closeAccountMenu(event) {
-      const target = event.target;
-      if (accountMenuRef.current?.contains(target) || accountButtonRef.current?.contains(target)) return;
-      setAccountMenuOpen(false);
-      setAccountMenuView('main');
-    }
-
     function closeAccountMenuOnEscape(event) {
       if (event.key === 'Escape') {
         setAccountMenuOpen(false);
@@ -449,15 +463,35 @@ export default function BookshelfApp() {
       }
     }
 
-    document.addEventListener('pointerdown', closeAccountMenu);
     document.addEventListener('keydown', closeAccountMenuOnEscape);
     return () => {
       window.removeEventListener('resize', positionAccountMenu);
       window.removeEventListener('scroll', positionAccountMenu, true);
-      document.removeEventListener('pointerdown', closeAccountMenu);
       document.removeEventListener('keydown', closeAccountMenuOnEscape);
     };
   }, [accountMenuOpen]);
+
+  function consumeDismissEvent(event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  function closeFilterMenuFromBackdrop(event) {
+    consumeDismissEvent(event);
+    tourOpenedFilterMenu.current = false;
+    setFilterMenuOpen(false);
+  }
+
+  function closeAccountMenuFromBackdrop(event) {
+    consumeDismissEvent(event);
+    setAccountMenuOpen(false);
+    setAccountMenuView('main');
+  }
+
+  function closeBookMenuFromBackdrop(event) {
+    consumeDismissEvent(event);
+    setOpenMenuId(null);
+  }
 
   async function refreshLibrary() {
     if (!supabase || !session?.user) return;
@@ -1872,6 +1906,10 @@ export default function BookshelfApp() {
   async function finishOnboarding(kind = 'completed') {
     setTourActive(false);
     setTourStep(0);
+    if (tourOpenedFilterMenu.current) {
+      tourOpenedFilterMenu.current = false;
+      setFilterMenuOpen(false);
+    }
     if (tourReplayMode) {
       setTourReplayMode(false);
       return;
@@ -1974,6 +2012,15 @@ export default function BookshelfApp() {
               >
                 <Menu size={18} />
               </button>
+              {filterMenuOpen && createPortal(
+                <div
+                  className="filter-dismiss-backdrop"
+                  aria-hidden="true"
+                  onPointerDown={closeFilterMenuFromBackdrop}
+                  onClick={consumeDismissEvent}
+                />,
+                document.body,
+              )}
               {filterMenuOpen && (
                 <nav
                   ref={filterMenuRef}
@@ -2000,15 +2047,17 @@ export default function BookshelfApp() {
                   })}
                   <div className="mobile-menu-controls">
                     <div className="mobile-menu-label">{t('sort')}</div>
-                    <Dropdown
-                      className="mobile-menu-dropdown"
-                      value={sortBy}
-                      options={localizedSortOptions.map(([value, label]) => ({ value, label }))}
-                      onChange={setSortBy}
-                      label={t('sort')}
-                    />
+                    <div className="mobile-tour-target mobile-tour-sort" data-tour="mobile-sort">
+                      <Dropdown
+                        className="mobile-menu-dropdown"
+                        value={sortBy}
+                        options={localizedSortOptions.map(([value, label]) => ({ value, label }))}
+                        onChange={setSortBy}
+                        label={t('sort')}
+                      />
+                    </div>
                     <div className="mobile-menu-label">{t('libraryViewMode')}</div>
-                    <div className="mobile-menu-view-buttons" aria-label={t('libraryViewMode')}>
+                    <div className="mobile-menu-view-buttons mobile-tour-target" aria-label={t('libraryViewMode')} data-tour="mobile-view-switcher">
                       {localizedViewOptions.map(([value, label, Icon]) => (
                         <button
                           type="button"
@@ -2092,56 +2141,74 @@ export default function BookshelfApp() {
           </section>
 
           {accountMenuOpen && createPortal(
-            <AccountMenu
-              refObject={accountMenuRef}
-              style={{
-                '--account-menu-top': accountMenuPosition.top,
-                '--account-menu-left': accountMenuPosition.left,
-              }}
-              view={accountMenuView}
-              setView={setAccountMenuView}
-              email={session.user.email}
-              username={username}
-              profileImage={profileImage}
-              profileAvatarId={profileAvatarId}
-              themePreference={themePreference}
-              onThemeChange={handleThemePreferenceChange}
-              appLanguage={appLanguage}
-              onLanguageChange={handleAppLanguageQuickChange}
-              onEditProfile={() => {
-                setAccountMenuOpen(false);
-                setAccountMenuView('main');
-                setModal('profile');
-              }}
-              onChangeEmail={() => {
-                setAccountMenuOpen(false);
-                setAccountMenuView('main');
-                setModal('email-change');
-              }}
-              onExport={() => {
-                setAccountMenuOpen(false);
-                setAccountMenuView('main');
-                exportLibraryToExcel();
-              }}
-              onReplayTutorial={
-                isTutorialTester
-                  ? () => restartOnboarding({ replay: true })
-                  : null
-              }
-              onSignOut={() => {
-                setAccountMenuOpen(false);
-                setAccountMenuView('main');
-                setConfirmRequest({
-                  title: t('confirmSignOut'),
-                  confirmLabel: t('yesSignOut'),
-                  danger: true,
-                  onConfirm: async () => {
-                    setConfirmRequest(null);
-                    await signOut();
-                  },
-                });
-              }}
-              t={t}
+            <>
+              <div
+                className="menu-dismiss-backdrop"
+                aria-hidden="true"
+                onPointerDown={closeAccountMenuFromBackdrop}
+                onClick={consumeDismissEvent}
+              />
+              <AccountMenu
+                refObject={accountMenuRef}
+                style={{
+                  '--account-menu-top': accountMenuPosition.top,
+                  '--account-menu-left': accountMenuPosition.left,
+                }}
+                view={accountMenuView}
+                setView={setAccountMenuView}
+                email={session.user.email}
+                username={username}
+                profileImage={profileImage}
+                profileAvatarId={profileAvatarId}
+                themePreference={themePreference}
+                onThemeChange={handleThemePreferenceChange}
+                appLanguage={appLanguage}
+                onLanguageChange={handleAppLanguageQuickChange}
+                onEditProfile={() => {
+                  setAccountMenuOpen(false);
+                  setAccountMenuView('main');
+                  setModal('profile');
+                }}
+                onChangeEmail={() => {
+                  setAccountMenuOpen(false);
+                  setAccountMenuView('main');
+                  setModal('email-change');
+                }}
+                onExport={() => {
+                  setAccountMenuOpen(false);
+                  setAccountMenuView('main');
+                  exportLibraryToExcel();
+                }}
+                onReplayTutorial={
+                  isTutorialTester
+                    ? () => restartOnboarding({ replay: true })
+                    : null
+                }
+                onSignOut={() => {
+                  setAccountMenuOpen(false);
+                  setAccountMenuView('main');
+                  setConfirmRequest({
+                    title: t('confirmSignOut'),
+                    confirmLabel: t('yesSignOut'),
+                    danger: true,
+                    onConfirm: async () => {
+                      setConfirmRequest(null);
+                      await signOut();
+                    },
+                  });
+                }}
+                t={t}
+              />
+            </>,
+            document.body,
+          )}
+
+          {openMenuId && createPortal(
+            <div
+              className="book-menu-dismiss-backdrop"
+              aria-hidden="true"
+              onPointerDown={closeBookMenuFromBackdrop}
+              onClick={consumeDismissEvent}
             />,
             document.body,
           )}
@@ -2296,6 +2363,7 @@ export default function BookshelfApp() {
           setStep={setTourStep}
           onSkip={() => finishOnboarding('skipped')}
           onFinish={() => finishOnboarding('completed')}
+          mobileTargets={mobileTourLayout}
           t={t}
         />
       )}
@@ -2411,21 +2479,36 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
         <ChevronDown size={14} />
       </button>
       {open && (
-        <div className="dropdown-popover" role="listbox" aria-label={label}>
-          {options.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              role="option"
-              aria-selected={option.value === value}
-              className={option.value === value ? 'active' : ''}
-              onClick={() => choose(option.value)}
-            >
-              <span>{option.label}</span>
-              {option.value === value && <Check size={14} />}
-            </button>
-          ))}
-        </div>
+        <>
+          <div
+            className="dropdown-dismiss-backdrop"
+            aria-hidden="true"
+            onPointerDown={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              setOpen(false);
+            }}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+            }}
+          />
+          <div className="dropdown-popover" role="listbox" aria-label={label}>
+            {options.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                role="option"
+                aria-selected={option.value === value}
+                className={option.value === value ? 'active' : ''}
+                onClick={() => choose(option.value)}
+              >
+                <span>{option.label}</span>
+                {option.value === value && <Check size={14} />}
+              </button>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );
@@ -3302,7 +3385,7 @@ function ConfirmDialog({ request, onClose, t }) {
   );
 }
 
-function OnboardingTour({ step, setStep, onSkip, onFinish, t }) {
+function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false, t }) {
   const [targetRect, setTargetRect] = useState(null);
   const [targetCloneHtml, setTargetCloneHtml] = useState('');
   const [cardStyle, setCardStyle] = useState({});
@@ -3320,11 +3403,17 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, t }) {
     [t],
   );
   const current = steps[step] || steps[0];
+  const targetName =
+    mobileTargets && current.target === 'sort'
+      ? 'mobile-sort'
+      : mobileTargets && current.target === 'view-switcher'
+        ? 'mobile-view-switcher'
+        : current.target;
   const isLast = step >= steps.length - 1;
 
   useEffect(() => {
     function measure() {
-      if (!current.target) {
+      if (!targetName) {
         setTargetRect(null);
         setTargetCloneHtml('');
         setCardStyle({
@@ -3335,7 +3424,7 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, t }) {
         });
         return;
       }
-      const target = document.querySelector(`[data-tour="${current.target}"]`) || (current.fallbackTarget ? document.querySelector(`[data-tour="${current.fallbackTarget}"]`) : null);
+      const target = document.querySelector(`[data-tour="${targetName}"]`) || (current.fallbackTarget ? document.querySelector(`[data-tour="${current.fallbackTarget}"]`) : null);
       if (!target) {
         setTargetRect(null);
         setTargetCloneHtml('');
@@ -3372,7 +3461,7 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, t }) {
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
     };
-  }, [current.fallbackTarget, current.target]);
+  }, [current.fallbackTarget, targetName]);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;

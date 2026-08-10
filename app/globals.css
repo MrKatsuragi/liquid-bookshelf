@@ -54,6 +54,29 @@ select {
   padding: 16px 0 40px;
 }
 
+.menu-dismiss-backdrop,
+.filter-dismiss-backdrop,
+.dropdown-dismiss-backdrop,
+.book-menu-dismiss-backdrop {
+  position: fixed;
+  inset: 0;
+  background: transparent;
+  touch-action: none;
+}
+
+.menu-dismiss-backdrop {
+  z-index: calc(var(--z-popover) - 1);
+}
+
+.filter-dismiss-backdrop,
+.dropdown-dismiss-backdrop {
+  z-index: calc(var(--z-toolbar) - 1);
+}
+
+.book-menu-dismiss-backdrop {
+  z-index: 19;
+}
+
 .glass {
   border: 1px solid rgba(255, 255, 255, 0.72);
   background: rgba(255, 255, 255, 0.42);
@@ -834,6 +857,11 @@ select {
   padding: 8px;
   box-shadow: 0 20px 48px rgba(24, 45, 58, 0.24);
   backdrop-filter: blur(18px) saturate(1.08);
+}
+
+.mobile-tour-target {
+  min-width: 0;
+  border-radius: 8px;
 }
 
 .tabs.open {
@@ -2010,7 +2038,7 @@ select {
 .tour-target-clone {
   position: fixed;
   z-index: calc(var(--z-tour) + 1);
-  overflow: hidden;
+  overflow: visible;
   pointer-events: none;
   filter: none;
 }
