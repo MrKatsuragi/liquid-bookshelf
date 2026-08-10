@@ -1,5 +1,11 @@
 # 📚 Liquid Bookshelf
 
+<p align="center">
+  <img src="https://img.shields.io/badge/version-2.0.0-blue" alt="Version 2.0.0">
+  <img src="https://img.shields.io/badge/status-stable-brightgreen" alt="Status: Stable">
+  <img src="https://img.shields.io/badge/languages-EN%20%7C%20TR%20%7C%20DE-orange" alt="Languages: EN, TR, DE">
+</p>
+
 > **Your personal library, beautifully organized.**
 
 <p align="center">
