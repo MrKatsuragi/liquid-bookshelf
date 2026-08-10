@@ -1,72 +1,145 @@
-# Liquid Bookshelf
+# 📚 Liquid Bookshelf
 
-Liquid Bookshelf is a private personal library app built with Next.js for Vercel and Supabase. It helps one signed-in user account track books, covers, tags, lending, borrowing, read status, themes, and profile settings across devices.
+> **Your personal library, beautifully organized.**
 
-## Stable Release
+Liquid Bookshelf is a modern personal library for keeping your books organized across devices.
 
-Current stable version: `v2.0.0`
+Search for books and editions, choose the cover you want, track what you have read, manage lending and borrowing, organize everything with tags, and make your bookshelf feel like your own.
 
-## Features
+**Current release: `v2.0.0`**
 
-- Supabase Auth sign-in/sign-up with email confirmation support.
-- Supabase Postgres persistence for books, tags, categories, and profiles.
-- Add, edit, delete, search, sort, and filter books.
-- Google Books-powered title/author/cover suggestions while adding books.
-- Owned, Lent, and Borrowed book states.
-- In-app lending dialog that records who has a lent book.
-- Read/Unread status with quick actions and filters.
-- Tag chips with comma/Enter entry, duplicate prevention, and removal.
-- List, medium grid, and large cover views.
-- Tabs for All, My Library, Lent, Borrowed, Read, Unread, plus custom categories.
-- Light, Dark, and System themes.
-- Built-in avatars plus private Supabase Storage-backed custom profile pictures.
-- SSR cookie sanitizer to prevent oversized image metadata from entering Auth cookies.
+---
 
-## Tech Stack
+## ✨ What can it do?
 
-- Next.js App Router
-- React
-- Supabase Auth
-- Supabase Postgres with RLS
-- Supabase Storage
-- Vercel deployment
+- 🔎 Search for books and different editions
+- 🖼️ Choose from multiple covers or upload your own
+- 📚 Keep your personal book collection organized
+- ✅ Track Read and Unread books
+- 🤝 Keep track of Lent and Borrowed books
+- 🏷️ Organize books with tags and categories
+- 🔍 Search and filter your entire library
+- ↕️ Sort by title, author, or recently added
+- 🧱 Switch between List, Grid, and Cover views
+- 🌙 Light, Dark, and System themes
+- 🌍 English, Türkçe, and Deutsch
+- 📱 Designed for both desktop and mobile
+- 👤 Custom profiles and avatars
+- 📊 Export your library
+- 🎓 Interactive first-time tutorial
+- ☁️ Keep your library synced across devices
 
-## Environment Variables
+---
 
-Create `.env.local` for local development:
+## 🌍 Languages
 
-```bash
-NEXT_PUBLIC_SUPABASE_URL=...
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=...
-```
+Liquid Bookshelf currently supports:
 
-Only use a Supabase publishable key in this frontend app. Never commit `.env.local`, service-role keys, database passwords, or other private secrets.
+🇬🇧 **English**  
+🇹🇷 **Türkçe**  
+🇩🇪 **Deutsch**
 
-## Database Setup
+Book search also supports localized editions and metadata, so finding the edition you actually own is a little less painful.
 
-For a fresh project, run:
+---
 
-```text
-supabase.schema.sql
-```
+## 🔐 Your library is yours
 
-For an existing pre-v0.5 Bookshelf project, run:
+Every account has its own private library, profile, covers, tags, and preferences.
 
-```text
-supabase.v0.5-profiles-storage.sql
-```
+Your collection is kept separate from other users and protected by account-level access controls.
 
-The v0.5 migration creates `public.profiles`, the private `avatars` Storage bucket, owner-scoped RLS policies, Storage policies, a safe new-user profile trigger, and cleanup for old image metadata.
+In other words:
 
-## Development
+**No, random people cannot steal your meticulously organized collection of books you swear you're going to read someday.**
 
-```bash
-pnpm install
-pnpm dev
-pnpm run lint
-pnpm run build
-```
+---
 
-## Deployment
+## 🚀 Liquid Bookshelf 2.0
 
-The app is intended for Vercel. Configure the same environment variables in Vercel Project Settings, then deploy from the connected GitHub repository.
+Version 2.0 is the biggest Liquid Bookshelf update so far.
+
+It introduces:
+
+- A redesigned desktop and mobile experience
+- A much more powerful book search
+- English, Turkish, and German support
+- Better edition and cover discovery
+- Custom uploaded covers
+- Improved profiles and settings
+- Library export
+- A first-time interactive tutorial
+- Major improvements to sorting, filters, views, and book editing
+- A frankly unreasonable number of bug fixes
+
+For the full history, check the version notes and changelog.
+
+---
+
+## 🧭 How it works
+
+### 1. Find a book
+
+Search by title, author, or ISBN and choose the edition that matches your copy.
+
+### 2. Make it yours
+
+Choose a cover, add tags, set its language and other details, and decide whether it is Read, Unread, Lent, Borrowed, or part of your own library.
+
+### 3. Build your shelf
+
+Search, sort, filter, switch views, and slowly discover that buying books and reading books are apparently two separate hobbies.
+
+---
+
+## 🎨 Make it yours
+
+Liquid Bookshelf supports:
+
+- Custom book covers
+- Multiple cover choices
+- Custom and built-in avatars
+- Light mode
+- Dark mode
+- System theme
+- Tags and categories
+- Multiple library layouts
+
+Because staring at a spreadsheet of books would have been too easy.
+
+---
+
+## 📱 Built for your devices
+
+Liquid Bookshelf is designed to work across desktop, tablet, and mobile layouts.
+
+The interface adapts to smaller screens while keeping the core library tools easily accessible.
+
+---
+
+## 📦 Releases
+
+### `v2.0.0` — Liquid Bookshelf 2.0
+
+The major redesign.
+
+New UI, improved mobile support, multilingual interface, expanded search, custom covers, profiles, export, onboarding, and extensive quality-of-life improvements.
+
+See the repository releases for detailed update notes.
+
+---
+
+## ❤️ About the project
+
+Liquid Bookshelf started as a simple way to keep track of a personal book collection.
+
+It somehow became a multilingual, cross-device library manager with custom covers, profiles, metadata search, lending tracking, multiple layouts, and enough edge cases to make books look considerably simpler than software.
+
+And we're keeping it that way.
+
+---
+
+<p align="center">
+  <b>Made for people who like books.</b><br>
+  <sub>Reading them is technically optional.</sub>
+</p>
