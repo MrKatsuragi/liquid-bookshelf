@@ -1285,6 +1285,7 @@ export default function BookshelfApp() {
       requestCloseBookModal();
       return;
     }
+    blurActiveFormControl();
     revokeLocalObjectUrl(draft.coverPreviewUrl);
     setModal(null);
     setDraft(emptyDraft);
@@ -2531,10 +2532,16 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
 
   useEffect(() => {
     function close(event) {
-      if (!rootRef.current?.contains(event.target)) setOpen(false);
+      if (!rootRef.current?.contains(event.target)) {
+        setOpen(false);
+        blurActiveFormControl();
+      }
     }
     function closeOnEscape(event) {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') {
+        setOpen(false);
+        blurActiveFormControl();
+      }
     }
     document.addEventListener('pointerdown', close);
     document.addEventListener('keydown', closeOnEscape);
@@ -2547,6 +2554,7 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
   function choose(nextValue) {
     onChange(nextValue);
     setOpen(false);
+    blurActiveFormControl();
   }
 
   return (
@@ -2591,6 +2599,7 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
               event.preventDefault();
               event.stopPropagation();
               setOpen(false);
+              blurActiveFormControl();
             }}
           />
           <div className="dropdown-popover" role="listbox" aria-label={label}>
@@ -2601,7 +2610,11 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
                 role="option"
                 aria-selected={option.value === value}
                 className={option.value === value ? 'active' : ''}
-                onClick={() => choose(option.value)}
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  choose(option.value);
+                }}
               >
                 <span>{option.label}</span>
                 {option.value === value && <Check size={14} />}
@@ -4009,6 +4022,15 @@ function revokeLocalObjectUrl(url) {
   if (typeof url !== 'string' || !url.startsWith('blob:')) return;
   if (typeof window !== 'undefined' && typeof window.URL?.revokeObjectURL === 'function') {
     window.URL.revokeObjectURL(url);
+  }
+}
+
+function blurActiveFormControl() {
+  if (typeof document === 'undefined') return;
+  const activeElement = document.activeElement;
+  if (!activeElement || typeof activeElement.blur !== 'function') return;
+  if (activeElement.matches?.('input, select, textarea, [contenteditable="true"]')) {
+    activeElement.blur();
   }
 }
 
