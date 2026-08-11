@@ -65,6 +65,7 @@ create table public.profiles (
   app_language text not null default 'en',
   onboarding_completed_at timestamptz,
   onboarding_skipped_at timestamptz,
+  last_seen_release text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint profiles_app_language_check check (app_language in ('en', 'tr', 'de')),
@@ -202,11 +203,12 @@ security definer
 set search_path = public
 as $$
 begin
-  insert into public.profiles (user_id, username, profile_avatar_id)
+  insert into public.profiles (user_id, username, profile_avatar_id, last_seen_release)
   values (
     new.id,
     nullif(btrim(new.raw_user_meta_data ->> 'username'), ''),
-    nullif(btrim(coalesce(new.raw_user_meta_data ->> 'profileAvatarId', new.raw_user_meta_data ->> 'profile_avatar_id')), '')
+    nullif(btrim(coalesce(new.raw_user_meta_data ->> 'profileAvatarId', new.raw_user_meta_data ->> 'profile_avatar_id')), ''),
+    '2.0.0'
   )
   on conflict (user_id) do nothing;
   return new;

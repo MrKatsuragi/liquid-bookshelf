@@ -1991,6 +1991,43 @@ select {
   padding: 18px;
 }
 
+.update-splash {
+  display: grid;
+  width: min(100%, 520px);
+  gap: 14px;
+  padding: 24px;
+}
+
+.update-splash > span {
+  color: #46707a;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.update-splash h2,
+.update-splash p {
+  margin: 0;
+}
+
+.update-splash h2 {
+  color: #132838;
+  font-size: 1.45rem;
+}
+
+.update-splash p,
+.update-splash li {
+  color: #425e69;
+  line-height: 1.45;
+}
+
+.update-splash ul {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding-left: 20px;
+}
+
 .email-change-dialog {
   width: min(100%, 440px);
   gap: 18px;
@@ -2266,8 +2303,18 @@ select {
   color: #edf3f4;
 }
 
+[data-resolved-theme='dark'] .update-splash h2 {
+  color: #edf3f4;
+}
+
 [data-resolved-theme='dark'] .tour-card p,
 [data-resolved-theme='dark'] .tour-card > span {
+  color: #c6d2d6;
+}
+
+[data-resolved-theme='dark'] .update-splash p,
+[data-resolved-theme='dark'] .update-splash li,
+[data-resolved-theme='dark'] .update-splash > span {
   color: #c6d2d6;
 }
 

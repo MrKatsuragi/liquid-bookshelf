@@ -106,6 +106,8 @@ const themeOptions = [
 ];
 const bookCoverBucket = 'book-covers';
 const themeStorageKey = 'liquid-bookshelf:theme';
+const currentReleaseId = '2.0.0';
+const releaseNotesUrl = 'https://github.com/MrKatsuragi/liquid-bookshelf/releases/tag/v2.0.0';
 const largeMetadataKeyPattern = /(profile_?image|image|avatar|photo|picture|pfp)/i;
 const mobileTourMenuSteps = new Set([4, 5]);
 const defaultAvatarOptions = [
@@ -160,6 +162,8 @@ export default function BookshelfApp() {
   const [profileAvatarPath, setProfileAvatarPath] = useState('');
   const [onboardingCompletedAt, setOnboardingCompletedAt] = useState('');
   const [onboardingSkippedAt, setOnboardingSkippedAt] = useState('');
+  const [lastSeenRelease, setLastSeenRelease] = useState('');
+  const [updateSplashOpen, setUpdateSplashOpen] = useState(false);
   const [tourActive, setTourActive] = useState(false);
   const [tourStep, setTourStep] = useState(0);
   const [tourReplayMode, setTourReplayMode] = useState(false);
@@ -716,6 +720,8 @@ export default function BookshelfApp() {
     setProfileAvatarPath('');
     setOnboardingCompletedAt('');
     setOnboardingSkippedAt('');
+    setLastSeenRelease('');
+    setUpdateSplashOpen(false);
     setTourActive(false);
     setTourStep(0);
     setTourReplayMode(false);
@@ -822,7 +828,7 @@ export default function BookshelfApp() {
 
     let { data: profile, error } = await supabase
       .from('profiles')
-      .select('username, avatar_path, profile_avatar_id, app_language, onboarding_completed_at, onboarding_skipped_at')
+      .select('username, avatar_path, profile_avatar_id, app_language, onboarding_completed_at, onboarding_skipped_at, last_seen_release')
       .eq('user_id', user.id)
       .maybeSingle();
 
@@ -858,8 +864,9 @@ export default function BookshelfApp() {
           app_language: 'en',
           onboarding_completed_at: null,
           onboarding_skipped_at: null,
+          last_seen_release: currentReleaseId,
         })
-        .select('username, avatar_path, profile_avatar_id, app_language, onboarding_completed_at, onboarding_skipped_at')
+        .select('username, avatar_path, profile_avatar_id, app_language, onboarding_completed_at, onboarding_skipped_at, last_seen_release')
         .single();
       if (isMissingColumnError(insertError, 'app_language') || isMissingProfileExperienceColumnError(insertError)) {
         const fallbackInsert = await supabase
@@ -879,7 +886,7 @@ export default function BookshelfApp() {
         console.warn('[Bookshelf profile] Profile creation failed', { userId: user.id, error: insertError });
         showNotice(`Profile could not be created: ${insertError.message}`, 'warning');
       }
-      profile = inserted || { username: fallbackUsername, profile_avatar_id: fallbackAvatarId, avatar_path: null, app_language: 'en' };
+      profile = inserted || { username: fallbackUsername, profile_avatar_id: fallbackAvatarId, avatar_path: null, app_language: 'en', last_seen_release: currentReleaseId };
     }
 
     if (loadId !== profileLoadRef.current) {
@@ -891,10 +898,15 @@ export default function BookshelfApp() {
       return;
     }
     setUsername(profile.username || fallbackUsername);
-    setProfileExperienceAvailable('onboarding_completed_at' in profile || 'onboarding_skipped_at' in profile);
+    setProfileExperienceAvailable(
+      'onboarding_completed_at' in profile &&
+      'onboarding_skipped_at' in profile &&
+      'last_seen_release' in profile,
+    );
     setAppLanguage(normalizeAppLanguage(profile.app_language || 'en'));
     setOnboardingCompletedAt(profile.onboarding_completed_at || '');
     setOnboardingSkippedAt(profile.onboarding_skipped_at || '');
+    setLastSeenRelease(profile.last_seen_release || '');
     setProfileAvatarPath(profile.avatar_path || '');
     setProfileAvatarId(profile.avatar_path ? '' : (profile.profile_avatar_id || fallbackAvatarId));
     console.info('[Bookshelf profile] Profile loaded', {
@@ -1446,9 +1458,6 @@ export default function BookshelfApp() {
         ? currentBooks.map((item) => (item.id === book.id ? hydratedBook : item))
         : [hydratedBook, ...currentBooks],
     );
-    if (!draft.id && !onboardingCompletedAt) {
-      persistOnboardingState('completed');
-    }
     return true;
   }
 
@@ -1725,14 +1734,10 @@ export default function BookshelfApp() {
         { header: 'Lent To', key: 'lentTo', width: 20 },
         { header: 'Reading Status', key: 'readingStatus', width: 16 },
         { header: 'Tags', key: 'tags', width: 30 },
-        { header: 'Metadata Tags', key: 'metadataTags', width: 36 },
         { header: 'Language', key: 'language', width: 14 },
         { header: 'Publisher', key: 'publisher', width: 24 },
         { header: 'Publication Year', key: 'year', width: 16 },
         { header: 'ISBN', key: 'isbn', width: 18 },
-        { header: 'Cover URL', key: 'cover', width: 40 },
-        { header: 'Date Added', key: 'createdAt', width: 18 },
-        { header: 'Last Updated', key: 'updatedAt', width: 18 },
       ];
 
       const rows = (data || []).map((book) => {
@@ -1747,14 +1752,10 @@ export default function BookshelfApp() {
           lentTo: book.status === 'lent' ? book.lent_to || '' : '',
           readingStatus: book.is_read ? 'Read' : 'Unread',
           tags: regularTags.join(', '),
-          metadataTags: metadataTags.join(', '),
           language: localizeBookLanguageLabel(normalizeBookLanguage(book.language), t) || inferred.language,
           publisher: book.publisher || inferred.publisher,
           year: book.publication_year || inferred.year,
           isbn: book.isbn || inferred.isbn,
-          cover: book.cover_url || '',
-          createdAt: book.created_at ? new Date(book.created_at) : '',
-          updatedAt: book.updated_at ? new Date(book.updated_at) : '',
         };
       });
 
@@ -1772,10 +1773,6 @@ export default function BookshelfApp() {
           cell.border = { bottom: { style: 'thin', color: { argb: rowNumber === 1 ? 'FF9FB4C0' : 'FFE0E7EB' } } };
         });
       });
-      ['createdAt', 'updatedAt'].forEach((key) => {
-        librarySheet.getColumn(key).numFmt = 'yyyy-mm-dd';
-      });
-
       const summarySheet = workbook.addWorksheet('Summary');
       const totalBooks = rows.length;
       const read = rows.filter((row) => row.readingStatus === 'Read').length;
@@ -1862,17 +1859,37 @@ export default function BookshelfApp() {
   );
 
   useEffect(() => {
-    if (!session?.user || !booksLoaded || books.length > 0 || !profileExperienceAvailable) return;
-    if (onboardingCompletedAt || onboardingSkippedAt || tourActive) return;
+    if (!session?.user || !profileExperienceAvailable || updateSplashOpen || tourActive) return;
+    if (lastSeenRelease === currentReleaseId) return;
+    setUpdateSplashOpen(true);
+  }, [lastSeenRelease, profileExperienceAvailable, session?.user, tourActive, updateSplashOpen]);
+
+  useEffect(() => {
+    if (!session?.user || !profileExperienceAvailable || updateSplashOpen || tourActive) return;
+    if (lastSeenRelease !== currentReleaseId) return;
+    if (onboardingCompletedAt || onboardingSkippedAt) return;
     setTourReplayMode(false);
     setTourActive(true);
     setTourStep(0);
-  }, [books.length, booksLoaded, onboardingCompletedAt, onboardingSkippedAt, profileExperienceAvailable, session?.user, tourActive]);
+  }, [lastSeenRelease, onboardingCompletedAt, onboardingSkippedAt, profileExperienceAvailable, session?.user, tourActive, updateSplashOpen]);
 
-  useEffect(() => {
-    if (!session?.user || !booksLoaded || books.length === 0 || !profileExperienceAvailable || onboardingCompletedAt) return;
-    persistOnboardingState('completed');
-  }, [books.length, booksLoaded, onboardingCompletedAt, profileExperienceAvailable, session?.user]);
+  async function acknowledgeReleaseSplash() {
+    if (!supabase || !session?.user) return;
+    const { error } = await supabase
+      .from('profiles')
+      .update({ last_seen_release: currentReleaseId })
+      .eq('user_id', session.user.id);
+    if (isMissingProfileExperienceColumnError(error)) {
+      showNotice(t('onboardingNeedsMigration'), 'warning');
+      return;
+    }
+    if (error) {
+      showNotice(error.message, 'warning');
+      return;
+    }
+    setLastSeenRelease(currentReleaseId);
+    setUpdateSplashOpen(false);
+  }
 
   function selectAllVisible() {
     setSelectionMode(true);
@@ -1885,7 +1902,7 @@ export default function BookshelfApp() {
     const payload =
       kind === 'completed'
         ? { onboarding_completed_at: timestamp, onboarding_skipped_at: null }
-        : { onboarding_skipped_at: timestamp };
+        : { onboarding_completed_at: timestamp, onboarding_skipped_at: timestamp };
     const { error } = await supabase
       .from('profiles')
       .update(payload)
@@ -1902,6 +1919,7 @@ export default function BookshelfApp() {
       setOnboardingCompletedAt(timestamp);
       setOnboardingSkippedAt('');
     } else {
+      setOnboardingCompletedAt(timestamp);
       setOnboardingSkippedAt(timestamp);
     }
     return true;
@@ -2370,6 +2388,13 @@ export default function BookshelfApp() {
         />
       )}
 
+      {updateSplashOpen && (
+        <ReleaseSplash
+          onContinue={acknowledgeReleaseSplash}
+          t={t}
+        />
+      )}
+
       {tourActive && (
         <OnboardingTour
           step={tourStep}
@@ -2388,6 +2413,40 @@ export default function BookshelfApp() {
         document.body,
       )}
     </main>
+  );
+}
+
+function ReleaseSplash({ onContinue, t }) {
+  return createPortal(
+    <div className="modal-backdrop update-splash-backdrop" role="presentation">
+      <section className="glass update-splash" role="dialog" aria-modal="true" aria-labelledby="update-splash-title">
+        <span>{t('whatsNewEyebrow')}</span>
+        <h2 id="update-splash-title">{t('whatsNewTitle')}</h2>
+        <p>{t('whatsNewIntro')}</p>
+        <ul>
+          <li>{t('whatsNewHighlightExperience')}</li>
+          <li>{t('whatsNewHighlightLanguages')}</li>
+          <li>{t('whatsNewHighlightDiscovery')}</li>
+          <li>{t('whatsNewHighlightCovers')}</li>
+          <li>{t('whatsNewHighlightProfiles')}</li>
+          <li>{t('whatsNewHighlightExport')}</li>
+          <li>{t('whatsNewHighlightEditing')}</li>
+        </ul>
+        <div className="confirm-actions">
+          <button
+            type="button"
+            className="ghost-button"
+            onClick={() => window.open(releaseNotesUrl, '_blank', 'noopener,noreferrer')}
+          >
+            {t('viewFullUpdateNotes')}
+          </button>
+          <button type="button" className="primary-button" onClick={onContinue}>
+            {t('gotIt')}
+          </button>
+        </div>
+      </section>
+    </div>,
+    document.body,
   );
 }
 
@@ -3998,7 +4057,7 @@ function isMissingBookMetadataColumnError(error) {
 }
 
 function isMissingProfileExperienceColumnError(error) {
-  return ['onboarding_completed_at', 'onboarding_skipped_at'].some((column) => isMissingColumnError(error, column));
+  return ['onboarding_completed_at', 'onboarding_skipped_at', 'last_seen_release'].some((column) => isMissingColumnError(error, column));
 }
 
 function resolveThemePreference(preference, systemDark) {
