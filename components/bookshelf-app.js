@@ -187,6 +187,7 @@ export default function BookshelfApp() {
   const accountButtonRef = useRef(null);
   const accountMenuRef = useRef(null);
   const tourOpenedFilterMenu = useRef(false);
+  const autoOnboardingHandledRef = useRef(false);
   const metadataSanitizeRef = useRef(new Set());
   const profileLoadRef = useRef(0);
   const pendingThemePreferenceRef = useRef(null);
@@ -728,6 +729,7 @@ export default function BookshelfApp() {
     setTourActive(false);
     setTourStep(0);
     setTourReplayMode(false);
+    autoOnboardingHandledRef.current = false;
     setBooksLoaded(false);
     setAppLanguage('en');
     setUsername('');
@@ -821,6 +823,7 @@ export default function BookshelfApp() {
     const loadId = profileLoadRef.current + 1;
     profileLoadRef.current = loadId;
     setProfileReady(false);
+    autoOnboardingHandledRef.current = false;
     const fallbackUsername = user.user_metadata?.username || '';
     const fallbackAvatarId = user.user_metadata?.profileAvatarId || user.user_metadata?.profile_avatar_id || pickRandomDefaultAvatarId();
     const initialLastSeenRelease = isPostReleaseAccount(user) ? currentReleaseId : null;
@@ -1870,6 +1873,8 @@ export default function BookshelfApp() {
     if (!session?.user || !profileReady || updateSplashOpen || tourActive) return;
     if (lastSeenRelease !== currentReleaseId) return;
     if (onboardingCompleted) return;
+    if (autoOnboardingHandledRef.current) return;
+    autoOnboardingHandledRef.current = true;
     setTourReplayMode(false);
     setTourActive(true);
     setTourStep(0);
@@ -1905,10 +1910,12 @@ export default function BookshelfApp() {
       kind === 'completed'
         ? { onboarding_completed: true, onboarding_completed_at: timestamp, onboarding_skipped_at: null }
         : { onboarding_completed: true, onboarding_completed_at: timestamp, onboarding_skipped_at: timestamp };
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('profiles')
       .update(payload)
-      .eq('user_id', session.user.id);
+      .eq('user_id', session.user.id)
+      .select('onboarding_completed, onboarding_completed_at, onboarding_skipped_at')
+      .single();
     if (isMissingProfileExperienceColumnError(error)) {
       showNotice(t('onboardingNeedsMigration'), 'warning');
       return false;
@@ -1917,26 +1924,22 @@ export default function BookshelfApp() {
       showNotice(error.message, 'warning');
       return false;
     }
-    if (kind === 'completed') {
-      setOnboardingCompleted(true);
-      setOnboardingCompletedAt(timestamp);
-      setOnboardingSkippedAt('');
-    } else {
-      setOnboardingCompleted(true);
-      setOnboardingCompletedAt(timestamp);
-      setOnboardingSkippedAt(timestamp);
-    }
+    setOnboardingCompleted(Boolean(data?.onboarding_completed));
+    setOnboardingCompletedAt(data?.onboarding_completed_at || timestamp);
+    setOnboardingSkippedAt(data?.onboarding_skipped_at || '');
     return true;
   }
 
   async function finishOnboarding(kind = 'completed') {
-    setTourActive(false);
-    setTourStep(0);
+    const isReplay = tourReplayMode;
+    autoOnboardingHandledRef.current = true;
     if (tourOpenedFilterMenu.current) {
       tourOpenedFilterMenu.current = false;
       setFilterMenuOpen(false);
     }
-    if (tourReplayMode) {
+    setTourActive(false);
+    setTourStep(0);
+    if (isReplay) {
       setTourReplayMode(false);
       return;
     }
