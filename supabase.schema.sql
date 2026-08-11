@@ -63,9 +63,7 @@ create table public.profiles (
   avatar_path text,
   profile_avatar_id text,
   app_language text not null default 'en',
-  onboarding_completed boolean not null default false,
   onboarding_completed_at timestamptz,
-  onboarding_skipped_at timestamptz,
   last_seen_release text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -204,13 +202,13 @@ security definer
 set search_path = public
 as $$
 begin
-  insert into public.profiles (user_id, username, profile_avatar_id, last_seen_release, onboarding_completed)
+  insert into public.profiles (user_id, username, profile_avatar_id, onboarding_completed_at, last_seen_release)
   values (
     new.id,
     nullif(btrim(new.raw_user_meta_data ->> 'username'), ''),
     nullif(btrim(coalesce(new.raw_user_meta_data ->> 'profileAvatarId', new.raw_user_meta_data ->> 'profile_avatar_id')), ''),
-    '2.0.0',
-    false
+    null,
+    '2.0.0'
   )
   on conflict (user_id) do nothing;
   return new;

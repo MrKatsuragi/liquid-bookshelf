@@ -275,7 +275,16 @@ export default function BookshelfApp() {
         resetSignedOutState();
       }
       applySavedThemePreference(freshUser);
-      setSession(nextSession);
+      setSession((currentSession) => {
+        if (
+          currentSession?.user?.id &&
+          nextSession?.user?.id === currentSession.user.id &&
+          (event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED')
+        ) {
+          return { ...currentSession, user: nextSession.user };
+        }
+        return nextSession;
+      });
     });
 
     return () => listener.subscription.unsubscribe();
@@ -368,7 +377,7 @@ export default function BookshelfApp() {
       return;
     }
     refreshLibrary();
-  }, [session]);
+  }, [session?.user?.id]);
 
   useEffect(() => {
     window.clearTimeout(lookupTimer.current);
@@ -505,8 +514,13 @@ export default function BookshelfApp() {
 
   async function refreshLibrary() {
     if (!supabase || !session?.user) return;
-    setLoading(true);
-    setBooksLoaded(false);
+    const initialLoad = !booksLoaded && books.length === 0;
+    const previousScrollX = typeof window !== 'undefined' ? window.scrollX : 0;
+    const previousScrollY = typeof window !== 'undefined' ? window.scrollY : 0;
+    if (initialLoad) {
+      setLoading(true);
+      setBooksLoaded(false);
+    }
 
     const [booksResult, tagsResult, categoriesResult] = await Promise.all([
       supabase
@@ -517,7 +531,7 @@ export default function BookshelfApp() {
       supabase.from('categories').select('*').order('sort_order').order('name'),
     ]);
 
-    setLoading(false);
+    if (initialLoad) setLoading(false);
     const error = booksResult.error || tagsResult.error || categoriesResult.error;
     if (error) {
       showNotice(error.message, 'error');
@@ -536,6 +550,11 @@ export default function BookshelfApp() {
     setTags(tagsResult.data);
     setCategories(categoriesResult.data);
     setBooksLoaded(true);
+    if (!initialLoad) {
+      window.requestAnimationFrame(() => {
+        window.scrollTo({ left: previousScrollX, top: previousScrollY, behavior: 'instant' });
+      });
+    }
   }
 
   async function hydrateBookCoverUrls(rawBooks) {
@@ -835,7 +854,7 @@ export default function BookshelfApp() {
 
     let { data: profile, error } = await supabase
       .from('profiles')
-      .select('username, avatar_path, profile_avatar_id, app_language, onboarding_completed, onboarding_completed_at, onboarding_skipped_at, last_seen_release')
+      .select('username, avatar_path, profile_avatar_id, app_language, onboarding_completed_at, last_seen_release')
       .eq('user_id', user.id)
       .maybeSingle();
 
@@ -869,12 +888,10 @@ export default function BookshelfApp() {
           profile_avatar_id: fallbackAvatarId,
           avatar_path: null,
           app_language: 'en',
-          onboarding_completed: false,
           onboarding_completed_at: null,
-          onboarding_skipped_at: null,
           last_seen_release: initialLastSeenRelease,
         })
-        .select('username, avatar_path, profile_avatar_id, app_language, onboarding_completed, onboarding_completed_at, onboarding_skipped_at, last_seen_release')
+        .select('username, avatar_path, profile_avatar_id, app_language, onboarding_completed_at, last_seen_release')
         .single();
       if (isMissingColumnError(insertError, 'app_language') || isMissingProfileExperienceColumnError(insertError)) {
         const fallbackInsert = await supabase
@@ -894,7 +911,7 @@ export default function BookshelfApp() {
         console.warn('[Bookshelf profile] Profile creation failed', { userId: user.id, error: insertError });
         showNotice(`Profile could not be created: ${insertError.message}`, 'warning');
       }
-      profile = inserted || { username: fallbackUsername, profile_avatar_id: fallbackAvatarId, avatar_path: null, app_language: 'en', onboarding_completed: false, last_seen_release: initialLastSeenRelease };
+      profile = inserted || { username: fallbackUsername, profile_avatar_id: fallbackAvatarId, avatar_path: null, app_language: 'en', onboarding_completed_at: null, last_seen_release: initialLastSeenRelease };
     }
 
     if (loadId !== profileLoadRef.current) {
@@ -907,9 +924,9 @@ export default function BookshelfApp() {
     }
     setUsername(profile.username || fallbackUsername);
     setAppLanguage(normalizeAppLanguage(profile.app_language || 'en'));
-    setOnboardingCompleted(Boolean(profile.onboarding_completed));
+    setOnboardingCompleted(Boolean(profile.onboarding_completed_at));
     setOnboardingCompletedAt(profile.onboarding_completed_at || '');
-    setOnboardingSkippedAt(profile.onboarding_skipped_at || '');
+    setOnboardingSkippedAt('');
     setLastSeenRelease(profile.last_seen_release || '');
     setProfileAvatarPath(profile.avatar_path || '');
     setProfileAvatarId(profile.avatar_path ? '' : (profile.profile_avatar_id || fallbackAvatarId));
@@ -1882,6 +1899,8 @@ export default function BookshelfApp() {
 
   async function acknowledgeReleaseSplash() {
     if (!supabase || !session?.user) return;
+    setLastSeenRelease(currentReleaseId);
+    setUpdateSplashOpen(false);
     const { data, error } = await supabase
       .from('profiles')
       .upsert({ user_id: session.user.id, last_seen_release: currentReleaseId })
@@ -1896,7 +1915,6 @@ export default function BookshelfApp() {
       return;
     }
     setLastSeenRelease(data?.last_seen_release || currentReleaseId);
-    setUpdateSplashOpen(false);
   }
 
   function selectAllVisible() {
@@ -1907,14 +1925,11 @@ export default function BookshelfApp() {
   async function persistOnboardingState(kind) {
     if (!supabase || !session?.user) return false;
     const timestamp = new Date().toISOString();
-    const payload =
-      kind === 'completed'
-        ? { onboarding_completed: true, onboarding_completed_at: timestamp, onboarding_skipped_at: null }
-        : { onboarding_completed: true, onboarding_completed_at: timestamp, onboarding_skipped_at: timestamp };
+    const payload = { onboarding_completed_at: timestamp };
     const { data, error } = await supabase
       .from('profiles')
       .upsert({ user_id: session.user.id, ...payload })
-      .select('onboarding_completed, onboarding_completed_at, onboarding_skipped_at')
+      .select('onboarding_completed_at')
       .single();
     if (isMissingProfileExperienceColumnError(error)) {
       showNotice(formatSupabaseProfileSyncError(error, t), 'warning');
@@ -1924,9 +1939,9 @@ export default function BookshelfApp() {
       showNotice(formatSupabaseProfileSyncError(error, t), 'warning');
       return false;
     }
-    setOnboardingCompleted(Boolean(data?.onboarding_completed));
+    setOnboardingCompleted(Boolean(data?.onboarding_completed_at));
     setOnboardingCompletedAt(data?.onboarding_completed_at || timestamp);
-    setOnboardingSkippedAt(data?.onboarding_skipped_at || '');
+    setOnboardingSkippedAt(kind === 'skipped' ? timestamp : '');
     return true;
   }
 
@@ -4062,7 +4077,7 @@ function isMissingBookMetadataColumnError(error) {
 }
 
 function isMissingProfileExperienceColumnError(error) {
-  return ['onboarding_completed', 'onboarding_completed_at', 'onboarding_skipped_at', 'last_seen_release'].some((column) => isMissingColumnError(error, column));
+  return ['onboarding_completed_at', 'last_seen_release'].some((column) => isMissingColumnError(error, column));
 }
 
 function formatSupabaseProfileSyncError(error, t) {
