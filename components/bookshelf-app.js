@@ -160,6 +160,7 @@ export default function BookshelfApp() {
   const [profileImage, setProfileImage] = useState('');
   const [profileAvatarId, setProfileAvatarId] = useState('');
   const [profileAvatarPath, setProfileAvatarPath] = useState('');
+  const [onboardingCompleted, setOnboardingCompleted] = useState(false);
   const [onboardingCompletedAt, setOnboardingCompletedAt] = useState('');
   const [onboardingSkippedAt, setOnboardingSkippedAt] = useState('');
   const [lastSeenRelease, setLastSeenRelease] = useState('');
@@ -192,7 +193,6 @@ export default function BookshelfApp() {
   const configured = isSupabaseConfigured();
   const preferenceKey = session?.user?.id ? `liquid-bookshelf:${session.user.id}` : 'liquid-bookshelf:guest';
   const t = useMemo(() => createTranslator(appLanguage), [appLanguage]);
-  const isTutorialTester = session?.user?.email?.toLowerCase() === 'tester@example.com';
   const localizedTabs = useMemo(
     () =>
       baseTabs.map((tab) => ({
@@ -718,6 +718,7 @@ export default function BookshelfApp() {
     setProfileImage('');
     setProfileAvatarId('');
     setProfileAvatarPath('');
+    setOnboardingCompleted(false);
     setOnboardingCompletedAt('');
     setOnboardingSkippedAt('');
     setLastSeenRelease('');
@@ -828,7 +829,7 @@ export default function BookshelfApp() {
 
     let { data: profile, error } = await supabase
       .from('profiles')
-      .select('username, avatar_path, profile_avatar_id, app_language, onboarding_completed_at, onboarding_skipped_at, last_seen_release')
+      .select('username, avatar_path, profile_avatar_id, app_language, onboarding_completed, onboarding_completed_at, onboarding_skipped_at, last_seen_release')
       .eq('user_id', user.id)
       .maybeSingle();
 
@@ -862,11 +863,12 @@ export default function BookshelfApp() {
           profile_avatar_id: fallbackAvatarId,
           avatar_path: null,
           app_language: 'en',
+          onboarding_completed: false,
           onboarding_completed_at: null,
           onboarding_skipped_at: null,
           last_seen_release: currentReleaseId,
         })
-        .select('username, avatar_path, profile_avatar_id, app_language, onboarding_completed_at, onboarding_skipped_at, last_seen_release')
+        .select('username, avatar_path, profile_avatar_id, app_language, onboarding_completed, onboarding_completed_at, onboarding_skipped_at, last_seen_release')
         .single();
       if (isMissingColumnError(insertError, 'app_language') || isMissingProfileExperienceColumnError(insertError)) {
         const fallbackInsert = await supabase
@@ -886,7 +888,7 @@ export default function BookshelfApp() {
         console.warn('[Bookshelf profile] Profile creation failed', { userId: user.id, error: insertError });
         showNotice(`Profile could not be created: ${insertError.message}`, 'warning');
       }
-      profile = inserted || { username: fallbackUsername, profile_avatar_id: fallbackAvatarId, avatar_path: null, app_language: 'en', last_seen_release: currentReleaseId };
+      profile = inserted || { username: fallbackUsername, profile_avatar_id: fallbackAvatarId, avatar_path: null, app_language: 'en', onboarding_completed: false, last_seen_release: currentReleaseId };
     }
 
     if (loadId !== profileLoadRef.current) {
@@ -901,9 +903,11 @@ export default function BookshelfApp() {
     setProfileExperienceAvailable(
       'onboarding_completed_at' in profile &&
       'onboarding_skipped_at' in profile &&
+      'onboarding_completed' in profile &&
       'last_seen_release' in profile,
     );
     setAppLanguage(normalizeAppLanguage(profile.app_language || 'en'));
+    setOnboardingCompleted(Boolean(profile.onboarding_completed));
     setOnboardingCompletedAt(profile.onboarding_completed_at || '');
     setOnboardingSkippedAt(profile.onboarding_skipped_at || '');
     setLastSeenRelease(profile.last_seen_release || '');
@@ -1867,11 +1871,11 @@ export default function BookshelfApp() {
   useEffect(() => {
     if (!session?.user || !profileExperienceAvailable || updateSplashOpen || tourActive) return;
     if (lastSeenRelease !== currentReleaseId) return;
-    if (onboardingCompletedAt || onboardingSkippedAt) return;
+    if (onboardingCompleted) return;
     setTourReplayMode(false);
     setTourActive(true);
     setTourStep(0);
-  }, [lastSeenRelease, onboardingCompletedAt, onboardingSkippedAt, profileExperienceAvailable, session?.user, tourActive, updateSplashOpen]);
+  }, [lastSeenRelease, onboardingCompleted, profileExperienceAvailable, session?.user, tourActive, updateSplashOpen]);
 
   async function acknowledgeReleaseSplash() {
     if (!supabase || !session?.user) return;
@@ -1901,8 +1905,8 @@ export default function BookshelfApp() {
     const timestamp = new Date().toISOString();
     const payload =
       kind === 'completed'
-        ? { onboarding_completed_at: timestamp, onboarding_skipped_at: null }
-        : { onboarding_completed_at: timestamp, onboarding_skipped_at: timestamp };
+        ? { onboarding_completed: true, onboarding_completed_at: timestamp, onboarding_skipped_at: null }
+        : { onboarding_completed: true, onboarding_completed_at: timestamp, onboarding_skipped_at: timestamp };
     const { error } = await supabase
       .from('profiles')
       .update(payload)
@@ -1916,9 +1920,11 @@ export default function BookshelfApp() {
       return false;
     }
     if (kind === 'completed') {
+      setOnboardingCompleted(true);
       setOnboardingCompletedAt(timestamp);
       setOnboardingSkippedAt('');
     } else {
+      setOnboardingCompleted(true);
       setOnboardingCompletedAt(timestamp);
       setOnboardingSkippedAt(timestamp);
     }
@@ -2208,9 +2214,7 @@ export default function BookshelfApp() {
                   exportLibraryToExcel();
                 }}
                 onReplayTutorial={
-                  isTutorialTester
-                    ? () => restartOnboarding({ replay: true })
-                    : null
+                  () => restartOnboarding({ replay: true })
                 }
                 onSignOut={() => {
                   setAccountMenuOpen(false);
@@ -4057,7 +4061,7 @@ function isMissingBookMetadataColumnError(error) {
 }
 
 function isMissingProfileExperienceColumnError(error) {
-  return ['onboarding_completed_at', 'onboarding_skipped_at', 'last_seen_release'].some((column) => isMissingColumnError(error, column));
+  return ['onboarding_completed', 'onboarding_completed_at', 'onboarding_skipped_at', 'last_seen_release'].some((column) => isMissingColumnError(error, column));
 }
 
 function resolveThemePreference(preference, systemDark) {
