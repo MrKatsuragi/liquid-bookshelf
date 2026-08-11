@@ -3106,40 +3106,94 @@ function BookCard({
 }
 
 function BookMenu({ book, open, onToggle, onDelete, onStatus, onReadStatus, onFindCover, disabled, t }) {
+  function runMenuAction(event, action) {
+    event.preventDefault();
+    event.stopPropagation();
+    action();
+  }
+
   return (
-    <div className="book-menu" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
-      <button onClick={onToggle} className="menu-trigger" title={t('bookActions')} type="button" disabled={disabled}>
+    <div
+      className="book-menu"
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => event.stopPropagation()}
+    >
+      <button
+        onClick={(event) => runMenuAction(event, onToggle)}
+        className="menu-trigger"
+        title={t('bookActions')}
+        type="button"
+        disabled={disabled}
+      >
         <MoreVertical size={18} />
       </button>
+
       {open && (
         <div className="menu-popover">
           {!book.cover_url && (
-            <button onClick={onFindCover} type="button">
+            <button
+              onClick={(event) => runMenuAction(event, onFindCover)}
+              type="button"
+            >
               <WandSparkles size={15} /> {t('findCover')}
             </button>
           )}
-          <button onClick={() => onReadStatus(!book.is_read)} type="button">
-            {book.is_read ? <Circle size={15} /> : <CheckCircle2 size={15} />} {book.is_read ? t('markUnread') : t('markRead')}
+
+          <button
+            onClick={(event) =>
+              runMenuAction(event, () => onReadStatus(!book.is_read))
+            }
+            type="button"
+          >
+            {book.is_read ? <Circle size={15} /> : <CheckCircle2 size={15} />}
+            {book.is_read ? t('markUnread') : t('markRead')}
           </button>
+
           {book.status === 'lent' ? (
-            <button onClick={() => onStatus('owned')} type="button">
+            <button
+              onClick={(event) =>
+                runMenuAction(event, () => onStatus('owned'))
+              }
+              type="button"
+            >
               <Undo2 size={15} /> {t('markReturned')}
             </button>
           ) : book.status === 'borrowed' ? (
-            <button onClick={() => onStatus('owned')} type="button">
+            <button
+              onClick={(event) =>
+                runMenuAction(event, () => onStatus('owned'))
+              }
+              type="button"
+            >
               <Library size={15} /> {t('markOwned')}
             </button>
           ) : (
             <>
-              <button onClick={() => onStatus('lent')} type="button">
+              <button
+                onClick={(event) =>
+                  runMenuAction(event, () => onStatus('lent'))
+                }
+                type="button"
+              >
                 <UserRound size={15} /> {t('markLent')}
               </button>
-              <button onClick={() => onStatus('borrowed')} type="button">
+
+              <button
+                onClick={(event) =>
+                  runMenuAction(event, () => onStatus('borrowed'))
+                }
+                type="button"
+              >
                 <BookOpen size={15} /> {t('markBorrowed')}
               </button>
             </>
           )}
-          <button onClick={onDelete} className="danger" type="button">
+
+          <button
+            onClick={(event) => runMenuAction(event, onDelete)}
+            className="danger"
+            type="button"
+          >
             <Trash2 size={15} /> {t('delete')}
           </button>
         </div>

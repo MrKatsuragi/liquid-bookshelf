@@ -980,7 +980,7 @@ select {
 }
 
 .book-card:has(.menu-popover) {
-  z-index: 12;
+  z-index: 20;
 }
 
 .book-card.medium,
@@ -2092,7 +2092,17 @@ select {
 }
 
 .lending-dialog .auth-field {
+  gap: 8px;
   font-size: 0.84rem;
+}
+
+.lending-dialog .auth-field input {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.72);
+  color: #152838;
+  padding: 12px 14px;
 }
 
 .confirm-dialog h3 {
