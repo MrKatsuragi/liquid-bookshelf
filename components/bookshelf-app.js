@@ -2308,7 +2308,7 @@ export default function BookshelfApp() {
                 />
               ))}
             {!loading && visibleBooks.length === 0 && (
-              <div className="empty-state">
+              <div className="empty-state" data-tour={books.length === 0 ? 'empty-library' : undefined}>
                 <Library size={42} />
                 <p>{t('noBooksMatch')}</p>
               </div>
@@ -2423,6 +2423,7 @@ export default function BookshelfApp() {
           onSkip={() => finishOnboarding('skipped')}
           onFinish={() => finishOnboarding('completed')}
           mobileTargets={mobileTourLayout}
+          hasBooks={books.length > 0}
           t={t}
         />
       )}
@@ -3552,7 +3553,7 @@ function ConfirmDialog({ request, onClose, t }) {
   );
 }
 
-function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false, t }) {
+function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false, hasBooks = false, t }) {
   const [targetRect, setTargetRect] = useState(null);
   const [targetCloneHtml, setTargetCloneHtml] = useState('');
   const [cardStyle, setCardStyle] = useState({});
@@ -3564,10 +3565,12 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
       { target: 'filters', title: t('tourFiltersTitle'), body: t('tourFilters') },
       { target: 'sort', title: t('tourSortTitle'), body: t('tourSort') },
       { target: 'view-switcher', title: t('tourViewTitle'), body: t('tourView') },
-      { target: 'book-card', fallbackTarget: 'controls', title: t('tourBookCardTitle'), body: t('tourBookCard') },
+      hasBooks
+        ? { target: 'book-card', fallbackTarget: 'controls', title: t('tourBookCardTitle'), body: t('tourBookCard') }
+        : { target: 'empty-library', title: t('tourEmptyLibraryTitle'), body: t('tourEmptyLibrary') },
       { target: 'profile', title: t('tourProfileTitle'), body: t('tourProfile') },
     ],
-    [t],
+    [hasBooks, t],
   );
   const current = steps[step] || steps[0];
   const targetName =
