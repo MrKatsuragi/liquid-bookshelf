@@ -2944,9 +2944,16 @@ select {
     border-color: transparent;
     background: transparent;
     box-shadow: none;
-    color: #667a83;
+    color: #71848c;
     padding: 0 6px;
-    font-weight: 850;
+    font-weight: 650;
+  }
+
+  .tour-actions .tour-skip-button:hover,
+  .tour-actions .tour-skip-button:focus-visible {
+    background: transparent;
+    color: #425e69;
+    text-decoration: underline;
   }
 
   .tour-actions .tour-back-button {
@@ -2958,7 +2965,12 @@ select {
   }
 
   [data-resolved-theme='dark'] .tour-actions .tour-skip-button {
-    color: #a8b7bc;
+    color: #91a0a6;
+  }
+
+  [data-resolved-theme='dark'] .tour-actions .tour-skip-button:hover,
+  [data-resolved-theme='dark'] .tour-actions .tour-skip-button:focus-visible {
+    color: #c6d2d6;
   }
 
   .theme-switcher button {
