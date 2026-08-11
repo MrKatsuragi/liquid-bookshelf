@@ -1882,19 +1882,20 @@ export default function BookshelfApp() {
 
   async function acknowledgeReleaseSplash() {
     if (!supabase || !session?.user) return;
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('profiles')
-      .update({ last_seen_release: currentReleaseId })
-      .eq('user_id', session.user.id);
+      .upsert({ user_id: session.user.id, last_seen_release: currentReleaseId })
+      .select('last_seen_release')
+      .single();
     if (isMissingProfileExperienceColumnError(error)) {
-      showNotice(t('onboardingNeedsMigration'), 'warning');
+      showNotice(formatSupabaseProfileSyncError(error, t), 'warning');
       return;
     }
     if (error) {
-      showNotice(error.message, 'warning');
+      showNotice(formatSupabaseProfileSyncError(error, t), 'warning');
       return;
     }
-    setLastSeenRelease(currentReleaseId);
+    setLastSeenRelease(data?.last_seen_release || currentReleaseId);
     setUpdateSplashOpen(false);
   }
 
@@ -1912,16 +1913,15 @@ export default function BookshelfApp() {
         : { onboarding_completed: true, onboarding_completed_at: timestamp, onboarding_skipped_at: timestamp };
     const { data, error } = await supabase
       .from('profiles')
-      .update(payload)
-      .eq('user_id', session.user.id)
+      .upsert({ user_id: session.user.id, ...payload })
       .select('onboarding_completed, onboarding_completed_at, onboarding_skipped_at')
       .single();
     if (isMissingProfileExperienceColumnError(error)) {
-      showNotice(t('onboardingNeedsMigration'), 'warning');
+      showNotice(formatSupabaseProfileSyncError(error, t), 'warning');
       return false;
     }
     if (error) {
-      showNotice(error.message, 'warning');
+      showNotice(formatSupabaseProfileSyncError(error, t), 'warning');
       return false;
     }
     setOnboardingCompleted(Boolean(data?.onboarding_completed));
@@ -4063,6 +4063,12 @@ function isMissingBookMetadataColumnError(error) {
 
 function isMissingProfileExperienceColumnError(error) {
   return ['onboarding_completed', 'onboarding_completed_at', 'onboarding_skipped_at', 'last_seen_release'].some((column) => isMissingColumnError(error, column));
+}
+
+function formatSupabaseProfileSyncError(error, t) {
+  if (!error) return t('onboardingNeedsMigration');
+  const code = error.code ? `${error.code}: ` : '';
+  return `${t('onboardingNeedsMigration')} ${code}${error.message || ''}`.trim();
 }
 
 function isPostReleaseAccount(user) {
