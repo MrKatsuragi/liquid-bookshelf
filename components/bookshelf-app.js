@@ -846,11 +846,6 @@ export default function BookshelfApp() {
     const fallbackUsername = user.user_metadata?.username || '';
     const fallbackAvatarId = user.user_metadata?.profileAvatarId || user.user_metadata?.profile_avatar_id || pickRandomDefaultAvatarId();
     const initialLastSeenRelease = isPostReleaseAccount(user) ? currentReleaseId : null;
-    console.info('[Bookshelf profile] Loading server profile', {
-      userId: user.id,
-      loadId,
-      fallbackAvatarId,
-    });
 
     let { data: profile, error } = await supabase
       .from('profiles')
@@ -915,11 +910,6 @@ export default function BookshelfApp() {
     }
 
     if (loadId !== profileLoadRef.current) {
-      console.info('[Bookshelf profile] Ignored stale profile load', {
-        userId: user.id,
-        loadId,
-        currentLoadId: profileLoadRef.current,
-      });
       return;
     }
     setUsername(profile.username || fallbackUsername);
@@ -931,48 +921,25 @@ export default function BookshelfApp() {
     setProfileAvatarPath(profile.avatar_path || '');
     setProfileAvatarId(profile.avatar_path ? '' : (profile.profile_avatar_id || fallbackAvatarId));
     setProfileReady(true);
-    console.info('[Bookshelf profile] Profile loaded', {
-      userId: user.id,
-      avatarPath: profile.avatar_path || null,
-      profileAvatarId: profile.profile_avatar_id || null,
-      hasAvatarPath: Boolean(profile.avatar_path),
-      hasBuiltInAvatar: Boolean(profile.profile_avatar_id),
-    });
 
     if (profile.avatar_path) {
       const signedUrl = await getAvatarSignedUrl(profile.avatar_path);
       if (loadId === profileLoadRef.current) {
         setProfileImage(signedUrl || '');
-        console.info('[Bookshelf profile] Final avatar source selected', {
-          userId: user.id,
-          source: signedUrl ? 'server_signed_url' : 'server_avatar_path_without_signed_url',
-          avatarPath: profile.avatar_path,
-        });
       }
     } else {
       setProfileImage('');
-      console.info('[Bookshelf profile] Final avatar source selected', {
-        userId: user.id,
-        source: profile.profile_avatar_id ? 'built_in_avatar' : 'default_avatar',
-        profileAvatarId: profile.profile_avatar_id || fallbackAvatarId,
-      });
     }
   }
 
   async function getAvatarSignedUrl(path) {
     if (!supabase || !path) return '';
-    console.info('[Bookshelf profile] Creating signed avatar URL', { path });
     const { data, error } = await supabase.storage.from('avatars').createSignedUrl(path, 60 * 60);
     if (error) {
       console.warn('[Bookshelf profile] Signed avatar URL failed', { path, error });
       showNotice(`Profile picture could not load: ${error.message}`, 'warning');
       return '';
     }
-    console.info('[Bookshelf profile] Signed avatar URL created', {
-      path,
-      hasSignedUrl: Boolean(data?.signedUrl),
-      expiresInSeconds: 60 * 60,
-    });
     return data?.signedUrl || '';
   }
 
@@ -1006,10 +973,6 @@ export default function BookshelfApp() {
         return false;
       }
       try {
-        console.info('[Bookshelf profile] Preparing custom avatar upload', {
-          type: nextProfile.profileFile.type,
-          size: nextProfile.profileFile.size,
-        });
         const compressedAvatar = await prepareAvatarUpload(nextProfile.profileFile);
         nextAvatarPath = `${session.user.id}/avatar-${Date.now()}.webp`;
         const { error: uploadError } = await supabase.storage
@@ -1020,10 +983,6 @@ export default function BookshelfApp() {
             upsert: true,
           });
         if (uploadError) throw uploadError;
-        console.info('[Bookshelf profile] Custom avatar uploaded', {
-          path: nextAvatarPath,
-          size: compressedAvatar.size,
-        });
       } catch (error) {
         console.warn('[Bookshelf profile] Custom avatar upload failed', { error });
         showNotice(error.message || t('profilePictureUploadFailed'), 'error');
@@ -1076,11 +1035,6 @@ export default function BookshelfApp() {
         showNotice(t('profilePictureLoadWarning'), 'warning');
       }
     }
-
-    console.info('[Bookshelf profile] Profile saved', {
-      hasAvatarPath: Boolean(data.avatar_path),
-      hasBuiltInAvatar: Boolean(data.profile_avatar_id),
-    });
 
     if (previousAvatarPath && previousAvatarPath !== data.avatar_path) {
       await supabase.storage.from('avatars').remove([previousAvatarPath]);
@@ -3940,10 +3894,6 @@ function Avatar({ email, username, src, avatarId, large = false }) {
   const initial = username?.[0]?.toUpperCase() || email?.[0]?.toUpperCase() || 'B';
   const defaultAvatar = defaultAvatarOptions.find((avatar) => avatar.id === avatarId);
   if (src) {
-    console.info('[Bookshelf profile] Rendering avatar image', {
-      size: large ? 'large' : 'small',
-      source: src.includes('/storage/v1/object/sign/') ? 'server_signed_url' : (src.startsWith('blob:') ? 'temporary_blob_preview' : 'other_url'),
-    });
     return (
       <span className={large ? 'avatar large' : 'avatar'}>
         <img
@@ -3957,10 +3907,6 @@ function Avatar({ email, username, src, avatarId, large = false }) {
     );
   }
   if (defaultAvatar) {
-    console.info('[Bookshelf profile] Rendering built-in avatar', {
-      size: large ? 'large' : 'small',
-      avatarId,
-    });
     return (
       <span
         className={large ? 'avatar large default-avatar' : 'avatar default-avatar'}
@@ -3969,9 +3915,6 @@ function Avatar({ email, username, src, avatarId, large = false }) {
     );
   }
   return (
-    console.info('[Bookshelf profile] Rendering fallback avatar', {
-      size: large ? 'large' : 'small',
-    }),
     <span className={large ? 'avatar large fallback' : 'avatar fallback'}>
       {large ? <UserCircle size={42} /> : initial}
     </span>

@@ -4,6 +4,37 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
+## v2.1.0 — Onboarding & Stability
+
+A focused quality-of-life and stability update for onboarding, mobile editing, and large-library reliability.
+
+### Added
+
+- One-time onboarding tutorial for all users.
+- Replay Tutorial from account settings.
+- One-time What's New/update splash.
+- Improved empty-library tutorial behavior.
+
+### Improved
+
+- Large-library scroll and state preservation.
+- Background/app-switch behavior.
+- Mobile language selector behavior.
+- Mobile form input usability.
+- Excel export cleanup.
+
+### Fixed
+
+- Tutorial completion persistence.
+- Update splash persistence.
+- Library jumping back to top during background refresh.
+- Unsaved edit state being affected by background refresh.
+- Mobile selector/dropdown persistence issues.
+- Tutorial targeting on empty libraries.
+- Skip Tour visual hierarchy.
+
+---
+
 ## v2.0.0 — Liquid Bookshelf 2.0
 
 The biggest Liquid Bookshelf update so far.
