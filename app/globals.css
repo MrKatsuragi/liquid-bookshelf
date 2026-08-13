@@ -532,6 +532,65 @@ select {
   margin-top: 12px;
 }
 
+.oauth-buttons {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.oauth-button {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  border: 1px solid rgba(19, 40, 56, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.72);
+  color: #132838;
+  font-weight: 900;
+}
+
+.oauth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 0;
+  color: #60737b;
+  font-size: 0.76rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.oauth-divider::before,
+.oauth-divider::after {
+  height: 1px;
+  flex: 1;
+  background: rgba(19, 40, 56, 0.14);
+  content: '';
+}
+
+.oauth-provider-mark {
+  display: inline-grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 0.82rem;
+  font-weight: 1000;
+}
+
+.oauth-provider-mark.google {
+  background: #e8f0fe;
+  color: #1967d2;
+}
+
+.oauth-provider-mark.apple {
+  background: #132838;
+  color: #fff;
+}
+
 .auth-field {
   display: grid;
   gap: 6px;
@@ -1914,6 +1973,40 @@ select {
   gap: 10px;
 }
 
+.connected-accounts {
+  margin-top: 16px;
+  border-top: 1px solid rgba(19, 40, 56, 0.12);
+  padding-top: 16px;
+}
+
+.profile-section-heading {
+  display: grid;
+  gap: 3px;
+}
+
+.profile-section-heading span,
+.connected-account-status {
+  color: #60737b;
+  font-size: 0.78rem;
+}
+
+.connected-account-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 8px;
+  min-height: 42px;
+  align-items: center;
+  border: 1px solid rgba(19, 40, 56, 0.12);
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+
+.connected-account-action {
+  min-height: 32px;
+  padding: 0 9px;
+  font-size: 0.76rem;
+}
+
 .avatar-picker {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -2345,6 +2438,29 @@ select {
 [data-resolved-theme='dark'] .selected-result-note small,
 [data-resolved-theme='dark'] .search-quality-line {
   color: #a8b7bc;
+}
+
+[data-resolved-theme='dark'] .oauth-button {
+  border-color: rgba(235, 246, 248, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e5eef0;
+}
+
+[data-resolved-theme='dark'] .oauth-divider {
+  color: #a8b7bc;
+}
+
+[data-resolved-theme='dark'] .oauth-divider::before,
+[data-resolved-theme='dark'] .oauth-divider::after {
+  background: rgba(235, 246, 248, 0.14);
+}
+
+[data-resolved-theme='dark'] .connected-accounts {
+  border-top-color: rgba(235, 246, 248, 0.14);
+}
+
+[data-resolved-theme='dark'] .connected-account-row {
+  border-color: rgba(235, 246, 248, 0.14);
 }
 
 [data-resolved-theme='dark'] .profile-error {

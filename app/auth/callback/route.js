@@ -5,7 +5,16 @@ import { withSupabaseCookieCleanup } from '@/lib/supabase/cookies';
 export async function GET(request) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get('code');
-  const redirectTo = requestUrl.origin;
+  const requestedNext = requestUrl.searchParams.get('next');
+  const next = requestedNext && requestedNext.startsWith('/') && !requestedNext.startsWith('//')
+    ? requestedNext
+    : '/';
+  const redirectTo = new URL(next, requestUrl.origin);
+  const providerError = requestUrl.searchParams.get('error');
+  if (providerError) {
+    redirectTo.searchParams.set('auth_error', 'oauth_failed');
+    return NextResponse.redirect(redirectTo);
+  }
   const response = NextResponse.redirect(redirectTo);
 
   if (!code) {
@@ -29,6 +38,11 @@ export async function GET(request) {
     },
   );
 
-  await supabase.auth.exchangeCodeForSession(code);
+  const { error } = await supabase.auth.exchangeCodeForSession(code);
+  if (error) {
+    const errorRedirect = new URL(next, requestUrl.origin);
+    errorRedirect.searchParams.set('auth_error', 'oauth_failed');
+    return NextResponse.redirect(errorRedirect, { headers: response.headers });
+  }
   return response;
 }

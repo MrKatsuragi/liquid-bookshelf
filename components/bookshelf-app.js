@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  Apple,
   ArrowDownAZ,
   BookMarked,
   BookPlus,
@@ -161,6 +162,7 @@ export default function BookshelfApp() {
   const [profileImage, setProfileImage] = useState('');
   const [profileAvatarId, setProfileAvatarId] = useState('');
   const [profileAvatarPath, setProfileAvatarPath] = useState('');
+  const [authIdentities, setAuthIdentities] = useState([]);
   const [onboardingCompleted, setOnboardingCompleted] = useState(false);
   const [onboardingCompletedAt, setOnboardingCompletedAt] = useState('');
   const [onboardingSkippedAt, setOnboardingSkippedAt] = useState('');
@@ -232,6 +234,30 @@ export default function BookshelfApp() {
     const savedTheme = normalizeTheme(localStorage.getItem(themeStorageKey) || document.documentElement.dataset.theme);
     if (savedTheme) setThemePreference(savedTheme);
   }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('auth_error') !== 'oauth_failed') return;
+    showNotice(t('oauthFailed'), 'error');
+    window.history.replaceState({}, '', window.location.pathname);
+  }, [t]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!supabase || !session?.user) {
+      setAuthIdentities([]);
+      return undefined;
+    }
+
+    supabase.auth.getUserIdentities().then(({ data, error }) => {
+      if (cancelled) return;
+      setAuthIdentities(error ? [] : (data?.identities || []));
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.user?.id]);
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -667,6 +693,54 @@ export default function BookshelfApp() {
     showNotice('Signed in.', 'success');
   }
 
+  function authRedirectUrl() {
+    return `${window.location.origin}/auth/callback?next=/`;
+  }
+
+  async function continueWithProvider(provider) {
+    if (!supabase) return;
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: {
+        redirectTo: authRedirectUrl(),
+        scopes: provider === 'google' ? 'openid email profile' : undefined,
+      },
+    });
+    if (error) showNotice(t('oauthCouldNotStart'), 'error');
+  }
+
+  async function connectProvider(provider) {
+    if (!supabase || !session?.user) return;
+    const { error } = await supabase.auth.linkIdentity({
+      provider,
+      options: {
+        redirectTo: authRedirectUrl(),
+        scopes: provider === 'google' ? 'openid email profile' : undefined,
+      },
+    });
+    if (error) {
+      const alreadyLinked = error.code === 'identity_already_exists' || /already|linked|identity/i.test(error.message || '');
+      showNotice(alreadyLinked ? t(provider === 'google' ? 'googleAlreadyConnected' : 'appleAlreadyConnected') : t('oauthCouldNotConnect'), 'error');
+    }
+  }
+
+  async function disconnectProvider(provider) {
+    if (!supabase || !session?.user) return;
+    const identity = authIdentities.find((item) => item.provider === provider);
+    if (!identity) return;
+    if (authIdentities.length <= 1) {
+      showNotice(t('cannotDisconnectOnlyMethod'), 'warning');
+      return;
+    }
+    const { error } = await supabase.auth.unlinkIdentity(identity);
+    if (error) {
+      showNotice(t('oauthCouldNotDisconnect'), 'error');
+      return;
+    }
+    setAuthIdentities((current) => current.filter((item) => item.identity_id !== identity.identity_id));
+    showNotice(t(provider === 'google' ? 'googleDisconnected' : 'appleDisconnected'), 'success');
+  }
+
   async function sanitizeAuthMetadata(user) {
     if (!supabase || !user) return false;
     const metadata = user.user_metadata || {};
@@ -739,6 +813,7 @@ export default function BookshelfApp() {
     setProfileImage('');
     setProfileAvatarId('');
     setProfileAvatarPath('');
+    setAuthIdentities([]);
     setOnboardingCompleted(false);
     setOnboardingCompletedAt('');
     setOnboardingSkippedAt('');
@@ -1951,7 +2026,10 @@ export default function BookshelfApp() {
               </button>
             </div>
             {authMode === 'signup' ? (
-              <form onSubmit={signUp} className="auth-stack">
+              <>
+                <OAuthButtons onProvider={continueWithProvider} t={t} />
+                <div className="auth-divider"><span>{t('or')}</span></div>
+                <form onSubmit={signUp} className="auth-stack">
                 <label className="auth-field" htmlFor="signup-username">
                   {t('username')}
                   <input id="signup-username" name="username" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder={t('username')} />
@@ -1977,9 +2055,13 @@ export default function BookshelfApp() {
                   />
                 </label>
                 <button className="primary-button">{t('createAccount')}</button>
-              </form>
+                </form>
+              </>
             ) : (
-              <form onSubmit={signIn} className="auth-stack">
+              <>
+                <OAuthButtons onProvider={continueWithProvider} t={t} />
+                <div className="auth-divider"><span>{t('or')}</span></div>
+                <form onSubmit={signIn} className="auth-stack">
                 <label className="auth-field" htmlFor="signin-email">
                   {t('email')}
                   <input id="signin-email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t('email')} type="email" />
@@ -1989,7 +2071,8 @@ export default function BookshelfApp() {
                   <input id="signin-password" name="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder={t('password')} type="password" />
                 </label>
                 <button className="primary-button">{t('signIn')}</button>
-              </form>
+                </form>
+              </>
             )}
           </div>
         </section>
@@ -2333,6 +2416,9 @@ export default function BookshelfApp() {
           onClose={() => setModal(null)}
           onSave={saveProfileChanges}
           appLanguage={appLanguage}
+          identities={authIdentities}
+          onConnectProvider={connectProvider}
+          onDisconnectProvider={disconnectProvider}
           t={t}
         />
       )}
@@ -2578,6 +2664,21 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+function OAuthButtons({ onProvider, t }) {
+  return (
+    <div className="oauth-buttons">
+      <button type="button" className="oauth-button" onClick={() => onProvider('google')}>
+        <span className="oauth-provider-mark google" aria-hidden="true">G</span>
+        {t('continueWithGoogle')}
+      </button>
+      <button type="button" className="oauth-button" onClick={() => onProvider('apple')}>
+        <Apple size={18} aria-hidden="true" />
+        {t('continueWithApple')}
+      </button>
     </div>
   );
 }
@@ -3664,7 +3765,7 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
   );
 }
 
-function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath, username, appLanguage, onClose, onSave, t }) {
+function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath, username, appLanguage, identities, onConnectProvider, onDisconnectProvider, onClose, onSave, t }) {
   const [draftUsername, setDraftUsername] = useState(username || '');
   const [draftAppLanguage, setDraftAppLanguage] = useState(normalizeAppLanguage(appLanguage));
   const [draftImage, setDraftImage] = useState(profileImage || '');
@@ -3855,6 +3956,38 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
           <button type="button" className="primary-button" onClick={saveChanges} disabled={!dirty || saving}>
             <Check size={17} /> {saving ? 'Saving...' : t('saveChanges')}
           </button>
+        </div>
+        <div className="profile-edit-section connected-accounts">
+          <div className="profile-section-heading">
+            <strong>{t('connectedAccounts')}</strong>
+            <span>{t('connectedAccountsDescription')}</span>
+          </div>
+          {['google', 'apple'].map((provider) => {
+            const identity = identities?.find((item) => item.provider === provider);
+            const connected = Boolean(identity);
+            return (
+              <div className="connected-account-row" key={provider}>
+                {provider === 'google' ? <span className="oauth-provider-mark google" aria-hidden="true">G</span> : <Apple size={18} aria-hidden="true" />}
+                <strong>{provider === 'google' ? 'Google' : 'Apple'}</strong>
+                <span className="connected-account-status">{connected ? t('connected') : t('notConnected')}</span>
+                {connected ? (
+                  <button
+                    type="button"
+                    className="ghost-button connected-account-action"
+                    onClick={() => onDisconnectProvider(provider)}
+                    disabled={(identities || []).length <= 1}
+                    title={(identities || []).length <= 1 ? t('cannotDisconnectOnlyMethod') : t('disconnect')}
+                  >
+                    {t('disconnect')}
+                  </button>
+                ) : (
+                  <button type="button" className="secondary-button connected-account-action" onClick={() => onConnectProvider(provider)}>
+                    {t('connect')}
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </div>
         {confirmDiscard && (
           <div className="confirm-backdrop" onPointerDown={() => setConfirmDiscard(false)}>
