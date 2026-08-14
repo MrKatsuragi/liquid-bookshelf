@@ -471,9 +471,59 @@ select {
 .auth-welcome {
   display: grid;
   min-height: calc(100vh - 92px);
-  grid-template-columns: minmax(280px, 0.9fr) minmax(320px, 460px);
-  gap: 24px;
+  grid-template-columns: minmax(0, 560px);
+  justify-content: center;
+  gap: 14px;
   align-items: center;
+}
+
+.auth-copy {
+  text-align: center;
+}
+
+.auth-copy .auth-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #132838;
+  font-size: 0.92rem;
+  font-weight: 900;
+  text-transform: none;
+}
+
+.auth-card-topline {
+  display: flex;
+  justify-content: flex-end;
+  min-height: 34px;
+}
+
+.auth-language-control {
+  width: 146px;
+}
+
+.auth-language-control .bookshelf-dropdown,
+.auth-language-control .dropdown-trigger {
+  width: 100%;
+}
+
+.auth-page-heading {
+  margin: 2px 0 18px;
+  text-align: center;
+}
+
+.auth-page-heading h1 {
+  margin: 0 0 8px;
+  color: #132838;
+  font-size: clamp(1.8rem, 4vw, 2.45rem);
+  line-height: 1.05;
+}
+
+.auth-page-heading p {
+  margin: 0 auto;
+  max-width: 390px;
+  color: #60737b;
+  font-size: 0.94rem;
+  line-height: 1.5;
 }
 
 .auth-copy span {
@@ -573,6 +623,7 @@ select {
 
 .auth-step-heading {
   margin-top: 12px;
+  text-align: center;
 }
 
 .auth-step-indicator {
@@ -605,8 +656,27 @@ select {
 }
 
 .oauth-provider-mark.google {
-  background: #e8f0fe;
-  color: #1967d2;
+  background: #132838;
+  color: #f3f7f8;
+}
+
+.auth-footer {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 20px;
+  color: #60737b;
+  font-size: 0.84rem;
+  text-align: center;
+}
+
+.auth-footer-action {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #216f7f;
+  font: inherit;
+  font-weight: 900;
 }
 
 .auth-field {
@@ -2452,6 +2522,11 @@ select {
   color: #f2f6f7;
 }
 
+[data-resolved-theme='dark'] .auth-copy .auth-brand,
+[data-resolved-theme='dark'] .auth-page-heading h1 {
+  color: #f2f6f7;
+}
+
 [data-resolved-theme='dark'] .auth-copy span,
 [data-resolved-theme='dark'] .modal-header span {
   color: #a7c5cc;
@@ -2476,6 +2551,20 @@ select {
   border-color: rgba(235, 246, 248, 0.14);
   background: rgba(255, 255, 255, 0.08);
   color: #e5eef0;
+}
+
+[data-resolved-theme='dark'] .auth-page-heading p,
+[data-resolved-theme='dark'] .auth-footer {
+  color: #a8b7bc;
+}
+
+[data-resolved-theme='dark'] .auth-footer-action {
+  color: #9ddce8;
+}
+
+[data-resolved-theme='dark'] .oauth-provider-mark.google {
+  background: #d8e4e7;
+  color: #142027;
 }
 
 [data-resolved-theme='dark'] .oauth-divider {
@@ -3415,6 +3504,20 @@ select {
     min-height: calc(100dvh - 76px);
     align-items: start;
     padding-top: 20px;
+  }
+
+  .auth-card {
+    width: 100%;
+    max-width: 560px;
+    padding: 18px;
+  }
+
+  .auth-page-heading h1 {
+    font-size: 1.9rem;
+  }
+
+  .auth-language-control {
+    width: 150px;
   }
 
   .auth-copy p {

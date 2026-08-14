@@ -106,6 +106,7 @@ const themeOptions = [
 ];
 const bookCoverBucket = 'book-covers';
 const themeStorageKey = 'liquid-bookshelf:theme';
+const preAuthLanguageKey = 'liquid_bookshelf_language';
 const currentReleaseId = '2.0.0';
 const releaseProfileCutoff = '2026-08-11T00:00:00.000Z';
 const releaseNotesUrl = 'https://github.com/MrKatsuragi/liquid-bookshelf/releases/tag/v2.0.0';
@@ -129,6 +130,11 @@ function normalizeUsernameValue(value) {
 function isValidUsernameValue(value) {
   const normalized = normalizeUsernameValue(value);
   return normalized.length >= 3 && normalized.length <= 32 && /^[\p{L}\p{N}_.-]+$/u.test(normalized);
+}
+
+function readPreAuthLanguage() {
+  const value = window.localStorage.getItem(preAuthLanguageKey);
+  return ['en', 'tr', 'de'].includes(value) ? value : null;
 }
 
 export default function BookshelfApp() {
@@ -203,6 +209,7 @@ export default function BookshelfApp() {
   const metadataSanitizeRef = useRef(new Set());
   const profileLoadRef = useRef(0);
   const pendingThemePreferenceRef = useRef(null);
+  const pendingAuthLanguageRef = useRef(null);
 
   const configured = isSupabaseConfigured();
   const preferenceKey = session?.user?.id ? `liquid-bookshelf:${session.user.id}` : 'liquid-bookshelf:guest';
@@ -243,7 +250,16 @@ export default function BookshelfApp() {
   useEffect(() => {
     const savedTheme = normalizeTheme(localStorage.getItem(themeStorageKey) || document.documentElement.dataset.theme);
     if (savedTheme) setThemePreference(savedTheme);
+    const savedLanguage = readPreAuthLanguage() || 'en';
+    setAppLanguage(savedLanguage);
   }, []);
+
+  function handlePreAuthLanguageChange(nextLanguage) {
+    const normalizedLanguage = normalizeAppLanguage(nextLanguage);
+    setAppLanguage(normalizedLanguage);
+    localStorage.setItem(preAuthLanguageKey, normalizedLanguage);
+    if (!session?.user) pendingAuthLanguageRef.current = normalizedLanguage;
+  }
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -328,7 +344,10 @@ export default function BookshelfApp() {
       const { nextSession, freshUser } = data.session
         ? await getFreshAuthSession(data.session)
         : { nextSession: null, freshUser: null };
-      if (freshUser) await sanitizeAuthMetadata(freshUser);
+      if (freshUser) {
+        pendingAuthLanguageRef.current = readPreAuthLanguage();
+        await sanitizeAuthMetadata(freshUser);
+      }
       applySavedThemePreference(freshUser);
       setSession(nextSession);
     });
@@ -343,6 +362,7 @@ export default function BookshelfApp() {
         localStorage.setItem(userKey, JSON.stringify({ ...guestPrefs, ...userPrefs }));
       }
       if (freshUser) {
+        pendingAuthLanguageRef.current = readPreAuthLanguage();
         sanitizeAuthMetadata(freshUser);
       }
       if (event === 'SIGNED_OUT' || !nextSession) {
@@ -863,6 +883,7 @@ export default function BookshelfApp() {
           username: username.trim(),
           profileAvatarId: pickRandomDefaultAvatarId(),
           themePreference,
+          appLanguage,
         },
       },
     });
@@ -936,7 +957,7 @@ export default function BookshelfApp() {
     setTourReplayMode(false);
     autoOnboardingHandledRef.current = false;
     setBooksLoaded(false);
-    setAppLanguage('en');
+    setAppLanguage(readPreAuthLanguage() || 'en');
     setUsername('');
     setEmail('');
     setPassword('');
@@ -1099,7 +1120,9 @@ export default function BookshelfApp() {
       return;
     }
     setUsername(profile.username || fallbackUsername);
-    setAppLanguage(normalizeAppLanguage(profile.app_language || 'en'));
+    const pendingLanguage = pendingAuthLanguageRef.current;
+    const resolvedAppLanguage = pendingLanguage || normalizeAppLanguage(profile.app_language || 'en');
+    setAppLanguage(resolvedAppLanguage);
     setOnboardingCompleted(Boolean(profile.onboarding_completed_at));
     setOnboardingCompletedAt(profile.onboarding_completed_at || '');
     setOnboardingSkippedAt('');
@@ -1107,6 +1130,19 @@ export default function BookshelfApp() {
     setProfileAvatarPath(profile.avatar_path || '');
     setProfileAvatarId(profile.avatar_path ? '' : (profile.profile_avatar_id || fallbackAvatarId));
     setProfileReady(true);
+
+    if (pendingLanguage) {
+      pendingAuthLanguageRef.current = null;
+      localStorage.removeItem(preAuthLanguageKey);
+      if (pendingLanguage !== normalizeAppLanguage(profile.app_language || 'en')) {
+        const { error: languageSyncError } = await supabase
+          .from('profiles')
+          .upsert({ user_id: user.id, app_language: pendingLanguage });
+        if (languageSyncError && !isMissingColumnError(languageSyncError, 'app_language')) {
+          showNotice(languageSyncError.message, 'warning');
+        }
+      }
+    }
 
     if (profile.avatar_path) {
       const signedUrl = await getAvatarSignedUrl(profile.avatar_path);
@@ -2125,22 +2161,28 @@ export default function BookshelfApp() {
               <AppLogo />
               {t('appName')}
             </span>
-            <h1>{t('privateLibraryCopy')}</h1>
-            <p>{t('privateLibraryDescription')}</p>
           </div>
           <div className="glass auth-card">
-            <div className="auth-tabs">
-              <button className={authMode === 'signup' ? 'active' : ''} onClick={() => { setAuthMode('signup'); setSignupStep(1); }}>
-                {t('signUp')}
-              </button>
-              <button className={authMode === 'signin' ? 'active' : ''} onClick={() => { setAuthMode('signin'); setSignupStep(1); }}>
-                {t('signIn')}
-              </button>
+            <div className="auth-card-topline">
+              <div className="auth-language-control">
+                <Dropdown
+                  value={appLanguage}
+                  options={appLanguages.map(([value, label]) => ({ value, label }))}
+                  onChange={handlePreAuthLanguageChange}
+                  label={t('language')}
+                  leadingIcon={<Globe2 size={15} />}
+                  compact
+                />
+              </div>
+            </div>
+            <div className="auth-page-heading">
+              <h1>{t(authMode === 'signup' ? 'createLibrary' : 'welcomeBack')}</h1>
+              <p>{t('privateLibraryDescription')}</p>
             </div>
             {authMode === 'signup' ? (
               <>
-                <OAuthButtons onProvider={continueWithProvider} t={t} />
-                <div className="auth-divider"><span>{t('or')}</span></div>
+                {signupStep === 1 && <OAuthButtons onProvider={continueWithProvider} t={t} />}
+                {signupStep === 1 && <div className="auth-divider"><span>{t('or')}</span></div>}
                 <div className="auth-step-heading">
                   <span className="auth-step-indicator">{t(signupStep === 1 ? 'signupStepOne' : 'signupStepTwo')}</span>
                 </div>
@@ -2192,6 +2234,19 @@ export default function BookshelfApp() {
                 </form>
               </>
             )}
+            <div className="auth-footer">
+              <span>{t(authMode === 'signup' ? 'alreadyHaveAccount' : 'dontHaveAccount')}</span>
+              <button
+                type="button"
+                className="auth-footer-action"
+                onClick={() => {
+                  setAuthMode(authMode === 'signup' ? 'signin' : 'signup');
+                  setSignupStep(1);
+                }}
+              >
+                {t(authMode === 'signup' ? 'signIn' : 'createAccount')}
+              </button>
+            </div>
           </div>
         </section>
       )}
