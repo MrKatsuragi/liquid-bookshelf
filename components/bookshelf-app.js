@@ -2219,7 +2219,7 @@ export default function BookshelfApp() {
                         name="password"
                         autoComplete="new-password"
                         value={password}
-                        onChange={(event) => setPassword(event.target.value)}
+                        onValueChange={setPassword}
                         placeholder={t('password')}
                         visible={showPassword}
                         onToggle={() => setShowPassword((current) => !current)}
@@ -2233,7 +2233,7 @@ export default function BookshelfApp() {
                         name="confirm_password"
                         autoComplete="new-password"
                         value={confirmPassword}
-                        onChange={(event) => setConfirmPassword(event.target.value)}
+                        onValueChange={setConfirmPassword}
                         placeholder={t('confirmPassword')}
                         visible={showConfirmPassword}
                         onToggle={() => setShowConfirmPassword((current) => !current)}
@@ -2263,7 +2263,7 @@ export default function BookshelfApp() {
                     name="password"
                     autoComplete="current-password"
                     value={password}
-                    onChange={(event) => setPassword(event.target.value)}
+                    onValueChange={setPassword}
                     placeholder={t('password')}
                     visible={showSigninPassword}
                     onToggle={() => setShowSigninPassword((current) => !current)}
@@ -2886,7 +2886,7 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
   );
 }
 
-function PasswordField({ id, name, autoComplete, value, onChange, placeholder, visible, onToggle, t }) {
+function PasswordField({ id, name, autoComplete, value, onValueChange, placeholder, visible, onToggle, t }) {
   const inputRef = useRef(null);
 
   function toggleVisibility() {
@@ -2914,7 +2914,7 @@ function PasswordField({ id, name, autoComplete, value, onChange, placeholder, v
         name={name}
         autoComplete={autoComplete}
         value={value}
-        onChange={onChange}
+        onChange={(event) => onValueChange?.(event.target.value)}
         placeholder={placeholder}
         type={visible ? 'text' : 'password'}
       />
@@ -4575,8 +4575,8 @@ function preloadCoverUrl(url = '') {
 
 function PasswordChangePanel({ onBack, onSubmit, t }) {
   const [currentPassword, setCurrentPassword] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmation, setConfirmation] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [currentPasswordVisible, setCurrentPasswordVisible] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [confirmationVisible, setConfirmationVisible] = useState(false);
@@ -4585,12 +4585,12 @@ function PasswordChangePanel({ onBack, onSubmit, t }) {
 
   async function submit(event) {
     event.preventDefault();
-    if (password.length < 8 || password !== confirmation) {
-      setError(password.length < 8 ? t('passwordRules') : t('passwordsMustMatch'));
+    if (newPassword.length < 8 || newPassword !== confirmPassword) {
+      setError(newPassword.length < 8 ? t('passwordRules') : t('passwordsMustMatch'));
       return;
     }
     setSaving(true);
-    const result = await onSubmit(currentPassword, password);
+    const result = await onSubmit(currentPassword, newPassword);
     setSaving(false);
     if (!result || result.ok === false) setError(result?.error || t('passwordChangeFailed'));
   }
@@ -4600,15 +4600,15 @@ function PasswordChangePanel({ onBack, onSubmit, t }) {
         <label className="auth-field">
           {t('currentPassword')}
           <small className="field-helper">{t('currentPasswordHint')}</small>
-          <PasswordField value={currentPassword} onChange={setCurrentPassword} autoComplete="current-password" visible={currentPasswordVisible} onToggle={() => setCurrentPasswordVisible((current) => !current)} t={t} />
+          <PasswordField value={currentPassword} onValueChange={setCurrentPassword} autoComplete="current-password" visible={currentPasswordVisible} onToggle={() => setCurrentPasswordVisible((current) => !current)} t={t} />
         </label>
         <label className="auth-field">
           {t('newPassword')}
-          <PasswordField value={password} onChange={setPassword} autoComplete="new-password" visible={passwordVisible} onToggle={() => setPasswordVisible((current) => !current)} t={t} />
+          <PasswordField value={newPassword} onValueChange={setNewPassword} autoComplete="new-password" visible={passwordVisible} onToggle={() => setPasswordVisible((current) => !current)} t={t} />
         </label>
         <label className="auth-field">
           {t('confirmPassword')}
-          <PasswordField value={confirmation} onChange={setConfirmation} autoComplete="new-password" visible={confirmationVisible} onToggle={() => setConfirmationVisible((current) => !current)} t={t} />
+          <PasswordField value={confirmPassword} onValueChange={setConfirmPassword} autoComplete="new-password" visible={confirmationVisible} onToggle={() => setConfirmationVisible((current) => !current)} t={t} />
         </label>
         {error && <p className="profile-error">{error}</p>}
         <div className="confirm-actions profile-child-actions">
