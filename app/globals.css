@@ -2162,6 +2162,16 @@ select {
   gap: 10px;
 }
 
+.profile-version {
+  margin-top: 16px;
+  border-top: 1px solid rgba(19, 40, 56, 0.12);
+  padding-top: 14px;
+  color: #60737b;
+  font-size: 0.76rem;
+  line-height: 1.3;
+  text-align: center;
+}
+
 .profile-summary-card {
   gap: 5px;
 }

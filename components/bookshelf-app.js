@@ -111,6 +111,7 @@ const themeOptions = [
 const bookCoverBucket = 'book-covers';
 const themeStorageKey = 'liquid-bookshelf:theme';
 const preAuthLanguageKey = 'liquid_bookshelf_language';
+const APP_DISPLAY_VERSION = 'v2.2';
 const currentReleaseId = '2.0.0';
 const releaseProfileCutoff = '2026-08-11T00:00:00.000Z';
 const releaseNotesUrl = 'https://github.com/MrKatsuragi/liquid-bookshelf/releases/tag/v2.0.0';
@@ -4265,6 +4266,9 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
               <button type="button" className="primary-button" onClick={saveChanges} disabled={!dirty || saving || !usernameCanSave}>
                 <Check size={17} /> {saving ? t('saving') : t('saveChanges')}
               </button>
+            </div>
+            <div className="profile-version" aria-label={`Liquid Bookshelf ${APP_DISPLAY_VERSION}`}>
+              Liquid Bookshelf {APP_DISPLAY_VERSION}
             </div>
           </>
         )}
