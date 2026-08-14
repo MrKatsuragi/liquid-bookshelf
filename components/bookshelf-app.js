@@ -2161,6 +2161,8 @@ export default function BookshelfApp() {
               <AppLogo />
               {t('appName')}
             </span>
+            <h1>{t('privateLibraryCopy')}</h1>
+            <p>{t('privateLibraryDescription')}</p>
           </div>
           <div className="glass auth-card">
             <div className="auth-card-topline">
@@ -2182,7 +2184,7 @@ export default function BookshelfApp() {
             {authMode === 'signup' ? (
               <>
                 {signupStep === 1 && <OAuthButtons onProvider={continueWithProvider} t={t} />}
-                {signupStep === 1 && <div className="auth-divider"><span>{t('or')}</span></div>}
+                {signupStep === 1 && <div className="oauth-divider"><span>{t('or')}</span></div>}
                 <div className="auth-step-heading">
                   <span className="auth-step-indicator">{t(signupStep === 1 ? 'signupStepOne' : 'signupStepTwo')}</span>
                 </div>
@@ -2220,7 +2222,7 @@ export default function BookshelfApp() {
             ) : (
               <>
                 <OAuthButtons onProvider={continueWithProvider} t={t} />
-                <div className="auth-divider"><span>{t('or')}</span></div>
+                <div className="oauth-divider"><span>{t('or')}</span></div>
                 <form onSubmit={signIn} className="auth-stack">
                 <label className="auth-field" htmlFor="signin-identifier">
                   {t('usernameOrEmail')}
