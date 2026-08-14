@@ -24,6 +24,7 @@ import {
   ImageIcon,
   Library,
   ListChecks,
+  LockKeyhole,
   LogOut,
   Mail,
   Menu,
@@ -2630,6 +2631,12 @@ export default function BookshelfApp() {
           identities={authIdentities}
           onConnectProvider={connectProvider}
           onDisconnectProvider={disconnectProvider}
+          onChangeEmail={() => {
+            setModal('email-change');
+          }}
+          onChangePassword={() => {
+            setModal('password-change');
+          }}
           t={t}
         />
       )}
@@ -2639,6 +2646,24 @@ export default function BookshelfApp() {
           currentEmail={session?.user?.email || ''}
           onClose={() => setModal(null)}
           onSubmit={changeEmailAddress}
+          t={t}
+        />
+      )}
+
+      {modal === 'password-change' && (
+        <PasswordChangeDialog
+          onClose={() => setModal('profile')}
+          onSubmit={async (nextPassword) => {
+            if (!supabase || !nextPassword) return false;
+            const { error } = await supabase.auth.updateUser({ password: nextPassword });
+            if (error) {
+              showNotice(error.message, 'error');
+              return false;
+            }
+            showNotice(t('passwordChanged'), 'success');
+            setModal('profile');
+            return true;
+          }}
           t={t}
         />
       )}
@@ -4023,7 +4048,8 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
   );
 }
 
-function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath, username, appLanguage, identities, onConnectProvider, onDisconnectProvider, onClose, onSave, t }) {
+function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath, username, appLanguage, identities, onConnectProvider, onDisconnectProvider, onChangeEmail, onChangePassword, onClose, onSave, t }) {
+  const [profileView, setProfileView] = useState('overview');
   const [draftUsername, setDraftUsername] = useState(username || '');
   const [draftAppLanguage, setDraftAppLanguage] = useState(normalizeAppLanguage(appLanguage));
   const [draftImage, setDraftImage] = useState(profileImage || '');
@@ -4040,6 +4066,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [saving, setSaving] = useState(false);
   const [profileError, setProfileError] = useState('');
+  const [usernameAvailability, setUsernameAvailability] = useState('available');
   const [serverSaveState, setServerSaveState] = useState(profileAvatarPath ? 'saved' : 'idle');
   const hasPendingCustomAvatar = Boolean(draftFile);
   const dirty =
@@ -4048,6 +4075,9 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
     draftAvatarId !== savedProfile.profileAvatarId ||
     draftAppLanguage !== savedProfile.appLanguage ||
     hasPendingCustomAvatar;
+
+  const usernameChanged = draftUsername.trim().toLowerCase() !== (savedProfile.username || '').trim().toLowerCase();
+  const usernameCanSave = !usernameChanged || usernameAvailability === 'available';
 
   useEffect(() => {
     const nextSaved = {
@@ -4065,8 +4095,42 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
     setDraftAppLanguage(nextSaved.appLanguage);
     setDraftFile(null);
     setProfileError('');
+    setUsernameAvailability('available');
     setServerSaveState(profileAvatarPath ? 'saved' : 'idle');
   }, [appLanguage, profileAvatarId, profileAvatarPath, profileImage, username]);
+
+  useEffect(() => {
+    const nextUsername = draftUsername.trim();
+    if (!nextUsername || !isValidUsernameValue(nextUsername)) {
+      setUsernameAvailability(nextUsername ? 'invalid' : 'idle');
+      return undefined;
+    }
+    if (nextUsername.toLowerCase() === (savedProfile.username || '').trim().toLowerCase()) {
+      setUsernameAvailability('available');
+      return undefined;
+    }
+
+    setUsernameAvailability('checking');
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch('/api/auth/username-availability', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ username: nextUsername }),
+          signal: controller.signal,
+        });
+        const result = await response.json();
+        setUsernameAvailability(result.available ? 'available' : (result.invalid ? 'invalid' : (result.unavailable ? 'unavailable' : 'taken')));
+      } catch (error) {
+        if (error?.name !== 'AbortError') setUsernameAvailability('unavailable');
+      }
+    }, 350);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [draftUsername, savedProfile.username]);
 
   useEffect(() => {
     function closeOnEscape(event) {
@@ -4111,7 +4175,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
   }
 
   async function saveChanges() {
-    if (!dirty || saving) return false;
+    if (!dirty || saving || !usernameCanSave) return false;
     setProfileError('');
     setSaving(true);
     setServerSaveState('saving');
@@ -4144,9 +4208,44 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
       setDraftAppLanguage(savedProfile.appLanguage);
       setDraftFile(null);
       setServerSaveState('failed');
-      setProfileError('Profile picture was not saved. Your previous avatar is still active.');
+      setProfileError(t('profilePictureSaveFailed'));
       return false;
     }
+  }
+
+  function availabilityMessage() {
+    if (usernameAvailability === 'checking') return <p className="profile-inline-status checking">{t('checkingAvailability')}</p>;
+    if (usernameAvailability === 'available') return <p className="profile-inline-status available">✓ {t('usernameAvailable')}</p>;
+    if (usernameAvailability === 'taken') return <p className="profile-inline-status taken">✕ {t('usernameTaken')}</p>;
+    if (usernameAvailability === 'invalid') return <p className="profile-inline-status taken">⚠ {t('usernameRules')}</p>;
+    if (usernameAvailability === 'unavailable') return <p className="profile-inline-status taken">{t('usernameAvailabilityUnavailable')}</p>;
+    return null;
+  }
+
+  function renderConnectedAccounts() {
+    return (
+      <div className="profile-edit-section connected-accounts profile-connected-top">
+        <div className="profile-section-heading"><strong>{t('connectedAccounts')}</strong></div>
+        {['google'].map((provider) => {
+          const identity = identities?.find((item) => item.provider === provider);
+          const connected = Boolean(identity);
+          return (
+            <div className="connected-account-row" key={provider}>
+              <span className="oauth-provider-mark google" aria-hidden="true">G</span>
+              <strong>Google</strong>
+              <span className="connected-account-status">{connected ? t('connected') : t('notConnected')}</span>
+              {connected ? (
+                <button type="button" className="ghost-button connected-account-action" onClick={() => onDisconnectProvider(provider)} disabled={(identities || []).length <= 1}>
+                  {t('disconnect')}
+                </button>
+              ) : (
+                <button type="button" className="secondary-button connected-account-action" onClick={() => onConnectProvider(provider)}>{t('connect')}</button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
   }
 
   return (
@@ -4155,31 +4254,44 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
         <div className="modal-header">
           <div>
             <span>{t('profile')}</span>
-            <h2>{t('profile')}</h2>
+            <h2>{profileView === 'overview' ? t('profile') : profileView === 'edit' ? t('editProfile') : t('editProfilePicture')}</h2>
           </div>
-          <button type="button" className="icon-button soft" onClick={closeProfile} title={t('close')}>
+          <button type="button" className="icon-button soft" onClick={profileView === 'overview' ? closeProfile : () => setProfileView('overview')} title={profileView === 'overview' ? t('close') : t('back')}>
             <X size={18} />
           </button>
         </div>
-        <div className="profile-card">
-          <Avatar email={email} src={draftImage} avatarId={draftAvatarId} username={draftUsername} large />
-          <strong>{draftUsername || 'Reader'}</strong>
-          <strong>{email || 'Not signed in'}</strong>
-          <p>Profile details sync with your account after you choose Save Changes.</p>
-        </div>
-        <div className="profile-edit-section">
-          <label>
-            {t('username')}
-            <input
-              id="profile-username"
-              name="profile-username"
-              autoComplete="username"
-              value={draftUsername}
-              onChange={(event) => setDraftUsername(event.target.value)}
-              placeholder={t('username')}
-            />
-          </label>
-          <div className="avatar-picker" aria-label="Default profile pictures">
+        {profileView === 'overview' && (
+          <>
+            <div className="profile-card profile-summary-card">
+              <Avatar email={email} src={draftImage} avatarId={draftAvatarId} username={draftUsername} large />
+              <strong>{draftUsername || 'Reader'}</strong>
+              <span>{email || 'Not signed in'}</span>
+            </div>
+            {renderConnectedAccounts()}
+            <div className="profile-action-stack">
+              <button type="button" className="secondary-button" onClick={() => setProfileView('edit')}><UserRound size={16} /> {t('editProfile')}</button>
+              <button type="button" className="secondary-button" onClick={() => setProfileView('picture')}><Camera size={16} /> {t('editProfilePicture')}</button>
+            </div>
+          </>
+        )}
+        {profileView === 'edit' && (
+          <div className="profile-edit-section">
+            <label>
+              {t('username')}
+              <input id="profile-username" name="profile-username" autoComplete="username" value={draftUsername} onChange={(event) => setDraftUsername(event.target.value)} placeholder={t('username')} />
+            </label>
+            {availabilityMessage()}
+            <button type="button" className="secondary-button" onClick={onChangeEmail}><Mail size={16} /> {t('changeEmailAddress')}</button>
+            <button type="button" className="secondary-button" onClick={onChangePassword}><LockKeyhole size={16} /> {t('changePassword')}</button>
+            <button type="button" className="primary-button" onClick={saveChanges} disabled={!dirty || saving || !usernameCanSave}>
+              <Check size={17} /> {saving ? t('saving') : t('saveChanges')}
+            </button>
+          </div>
+        )}
+        {profileView === 'picture' && (
+          <div className="profile-edit-section">
+            <div className="profile-picture-preview"><Avatar email={email} src={draftImage} avatarId={draftAvatarId} username={draftUsername} large /></div>
+            <div className="avatar-picker" aria-label="Default profile pictures">
             {defaultAvatarOptions.map((avatar) => (
               <button
                 key={avatar.id}
@@ -4199,79 +4311,32 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
                 <Avatar email={email} username={draftUsername} avatarId={avatar.id} />
               </button>
             ))}
-          </div>
-          <label className="file-picker">
+            </div>
+            <label className="file-picker">
             <Camera size={16} />
             {t('changeProfilePicture')}
             <input type="file" accept="image/*" onChange={(event) => useDraftProfileImage(event.target.files?.[0])} />
-          </label>
-          {hasPendingCustomAvatar && <p className="profile-sync-note">{t('customImageSelected')}</p>}
-          {serverSaveState === 'saved' && <p className="profile-server-state saved">{t('avatarSavedToServer')}</p>}
-          {serverSaveState === 'failed' && <p className="profile-server-state failed">{t('avatarNotSaved')}</p>}
-          {serverSaveState === 'saving' && <p className="profile-server-state">{t('savingAvatarToServer')}</p>}
-          {profileError && <p className="profile-error">{profileError}</p>}
-          <p className="profile-sync-note">{t('avatarsSyncNote')}</p>
-          <button type="button" className="primary-button" onClick={saveChanges} disabled={!dirty || saving}>
-            <Check size={17} /> {saving ? 'Saving...' : t('saveChanges')}
-          </button>
-        </div>
-        <div className="profile-edit-section connected-accounts">
-          <div className="profile-section-heading">
-            <strong>{t('connectedAccounts')}</strong>
-            <span>{t('connectedAccountsDescription')}</span>
+            </label>
+            {hasPendingCustomAvatar && <p className="profile-sync-note">{t('customImageSelected')}</p>}
+            {serverSaveState === 'saved' && <p className="profile-server-state saved">{t('avatarSavedToServer')}</p>}
+            {serverSaveState === 'saving' && <p className="profile-server-state">{t('savingAvatarToServer')}</p>}
+            {profileError && <p className="profile-error">{profileError}</p>}
+            <button type="button" className="primary-button" onClick={saveChanges} disabled={!dirty || saving}>
+              <Check size={17} /> {saving ? t('saving') : t('saveChanges')}
+            </button>
           </div>
-          {['google'].map((provider) => {
-            const identity = identities?.find((item) => item.provider === provider);
-            const connected = Boolean(identity);
-            return (
-              <div className="connected-account-row" key={provider}>
-                <span className="oauth-provider-mark google" aria-hidden="true">G</span>
-                <strong>Google</strong>
-                <span className="connected-account-status">{connected ? t('connected') : t('notConnected')}</span>
-                {connected ? (
-                  <button
-                    type="button"
-                    className="ghost-button connected-account-action"
-                    onClick={() => onDisconnectProvider(provider)}
-                    disabled={(identities || []).length <= 1}
-                    title={(identities || []).length <= 1 ? t('cannotDisconnectOnlyMethod') : t('disconnect')}
-                  >
-                    {t('disconnect')}
-                  </button>
-                ) : (
-                  <button type="button" className="secondary-button connected-account-action" onClick={() => onConnectProvider(provider)}>
-                    {t('connect')}
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        {confirmDiscard && (
+        )}
+        {profileView !== 'overview' && profileView !== 'picture' && null}
+        {profileView === 'overview' && profileError && <p className="profile-error">{profileError}</p>}
+        {profileView !== 'overview' && confirmDiscard && (
           <div className="confirm-backdrop" onPointerDown={() => setConfirmDiscard(false)}>
             <div className="confirm-dialog glass" onPointerDown={(event) => event.stopPropagation()}>
               <h3>{t('discardChanges')}</h3>
               <p className="confirm-message">{t('discardChangesMessage')}</p>
               <div className="confirm-actions">
-                <button
-                  type="button"
-                  className="primary-button"
-                  onClick={async () => {
-                    const saved = await saveChanges();
-                    if (saved) {
-                      setConfirmDiscard(false);
-                      onClose();
-                    }
-                  }}
-                >
-                  {t('save')}
-                </button>
-                <button type="button" className="danger-button" onClick={onClose}>
-                  {t('discard')}
-                </button>
-                <button type="button" className="ghost-button" onClick={() => setConfirmDiscard(false)}>
-                  {t('cancel')}
-                </button>
+                <button type="button" className="primary-button" onClick={async () => { const saved = await saveChanges(); if (saved) { setConfirmDiscard(false); onClose(); } }}>{t('save')}</button>
+                <button type="button" className="danger-button" onClick={onClose}>{t('discard')}</button>
+                <button type="button" className="ghost-button" onClick={() => setConfirmDiscard(false)}>{t('cancel')}</button>
               </div>
             </div>
           </div>
@@ -4463,6 +4528,48 @@ function preloadCoverUrl(url = '') {
   const image = new window.Image();
   image.decoding = 'async';
   image.src = url;
+}
+
+function PasswordChangeDialog({ onClose, onSubmit, t }) {
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [confirmationVisible, setConfirmationVisible] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  async function submit(event) {
+    event.preventDefault();
+    if (password.length < 8 || password !== confirmation) {
+      setError(password.length < 8 ? t('passwordRules') : t('passwordsMustMatch'));
+      return;
+    }
+    setSaving(true);
+    const saved = await onSubmit(password);
+    setSaving(false);
+    if (!saved) setError(t('passwordChangeFailed'));
+  }
+
+  return (
+    <div className="confirm-backdrop" onPointerDown={onClose} role="dialog" aria-modal="true">
+      <form className="confirm-dialog email-change-dialog glass" onPointerDown={(event) => event.stopPropagation()} onSubmit={submit}>
+        <h3>{t('changePassword')}</h3>
+        <label className="auth-field">
+          {t('newPassword')}
+          <PasswordField value={password} onChange={setPassword} autoComplete="new-password" visible={passwordVisible} onToggle={() => setPasswordVisible((current) => !current)} t={t} />
+        </label>
+        <label className="auth-field">
+          {t('confirmPassword')}
+          <PasswordField value={confirmation} onChange={setConfirmation} autoComplete="new-password" visible={confirmationVisible} onToggle={() => setConfirmationVisible((current) => !current)} t={t} />
+        </label>
+        {error && <p className="profile-error">{error}</p>}
+        <div className="confirm-actions">
+          <button type="submit" className="primary-button" disabled={saving}>{saving ? t('saving') : t('changePassword')}</button>
+          <button type="button" className="ghost-button" onClick={onClose}>{t('cancel')}</button>
+        </div>
+      </form>
+    </div>
+  );
 }
 
 function Cover({ book, large = false, priority = false }) {

@@ -2160,10 +2160,52 @@ select {
   gap: 10px;
 }
 
+.profile-summary-card {
+  gap: 5px;
+}
+
+.profile-summary-card span {
+  color: #60737b;
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.profile-action-stack {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.profile-action-stack button,
+.profile-edit-section > .secondary-button {
+  justify-content: flex-start;
+}
+
+.profile-picture-preview {
+  display: grid;
+  place-items: center;
+  padding: 4px 0 6px;
+}
+
+.profile-inline-status {
+  margin: -5px 0 0;
+  font-size: 0.8rem;
+  font-weight: 760;
+}
+
+.profile-inline-status.available { color: #277b4d; }
+.profile-inline-status.checking { color: #60737b; }
+.profile-inline-status.taken { color: #a93247; }
+
 .connected-accounts {
   margin-top: 16px;
   border-top: 1px solid rgba(19, 40, 56, 0.12);
   padding-top: 16px;
+}
+
+.profile-connected-top {
+  margin-top: 12px;
+  padding-top: 12px;
 }
 
 .profile-section-heading {
