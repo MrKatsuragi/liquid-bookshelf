@@ -141,6 +141,7 @@ export default function BookshelfApp() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [authMode, setAuthMode] = useState('signup');
+  const [signupStep, setSignupStep] = useState(1);
   const [username, setUsername] = useState('');
   const [notice, setNotice] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -804,6 +805,19 @@ export default function BookshelfApp() {
       error ? error.message : 'Account created. Check your email if Supabase asks you to confirm it.',
       error ? 'error' : 'success',
     );
+  }
+
+  function continueSignup(event) {
+    event.preventDefault();
+    if (!username.trim()) {
+      showNotice(t('chooseUsername'), 'warning');
+      return;
+    }
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+      showNotice(t('validEmail'), 'warning');
+      return;
+    }
+    setSignupStep(2);
   }
 
   function resetSignedOutState() {
@@ -2017,10 +2031,10 @@ export default function BookshelfApp() {
           </div>
           <div className="glass auth-card">
             <div className="auth-tabs">
-              <button className={authMode === 'signup' ? 'active' : ''} onClick={() => setAuthMode('signup')}>
+              <button className={authMode === 'signup' ? 'active' : ''} onClick={() => { setAuthMode('signup'); setSignupStep(1); }}>
                 {t('signUp')}
               </button>
-              <button className={authMode === 'signin' ? 'active' : ''} onClick={() => setAuthMode('signin')}>
+              <button className={authMode === 'signin' ? 'active' : ''} onClick={() => { setAuthMode('signin'); setSignupStep(1); }}>
                 {t('signIn')}
               </button>
             </div>
@@ -2028,33 +2042,37 @@ export default function BookshelfApp() {
               <>
                 <OAuthButtons onProvider={continueWithProvider} t={t} />
                 <div className="auth-divider"><span>{t('or')}</span></div>
-                <form onSubmit={signUp} className="auth-stack">
-                <label className="auth-field" htmlFor="signup-username">
-                  {t('username')}
-                  <input id="signup-username" name="username" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder={t('username')} />
-                </label>
-                <label className="auth-field" htmlFor="signup-email">
-                  {t('email')}
-                  <input id="signup-email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t('email')} type="email" />
-                </label>
-                <label className="auth-field" htmlFor="signup-password">
-                  {t('password')}
-                  <input id="signup-password" name="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder={t('password')} type="password" />
-                </label>
-                <label className="auth-field" htmlFor="signup-confirm-password">
-                  {t('confirmPassword')}
-                  <input
-                    id="signup-confirm-password"
-                    name="confirm_password"
-                    autoComplete="new-password"
-                    value={confirmPassword}
-                    onChange={(event) => setConfirmPassword(event.target.value)}
-                    placeholder={t('confirmPassword')}
-                    type="password"
-                  />
-                </label>
-                <button className="primary-button">{t('createAccount')}</button>
-                </form>
+                <div className="auth-step-heading">
+                  <span className="auth-step-indicator">{t(signupStep === 1 ? 'signupStepOne' : 'signupStepTwo')}</span>
+                </div>
+                {signupStep === 1 ? (
+                  <form onSubmit={continueSignup} className="auth-stack">
+                    <label className="auth-field" htmlFor="signup-username">
+                      {t('username')}
+                      <input id="signup-username" name="username" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder={t('username')} />
+                    </label>
+                    <label className="auth-field" htmlFor="signup-email">
+                      {t('email')}
+                      <input id="signup-email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t('email')} type="email" />
+                    </label>
+                    <button type="submit" className="primary-button">{t('continue')}</button>
+                  </form>
+                ) : (
+                  <form onSubmit={signUp} className="auth-stack">
+                    <label className="auth-field" htmlFor="signup-password">
+                      {t('password')}
+                      <input id="signup-password" name="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder={t('password')} type="password" />
+                    </label>
+                    <label className="auth-field" htmlFor="signup-confirm-password">
+                      {t('confirmPassword')}
+                      <input id="signup-confirm-password" name="confirm_password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder={t('confirmPassword')} type="password" />
+                    </label>
+                    <div className="auth-step-actions">
+                      <button type="button" className="ghost-button" onClick={() => setSignupStep(1)}>{t('back')}</button>
+                      <button type="submit" className="primary-button">{t('createAccount')}</button>
+                    </div>
+                  </form>
+                )}
               </>
             ) : (
               <>
