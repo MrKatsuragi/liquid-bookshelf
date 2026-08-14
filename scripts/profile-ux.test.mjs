@@ -19,5 +19,8 @@ assert.match(password, /currentPassword/);
 assert.match(password, /newPassword/);
 assert.match(password, /confirmPassword/);
 assert.match(source, /signInWithPassword\(\{\s*email: session\.user\.email,\s*password: currentPassword/);
+assert.match(source, /loading=\{priority \? 'eager' : 'lazy'\}/);
+assert.match(source, /priority=\{index < 6\}/);
+assert.doesNotMatch(source, /serverSaveState === 'saved'.*avatarSavedToServer/);
 
 console.log('Profile UX regression checks passed.');

@@ -3489,7 +3489,7 @@ function BookCard({
       />
       {viewMode !== 'list' && (
         <div className="book-cover-wrap">
-          <Cover book={book} large />
+          <Cover book={book} large priority={index < 6} />
         </div>
       )}
       <div className="book-info">
@@ -3741,7 +3741,6 @@ function EmailChangePanel({ currentEmail, onBack, onSubmit, t }) {
 
   return (
     <form className="profile-edit-section email-change-dialog" onSubmit={submit}>
-        <h3>{t('changeEmailAddress')}</h3>
         <p className="confirm-message">{t('emailChangeExplanation')}</p>
         <label className="auth-field" htmlFor="current-email">
           {t('currentEmail')}
@@ -4312,7 +4311,6 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
             <input type="file" accept="image/*" onChange={(event) => useDraftProfileImage(event.target.files?.[0])} />
             </label>
             {hasPendingCustomAvatar && <p className="profile-sync-note">{t('customImageSelected')}</p>}
-            {serverSaveState === 'saved' && <p className="profile-server-state saved">{t('avatarSavedToServer')}</p>}
             {serverSaveState === 'saving' && <p className="profile-server-state">{t('savingAvatarToServer')}</p>}
             {profileError && <p className="profile-error">{profileError}</p>}
             <div className="confirm-actions profile-child-actions">
@@ -4550,9 +4548,9 @@ function PasswordChangePanel({ onBack, onSubmit, t }) {
 
   return (
     <form className="profile-edit-section email-change-dialog" onSubmit={submit}>
-        <h3>{t('changePassword')}</h3>
         <label className="auth-field">
           {t('currentPassword')}
+          <small className="field-helper">{t('currentPasswordHint')}</small>
           <PasswordField value={currentPassword} onChange={setCurrentPassword} autoComplete="current-password" visible={currentPasswordVisible} onToggle={() => setCurrentPasswordVisible((current) => !current)} t={t} />
         </label>
         <label className="auth-field">
@@ -4577,15 +4575,23 @@ function PasswordChangePanel({ onBack, onSubmit, t }) {
 }
 
 function Cover({ book, large = false, priority = false }) {
-  if (book.cover_url) {
+  const [failedUrl, setFailedUrl] = useState('');
+  const coverUrl = book.cover_url || '';
+
+  useEffect(() => {
+    setFailedUrl('');
+  }, [coverUrl]);
+
+  if (coverUrl && failedUrl !== coverUrl) {
     return (
       <span className={large ? 'book-cover large' : 'book-cover'}>
         <img
-          src={book.cover_url}
+          src={coverUrl}
           alt={`${book.title || 'Book'} cover`}
-          loading={large || priority ? 'eager' : 'lazy'}
+          loading={priority ? 'eager' : 'lazy'}
           decoding="async"
-          fetchPriority={large || priority ? 'high' : 'auto'}
+          fetchPriority={priority ? 'high' : 'auto'}
+          onError={() => setFailedUrl(coverUrl)}
         />
       </span>
     );

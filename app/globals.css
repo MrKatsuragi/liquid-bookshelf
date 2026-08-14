@@ -2405,6 +2405,14 @@ select {
   gap: 9px;
 }
 
+.field-helper {
+  margin-top: -4px;
+  color: #71838a;
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
 .email-change-dialog input {
   min-height: 48px;
   padding: 13px 15px;
@@ -2758,6 +2766,10 @@ select {
 
 [data-resolved-theme='dark'] .profile-error {
   color: #ff99a8;
+}
+
+[data-resolved-theme='dark'] .field-helper {
+  color: #a8b7bc;
 }
 
 [data-resolved-theme='dark'] .profile-server-state {
