@@ -4,6 +4,29 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
+## v2.2.0 — Auth, Search & Profile Polish
+
+### Added
+
+- Redesigned Sign In and Sign Up flows with Google OAuth.
+- Username-or-email sign-in with case-insensitive username validation.
+- Pre-auth language selection and improved auth language persistence.
+- Connected Accounts, profile-picture editing, username availability checks, and custom-domain support.
+
+### Improved
+
+- Profile navigation, email/password account flows, and mobile password reveal behavior.
+- Turkish book search, comic/manga discovery, edition ranking, and cover loading performance.
+- Tutorial positioning and step transitions across desktop and mobile.
+
+### Fixed
+
+- Profile child-page crashes and password field state issues.
+- False unsaved-change prompts after avatar editing.
+- Stale tutorial positioning and assorted mobile, profile, and auth issues.
+
+---
+
 ## v2.1.0 — Onboarding & Stability
 
 A focused quality-of-life and stability update for onboarding, mobile editing, and large-library reliability.
