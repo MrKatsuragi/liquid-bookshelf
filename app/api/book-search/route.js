@@ -243,6 +243,7 @@ function buildSearchContext({ query, title, author, isbn, coverOnly, mode, langu
     query: baseTitle,
     title: inferredTitle,
     author: inferredAuthor,
+    queryLanguage: detectQueryLanguage(baseTitle),
     isbn: isbn?.replace(/[^0-9Xx]/g, '') || '',
     coverOnly,
     mode,
@@ -268,8 +269,21 @@ async function fetchProviderGroups(context) {
     const titleOnly = normalize(variant) === normalize(context.title) || index <= 1;
     profile.googlePages.forEach((startIndex) => {
       googleTasks.push(searchGoogleBooks(variant, context, { maxResults: profile.googleMaxResults, startIndex, titleOnly, legacyFallback: true }));
+      if (index === 0 && context.queryLanguage) {
+        googleTasks.push(searchGoogleBooks(variant, context, {
+          maxResults: Math.min(profile.googleMaxResults, 12),
+          startIndex,
+          titleOnly: true,
+          langRestrict: context.queryLanguage,
+          legacyFallback: true,
+        }));
+      }
     });
-    openLibraryTasks.push(searchOpenLibrary(variant, context, { titleOnly, limit: titleOnly ? profile.openLibraryTitleLimit : profile.openLibraryKeywordLimit }));
+    openLibraryTasks.push(searchOpenLibrary(variant, context, {
+      titleOnly,
+      limit: titleOnly ? profile.openLibraryTitleLimit : profile.openLibraryKeywordLimit,
+      language: index === 0 ? context.queryLanguage : '',
+    }));
   });
 
   if (context.languagePreference === 'all' || context.languagePreference === 'de' || looksGerman(context.query)) {
@@ -318,7 +332,7 @@ async function settleProviderTasks(tasks) {
   return settled.filter(Boolean);
 }
 
-async function searchGoogleBooks(query, context, { maxResults = 12, startIndex = 0, titleOnly = false, legacyFallback = false } = {}) {
+async function searchGoogleBooks(query, context, { maxResults = 12, startIndex = 0, titleOnly = false, langRestrict = '', legacyFallback = false } = {}) {
   const params = new URLSearchParams({
     q: titleOnly ? `intitle:${query}` : query,
     maxResults: String(maxResults),
@@ -327,6 +341,7 @@ async function searchGoogleBooks(query, context, { maxResults = 12, startIndex =
     orderBy: 'relevance',
     country: context.wantsTurkishEdition ? 'TR' : 'US',
   });
+  if (langRestrict) params.set('langRestrict', langRestrict);
 
   const startedAt = Date.now();
   const response = await fetchWithTimeout(`${googleEndpoint}?${params}`, {}, providerTimeoutMs);
@@ -336,12 +351,13 @@ async function searchGoogleBooks(query, context, { maxResults = 12, startIndex =
   return providerResult('Google Books', records, startedAt, response.status, data.totalItems);
 }
 
-async function searchOpenLibrary(query, context, { titleOnly = false, limit = 10 } = {}) {
+async function searchOpenLibrary(query, context, { titleOnly = false, limit = 10, language = '' } = {}) {
   const params = new URLSearchParams({
     limit: String(limit),
     fields: 'key,title,author_name,cover_i,language,publisher,first_publish_year,isbn,subject,publish_year,publish_date,edition_key',
   });
   params.set(titleOnly ? 'title' : 'q', query);
+  if (language) params.set('lang', language);
 
   const startedAt = Date.now();
   const response = await fetchWithTimeout(`${openLibraryEndpoint}?${params}`, {}, providerTimeoutMs);
@@ -813,6 +829,17 @@ function scoreEdition(book, context) {
     if (isEnglishLanguage(book.language) || isTurkishLanguage(book.language)) score += 28;
   } else if (isEnglishLanguage(book.language)) {
     score -= 6;
+  }
+
+  if (context.queryLanguage === 'tr') {
+    if (isTurkishLanguage(book.language)) score -= 26;
+    else if (isEnglishLanguage(book.language) || isGermanLanguage(book.language)) score += 12;
+  } else if (context.queryLanguage === 'de') {
+    if (isGermanLanguage(book.language)) score -= 26;
+    else if (isEnglishLanguage(book.language) || isTurkishLanguage(book.language)) score += 12;
+  } else if (context.queryLanguage === 'en') {
+    if (isEnglishLanguage(book.language)) score -= 22;
+    else if (isTurkishLanguage(book.language) || isGermanLanguage(book.language)) score += 10;
   }
 
   if (book.isbn) score -= 10;
@@ -1352,6 +1379,14 @@ function usableCoverUrl(value = '') {
   } catch {
     return '';
   }
+}
+
+function detectQueryLanguage(value = '') {
+  const normalized = normalize(value);
+  if (containsTurkishChars(value) || /\b(suc|sefiller|kurk|seker|orumcek|tutunamayanlar|ceza|gunlugu)\b/.test(normalized)) return 'tr';
+  if (containsGermanChars(value) || /\b(der|die|das|prozess|buch|tagebuch|hexer|verlag)\b/.test(normalized)) return 'de';
+  if (/\b(the|and|of|crime|punishment|spider|watchmen|one piece|batman|man)\b/.test(normalized)) return 'en';
+  return '';
 }
 
 function looksTurkish(value = '') {

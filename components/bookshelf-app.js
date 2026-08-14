@@ -2879,9 +2879,29 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
 }
 
 function PasswordField({ id, name, autoComplete, value, onChange, placeholder, visible, onToggle, t }) {
+  const inputRef = useRef(null);
+
+  function toggleVisibility() {
+    const input = inputRef.current;
+    const hadFocus = document.activeElement === input;
+    const selectionStart = input?.selectionStart ?? value.length;
+    const selectionEnd = input?.selectionEnd ?? value.length;
+    onToggle();
+    if (!hadFocus) return;
+    window.requestAnimationFrame(() => {
+      if (document.activeElement !== input) input?.focus({ preventScroll: true });
+      try {
+        input?.setSelectionRange(selectionStart, selectionEnd);
+      } catch {
+        // Some mobile browsers briefly reject selection restoration during a type change.
+      }
+    });
+  }
+
   return (
     <span className="password-field">
       <input
+        ref={inputRef}
         id={id}
         name={name}
         autoComplete={autoComplete}
@@ -2896,7 +2916,8 @@ function PasswordField({ id, name, autoComplete, value, onChange, placeholder, v
         aria-label={visible ? t('hidePassword') : t('showPassword')}
         title={visible ? t('hidePassword') : t('showPassword')}
         onPointerDown={(event) => event.preventDefault()}
-        onClick={onToggle}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={toggleVisibility}
       >
         {visible ? <EyeOff size={17} /> : <Eye size={17} />}
       </button>
@@ -2908,7 +2929,7 @@ function OAuthButtons({ onProvider, t }) {
   return (
     <div className="oauth-buttons">
       <button type="button" className="oauth-button" onClick={() => onProvider('google')}>
-        <span className="oauth-provider-mark google" aria-hidden="true">G</span>
+        <img className="oauth-provider-mark google" src="/assets/google-icon.jpg" alt="" aria-hidden="true" />
         {t('continueWithGoogle')}
       </button>
     </div>
@@ -3149,9 +3170,9 @@ function BookModal({
             </div>
             {suggestionsOpen ? (
               <div className="results-panel">
-                {lookupLoading && <p className="muted">{t('searchingEditions')}</p>}
+                {lookupLoading && <p className="muted search-loading"><WandSparkles size={16} />{t('searchingBooks')}</p>}
                 {!lookupLoading && suggestions.length === 0 && (
-                  <p className="muted">{t('typeToSearch')}</p>
+                  <p className="muted">{bookLookup.trim().length < 3 ? t('typeToSearch') : t('noSearchResults')}</p>
                 )}
                 {!lookupLoading && lookupDiagnostics?.languageCounts && (
                   <div className="search-quality-line">
