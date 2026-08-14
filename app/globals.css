@@ -586,11 +586,6 @@ select {
   color: #1967d2;
 }
 
-.oauth-provider-mark.apple {
-  background: #132838;
-  color: #fff;
-}
-
 .auth-field {
   display: grid;
   gap: 6px;

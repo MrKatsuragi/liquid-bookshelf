@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Apple,
   ArrowDownAZ,
   BookMarked,
   BookPlus,
@@ -720,7 +719,7 @@ export default function BookshelfApp() {
     });
     if (error) {
       const alreadyLinked = error.code === 'identity_already_exists' || /already|linked|identity/i.test(error.message || '');
-      showNotice(alreadyLinked ? t(provider === 'google' ? 'googleAlreadyConnected' : 'appleAlreadyConnected') : t('oauthCouldNotConnect'), 'error');
+      showNotice(alreadyLinked ? t('googleAlreadyConnected') : t('oauthCouldNotConnect'), 'error');
     }
   }
 
@@ -738,7 +737,7 @@ export default function BookshelfApp() {
       return;
     }
     setAuthIdentities((current) => current.filter((item) => item.identity_id !== identity.identity_id));
-    showNotice(t(provider === 'google' ? 'googleDisconnected' : 'appleDisconnected'), 'success');
+    showNotice(t('googleDisconnected'), 'success');
   }
 
   async function sanitizeAuthMetadata(user) {
@@ -2675,10 +2674,6 @@ function OAuthButtons({ onProvider, t }) {
         <span className="oauth-provider-mark google" aria-hidden="true">G</span>
         {t('continueWithGoogle')}
       </button>
-      <button type="button" className="oauth-button" onClick={() => onProvider('apple')}>
-        <Apple size={18} aria-hidden="true" />
-        {t('continueWithApple')}
-      </button>
     </div>
   );
 }
@@ -3962,13 +3957,13 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
             <strong>{t('connectedAccounts')}</strong>
             <span>{t('connectedAccountsDescription')}</span>
           </div>
-          {['google', 'apple'].map((provider) => {
+          {['google'].map((provider) => {
             const identity = identities?.find((item) => item.provider === provider);
             const connected = Boolean(identity);
             return (
               <div className="connected-account-row" key={provider}>
-                {provider === 'google' ? <span className="oauth-provider-mark google" aria-hidden="true">G</span> : <Apple size={18} aria-hidden="true" />}
-                <strong>{provider === 'google' ? 'Google' : 'Apple'}</strong>
+                <span className="oauth-provider-mark google" aria-hidden="true">G</span>
+                <strong>Google</strong>
                 <span className="connected-account-status">{connected ? t('connected') : t('notConnected')}</span>
                 {connected ? (
                   <button
