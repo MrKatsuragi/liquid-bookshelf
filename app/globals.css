@@ -470,11 +470,12 @@ select {
 
 .auth-welcome {
   position: relative;
-  min-height: calc(100vh - 92px);
+  display: grid;
+  align-items: center;
   width: 100%;
   max-width: none;
   box-sizing: border-box;
-  padding-top: 54px;
+  min-height: calc(100dvh - 56px);
 }
 
 .auth-layout {
