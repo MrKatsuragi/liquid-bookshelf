@@ -2626,38 +2626,23 @@ export default function BookshelfApp() {
           identities={authIdentities}
           onConnectProvider={connectProvider}
           onDisconnectProvider={disconnectProvider}
-          onChangeEmail={() => {
-            setModal('email-change');
-          }}
-          onChangePassword={() => {
-            setModal('password-change');
-          }}
-          t={t}
-        />
-      )}
-
-      {modal === 'email-change' && (
-        <EmailChangeDialog
-          currentEmail={session?.user?.email || ''}
-          onClose={() => setModal(null)}
-          onSubmit={changeEmailAddress}
-          t={t}
-        />
-      )}
-
-      {modal === 'password-change' && (
-        <PasswordChangeDialog
-          onClose={() => setModal('profile')}
-          onSubmit={async (nextPassword) => {
-            if (!supabase || !nextPassword) return false;
+          onSubmitEmailChange={changeEmailAddress}
+          onSubmitPasswordChange={async (currentPassword, nextPassword) => {
+            if (!supabase || !session?.user?.email) return false;
+            const { error: reauthError } = await supabase.auth.signInWithPassword({
+              email: session.user.email,
+              password: currentPassword,
+            });
+            if (reauthError) {
+              return { ok: false, error: t('currentPasswordIncorrect') };
+            }
             const { error } = await supabase.auth.updateUser({ password: nextPassword });
             if (error) {
               showNotice(error.message, 'error');
-              return false;
+              return { ok: false, error: t('passwordChangeFailed') };
             }
             showNotice(t('passwordChanged'), 'success');
-            setModal('profile');
-            return true;
+            return { ok: true };
           }}
           t={t}
         />
@@ -3736,18 +3721,10 @@ function StatusChoice({ draft, setDraft, value, icon, label }) {
   );
 }
 
-function EmailChangeDialog({ currentEmail, onClose, onSubmit, t }) {
+function EmailChangePanel({ currentEmail, onBack, onSubmit, t }) {
   const [newEmail, setNewEmail] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    function closeOnEscape(event) {
-      if (event.key === 'Escape') onClose();
-    }
-    document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [onClose]);
 
   async function submit(event) {
     event.preventDefault();
@@ -3762,8 +3739,7 @@ function EmailChangeDialog({ currentEmail, onClose, onSubmit, t }) {
   }
 
   return (
-    <div className="confirm-backdrop" onPointerDown={onClose} role="dialog" aria-modal="true">
-      <form className="confirm-dialog email-change-dialog glass" onPointerDown={(event) => event.stopPropagation()} onSubmit={submit}>
+    <form className="profile-edit-section email-change-dialog" onSubmit={submit}>
         <h3>{t('changeEmailAddress')}</h3>
         <p className="confirm-message">{t('emailChangeExplanation')}</p>
         <label className="auth-field" htmlFor="current-email">
@@ -3786,16 +3762,15 @@ function EmailChangeDialog({ currentEmail, onClose, onSubmit, t }) {
           />
         </label>
         {confirming && <p className="profile-sync-note">{t('emailChangeConfirmation')}</p>}
-        <div className="confirm-actions">
+        <div className="confirm-actions profile-child-actions">
+          <button type="button" className="ghost-button" onClick={onBack}>
+            <ChevronLeft size={16} /> {t('back')}
+          </button>
           <button type="submit" className="primary-button" disabled={saving || !newEmail.trim()}>
             {saving ? t('saving') : (confirming ? t('confirmEmailChange') : t('continue'))}
           </button>
-          <button type="button" className="ghost-button" onClick={onClose}>
-            {t('cancel')}
-          </button>
         </div>
       </form>
-    </div>
   );
 }
 
@@ -4039,8 +4014,8 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
   );
 }
 
-function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath, username, appLanguage, identities, onConnectProvider, onDisconnectProvider, onChangeEmail, onChangePassword, onClose, onSave, t }) {
-  const [profileView, setProfileView] = useState('overview');
+function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath, username, appLanguage, identities, onConnectProvider, onDisconnectProvider, onSubmitEmailChange, onSubmitPasswordChange, onClose, onSave, t }) {
+  const [profileView, setProfileView] = useState('main');
   const [draftUsername, setDraftUsername] = useState(username || '');
   const [draftAppLanguage, setDraftAppLanguage] = useState(normalizeAppLanguage(appLanguage));
   const [draftImage, setDraftImage] = useState(profileImage || '');
@@ -4057,7 +4032,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [saving, setSaving] = useState(false);
   const [profileError, setProfileError] = useState('');
-  const [usernameAvailability, setUsernameAvailability] = useState('available');
+  const [usernameAvailability, setUsernameAvailability] = useState('idle');
   const [serverSaveState, setServerSaveState] = useState(profileAvatarPath ? 'saved' : 'idle');
   const hasPendingCustomAvatar = Boolean(draftFile);
   const dirty =
@@ -4086,18 +4061,19 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
     setDraftAppLanguage(nextSaved.appLanguage);
     setDraftFile(null);
     setProfileError('');
-    setUsernameAvailability('available');
+    setUsernameAvailability('idle');
     setServerSaveState(profileAvatarPath ? 'saved' : 'idle');
   }, [appLanguage, profileAvatarId, profileAvatarPath, profileImage, username]);
 
   useEffect(() => {
     const nextUsername = draftUsername.trim();
-    if (!nextUsername || !isValidUsernameValue(nextUsername)) {
-      setUsernameAvailability(nextUsername ? 'invalid' : 'idle');
+    const changed = nextUsername.toLowerCase() !== (savedProfile.username || '').trim().toLowerCase();
+    if (!changed) {
+      setUsernameAvailability('idle');
       return undefined;
     }
-    if (nextUsername.toLowerCase() === (savedProfile.username || '').trim().toLowerCase()) {
-      setUsernameAvailability('available');
+    if (!nextUsername || !isValidUsernameValue(nextUsername)) {
+      setUsernameAvailability(nextUsername ? 'invalid' : 'idle');
       return undefined;
     }
 
@@ -4129,7 +4105,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
     }
     document.addEventListener('keydown', closeOnEscape);
     return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [dirty, saving, draftUsername, draftAvatarPath, draftAvatarId, draftAppLanguage, draftFile]);
+  }, [dirty, saving, draftUsername, draftAvatarPath, draftAvatarId, draftAppLanguage, draftFile, profileView]);
 
   useEffect(() => {
     return () => {
@@ -4138,11 +4114,26 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
   }, [draftImage]);
 
   function closeProfile() {
+    if (profileView !== 'main') {
+      resetChildDraft();
+      return;
+    }
     if (!dirty) {
       onClose();
       return;
     }
     setConfirmDiscard(true);
+  }
+
+  function resetChildDraft() {
+    revokeLocalObjectUrl(draftImage);
+    setDraftImage(savedProfile.profileImage);
+    setDraftAvatarPath(savedProfile.profileAvatarPath);
+    setDraftAvatarId(savedProfile.profileAvatarId || defaultAvatarOptions[0].id);
+    setDraftFile(null);
+    setProfileError('');
+    setServerSaveState(savedProfile.profileAvatarPath ? 'saved' : 'idle');
+    setProfileView('main');
   }
 
   async function useDraftProfileImage(file) {
@@ -4245,22 +4236,22 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
         <div className="modal-header">
           <div>
             <span>{t('profile')}</span>
-            <h2>{profileView === 'picture' ? t('editProfilePicture') : t('profile')}</h2>
+            <h2>{profileView === 'main' ? t('profile') : profileView === 'avatar' ? t('editProfilePicture') : profileView === 'email' ? t('changeEmailAddress') : t('changePassword')}</h2>
           </div>
-          <button type="button" className="icon-button soft" onClick={profileView === 'overview' ? closeProfile : () => setProfileView('overview')} title={profileView === 'overview' ? t('close') : t('back')}>
-            <X size={18} />
-          </button>
+          {profileView === 'main' && <button type="button" className="icon-button soft" onClick={closeProfile} title={t('close')}><X size={18} /></button>}
         </div>
-        {profileView === 'overview' && (
+        {profileView === 'main' && (
           <>
-            <button type="button" className="profile-card profile-summary-card profile-avatar-trigger" onClick={() => setProfileView('picture')} aria-label={t('editProfilePicture')}>
+            <div className="profile-card profile-summary-card">
               <span className="profile-avatar-with-badge">
-                <Avatar email={email} src={draftImage} avatarId={draftAvatarId} username={draftUsername} large />
-                <span className="profile-avatar-camera"><Camera size={15} /></span>
+                <button type="button" className="profile-avatar-button" onClick={() => setProfileView('avatar')} aria-label={t('editProfilePicture')}>
+                  <Avatar email={email} src={draftImage} avatarId={draftAvatarId} username={draftUsername} large />
+                  <span className="profile-avatar-camera"><Camera size={15} /></span>
+                </button>
               </span>
               <strong>{draftUsername || 'Reader'}</strong>
               <span>{email || 'Not signed in'}</span>
-            </button>
+            </div>
             {renderConnectedAccounts()}
             <div className="profile-edit-section">
               <label>
@@ -4268,15 +4259,29 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
                 <input id="profile-username" name="profile-username" autoComplete="username" value={draftUsername} onChange={(event) => setDraftUsername(event.target.value)} placeholder={t('username')} />
               </label>
               {availabilityMessage()}
-              <button type="button" className="secondary-button" onClick={onChangeEmail}><Mail size={16} /> {t('changeEmailAddress')}</button>
-              <button type="button" className="secondary-button" onClick={onChangePassword}><LockKeyhole size={16} /> {t('changePassword')}</button>
+              <button type="button" className="secondary-button" onClick={() => setProfileView('email')}><Mail size={16} /> {t('changeEmailAddress')}</button>
+              <button type="button" className="secondary-button" onClick={() => setProfileView('password')}><LockKeyhole size={16} /> {t('changePassword')}</button>
               <button type="button" className="primary-button" onClick={saveChanges} disabled={!dirty || saving || !usernameCanSave}>
                 <Check size={17} /> {saving ? t('saving') : t('saveChanges')}
               </button>
             </div>
           </>
         )}
-        {profileView === 'picture' && (
+        {profileView === 'email' && (
+          <EmailChangePanel currentEmail={email || ''} onBack={() => setProfileView('main')} onSubmit={onSubmitEmailChange} t={t} />
+        )}
+        {profileView === 'password' && (
+          <PasswordChangePanel
+            onBack={() => setProfileView('main')}
+            onSubmit={async (...args) => {
+              const result = await onSubmitPasswordChange(...args);
+              if (result?.ok) setProfileView('main');
+              return result;
+            }}
+            t={t}
+          />
+        )}
+        {profileView === 'avatar' && (
           <div className="profile-edit-section">
             <div className="profile-picture-preview"><Avatar email={email} src={draftImage} avatarId={draftAvatarId} username={draftUsername} large /></div>
             <div className="avatar-picker" aria-label="Default profile pictures">
@@ -4309,13 +4314,16 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
             {serverSaveState === 'saved' && <p className="profile-server-state saved">{t('avatarSavedToServer')}</p>}
             {serverSaveState === 'saving' && <p className="profile-server-state">{t('savingAvatarToServer')}</p>}
             {profileError && <p className="profile-error">{profileError}</p>}
-            <button type="button" className="primary-button" onClick={saveChanges} disabled={!dirty || saving}>
-              <Check size={17} /> {saving ? t('saving') : t('saveChanges')}
-            </button>
+            <div className="confirm-actions profile-child-actions">
+              <button type="button" className="ghost-button" onClick={resetChildDraft}><ChevronLeft size={16} /> {t('back')}</button>
+              <button type="button" className="primary-button" onClick={async () => { const saved = await saveChanges(); if (saved) setProfileView('main'); }} disabled={!dirty || saving}>
+                <Check size={17} /> {saving ? t('saving') : t('saveChanges')}
+              </button>
+            </div>
           </div>
         )}
-        {profileView === 'overview' && profileError && <p className="profile-error">{profileError}</p>}
-        {profileView !== 'overview' && confirmDiscard && (
+        {profileView === 'main' && profileError && <p className="profile-error">{profileError}</p>}
+        {profileView === 'main' && confirmDiscard && (
           <div className="confirm-backdrop" onPointerDown={() => setConfirmDiscard(false)}>
             <div className="confirm-dialog glass" onPointerDown={(event) => event.stopPropagation()}>
               <h3>{t('discardChanges')}</h3>
@@ -4517,9 +4525,11 @@ function preloadCoverUrl(url = '') {
   image.src = url;
 }
 
-function PasswordChangeDialog({ onClose, onSubmit, t }) {
+function PasswordChangePanel({ onBack, onSubmit, t }) {
+  const [currentPassword, setCurrentPassword] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
+  const [currentPasswordVisible, setCurrentPasswordVisible] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [confirmationVisible, setConfirmationVisible] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -4532,15 +4542,18 @@ function PasswordChangeDialog({ onClose, onSubmit, t }) {
       return;
     }
     setSaving(true);
-    const saved = await onSubmit(password);
+    const result = await onSubmit(currentPassword, password);
     setSaving(false);
-    if (!saved) setError(t('passwordChangeFailed'));
+    if (!result || result.ok === false) setError(result?.error || t('passwordChangeFailed'));
   }
 
   return (
-    <div className="confirm-backdrop" onPointerDown={onClose} role="dialog" aria-modal="true">
-      <form className="confirm-dialog email-change-dialog glass" onPointerDown={(event) => event.stopPropagation()} onSubmit={submit}>
+    <form className="profile-edit-section email-change-dialog" onSubmit={submit}>
         <h3>{t('changePassword')}</h3>
+        <label className="auth-field">
+          {t('currentPassword')}
+          <PasswordField value={currentPassword} onChange={setCurrentPassword} autoComplete="current-password" visible={currentPasswordVisible} onToggle={() => setCurrentPasswordVisible((current) => !current)} t={t} />
+        </label>
         <label className="auth-field">
           {t('newPassword')}
           <PasswordField value={password} onChange={setPassword} autoComplete="new-password" visible={passwordVisible} onToggle={() => setPasswordVisible((current) => !current)} t={t} />
@@ -4550,12 +4563,15 @@ function PasswordChangeDialog({ onClose, onSubmit, t }) {
           <PasswordField value={confirmation} onChange={setConfirmation} autoComplete="new-password" visible={confirmationVisible} onToggle={() => setConfirmationVisible((current) => !current)} t={t} />
         </label>
         {error && <p className="profile-error">{error}</p>}
-        <div className="confirm-actions">
-          <button type="submit" className="primary-button" disabled={saving}>{saving ? t('saving') : t('changePassword')}</button>
-          <button type="button" className="ghost-button" onClick={onClose}>{t('cancel')}</button>
+        <div className="confirm-actions profile-child-actions">
+          <button type="button" className="ghost-button" onClick={onBack}>
+            <ChevronLeft size={16} /> {t('back')}
+          </button>
+          <button type="submit" className="primary-button" disabled={saving || !currentPassword}>
+            {saving ? t('saving') : t('changePassword')}
+          </button>
         </div>
       </form>
-    </div>
   );
 }
 

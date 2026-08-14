@@ -2173,6 +2173,22 @@ select {
   cursor: pointer;
 }
 
+.profile-avatar-button {
+  position: relative;
+  display: inline-grid;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.profile-avatar-button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+
 .profile-avatar-with-badge {
   position: relative;
   display: inline-grid;
