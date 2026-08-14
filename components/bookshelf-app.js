@@ -2469,11 +2469,6 @@ export default function BookshelfApp() {
                   setAccountMenuView('main');
                   setModal('profile');
                 }}
-                onChangeEmail={() => {
-                  setAccountMenuOpen(false);
-                  setAccountMenuView('main');
-                  setModal('email-change');
-                }}
                 onExport={() => {
                   setAccountMenuOpen(false);
                   setAccountMenuView('main');
@@ -2976,7 +2971,6 @@ function AccountMenu({
   appLanguage,
   onLanguageChange,
   onEditProfile,
-  onChangeEmail,
   onExport,
   onReplayTutorial,
   onSignOut,
@@ -3057,9 +3051,6 @@ function AccountMenu({
           <span><Globe2 size={16} /> {t('language')}</span>
           <small>{currentLanguage}</small>
           <ChevronRight size={15} />
-        </button>
-        <button type="button" className="account-menu-row" onClick={onChangeEmail} role="menuitem">
-          <span><Mail size={16} /> {t('changeEmailAddress')}</span>
         </button>
         <button type="button" className="account-menu-row" onClick={onExport} role="menuitem">
           <span><Download size={16} /> {t('exportLibrary')}</span>
@@ -4254,7 +4245,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
         <div className="modal-header">
           <div>
             <span>{t('profile')}</span>
-            <h2>{profileView === 'overview' ? t('profile') : profileView === 'edit' ? t('editProfile') : t('editProfilePicture')}</h2>
+            <h2>{profileView === 'picture' ? t('editProfilePicture') : t('profile')}</h2>
           </div>
           <button type="button" className="icon-button soft" onClick={profileView === 'overview' ? closeProfile : () => setProfileView('overview')} title={profileView === 'overview' ? t('close') : t('back')}>
             <X size={18} />
@@ -4262,31 +4253,28 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
         </div>
         {profileView === 'overview' && (
           <>
-            <div className="profile-card profile-summary-card">
-              <Avatar email={email} src={draftImage} avatarId={draftAvatarId} username={draftUsername} large />
+            <button type="button" className="profile-card profile-summary-card profile-avatar-trigger" onClick={() => setProfileView('picture')} aria-label={t('editProfilePicture')}>
+              <span className="profile-avatar-with-badge">
+                <Avatar email={email} src={draftImage} avatarId={draftAvatarId} username={draftUsername} large />
+                <span className="profile-avatar-camera"><Camera size={15} /></span>
+              </span>
               <strong>{draftUsername || 'Reader'}</strong>
               <span>{email || 'Not signed in'}</span>
-            </div>
+            </button>
             {renderConnectedAccounts()}
-            <div className="profile-action-stack">
-              <button type="button" className="secondary-button" onClick={() => setProfileView('edit')}><UserRound size={16} /> {t('editProfile')}</button>
-              <button type="button" className="secondary-button" onClick={() => setProfileView('picture')}><Camera size={16} /> {t('editProfilePicture')}</button>
+            <div className="profile-edit-section">
+              <label>
+                {t('username')}
+                <input id="profile-username" name="profile-username" autoComplete="username" value={draftUsername} onChange={(event) => setDraftUsername(event.target.value)} placeholder={t('username')} />
+              </label>
+              {availabilityMessage()}
+              <button type="button" className="secondary-button" onClick={onChangeEmail}><Mail size={16} /> {t('changeEmailAddress')}</button>
+              <button type="button" className="secondary-button" onClick={onChangePassword}><LockKeyhole size={16} /> {t('changePassword')}</button>
+              <button type="button" className="primary-button" onClick={saveChanges} disabled={!dirty || saving || !usernameCanSave}>
+                <Check size={17} /> {saving ? t('saving') : t('saveChanges')}
+              </button>
             </div>
           </>
-        )}
-        {profileView === 'edit' && (
-          <div className="profile-edit-section">
-            <label>
-              {t('username')}
-              <input id="profile-username" name="profile-username" autoComplete="username" value={draftUsername} onChange={(event) => setDraftUsername(event.target.value)} placeholder={t('username')} />
-            </label>
-            {availabilityMessage()}
-            <button type="button" className="secondary-button" onClick={onChangeEmail}><Mail size={16} /> {t('changeEmailAddress')}</button>
-            <button type="button" className="secondary-button" onClick={onChangePassword}><LockKeyhole size={16} /> {t('changePassword')}</button>
-            <button type="button" className="primary-button" onClick={saveChanges} disabled={!dirty || saving || !usernameCanSave}>
-              <Check size={17} /> {saving ? t('saving') : t('saveChanges')}
-            </button>
-          </div>
         )}
         {profileView === 'picture' && (
           <div className="profile-edit-section">
@@ -4326,7 +4314,6 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
             </button>
           </div>
         )}
-        {profileView !== 'overview' && profileView !== 'picture' && null}
         {profileView === 'overview' && profileError && <p className="profile-error">{profileError}</p>}
         {profileView !== 'overview' && confirmDiscard && (
           <div className="confirm-backdrop" onPointerDown={() => setConfirmDiscard(false)}>

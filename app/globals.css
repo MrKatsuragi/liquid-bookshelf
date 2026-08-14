@@ -813,6 +813,8 @@ select {
 
 .auth-form input,
 .auth-stack input,
+.email-change-dialog input,
+.password-field input,
 .search-filter input,
 .category-form input,
 .search-box input,
@@ -2164,6 +2166,33 @@ select {
   gap: 5px;
 }
 
+.profile-avatar-trigger {
+  width: 100%;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+
+.profile-avatar-with-badge {
+  position: relative;
+  display: inline-grid;
+}
+
+.profile-avatar-camera {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  border-radius: 50%;
+  background: #132838;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(19, 40, 56, 0.24);
+}
+
 .profile-summary-card span {
   color: #60737b;
   font-size: 0.86rem;
@@ -2799,6 +2828,8 @@ select {
 
 [data-resolved-theme='dark'] .auth-form input,
 [data-resolved-theme='dark'] .auth-stack input,
+[data-resolved-theme='dark'] .email-change-dialog input,
+[data-resolved-theme='dark'] .password-field input,
 [data-resolved-theme='dark'] .edit-panel input,
 [data-resolved-theme='dark'] .profile-modal input,
 [data-resolved-theme='dark'] .full-input {
