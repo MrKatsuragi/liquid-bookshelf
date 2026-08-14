@@ -218,34 +218,38 @@ export async function GET(request) {
 function timedJson(payload, startedAt) {
   const response = NextResponse.json(payload);
   response.headers.set('x-liquid-search-ms', String(Date.now() - startedAt));
+  response.headers.set('cache-control', 'public, s-maxage=1200, stale-while-revalidate=300');
   return response;
 }
 
 function buildSearchContext({ query, title, author, isbn, coverOnly, mode, languagePreference }) {
   const baseTitle = title || query || '';
   const intent = seriesIntentFor([baseTitle, author].filter(Boolean).join(' '));
+  const inferredAuthor = author || intent?.author || inferAuthorFromQuery(baseTitle);
+  const inferredTitle = title || removeAuthorFromQuery(baseTitle, inferredAuthor) || baseTitle;
   const variants = queryVariantsFromCandidates([
     isbn,
+    inferredTitle,
     baseTitle,
-    author ? `${baseTitle} ${author}` : '',
-    author ? `${author} ${baseTitle}` : '',
+    inferredAuthor ? `${inferredTitle} ${inferredAuthor}` : '',
+    inferredAuthor ? `${inferredAuthor} ${inferredTitle}` : '',
     ...(intent?.variants || []),
     ...(intent?.publishers || []).flatMap((publisher) => [baseTitle ? `${baseTitle} ${publisher}` : '', intent?.author ? `${intent.author} ${publisher}` : '']),
     intent?.author && intent?.localSeries ? `${intent.author} ${intent.localSeries}` : '',
-    ...authorQueryVariants(`${baseTitle} ${author || ''}`),
+    ...authorQueryVariants(`${inferredTitle} ${inferredAuthor || ''}`),
   ]).slice(0, mode === 'deep' ? 18 : 10);
 
   return {
     query: baseTitle,
-    title: title || baseTitle,
-    author: author || intent?.author || '',
+    title: inferredTitle,
+    author: inferredAuthor,
     isbn: isbn?.replace(/[^0-9Xx]/g, '') || '',
     coverOnly,
     mode,
     languagePreference,
     intent,
     variants,
-    wantsTurkishEdition: languagePreference === 'tr' || languagePreference === 'all' || Boolean(intent?.kitapyurduQueries) || looksTurkish([baseTitle, author].filter(Boolean).join(' ')),
+    wantsTurkishEdition: languagePreference === 'tr' || languagePreference === 'all' || Boolean(intent?.kitapyurduQueries) || looksTurkish([baseTitle, inferredAuthor].filter(Boolean).join(' ')),
   };
 }
 
@@ -275,7 +279,7 @@ async function fetchProviderGroups(context) {
   }
 
   const kitapyurduTask = context.intent?.kitapyurduQueries ? searchKitapyurdu(context) : Promise.resolve(providerResult('Kitapyurdu', [], 0, 0));
-  const groups = await Promise.all([
+  const groups = await settleProviderTasks([
     ...googleTasks.slice(0, context.mode === 'deep' ? 24 : 12),
     ...openLibraryTasks.slice(0, 10),
     ...dnbTasks,
@@ -306,7 +310,12 @@ async function fetchIsbnEnrichmentGroups(context, groups) {
     });
   }
 
-  return Promise.all(tasks);
+  return settleProviderTasks(tasks);
+}
+
+async function settleProviderTasks(tasks) {
+  const settled = await Promise.all(tasks.map((task) => Promise.resolve(task).catch(() => null)));
+  return settled.filter(Boolean);
 }
 
 async function searchGoogleBooks(query, context, { maxResults = 12, startIndex = 0, titleOnly = false, legacyFallback = false } = {}) {
@@ -438,20 +447,12 @@ function marcSubfields(recordXml, tag, codes) {
 async function searchKitapyurdu(context) {
   const startedAt = Date.now();
   const queries = uniqueValues([...(context.intent?.kitapyurduQueries || []), ...context.variants]).slice(0, searchProfiles[context.mode].kitapyurduQueries);
-  const listingResults = [];
-
-  for (const query of queries) {
-    const found = await fetchKitapyurduSearch(query, context);
-    listingResults.push(...found);
-    if (uniqueByUrl(listingResults).length >= searchProfiles[context.mode].kitapyurduProducts) break;
-  }
+  const listingGroups = await settleProviderTasks(queries.map((query) => fetchKitapyurduSearch(query, context)));
+  const listingResults = listingGroups.flat();
 
   const limited = uniqueByUrl(listingResults).slice(0, searchProfiles[context.mode].kitapyurduProducts);
-  const details = [];
-  for (const item of limited) {
-    const detailed = await fetchKitapyurduProduct(item, context);
-    details.push(detailed || item);
-  }
+  const detailGroups = await Promise.all(limited.map((item) => Promise.resolve(fetchKitapyurduProduct(item, context)).catch(() => null)));
+  const details = limited.map((item, index) => detailGroups[index] || item);
 
   return providerResult('Kitapyurdu', details.filter(Boolean), startedAt, 200, details.length);
 }
@@ -631,7 +632,7 @@ function editionRecord(record) {
     title: cleanTitle(record.title),
     author: cleanText(record.author || ''),
     authorOriginal: cleanText(record.authorOriginal || record.author || ''),
-    coverUrl: record.coverUrl || '',
+    coverUrl: usableCoverUrl(record.coverUrl),
     language: record.language || '',
     publisher: cleanPublisherName(record.publisher || ''),
     year: /^\d{4}$/.test(String(record.year || '')) ? String(record.year) : '',
@@ -739,7 +740,13 @@ function editionIdentity(record) {
 function rankEditions(editions, context) {
   return editions
     .map((edition) => ({ ...edition, score: scoreEdition(edition, context) }))
-    .sort((a, b) => a.score - b.score);
+    .sort((a, b) =>
+      a.score - b.score ||
+      normalize(a.title).localeCompare(normalize(b.title)) ||
+      normalize(a.author).localeCompare(normalize(b.author)) ||
+      normalize(a.isbn).localeCompare(normalize(b.isbn)) ||
+      normalize(a.sources?.join('|') || a.source).localeCompare(normalize(b.sources?.join('|') || b.source)),
+    );
 }
 
 function scoreEdition(book, context) {
@@ -1288,12 +1295,63 @@ function applyPreferredAuthorAlias(author = '', query = '') {
 
 function normalize(value = '') {
   return String(value)
+    .replace(/\u00c3\u00a7/gi, 'c')
+    .replace(/\u00c3\u00b0/gi, 'd')
+    .replace(/\u00c3\u009f/gi, 'ss')
+    .replace(/\u00c3\u00bc/gi, 'u')
+    .replace(/\u00c3\u00b6/gi, 'o')
+    .replace(/\u00c3\u00a4/gi, 'a')
+    .replace(/\u00c4\u00b1/gi, 'i')
+    .replace(/\u00c4\u009f/gi, 'g')
+    .replace(/\u00c5\u009f/gi, 's')
+    .replace(/\u00c4\u00b0/gi, 'i')
+    .replace(/Ã§/gi, 'c')
+    .replace(/Ã°/gi, 'd')
+    .replace(/ÃŸ/gi, 'ss')
+    .replace(/Ã¼/gi, 'u')
+    .replace(/Ã¶/gi, 'o')
+    .replace(/Ã¤/gi, 'a')
+    .replace(/Ä±/gi, 'i')
+    .replace(/ÄŸ/gi, 'g')
+    .replace(/ÅŸ/gi, 's')
+    .replace(/Ä°/gi, 'i')
     .toLocaleLowerCase('tr')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/ı/g, 'i')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
+}
+
+function inferAuthorFromQuery(value = '') {
+  const normalized = normalize(value);
+  if (isDostoevskyText(value)) return 'Fyodor Dostoyevski';
+  const authors = ['Victor Hugo', 'George Orwell', 'Jeff Kinney', 'Andrzej Sapkowski', 'Jose Mauro de Vasconcelos', 'Sabahattin Ali', 'Oguz Atay'];
+  return authors.find((author) => normalized.includes(normalize(author))) || '';
+}
+
+function removeAuthorFromQuery(value = '', author = '') {
+  if (!author) return cleanText(value);
+  const aliases = [author];
+  if (isDostoevskyText(author)) aliases.push('Dostoyevski', 'Dostoevsky', 'Dostoyevsky', 'Dostoevski', 'Fyodor', 'Fedor');
+  const pattern = aliases.map((alias) => escapeRegex(alias)).join('|');
+  return cleanText(value.replace(new RegExp(`(?:${pattern})`, 'gi'), ' ').replace(/\s+/g, ' '));
+}
+
+function escapeRegex(value = '') {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function usableCoverUrl(value = '') {
+  if (!value) return '';
+  try {
+    const parsed = new URL(String(value));
+    if (!['http:', 'https:'].includes(parsed.protocol)) return '';
+    if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') return '';
+    return parsed.toString();
+  } catch {
+    return '';
+  }
 }
 
 function looksTurkish(value = '') {
@@ -1308,10 +1366,12 @@ function looksTurkish(value = '') {
 }
 
 function containsTurkishChars(value = '') {
+  return /[\u00e7\u011f\u0131\u00f6\u015f\u00fc\u00c7\u011e\u0130\u00d6\u015e\u00dc]/u.test(value);
   return /[çğıöşüÇĞİÖŞÜ]/.test(value);
 }
 
 function isTurkishLanguage(language = '') {
+  return ['tr', 'tur', 'turkish', 'turkce'].includes(normalize(language));
   return ['tr', 'tur', 'turkish', 'türkçe', 'turkce'].includes(String(language).toLocaleLowerCase('tr'));
 }
 
@@ -1351,6 +1411,7 @@ function looksGerman(value = '') {
 }
 
 function containsGermanChars(value = '') {
+  return /[\u00e4\u00f6\u00fc\u00df\u00c4\u00d6\u00dc]/u.test(value);
   return /[äöüßÄÖÜẞ]/.test(value);
 }
 
