@@ -2171,15 +2171,16 @@ export default function BookshelfApp() {
               compact
             />
           </div>
-          <div className="auth-copy">
-            <span className="auth-brand">
-              <AppLogo />
-              {t('appName')}
-            </span>
-            <h1>{t('privateLibraryCopy')}</h1>
-            <p>{t('privateLibraryDescription')}</p>
-          </div>
-          <div className="glass auth-card">
+          <div className="auth-layout">
+            <div className="auth-copy">
+              <span className="auth-brand">
+                <AppLogo />
+                {t('appName')}
+              </span>
+              <h1>{t('privateLibraryCopy')}</h1>
+              <p>{t('privateLibraryDescription')}</p>
+            </div>
+            <div className="glass auth-card">
             <div className="auth-page-heading">
               <h1>{t(authMode === 'signup' ? 'createLibrary' : 'welcomeBack')}</h1>
               <p>{t('privateLibraryDescription')}</p>
@@ -2281,6 +2282,7 @@ export default function BookshelfApp() {
               >
                 {t(authMode === 'signup' ? 'signIn' : 'createAccount')}
               </button>
+            </div>
             </div>
           </div>
         </section>
