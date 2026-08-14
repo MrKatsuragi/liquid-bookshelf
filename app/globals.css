@@ -469,10 +469,13 @@ select {
 }
 
 .auth-welcome {
+  position: relative;
   display: grid;
   min-height: calc(100vh - 92px);
   grid-template-columns: minmax(0, 1fr) minmax(420px, 480px);
   max-width: 1120px;
+  box-sizing: border-box;
+  padding-top: 54px;
   justify-content: center;
   gap: clamp(36px, 7vw, 112px);
   align-items: center;
@@ -503,14 +506,15 @@ select {
   margin-top: 0;
 }
 
-.auth-card-topline {
-  display: flex;
-  justify-content: flex-end;
-  min-height: 34px;
-}
-
 .auth-language-control {
   width: 146px;
+}
+
+.auth-language-control-page {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  right: 0;
 }
 
 .auth-language-control .bookshelf-dropdown,
@@ -696,6 +700,37 @@ select {
   color: #3d5965;
   font-size: 0.82rem;
   font-weight: 900;
+}
+
+.password-field {
+  position: relative;
+  display: block;
+}
+
+.password-field input {
+  width: 100%;
+  padding-right: 48px;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: inline-grid;
+  width: 36px;
+  height: 36px;
+  transform: translateY(-50%);
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #60737b;
+}
+
+.password-toggle:hover,
+.password-toggle:focus-visible {
+  background: rgba(33, 111, 127, 0.1);
+  color: #216f7f;
 }
 
 .username-status {

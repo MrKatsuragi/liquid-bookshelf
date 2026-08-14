@@ -16,6 +16,8 @@ import {
   Circle,
   Download,
   Eraser,
+  Eye,
+  EyeOff,
   Globe2,
   Grid2X2,
   HelpCircle,
@@ -155,6 +157,9 @@ export default function BookshelfApp() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [showSigninPassword, setShowSigninPassword] = useState(false);
   const [authMode, setAuthMode] = useState('signup');
   const [signupStep, setSignupStep] = useState(1);
   const [usernameAvailability, setUsernameAvailability] = useState('idle');
@@ -2156,6 +2161,16 @@ export default function BookshelfApp() {
 
       {configured && !session && (
         <section className="auth-welcome">
+          <div className="auth-language-control auth-language-control-page">
+            <Dropdown
+              value={appLanguage}
+              options={appLanguages.map(([value, label]) => ({ value, label }))}
+              onChange={handlePreAuthLanguageChange}
+              label={t('language')}
+              leadingIcon={<Globe2 size={15} />}
+              compact
+            />
+          </div>
           <div className="auth-copy">
             <span className="auth-brand">
               <AppLogo />
@@ -2165,18 +2180,6 @@ export default function BookshelfApp() {
             <p>{t('privateLibraryDescription')}</p>
           </div>
           <div className="glass auth-card">
-            <div className="auth-card-topline">
-              <div className="auth-language-control">
-                <Dropdown
-                  value={appLanguage}
-                  options={appLanguages.map(([value, label]) => ({ value, label }))}
-                  onChange={handlePreAuthLanguageChange}
-                  label={t('language')}
-                  leadingIcon={<Globe2 size={15} />}
-                  compact
-                />
-              </div>
-            </div>
             <div className="auth-page-heading">
               <h1>{t(authMode === 'signup' ? 'createLibrary' : 'welcomeBack')}</h1>
               <p>{t('privateLibraryDescription')}</p>
@@ -2206,11 +2209,31 @@ export default function BookshelfApp() {
                   <form onSubmit={signUp} className="auth-stack">
                     <label className="auth-field" htmlFor="signup-password">
                       {t('password')}
-                      <input id="signup-password" name="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder={t('password')} type="password" />
+                      <PasswordField
+                        id="signup-password"
+                        name="password"
+                        autoComplete="new-password"
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                        placeholder={t('password')}
+                        visible={showPassword}
+                        onToggle={() => setShowPassword((current) => !current)}
+                        t={t}
+                      />
                     </label>
                     <label className="auth-field" htmlFor="signup-confirm-password">
                       {t('confirmPassword')}
-                      <input id="signup-confirm-password" name="confirm_password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder={t('confirmPassword')} type="password" />
+                      <PasswordField
+                        id="signup-confirm-password"
+                        name="confirm_password"
+                        autoComplete="new-password"
+                        value={confirmPassword}
+                        onChange={(event) => setConfirmPassword(event.target.value)}
+                        placeholder={t('confirmPassword')}
+                        visible={showConfirmPassword}
+                        onToggle={() => setShowConfirmPassword((current) => !current)}
+                        t={t}
+                      />
                     </label>
                     <div className="auth-step-actions">
                       <button type="button" className="ghost-button" onClick={() => setSignupStep(1)}>{t('back')}</button>
@@ -2230,7 +2253,17 @@ export default function BookshelfApp() {
                 </label>
                 <label className="auth-field" htmlFor="signin-password">
                   {t('password')}
-                  <input id="signin-password" name="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder={t('password')} type="password" />
+                  <PasswordField
+                    id="signin-password"
+                    name="password"
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder={t('password')}
+                    visible={showSigninPassword}
+                    onToggle={() => setShowSigninPassword((current) => !current)}
+                    t={t}
+                  />
                 </label>
                 <button className="primary-button">{t('signIn')}</button>
                 </form>
@@ -2840,6 +2873,32 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
         </>
       )}
     </div>
+  );
+}
+
+function PasswordField({ id, name, autoComplete, value, onChange, placeholder, visible, onToggle, t }) {
+  return (
+    <span className="password-field">
+      <input
+        id={id}
+        name={name}
+        autoComplete={autoComplete}
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+        type={visible ? 'text' : 'password'}
+      />
+      <button
+        type="button"
+        className="password-toggle"
+        aria-label={visible ? t('hidePassword') : t('showPassword')}
+        title={visible ? t('hidePassword') : t('showPassword')}
+        onPointerDown={(event) => event.preventDefault()}
+        onClick={onToggle}
+      >
+        {visible ? <EyeOff size={17} /> : <Eye size={17} />}
+      </button>
+    </span>
   );
 }
 
