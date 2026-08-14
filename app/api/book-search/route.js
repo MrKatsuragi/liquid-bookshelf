@@ -781,6 +781,10 @@ function scoreEdition(book, context) {
   else if (allImportantWordsMatch(wantedTitle, title)) score -= 28;
   else score += 18;
 
+  if (title.startsWith(wantedTitle) && title !== wantedTitle) {
+    score += Math.min(24, Math.max(0, title.split(' ').length - wantedTitle.split(' ').length) * 6);
+  }
+
   if (intent) {
     const localSeries = normalize(intent.localSeries || '');
     const originalSeries = normalize(intent.originalSeries || '');
@@ -1157,7 +1161,7 @@ function uniqueQueryVariants(query) {
   const normalized = normalize(query);
   const lower = query.toLocaleLowerCase('tr').trim();
   const intent = seriesIntentFor(query);
-  const variants = [query, normalized, lower, ...(intent?.variants || []), ...authorQueryVariants(query)];
+  const variants = [query, normalized, lower, ...(intent?.variants || []), ...workAliasVariants(query), ...authorQueryVariants(query)];
   if (looksTurkish(query)) variants.push(`${query} Türkçe`, `${normalized} yayinlari`, `${normalized} yayinevi`);
   return uniqueValues(variants.map((variant) => variant.trim()).filter(Boolean)).slice(0, 16);
 }
@@ -1348,6 +1352,14 @@ function normalize(value = '') {
     .replace(/ı/g, 'i')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
+}
+
+function workAliasVariants(value = '') {
+  const normalized = normalize(value);
+  if (normalized.includes('orumcek evreni')) return ['Spider-Verse', 'Spider Verse', 'Marvel Spider-Verse'];
+  if (normalized === 'orumcek' || normalized.includes('spider man')) return ['Spider-Man', 'Spider Man', 'Spider-Verse'];
+  if (normalized.includes('tek parca')) return ['One Piece', 'One Piece manga'];
+  return [];
 }
 
 function inferAuthorFromQuery(value = '') {
