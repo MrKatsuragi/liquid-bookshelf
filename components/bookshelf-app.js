@@ -862,15 +862,15 @@ export default function BookshelfApp() {
   async function signUp(event) {
     event.preventDefault();
     if (!supabase || !email || !password) {
-      showNotice('Enter an email and password to create your account.', 'warning');
+      showNotice(t('enterSignupFields'), 'warning');
       return;
     }
     if (!username.trim()) {
-      showNotice('Choose a username before signing up.', 'warning');
+      showNotice(t('chooseUsernameBeforeSignup'), 'warning');
       return;
     }
     if (password !== confirmPassword) {
-      showNotice('Password and Confirm Password must match.', 'warning');
+      showNotice(t('passwordsMustMatch'), 'warning');
       return;
     }
 

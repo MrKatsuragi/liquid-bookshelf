@@ -2,8 +2,16 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse } from 'next/server';
 import { withSupabaseCookieCleanup } from '@/lib/supabase/cookies';
 
-const appUrl = 'https://liquid-bookshelf.vercel.app';
 const otpTypes = new Set(['email', 'recovery', 'invite', 'email_change', 'magiclink', 'signup']);
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
 
 function cleanOtpType(type) {
   if (!type) {
@@ -17,15 +25,19 @@ function cleanOtpType(type) {
   return otpTypes.has(type) ? type : null;
 }
 
-function renderConfirmPage({ status, title, message, detail = '', redirect = false }) {
+function renderConfirmPage({ appUrl, status, title, message, detail = '', redirect = false }) {
   const isSuccess = status === 'success';
   const accent = isSuccess ? '#6ee7b7' : '#fca5a5';
   const badgeBackground = isSuccess ? 'rgba(110, 231, 183, 0.18)' : 'rgba(252, 165, 165, 0.18)';
+  const safeAppUrl = escapeHtml(appUrl);
+  const safeTitle = escapeHtml(title);
+  const safeMessage = escapeHtml(message);
+  const safeDetail = escapeHtml(detail);
   const redirectMarkup = redirect
-    ? `<meta http-equiv="refresh" content="3;url=${appUrl}">
+    ? `<meta http-equiv="refresh" content="3;url=${safeAppUrl}">
     <script>
       window.setTimeout(function () {
-        window.location.assign('${appUrl}');
+        window.location.assign(${JSON.stringify(appUrl)});
       }, 2600);
     </script>`
     : '';
@@ -35,7 +47,7 @@ function renderConfirmPage({ status, title, message, detail = '', redirect = fal
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>${title} | Liquid Bookshelf</title>
+    <title>${safeTitle} | Liquid Bookshelf</title>
     ${redirectMarkup}
     <style>
       :root {
@@ -150,10 +162,10 @@ function renderConfirmPage({ status, title, message, detail = '', redirect = fal
         <span>Liquid Bookshelf</span>
       </div>
       <div class="badge">${isSuccess ? 'Confirmed' : 'Needs attention'}</div>
-      <h1>${title}</h1>
-      <p>${message}</p>
-      ${detail ? `<p class="detail">${detail}</p>` : ''}
-      <a href="${appUrl}">Return to Liquid Bookshelf</a>
+      <h1>${safeTitle}</h1>
+      <p>${safeMessage}</p>
+      ${detail ? `<p class="detail">${safeDetail}</p>` : ''}
+      <a href="${safeAppUrl}">Return to Liquid Bookshelf</a>
     </main>
   </body>
 </html>`;
@@ -177,6 +189,7 @@ function htmlResponse(body, status = 200, cookiesToSet = []) {
 
 export async function GET(request) {
   const requestUrl = new URL(request.url);
+  const appUrl = requestUrl.origin;
   const tokenHash = requestUrl.searchParams.get('token_hash');
   const code = requestUrl.searchParams.get('code');
   const type = cleanOtpType(requestUrl.searchParams.get('type'));
@@ -186,6 +199,7 @@ export async function GET(request) {
   if (linkError) {
     return htmlResponse(
       renderConfirmPage({
+        appUrl,
         status: 'error',
         title: 'Confirmation failed',
         message: 'Supabase could not confirm this email link.',
@@ -198,6 +212,7 @@ export async function GET(request) {
   if ((!tokenHash && !code) || !type) {
     return htmlResponse(
       renderConfirmPage({
+        appUrl,
         status: 'error',
         title: 'Invalid confirmation link',
         message: 'This email confirmation link is missing required information.',
@@ -233,6 +248,7 @@ export async function GET(request) {
   if (error) {
     return htmlResponse(
       renderConfirmPage({
+        appUrl,
         status: 'error',
         title: 'Confirmation link expired',
         message: 'This confirmation link is invalid or has already expired.',
@@ -245,6 +261,7 @@ export async function GET(request) {
 
   return htmlResponse(
     renderConfirmPage({
+      appUrl,
       status: 'success',
       title: 'Email confirmed',
       message: 'Your Liquid Bookshelf account is ready. You will be sent back to your library in a moment.',
