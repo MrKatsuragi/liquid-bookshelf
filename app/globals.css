@@ -473,7 +473,7 @@ select {
   min-height: calc(100vh - 92px);
   grid-template-columns: minmax(0, 560px);
   justify-content: center;
-  gap: 14px;
+  gap: 8px;
   align-items: center;
 }
 
@@ -483,12 +483,24 @@ select {
 
 .auth-copy .auth-brand {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   color: #132838;
-  font-size: 0.92rem;
+  font-size: 1.45rem;
   font-weight: 900;
+  line-height: 1.05;
   text-transform: none;
+}
+
+.auth-copy .app-logo {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+}
+
+.auth-welcome .auth-card {
+  margin-top: 0;
 }
 
 .auth-card-topline {
@@ -610,7 +622,6 @@ select {
   color: #60737b;
   font-size: 0.76rem;
   font-weight: 900;
-  text-transform: uppercase;
 }
 
 .oauth-divider::before,
@@ -646,12 +657,12 @@ select {
 
 .oauth-provider-mark {
   display: inline-grid;
-  width: 24px;
-  height: 24px;
+  width: 30px;
+  height: 30px;
   place-items: center;
   border-radius: 50%;
   font-family: Arial, sans-serif;
-  font-size: 0.92rem;
+  font-size: 1.08rem;
   font-weight: 1000;
 }
 
@@ -3503,7 +3514,7 @@ select {
   .auth-welcome {
     min-height: calc(100dvh - 76px);
     align-items: start;
-    padding-top: 20px;
+    padding-top: 12px;
   }
 
   .auth-card {
@@ -3518,6 +3529,16 @@ select {
 
   .auth-language-control {
     width: 150px;
+  }
+
+  .auth-copy .auth-brand {
+    font-size: 1.28rem;
+  }
+
+  .auth-copy .app-logo {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
   }
 
   .auth-copy p {
