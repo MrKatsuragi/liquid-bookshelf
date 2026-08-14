@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { providerLabels } from '../../../lib/book-search/provider-registry';
 
 const googleEndpoint = 'https://www.googleapis.com/books/v1/volumes';
 const openLibraryEndpoint = 'https://openlibrary.org/search.json';
@@ -292,7 +293,15 @@ async function fetchProviderGroups(context) {
     });
   }
 
-  const kitapyurduTask = context.intent?.kitapyurduQueries ? searchKitapyurdu(context) : Promise.resolve(providerResult('Kitapyurdu', [], 0, 0));
+  const shouldUseTurkishCatalog = Boolean(
+    context.intent?.kitapyurduQueries ||
+      context.languagePreference === 'tr' ||
+      context.queryLanguage === 'tr' ||
+      looksTurkish(context.query),
+  );
+  const kitapyurduTask = shouldUseTurkishCatalog
+    ? searchKitapyurdu(context)
+    : Promise.resolve(providerResult('Kitapyurdu', [], 0, 0));
   const groups = await settleProviderTasks([
     ...googleTasks.slice(0, context.mode === 'deep' ? 24 : 12),
     ...openLibraryTasks.slice(0, 10),
@@ -1031,6 +1040,7 @@ function buildDiagnostics({ mode, context, groups, rawRecords, aggregated, ranke
     englishEditions: languageCounts.english,
     germanEditions: languageCounts.german,
     uniquePublishers: uniqueValues(aggregated.map((book) => cleanPublisherName(book.publisher)).filter(Boolean)).length,
+    registeredProviders: providerLabels(),
     mergeDebug: buildMergeDebug(rawRecords, aggregated, ['9789944821117', '9786052990186']),
     top15: ranked.slice(0, 15).map((book) => ({
       title: book.title,

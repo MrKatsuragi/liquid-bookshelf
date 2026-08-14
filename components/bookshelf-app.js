@@ -1486,6 +1486,7 @@ export default function BookshelfApp() {
     const selectedTitle = book.displayTitle || book.title;
     const selectedAuthor = book.displayAuthor || book.author;
     const selectedLanguage = normalizeBookLanguage(book.editionLanguage || book.displayLanguage || book.language || '');
+    preloadCoverUrl(book.displayCover || book.cover_url);
     setDraft((current) => ({
       ...current,
       title: selectedTitle,
@@ -3087,6 +3088,9 @@ function BookModal({
     value,
     label: value ? localizeBookLanguageLabel(value, t) : t('languageUnknown'),
   }));
+  useEffect(() => {
+    suggestions.slice(0, 5).forEach((book) => preloadCoverUrl(book.displayCover || book.cover_url));
+  }, [suggestions]);
   const coverPreviewBook = {
     ...draft,
     cover_url: draft.coverPreviewUrl || (draft.removeCover ? '' : draft.cover_url),
@@ -3196,14 +3200,14 @@ function BookModal({
                     ))}
                   </div>
                 )}
-                {suggestions.map((book) => (
+                {suggestions.map((book, index) => (
                   <button
                     type="button"
                     key={book.id}
                     className={draft.cover_url === (book.displayCover || book.cover_url) && draft.title === (book.displayTitle || book.title) ? 'result-row selected' : 'result-row'}
                     onClick={() => onSelectSuggestion(book)}
                   >
-                    <Cover book={book} />
+                    <Cover book={book} priority={index < 5} />
                     <span>
                       <strong>{book.displayTitle || book.title}</strong>
                       <small>
@@ -3233,7 +3237,7 @@ function BookModal({
             )}
             {draft.title && (
               <div className="desktop-selected-preview">
-                <Cover book={coverPreviewBook} large />
+                  <Cover book={coverPreviewBook} large priority />
                 <div>
                   <h3>{draft.title}</h3>
                   <p>{draft.author || t('unknownAuthor')}</p>
@@ -3252,7 +3256,7 @@ function BookModal({
             <div className="edit-panel">
             <div className="selected-book-editor">
               <div className="editable-cover">
-                <Cover book={coverPreviewBook} large />
+                <Cover book={coverPreviewBook} large priority />
                 <div className="cover-overlay-actions">
                   <label className="cover-overlay-button" title={t('uploadCover')} aria-label={t('uploadCover')}>
                     <Upload size={16} />
@@ -3323,6 +3327,7 @@ function BookModal({
                           key={`${book.id}-cover`}
                           className={draft.cover_url === coverUrl ? 'selected' : ''}
                           onClick={() => {
+                            preloadCoverUrl(coverUrl);
                             revokeLocalObjectUrl(draft.coverPreviewUrl);
                             setDraft({ ...draft, cover_url: coverUrl, cover_path: '', coverFile: null, coverPreviewUrl: '', removeCover: false });
                           }}
@@ -4450,11 +4455,27 @@ function resolveThemePreference(preference, systemDark) {
   return preference === 'system' ? (systemDark ? 'dark' : 'light') : preference;
 }
 
-function Cover({ book, large = false }) {
+const preloadedCoverUrls = new Set();
+
+function preloadCoverUrl(url = '') {
+  if (!url || preloadedCoverUrls.has(url) || typeof window === 'undefined') return;
+  preloadedCoverUrls.add(url);
+  const image = new window.Image();
+  image.decoding = 'async';
+  image.src = url;
+}
+
+function Cover({ book, large = false, priority = false }) {
   if (book.cover_url) {
     return (
       <span className={large ? 'book-cover large' : 'book-cover'}>
-        <img src={book.cover_url} alt={`${book.title || 'Book'} cover`} />
+        <img
+          src={book.cover_url}
+          alt={`${book.title || 'Book'} cover`}
+          loading={large || priority ? 'eager' : 'lazy'}
+          decoding="async"
+          fetchPriority={large || priority ? 'high' : 'auto'}
+        />
       </span>
     );
   }
