@@ -23,6 +23,7 @@ All notable Liquid Bookshelf updates are documented here.
 
 - Profile child-page crashes and password field state issues.
 - False unsaved-change prompts after avatar editing.
+- Password fields rendering `[object Object]` instead of their typed values.
 - Stale tutorial positioning and assorted mobile, profile, and auth issues.
 
 ---
