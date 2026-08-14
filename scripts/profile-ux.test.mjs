@@ -14,6 +14,10 @@ assert.match(profile, /profileView === 'email'/);
 assert.match(profile, /profileView === 'password'/);
 assert.match(profile, /profileView === 'avatar'/);
 assert.match(profile, /<ChevronLeft size=\{16\} \/> \{t\('back'\)\}/);
+assert.match(profile, /connected-google-icon/);
+assert.match(profile, /const mainDirty = draftUsername !== savedProfile\.username/);
+assert.match(profile, /const avatarDirty =/);
+assert.match(profile, /disabled=\{!avatarDirty \|\| saving\}/);
 
 assert.match(password, /currentPassword/);
 assert.match(password, /newPassword/);

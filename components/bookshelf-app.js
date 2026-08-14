@@ -4035,12 +4035,13 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
   const [usernameAvailability, setUsernameAvailability] = useState('idle');
   const [serverSaveState, setServerSaveState] = useState(profileAvatarPath ? 'saved' : 'idle');
   const hasPendingCustomAvatar = Boolean(draftFile);
-  const dirty =
-    draftUsername !== savedProfile.username ||
+  const mainDirty = draftUsername !== savedProfile.username;
+  const avatarDirty =
     draftAvatarPath !== savedProfile.profileAvatarPath ||
     draftAvatarId !== savedProfile.profileAvatarId ||
     draftAppLanguage !== savedProfile.appLanguage ||
     hasPendingCustomAvatar;
+  const dirty = mainDirty;
 
   const usernameChanged = draftUsername.trim().toLowerCase() !== (savedProfile.username || '').trim().toLowerCase();
   const usernameCanSave = !usernameChanged || usernameAvailability === 'available';
@@ -4157,7 +4158,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
   }
 
   async function saveChanges() {
-    if (!dirty || saving || !usernameCanSave) return false;
+    if ((!dirty && !avatarDirty) || saving || !usernameCanSave) return false;
     setProfileError('');
     setSaving(true);
     setServerSaveState('saving');
@@ -4213,7 +4214,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
           const connected = Boolean(identity);
           return (
             <div className="connected-account-row" key={provider}>
-              <span className="oauth-provider-mark google" aria-hidden="true">G</span>
+              <img className="oauth-provider-mark google connected-google-icon" src="/assets/google-icon.jpg" alt="" aria-hidden="true" />
               <strong>Google</strong>
               <span className="connected-account-status">{connected ? t('connected') : t('notConnected')}</span>
               {connected ? (
@@ -4315,7 +4316,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
             {profileError && <p className="profile-error">{profileError}</p>}
             <div className="confirm-actions profile-child-actions">
               <button type="button" className="ghost-button" onClick={resetChildDraft}><ChevronLeft size={16} /> {t('back')}</button>
-              <button type="button" className="primary-button" onClick={async () => { const saved = await saveChanges(); if (saved) setProfileView('main'); }} disabled={!dirty || saving}>
+              <button type="button" className="primary-button" onClick={async () => { const saved = await saveChanges(); if (saved) setProfileView('main'); }} disabled={!avatarDirty || saving}>
                 <Check size={17} /> {saving ? t('saving') : t('saveChanges')}
               </button>
             </div>
