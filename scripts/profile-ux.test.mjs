@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const source = await readFile(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+assert.match(source, /import[\s\S]*ChevronLeft[\s\S]*from 'lucide-react'/);
 const profile = source.slice(source.indexOf('function ProfileModal'), source.indexOf('function Avatar'));
 const password = source.slice(source.indexOf('function PasswordChangePanel'), source.indexOf('function Cover'));
 
