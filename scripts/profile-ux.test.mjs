@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const source = await readFile(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+const profile = source.slice(source.indexOf('function ProfileModal'), source.indexOf('function Avatar'));
+const password = source.slice(source.indexOf('function PasswordChangePanel'), source.indexOf('function Cover'));
+
+assert.match(profile, /useState\('main'\)/);
+assert.match(profile, /setUsernameAvailability\('idle'\)/);
+assert.match(profile, /profile-avatar-button/);
+assert.doesNotMatch(profile, /profile-summary-card profile-avatar-trigger/);
+assert.match(profile, /profileView === 'email'/);
+assert.match(profile, /profileView === 'password'/);
+assert.match(profile, /profileView === 'avatar'/);
+assert.match(profile, /<ChevronLeft size=\{16\} \/> \{t\('back'\)\}/);
+
+assert.match(password, /currentPassword/);
+assert.match(password, /newPassword/);
+assert.match(password, /confirmPassword/);
+assert.match(source, /signInWithPassword\(\{\s*email: session\.user\.email,\s*password: currentPassword/);
+
+console.log('Profile UX regression checks passed.');
