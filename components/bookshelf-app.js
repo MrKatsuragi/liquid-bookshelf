@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowDownAZ,
@@ -3862,6 +3862,8 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
   const [targetRect, setTargetRect] = useState(null);
   const [targetCloneHtml, setTargetCloneHtml] = useState('');
   const [cardStyle, setCardStyle] = useState({});
+  const [placementReady, setPlacementReady] = useState(false);
+  const measurementRequestRef = useRef(0);
   const steps = useMemo(
     () => [
       { target: null, title: t('tourWelcomeTitle'), body: t('tourWelcome') },
@@ -3886,29 +3888,19 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
         : current.target;
   const isLast = step >= steps.length - 1;
 
-  useEffect(() => {
-    function measure() {
-      if (!targetName) {
-        setTargetRect(null);
-        setTargetCloneHtml('');
-        setCardStyle({
-          top: '50%',
-          left: '50%',
-          width: Math.min(390, window.innerWidth - 24),
-          transform: 'translate(-50%, -50%)',
-        });
-        return;
-      }
-      const target = document.querySelector(`[data-tour="${targetName}"]`) || (current.fallbackTarget ? document.querySelector(`[data-tour="${current.fallbackTarget}"]`) : null);
-      if (!target) {
-        setTargetRect(null);
-        setTargetCloneHtml('');
-        setCardStyle({});
-        return;
-      }
-      target.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+  useLayoutEffect(() => {
+    const requestId = measurementRequestRef.current + 1;
+    measurementRequestRef.current = requestId;
+    let frameId = 0;
+
+    const isCurrentRequest = () => measurementRequestRef.current === requestId;
+    const findTarget = () => document.querySelector(`[data-tour="${targetName}"]`) || (current.fallbackTarget ? document.querySelector(`[data-tour="${current.fallbackTarget}"]`) : null);
+
+    function applyPlacement(target) {
+      if (!isCurrentRequest()) return;
       const rect = target.getBoundingClientRect();
-      setTargetCloneHtml(target.outerHTML);
+      if (!rect.width || !rect.height) return false;
+
       const isMobileTarget = mobileTargets && (targetName === 'mobile-sort' || targetName === 'mobile-view-switcher');
       const targetPadding = isMobileTarget ? 5 : 8;
       const spotlight = {
@@ -3917,7 +3909,6 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
         width: Math.min(window.innerWidth - 16, rect.width + targetPadding * 2),
         height: rect.height + targetPadding * 2,
       };
-      setTargetRect(spotlight);
       const cardWidth = isMobileTarget ? Math.min(326, window.innerWidth - 28) : Math.min(390, window.innerWidth - 24);
       const estimatedCardHeight = isMobileTarget ? 168 : 230;
       const gap = isMobileTarget ? 8 : 14;
@@ -3929,17 +3920,68 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
         left = spotlight.left + spotlight.width + gap;
         top = Math.min(window.innerHeight - estimatedCardHeight - 12, Math.max(12, spotlight.top));
       }
+
+      setTargetCloneHtml(target.outerHTML);
+      setTargetRect(spotlight);
       setCardStyle({ top, left, width: cardWidth, transform: 'none' });
+      setPlacementReady(true);
+      return true;
     }
-    const timer = window.setTimeout(measure, 120);
-    window.addEventListener('resize', measure);
-    window.addEventListener('scroll', measure, true);
+
+    function measureTarget(shouldScroll, attempt = 0) {
+      if (!isCurrentRequest()) return;
+      const target = findTarget();
+      if (!target) {
+        if (attempt < 8) {
+          frameId = window.requestAnimationFrame(() => measureTarget(shouldScroll, attempt + 1));
+        }
+        return;
+      }
+
+      if (shouldScroll) {
+        target.scrollIntoView({ block: 'center', inline: 'center', behavior: 'auto' });
+      }
+      frameId = window.requestAnimationFrame(() => {
+        if (!isCurrentRequest() || !applyPlacement(target)) {
+          if (attempt < 8 && isCurrentRequest()) measureTarget(false, attempt + 1);
+        }
+      });
+    }
+
+    setPlacementReady(false);
+    setTargetRect(null);
+    setTargetCloneHtml('');
+    setCardStyle({});
+
+    if (!targetName) {
+      frameId = window.requestAnimationFrame(() => {
+        if (!isCurrentRequest()) return;
+        setCardStyle({
+          top: '50%',
+          left: '50%',
+          width: Math.min(390, window.innerWidth - 24),
+          transform: 'translate(-50%, -50%)',
+        });
+        setPlacementReady(true);
+      });
+    } else {
+      frameId = window.requestAnimationFrame(() => measureTarget(true));
+    }
+
+    function remeasure() {
+      if (!isCurrentRequest()) return;
+      window.cancelAnimationFrame(frameId);
+      frameId = window.requestAnimationFrame(() => measureTarget(false));
+    }
+
+    window.addEventListener('resize', remeasure);
+    window.addEventListener('scroll', remeasure, true);
     return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('resize', measure);
-      window.removeEventListener('scroll', measure, true);
+      window.cancelAnimationFrame(frameId);
+      window.removeEventListener('resize', remeasure);
+      window.removeEventListener('scroll', remeasure, true);
     };
-  }, [current.fallbackTarget, mobileTargets, targetName]);
+  }, [current.fallbackTarget, mobileTargets, step, targetName]);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -3995,22 +4037,24 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
           )}
         </>
       )}
-      <section className="tour-card glass" style={cardStyle}>
-        <span>{t('onboardingStep', { current: step + 1, total: steps.length })}</span>
-        <h3>{current.title}</h3>
-        <p>{current.body}</p>
-        <div className="tour-actions">
-          <button type="button" className="ghost-button tour-skip-button" onClick={onSkip}>
-            {t('skipTour')}
-          </button>
-          <button type="button" className="ghost-button tour-back-button" onClick={() => setStep(Math.max(0, step - 1))} disabled={step === 0}>
-            {t('back')}
-          </button>
-          <button type="button" className="primary-button tour-next-button" onClick={() => (isLast ? onFinish() : setStep(step + 1))}>
-            {step === 0 ? t('startTour') : (isLast ? t('finish') : t('next'))}
-          </button>
-        </div>
-      </section>
+      {placementReady && (
+        <section className="tour-card glass" style={cardStyle}>
+          <span>{t('onboardingStep', { current: step + 1, total: steps.length })}</span>
+          <h3>{current.title}</h3>
+          <p>{current.body}</p>
+          <div className="tour-actions">
+            <button type="button" className="ghost-button tour-skip-button" onClick={onSkip}>
+              {t('skipTour')}
+            </button>
+            <button type="button" className="ghost-button tour-back-button" onClick={() => setStep((currentStep) => Math.max(0, currentStep - 1))} disabled={step === 0}>
+              {t('back')}
+            </button>
+            <button type="button" className="primary-button tour-next-button" onClick={() => (isLast ? onFinish() : setStep((currentStep) => Math.min(steps.length - 1, currentStep + 1)))}>
+              {step === 0 ? t('startTour') : (isLast ? t('finish') : t('next'))}
+            </button>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
