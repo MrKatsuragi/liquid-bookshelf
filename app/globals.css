@@ -617,6 +617,20 @@ select {
   font-weight: 900;
 }
 
+.username-status {
+  margin-top: -2px;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.username-status.available {
+  color: #237a53;
+}
+
+.username-status.taken {
+  color: #a93247;
+}
+
 .sign-in-panel h1,
 .modal-header h2,
 .book-info h2 {

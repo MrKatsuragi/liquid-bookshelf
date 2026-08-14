@@ -122,6 +122,15 @@ const defaultAvatarOptions = [
   { id: 'female-4', label: 'Short-haired woman avatar', bg: '#edf7ee', hair: '#2b3a2f', shirt: '#668f5b', skin: '#b98261', variant: 'bob' },
 ];
 
+function normalizeUsernameValue(value) {
+  return String(value || '').trim().toLowerCase();
+}
+
+function isValidUsernameValue(value) {
+  const normalized = normalizeUsernameValue(value);
+  return normalized.length >= 3 && normalized.length <= 32 && /^[\p{L}\p{N}_.-]+$/u.test(normalized);
+}
+
 export default function BookshelfApp() {
   const [session, setSession] = useState(null);
   const [books, setBooks] = useState([]);
@@ -142,6 +151,7 @@ export default function BookshelfApp() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [authMode, setAuthMode] = useState('signup');
   const [signupStep, setSignupStep] = useState(1);
+  const [usernameAvailability, setUsernameAvailability] = useState('idle');
   const [username, setUsername] = useState('');
   const [notice, setNotice] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -241,6 +251,44 @@ export default function BookshelfApp() {
     showNotice(t('oauthFailed'), 'error');
     window.history.replaceState({}, '', window.location.pathname);
   }, [t]);
+
+  useEffect(() => {
+    if (!configured || session || authMode !== 'signup' || signupStep !== 1) {
+      setUsernameAvailability('idle');
+      return undefined;
+    }
+    const usernameValue = username.trim();
+    if (!usernameValue) {
+      setUsernameAvailability('idle');
+      return undefined;
+    }
+    if (!isValidUsernameValue(usernameValue)) {
+      setUsernameAvailability('invalid');
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setUsernameAvailability('checking');
+      try {
+        const response = await fetch('/api/auth/username-availability', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ username: usernameValue }),
+          signal: controller.signal,
+        });
+        const result = await response.json();
+        setUsernameAvailability(result.available ? 'available' : (result.invalid ? 'invalid' : (result.unavailable ? 'unavailable' : 'taken')));
+      } catch (error) {
+        if (error?.name !== 'AbortError') setUsernameAvailability('unavailable');
+      }
+    }, 350);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [authMode, configured, session, signupStep, username]);
 
   useEffect(() => {
     let cancelled = false;
@@ -679,14 +727,31 @@ export default function BookshelfApp() {
   async function signIn(event) {
     event.preventDefault();
     if (!supabase) return;
-    if (!email || !password) {
-      showNotice('Enter your email and password to sign in.', 'warning');
+    const identifier = email.trim();
+    if (!identifier || !password) {
+      showNotice(t('enterIdentifierAndPassword'), 'warning');
       return;
     }
 
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    let data;
+    let error;
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)) {
+      ({ data, error } = await supabase.auth.signInWithPassword({ email: identifier, password }));
+    } else {
+      const response = await fetch('/api/auth/username-login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ username: identifier, password }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (response.ok && result.session) {
+        ({ data, error } = await supabase.auth.setSession(result.session));
+      } else {
+        error = new Error(t('invalidCredentials'));
+      }
+    }
     if (error) {
-      showNotice(error.message, 'error');
+      showNotice(t('invalidCredentials'), 'error');
       return;
     }
     await sanitizeAuthMetadata(data.user);
@@ -801,21 +866,54 @@ export default function BookshelfApp() {
         },
       },
     });
-    showNotice(
-      error ? error.message : 'Account created. Check your email if Supabase asks you to confirm it.',
-      error ? 'error' : 'success',
-    );
+    if (error) {
+      const duplicateUsername = /duplicate|unique|profiles_username_ci_key|already exists/i.test(error.message || '');
+      showNotice(duplicateUsername ? t('usernameTaken') : t('signupFailed'), 'error');
+      if (duplicateUsername) setSignupStep(1);
+      return;
+    }
+    showNotice(t('accountCreated'), 'success');
   }
 
-  function continueSignup(event) {
+  async function continueSignup(event) {
     event.preventDefault();
     if (!username.trim()) {
       showNotice(t('chooseUsername'), 'warning');
       return;
     }
+    if (!isValidUsernameValue(username)) {
+      showNotice(t('usernameRules'), 'warning');
+      return;
+    }
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
       showNotice(t('validEmail'), 'warning');
       return;
+    }
+    if (usernameAvailability !== 'available') {
+      setUsernameAvailability('checking');
+      try {
+        const response = await fetch('/api/auth/username-availability', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ username: username.trim() }),
+        });
+        const result = await response.json();
+        if (!response.ok || result.unavailable) {
+          setUsernameAvailability('unavailable');
+          showNotice(t('usernameAvailabilityUnavailable'), 'warning');
+          return;
+        }
+        if (!result.available) {
+          setUsernameAvailability('taken');
+          showNotice(t('usernameTaken'), 'warning');
+          return;
+        }
+        setUsernameAvailability('available');
+      } catch {
+        setUsernameAvailability('unavailable');
+        showNotice(t('usernameAvailabilityUnavailable'), 'warning');
+        return;
+      }
     }
     setSignupStep(2);
   }
@@ -1113,7 +1211,8 @@ export default function BookshelfApp() {
         await supabase.storage.from('avatars').remove([nextAvatarPath]);
       }
       console.warn('[Bookshelf profile] Profile save failed', { error });
-      showNotice(error.message, 'error');
+      const duplicateUsername = error.code === '23505' || /profiles_username_ci_key|duplicate|unique/i.test(error.message || '');
+      showNotice(duplicateUsername ? t('usernameTaken') : error.message, 'error');
       return false;
     }
 
@@ -2049,7 +2148,9 @@ export default function BookshelfApp() {
                   <form onSubmit={continueSignup} className="auth-stack">
                     <label className="auth-field" htmlFor="signup-username">
                       {t('username')}
-                      <input id="signup-username" name="username" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder={t('username')} />
+                      <input id="signup-username" name="signup_username" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(event) => setUsername(event.target.value)} placeholder={t('username')} />
+                      {usernameAvailability === 'available' && <small className="username-status available">{t('usernameAvailable')}</small>}
+                      {usernameAvailability === 'taken' && <small className="username-status taken">{t('usernameTaken')}</small>}
                     </label>
                     <label className="auth-field" htmlFor="signup-email">
                       {t('email')}
@@ -2079,9 +2180,9 @@ export default function BookshelfApp() {
                 <OAuthButtons onProvider={continueWithProvider} t={t} />
                 <div className="auth-divider"><span>{t('or')}</span></div>
                 <form onSubmit={signIn} className="auth-stack">
-                <label className="auth-field" htmlFor="signin-email">
-                  {t('email')}
-                  <input id="signin-email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t('email')} type="email" />
+                <label className="auth-field" htmlFor="signin-identifier">
+                  {t('usernameOrEmail')}
+                  <input id="signin-identifier" name="signin_identifier" autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t('usernameOrEmail')} type="text" />
                 </label>
                 <label className="auth-field" htmlFor="signin-password">
                   {t('password')}
