@@ -3729,6 +3729,14 @@ function BookModal({
 
             <div className="metadata-grid">
               <label>
+                {t('publisher')}
+                <input value={draft.publisher || ''} onChange={(event) => setDraft({ ...draft, publisher: event.target.value })} />
+              </label>
+              <label>
+                {t('isbn')}
+                <input value={draft.isbn || ''} onChange={(event) => setDraft({ ...draft, isbn: event.target.value })} inputMode="numeric" />
+              </label>
+              <label>
                 {t('language')}
                 <Dropdown
                   value={draft.language || ''}
@@ -3738,22 +3746,6 @@ function BookModal({
                 />
               </label>
               <label>
-                {t('publisher')}
-                <input value={draft.publisher || ''} onChange={(event) => setDraft({ ...draft, publisher: event.target.value })} />
-              </label>
-              <label>
-                {t('year')}
-                <input value={draft.publication_year || ''} onChange={(event) => setDraft({ ...draft, publication_year: event.target.value.replace(/[^\d]/g, '').slice(0, 4) })} inputMode="numeric" />
-              </label>
-              <label>
-                {t('isbn')}
-                <input value={draft.isbn || ''} onChange={(event) => setDraft({ ...draft, isbn: event.target.value })} inputMode="numeric" />
-              </label>
-              <label>
-                {t('barcode')}
-                <input value={draft.barcode || ''} onChange={(event) => setDraft({ ...draft, barcode: event.target.value.replace(/\D/g, '').slice(0, 32) })} inputMode="numeric" />
-              </label>
-              <label>
                 {t('mediaType')}
                 <Dropdown
                   value={draft.media_type || 'book'}
@@ -3761,14 +3753,6 @@ function BookModal({
                   onChange={(nextValue) => setDraft({ ...draft, media_type: nextValue })}
                   label={t('mediaType')}
                 />
-              </label>
-              <label>
-                {t('series')}
-                <input value={draft.series || ''} onChange={(event) => setDraft({ ...draft, series: event.target.value })} />
-              </label>
-              <label>
-                {t('issueNumber')}
-                <input value={draft.issue_number || ''} onChange={(event) => setDraft({ ...draft, issue_number: event.target.value })} />
               </label>
             </div>
 

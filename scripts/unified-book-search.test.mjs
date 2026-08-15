@@ -77,6 +77,23 @@ test('Add Book renders one unified row and retains the manual form', async () =>
   assert.ok(source.includes("t('saveBook')"));
 });
 
+test('Add Book manual metadata form shows only the simplified fields in order', async () => {
+  const source = await readFile(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+  const gridStart = source.indexOf('<div className="metadata-grid">');
+  const gridEnd = source.indexOf('{orderedCoverCandidates', gridStart);
+  const metadataGrid = source.slice(gridStart, gridEnd);
+
+  assert.ok(gridStart >= 0 && gridEnd > gridStart);
+  const visibleFields = ['publisher', 'isbn', 'language', 'mediaType'];
+  const fieldPositions = visibleFields.map((field) => metadataGrid.indexOf(`t('${field}')`));
+  assert.ok(fieldPositions.every((position) => position >= 0));
+  assert.deepEqual(fieldPositions, [...fieldPositions].sort((a, b) => a - b));
+
+  for (const hiddenField of ['barcode', 'series', 'issueNumber', 'year']) {
+    assert.equal(metadataGrid.includes(`t('${hiddenField}')`), false);
+  }
+});
+
 test('scanner results populate the universal input, start lookup, and ignore duplicate callbacks', async () => {
   const source = await readFile(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
   const handlerStart = source.indexOf('async function handleScannedIdentifier(detected)');
