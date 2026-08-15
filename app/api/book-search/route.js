@@ -10,14 +10,14 @@ import { isValidIsbn, normalizeIsbn } from '@/lib/book-search/isbn';
 import { detectIdentifier } from '@/lib/book-search/identifier';
 import { providerLabels } from '@/lib/book-search/provider-registry';
 import { buildSearchContext } from '@/lib/book-search/query';
-import { discoverBooks } from '@/lib/book-search/search-service';
+import { canCacheDiscovery, discoverBooks } from '@/lib/book-search/search-service';
 import { normalizeSearchText } from '@/lib/book-search/text';
 import { readBookMetadataCache, writeBookMetadataCache } from '@/lib/server/book-metadata-cache';
 
 export const runtime = 'nodejs';
 
 const memoryCache = new Map();
-const cacheVersion = 'provider-editions-v13';
+const cacheVersion = 'provider-editions-v14';
 const memoryCacheTtl = 20 * 60 * 1000;
 const resultLimits = { fast: 18, deep: 40 };
 
@@ -123,16 +123,18 @@ async function discoverWithCache(cacheKey, context) {
 
   const discovery = await discoverBooks(context);
   memoryCache.set(cacheKey, { createdAt: Date.now(), discovery });
-  await writeBookMetadataCache({
-    cacheKey,
-    lookupType: context.isbn ? 'isbn' : 'query',
-    queryNormalized: normalizeSearchText(context.identifier || context.query),
-    isbn10: context.isbn10,
-    isbn13: context.isbn13,
-    candidates: discovery.candidates,
-    providers: diagnosticProviders(discovery.groups),
-    ttlHours: context.isbn ? 24 * 30 : 24,
-  });
+  if (canCacheDiscovery(discovery)) {
+    await writeBookMetadataCache({
+      cacheKey,
+      lookupType: context.isbn ? 'isbn' : 'query',
+      queryNormalized: normalizeSearchText(context.identifier || context.query),
+      isbn10: context.isbn10,
+      isbn13: context.isbn13,
+      candidates: discovery.candidates,
+      providers: diagnosticProviders(discovery.groups),
+      ttlHours: context.isbn ? 24 * 30 : 24,
+    });
+  }
   return { ...discovery, cached: false };
 }
 

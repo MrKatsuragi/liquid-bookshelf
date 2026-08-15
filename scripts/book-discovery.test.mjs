@@ -6,6 +6,8 @@ import {
   mergeCandidates,
   rankCandidates,
 } from '../lib/book-search/candidates.js';
+import { canCacheDiscovery } from '../lib/book-search/search-service.js';
+import { classifyLiveSearch } from '../lib/book-search/quality.js';
 import {
   extractBookBarcode,
   extractValidIsbn,
@@ -155,6 +157,30 @@ test('provider failure does not discard successful provider results', async () =
   assert.equal(groups.length, 2);
   assert.equal(groups[0].records.length, 0);
   assert.equal(groups[1].records[0].title, 'Found');
+});
+
+test('degraded provider discovery is not persisted in the metadata cache', () => {
+  assert.equal(canCacheDiscovery({ candidates: [{ title: 'Found' }], groups: [{ error: 'http 429' }] }), false);
+  assert.equal(canCacheDiscovery({ candidates: [{ title: 'Found' }], groups: [{ error: null, status: 200 }] }), true);
+});
+
+test('live benchmark classifies relevant fallback results separately from genuine failures', () => {
+  const fallback = classifyLiveSearch({
+    query: 'The Witcher',
+    language: 'tr',
+    rows: [],
+    diagnostics: {
+      providers: [{ provider: 'Google Books', failed: true, status: 429 }],
+      top15: [{ title: 'The witcher - Der letzte Wunsch', author: 'Sapkowski, Andrzej' }],
+    },
+  });
+  assert.equal(fallback, 'EXTERNAL_PROVIDER_DEGRADED');
+  assert.equal(classifyLiveSearch({
+    query: 'The Witcher',
+    language: 'tr',
+    rows: [],
+    diagnostics: { providers: [], top15: [] },
+  }), 'FAIL');
 });
 
 test('cover candidates deduplicate provider IDs without reordering selection', () => {
