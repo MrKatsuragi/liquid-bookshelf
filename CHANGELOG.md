@@ -4,6 +4,27 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
+## v2.3.0 — Unified Search & Edition Metadata
+
+### Added
+
+- Unified book and comic discovery with ISBN, barcode, edition, language, publisher, and media-type metadata.
+- Broader Google Books, Open Library, and Deutsche Nationalbibliothek edition lookup with Turkish and German language support.
+- A simpler Add Book metadata form while retaining scanner and provider metadata internally.
+
+### Improved
+
+- Turkish, English, German, and all-language search ranking and filtering across editions.
+- Search fallback behavior when an external provider is unavailable or rate limited.
+- ISBN-only lookups and cover/edition enrichment.
+
+### Fixed
+
+- Degraded provider responses are no longer persisted as long-lived search-cache entries.
+- Session recovery and stale-auth handling for protected library data.
+
+---
+
 ## v2.2.0 — Auth, Search & Profile Polish
 
 ### Added
