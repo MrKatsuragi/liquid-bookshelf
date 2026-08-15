@@ -71,6 +71,29 @@ create table public.profiles (
   constraint profiles_avatar_path_not_data check (avatar_path is null or avatar_path !~* '^(data:image/|blob:)')
 );
 
+create table public.book_metadata_cache (
+  id uuid primary key default gen_random_uuid(),
+  cache_key text not null unique,
+  lookup_type text not null,
+  query_normalized text,
+  isbn10 text,
+  isbn13 text,
+  normalized_data jsonb not null default '[]'::jsonb,
+  source_data jsonb not null default '{}'::jsonb,
+  sources text[] not null default '{}'::text[],
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint book_metadata_cache_lookup_type_check check (lookup_type in ('query', 'isbn')),
+  constraint book_metadata_cache_normalized_data_check check (jsonb_typeof(normalized_data) = 'array'),
+  constraint book_metadata_cache_source_data_check check (jsonb_typeof(source_data) = 'object')
+);
+
+create index book_metadata_cache_isbn13_idx on public.book_metadata_cache (isbn13) where isbn13 is not null;
+create index book_metadata_cache_isbn10_idx on public.book_metadata_cache (isbn10) where isbn10 is not null;
+create index book_metadata_cache_query_idx on public.book_metadata_cache (query_normalized) where query_normalized is not null;
+create index book_metadata_cache_expires_at_idx on public.book_metadata_cache (expires_at);
+
 create index profiles_profile_avatar_id_idx on public.profiles (profile_avatar_id);
 create unique index profiles_username_ci_key
   on public.profiles (lower(btrim(username)))
@@ -82,6 +105,7 @@ alter table public.categories enable row level security;
 alter table public.book_tags enable row level security;
 alter table public.book_categories enable row level security;
 alter table public.profiles enable row level security;
+alter table public.book_metadata_cache enable row level security;
 
 create policy "Users can read their own books"
   on public.books for select to authenticated
@@ -175,6 +199,8 @@ grant select, insert, update, delete on public.categories to authenticated;
 grant select, insert, update, delete on public.book_tags to authenticated;
 grant select, insert, update, delete on public.book_categories to authenticated;
 grant select, insert, update on public.profiles to authenticated;
+revoke all on table public.book_metadata_cache from public, anon, authenticated;
+grant select, insert, update, delete on table public.book_metadata_cache to service_role;
 
 create or replace function public.set_updated_at()
 returns trigger
@@ -195,6 +221,11 @@ execute function public.set_updated_at();
 
 create trigger profiles_set_updated_at
 before update on public.profiles
+for each row
+execute function public.set_updated_at();
+
+create trigger book_metadata_cache_set_updated_at
+before update on public.book_metadata_cache
 for each row
 execute function public.set_updated_at();
 

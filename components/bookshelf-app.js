@@ -23,6 +23,7 @@ import {
   Grid2X2,
   HelpCircle,
   ImageIcon,
+  Keyboard,
   Library,
   ListChecks,
   LockKeyhole,
@@ -46,6 +47,9 @@ import {
   WandSparkles,
   X,
 } from 'lucide-react';
+import BarcodeScanner from '@/components/barcode-scanner';
+import { coverCandidateKey } from '@/lib/book-search/candidates';
+import { isValidIsbn, normalizeIsbn } from '@/lib/book-search/isbn';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/browser';
 import { appLanguages, createTranslator, normalizeAppLanguage } from '@/lib/i18n';
 import { isAuthSessionError, withAuthRetry } from '@/lib/supabase/session-recovery';
@@ -532,7 +536,7 @@ export default function BookshelfApp() {
 
     lookupTimer.current = window.setTimeout(async () => {
       const query = bookLookup.trim();
-      const cacheKey = `${normalizeSearchText(query)}|${searchLanguage}|fast`;
+      const cacheKey = `${normalizeSearchText(query)}|${searchLanguage}|${appLanguage}|fast`;
       const cached = lookupCache.current.get(cacheKey);
       if (cached) {
         setSuggestions(cached.results);
@@ -566,7 +570,7 @@ export default function BookshelfApp() {
         if (!controller.signal.aborted) setLookupLoading(false);
       }
     }, 280);
-  }, [bookLookup, modal, searchLanguage, suggestionsOpen]);
+  }, [appLanguage, bookLookup, modal, searchLanguage, suggestionsOpen]);
 
   useEffect(() => {
     function closeMenus(event) {
@@ -771,7 +775,7 @@ export default function BookshelfApp() {
   }
 
   async function fetchBookSuggestions(query, mode = 'fast', signal) {
-    const params = new URLSearchParams({ q: query, mode, language: searchLanguage });
+    const params = new URLSearchParams({ q: query, mode, language: searchLanguage, locale: appLanguage });
     const response = await fetch(`/api/book-search?${params}`, { signal });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Book search failed');
@@ -789,7 +793,7 @@ export default function BookshelfApp() {
     lookupAbort.current?.abort();
     const controller = new AbortController();
     lookupAbort.current = controller;
-    const cacheKey = `${normalizeSearchText(query)}|${searchLanguage}|deep`;
+    const cacheKey = `${normalizeSearchText(query)}|${searchLanguage}|${appLanguage}|deep`;
     const cached = lookupCache.current.get(cacheKey);
     if (cached) {
       setSuggestions(cached.results);
@@ -1103,6 +1107,40 @@ export default function BookshelfApp() {
     }
 
     return { session: sessionData.session, user: sessionData.session.user, expired: false };
+  }
+
+  async function lookupBookByIsbn(value, signal) {
+    const isbn = normalizeIsbn(value);
+    if (!isValidIsbn(isbn)) throw new Error(t('invalidIsbn'));
+    const cacheKey = `isbn:${isbn}|all|${appLanguage}|deep`;
+    const cached = lookupCache.current.get(cacheKey);
+    const data = cached || await (async () => {
+      const params = new URLSearchParams({ isbn, mode: 'deep', language: 'all', locale: appLanguage });
+      const response = await fetch(`/api/book-search?${params}`, { signal });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || t('bookSearchFailed'));
+      const normalizedPayload = {
+        results: payload.results || [],
+        coverCandidates: payload.coverCandidates || [],
+        diagnostics: payload.diagnostics || null,
+      };
+      lookupCache.current.set(cacheKey, normalizedPayload);
+      return normalizedPayload;
+    })();
+
+    setSuggestions(data.results);
+    setCoverCandidates(data.coverCandidates);
+    setLookupDiagnostics(data.diagnostics);
+    setDeepLookupAvailable(false);
+    if (data.results[0]) {
+      useSuggestion(data.results[0]);
+      return { found: true, isbn, result: data.results[0] };
+    }
+
+    setDraft((current) => ({ ...current, isbn }));
+    setSuggestionsOpen(false);
+    setSelectedBookNotice(false);
+    return { found: false, isbn };
   }
 
   function applySavedThemePreference(user) {
@@ -1916,6 +1954,8 @@ export default function BookshelfApp() {
       title: book.title || '',
       author: book.author || '',
       coverOnly: '1',
+      language: 'all',
+      locale: appLanguage,
     });
     const response = await fetch(`/api/book-search?${params}`);
     const data = await response.json();
@@ -2790,6 +2830,7 @@ export default function BookshelfApp() {
           lookupDiagnostics={lookupDiagnostics}
           deepLookupAvailable={deepLookupAvailable}
           onShowMoreEditions={showMoreEditions}
+          onLookupIsbn={lookupBookByIsbn}
           onSelectSuggestion={useSuggestion}
           onClose={requestCloseBookModal}
           onSubmit={saveBook}
@@ -2816,6 +2857,7 @@ export default function BookshelfApp() {
           lookupDiagnostics={lookupDiagnostics}
           deepLookupAvailable={deepLookupAvailable}
           onShowMoreEditions={showMoreEditions}
+          onLookupIsbn={lookupBookByIsbn}
           onSelectSuggestion={useSuggestion}
           onClose={requestCloseBookModal}
           onSubmit={saveBook}
@@ -3283,16 +3325,22 @@ function BookModal({
   lookupDiagnostics,
   deepLookupAvailable,
   onShowMoreEditions,
+  onLookupIsbn,
   onSelectSuggestion,
   onClose,
   onSubmit,
   t,
 }) {
   const [coverUploadError, setCoverUploadError] = useState('');
+  const [discoveryMode, setDiscoveryMode] = useState('search');
+  const [isbnEntry, setIsbnEntry] = useState(draft.isbn || '');
+  const [isbnLookupLoading, setIsbnLookupLoading] = useState(false);
+  const [isbnLookupMessage, setIsbnLookupMessage] = useState('');
+  const isbnLookupAbortRef = useRef(null);
   const orderedCoverCandidates = useMemo(() => coverPickerCandidates(coverCandidates), [coverCandidates]);
   const searchLanguageDropdownOptions = searchLanguageOptions.map(([value, label, shortLabel]) => ({
     value,
-    label,
+    label: value === 'all' ? t('allEditions') : localizeBookLanguageLabel(value, t) || label,
     shortLabel,
   }));
   const bookLanguageDropdownOptions = bookLanguageOptions.map(([value]) => ({
@@ -3302,6 +3350,7 @@ function BookModal({
   useEffect(() => {
     suggestions.slice(0, 5).forEach((book) => preloadCoverUrl(book.displayCover || book.cover_url));
   }, [suggestions]);
+  useEffect(() => () => isbnLookupAbortRef.current?.abort(), []);
   const coverPreviewBook = {
     ...draft,
     cover_url: draft.coverPreviewUrl || (draft.removeCover ? '' : draft.cover_url),
@@ -3338,6 +3387,46 @@ function BookModal({
     }
   }
 
+  function changeDiscoveryMode(nextMode) {
+    isbnLookupAbortRef.current?.abort();
+    setIsbnLookupLoading(false);
+    setIsbnLookupMessage('');
+    setDiscoveryMode(nextMode);
+    if (nextMode === 'search') {
+      setSuggestionsOpen(bookLookup.trim().length >= 3);
+    } else {
+      setSuggestionsOpen(false);
+    }
+  }
+
+  async function submitIsbn(value = isbnEntry) {
+    const isbn = normalizeIsbn(value);
+    setIsbnEntry(isbn);
+    if (!isValidIsbn(isbn)) {
+      setIsbnLookupMessage(t('invalidIsbn'));
+      return;
+    }
+
+    isbnLookupAbortRef.current?.abort();
+    const controller = new AbortController();
+    isbnLookupAbortRef.current = controller;
+    setIsbnLookupLoading(true);
+    setIsbnLookupMessage('');
+    try {
+      const result = await onLookupIsbn(isbn, controller.signal);
+      if (result.found) {
+        setDiscoveryMode('search');
+      } else {
+        setDiscoveryMode('isbn');
+        setIsbnLookupMessage(t('isbnMetadataNotFound'));
+      }
+    } catch (error) {
+      if (error.name !== 'AbortError') setIsbnLookupMessage(error.message || t('bookSearchFailed'));
+    } finally {
+      if (!controller.signal.aborted) setIsbnLookupLoading(false);
+    }
+  }
+
   const hasVisibleCover = Boolean(coverPreviewBook.cover_url || draft.cover_path) && !draft.removeCover;
 
   return (
@@ -3361,11 +3450,14 @@ function BookModal({
                 <input
                   value={bookLookup}
                   onChange={(event) => {
+                    setDiscoveryMode('search');
+                    setIsbnLookupMessage('');
                     setSuggestionsOpen(true);
                     setBookLookup(event.target.value);
                     setDraft((current) => ({ ...current, title: event.target.value }));
                   }}
                   onFocus={() => {
+                    setDiscoveryMode('search');
                     if (bookLookup.trim().length >= 3) setSuggestionsOpen(true);
                   }}
                   placeholder={t('searchPlaceholder')}
@@ -3383,7 +3475,76 @@ function BookModal({
                 compact
               />
             </div>
-            {suggestionsOpen ? (
+            <div className="book-discovery-modes" role="tablist" aria-label={t('bookDiscoveryMethod')}>
+              <button
+                type="button"
+                className={discoveryMode === 'search' ? 'active' : ''}
+                onClick={() => changeDiscoveryMode('search')}
+                role="tab"
+                aria-selected={discoveryMode === 'search'}
+              >
+                <Search size={15} /> {t('search')}
+              </button>
+              <button
+                type="button"
+                className={discoveryMode === 'scan' ? 'active' : ''}
+                onClick={() => changeDiscoveryMode('scan')}
+                role="tab"
+                aria-selected={discoveryMode === 'scan'}
+              >
+                <Camera size={15} /> {t('scanBarcode')}
+              </button>
+              <button
+                type="button"
+                className={discoveryMode === 'isbn' ? 'active' : ''}
+                onClick={() => {
+                  setIsbnEntry(draft.isbn || isbnEntry);
+                  changeDiscoveryMode('isbn');
+                }}
+                role="tab"
+                aria-selected={discoveryMode === 'isbn'}
+              >
+                <Keyboard size={15} /> {t('enterIsbn')}
+              </button>
+            </div>
+            {discoveryMode === 'scan' && (
+              <BarcodeScanner
+                onDetected={(isbn) => submitIsbn(isbn)}
+                onManualEntry={() => changeDiscoveryMode('isbn')}
+                onClose={() => changeDiscoveryMode('search')}
+                t={t}
+              />
+            )}
+            {discoveryMode === 'isbn' && (
+              <div className="isbn-lookup-panel">
+                <label>
+                  {t('isbn')}
+                  <div className="isbn-lookup-row">
+                    <input
+                      value={isbnEntry}
+                      onChange={(event) => {
+                        setIsbnEntry(event.target.value);
+                        setIsbnLookupMessage('');
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault();
+                          submitIsbn();
+                        }
+                      }}
+                      inputMode="numeric"
+                      autoComplete="off"
+                      placeholder={t('isbnPlaceholder')}
+                    />
+                    <button type="button" className="primary-button" onClick={() => submitIsbn()} disabled={isbnLookupLoading}>
+                      {isbnLookupLoading ? t('lookingUpIsbn') : t('lookUpIsbn')}
+                    </button>
+                  </div>
+                </label>
+                {isbnLookupMessage && <p className="isbn-lookup-message">{isbnLookupMessage}</p>}
+              </div>
+            )}
+            {discoveryMode === 'search' && suggestionsOpen ? (
               <div className="results-panel">
                 {lookupLoading && <p className="muted search-loading"><WandSparkles size={16} />{t('searchingBooks')}</p>}
                 {!lookupLoading && suggestions.length === 0 && (
@@ -3435,7 +3596,7 @@ function BookModal({
                   </button>
                 )}
               </div>
-            ) : (
+            ) : discoveryMode === 'search' ? (
               draft.title && selectedBookNotice && (
                 <button type="button" className="selected-result-note" onClick={() => setSuggestionsOpen(true)}>
                   <CheckCircle2 size={16} />
@@ -3445,7 +3606,7 @@ function BookModal({
                   </span>
                 </button>
               )
-            )}
+            ) : null}
             {draft.title && (
               <div className="desktop-selected-preview">
                   <Cover book={coverPreviewBook} large priority />
@@ -4901,27 +5062,6 @@ function coverPickerCandidates(candidates = []) {
   });
 
   return [...keyed.values()];
-}
-
-function coverCandidateKey(url = '', candidate = {}) {
-  const coverUrl = stripUrlQuery(url || candidate.displayCover || candidate.cover_url || '');
-  const openLibraryId = coverUrl.match(/covers\.openlibrary\.org\/b\/id\/([^/?#]+)/i)?.[1];
-  if (openLibraryId) return `ol:${openLibraryId}`;
-  const kitapyurduId = coverUrl.match(/kitapyurdu\.com\/v1\/getImage\/fn:([^/?#]+)/i)?.[1];
-  if (kitapyurduId) return `ky:${kitapyurduId}`;
-  if (coverUrl) return normalizeSearchText(coverUrl);
-  return `${candidate.isbn || ''}:${candidate.source || ''}`;
-}
-
-function stripUrlQuery(url = '') {
-  try {
-    const parsed = new URL(url);
-    parsed.search = '';
-    parsed.hash = '';
-    return parsed.toString();
-  } catch {
-    return String(url).split(/[?#]/)[0];
-  }
 }
 
 function sanitizeFilenamePart(value = '') {
