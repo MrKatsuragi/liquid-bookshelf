@@ -7,6 +7,7 @@ import {
   toClientCandidate,
 } from '@/lib/book-search/candidates';
 import { isValidIsbn, normalizeIsbn } from '@/lib/book-search/isbn';
+import { detectIdentifier } from '@/lib/book-search/identifier';
 import { providerLabels } from '@/lib/book-search/provider-registry';
 import { buildSearchContext } from '@/lib/book-search/query';
 import { discoverBooks } from '@/lib/book-search/search-service';
@@ -16,7 +17,7 @@ import { readBookMetadataCache, writeBookMetadataCache } from '@/lib/server/book
 export const runtime = 'nodejs';
 
 const memoryCache = new Map();
-const cacheVersion = 'provider-editions-v12';
+const cacheVersion = 'provider-editions-v13';
 const memoryCacheTtl = 20 * 60 * 1000;
 const resultLimits = { fast: 18, deep: 40 };
 
@@ -27,7 +28,15 @@ export async function GET(request) {
   const title = searchParams.get('title')?.trim() || '';
   const author = searchParams.get('author')?.trim() || '';
   const rawIsbn = searchParams.get('isbn')?.trim() || '';
-  const isbn = normalizeIsbn(rawIsbn);
+  const rawIdentifier = searchParams.get('identifier')?.trim() || '';
+  const detectedIdentifier = rawIdentifier ? detectIdentifier(rawIdentifier, searchParams.get('identifierType')) : null;
+  const detectedIsbn = ['isbn10', 'isbn13'].includes(detectedIdentifier?.type) ? detectedIdentifier.value : '';
+  const isbn = normalizeIsbn(rawIsbn || detectedIsbn);
+  const identifier = detectedIdentifier && !detectedIsbn && detectedIdentifier.type !== 'text'
+    ? detectedIdentifier.value
+    : '';
+  const identifierType = identifier ? detectedIdentifier.type : '';
+  const providerGroup = normalizeProviderGroup(searchParams.get('resultType'));
   const mode = searchParams.get('mode') === 'deep' ? 'deep' : 'fast';
   const languageFilter = normalizeLanguageFilter(searchParams.get('language'));
   const uiLocale = normalizeUiLocale(searchParams.get('locale'));
@@ -43,7 +52,7 @@ export async function GET(request) {
       diagnostics: emptyDiagnostics(mode),
     }, { status: 400 });
   }
-  if (!isbn && searchInput.length < 3) {
+  if (!isbn && !identifier && searchInput.length < 3) {
     return timedJson({ results: [], coverCandidates: [], diagnostics: emptyDiagnostics(mode) }, startedAt);
   }
 
@@ -52,6 +61,9 @@ export async function GET(request) {
     title,
     author,
     isbn,
+    identifier,
+    identifierType,
+    providerGroup,
     mode,
     languageFilter,
     uiLocale,
@@ -114,7 +126,7 @@ async function discoverWithCache(cacheKey, context) {
   await writeBookMetadataCache({
     cacheKey,
     lookupType: context.isbn ? 'isbn' : 'query',
-    queryNormalized: normalizeSearchText(context.query),
+    queryNormalized: normalizeSearchText(context.identifier || context.query),
     isbn10: context.isbn10,
     isbn13: context.isbn13,
     candidates: discovery.candidates,
@@ -130,7 +142,7 @@ function buildDiscoveryCacheKey(context) {
     context.mode,
     context.uiLocale,
     context.coverOnly ? 'cover' : 'book',
-    context.isbn || context.query,
+    context.isbn || context.identifier || context.query,
     context.author,
   ].filter(Boolean).join('|'));
 }
@@ -143,6 +155,7 @@ function buildDiagnostics({ context, discovery, ranked, languageCounts, startedA
     uiLocale: context.uiLocale,
     languageFilter: context.languageFilter,
     intent: context.intent?.id || '',
+    identifierType: context.identifierType || '',
     rawRecords: discovery.rawRecordCount,
     dedupedEditions: discovery.candidates.length,
     languageCounts,
@@ -205,4 +218,8 @@ function normalizeLanguageFilter(value) {
 
 function normalizeUiLocale(value) {
   return ['tr', 'en', 'de'].includes(value) ? value : 'en';
+}
+
+function normalizeProviderGroup(value) {
+  return ['books', 'comics'].includes(value) ? value : 'all';
 }

@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Keyboard, X } from 'lucide-react';
-import { extractBookBarcode } from '@/lib/book-search/isbn';
+import { Camera, X } from 'lucide-react';
+import { detectIdentifier, isScannableIdentifier, scannerFormats } from '@/lib/book-search/identifier';
 
-export default function BarcodeScanner({ onDetected, onManualEntry, onClose, t }) {
+const requiredNativeFormats = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
+
+export default function BarcodeScanner({ onDetected, onClose, t }) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const controlsRef = useRef(null);
@@ -26,8 +28,9 @@ export default function BarcodeScanner({ onDetected, onManualEntry, onClose, t }
 
     async function startScanner() {
       try {
-        if (await supportsNativeEan13()) {
-          await startNativeScanner();
+        const nativeFormats = await supportedNativeFormats();
+        if (nativeFormats.length > 0) {
+          await startNativeScanner(nativeFormats);
         } else {
           await startZxingScanner();
         }
@@ -39,7 +42,7 @@ export default function BarcodeScanner({ onDetected, onManualEntry, onClose, t }
       }
     }
 
-    async function startNativeScanner() {
+    async function startNativeScanner(formats) {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: { facingMode: { ideal: 'environment' } },
@@ -51,14 +54,16 @@ export default function BarcodeScanner({ onDetected, onManualEntry, onClose, t }
       streamRef.current = stream;
       videoRef.current.srcObject = stream;
       await videoRef.current.play();
-      const detector = new window.BarcodeDetector({ formats: ['ean_13'] });
+      const detector = new window.BarcodeDetector({ formats });
 
       const detectFrame = async () => {
         if (stoppedRef.current || detectedRef.current) return;
         try {
           const barcodes = await detector.detect(videoRef.current);
-          const isbn = barcodes.map((barcode) => extractBookBarcode(barcode.rawValue)).find(Boolean);
-          if (isbn) acceptDetection(isbn);
+          const detected = barcodes
+            .map((barcode) => detectIdentifier(barcode.rawValue, barcode.format))
+            .find(isScannableIdentifier);
+          if (detected) acceptDetection(detected);
         } catch {
           // A frame can fail while the camera is focusing; the next frame retries.
         }
@@ -78,17 +83,17 @@ export default function BarcodeScanner({ onDetected, onManualEntry, onClose, t }
       });
       controlsRef.current = await reader.decodeFromVideoDevice(undefined, videoRef.current, (result) => {
         if (!result || detectedRef.current) return;
-        const isbn = extractBookBarcode(result.getText());
-        if (isbn) acceptDetection(isbn);
+        const detected = detectIdentifier(result.getText());
+        if (isScannableIdentifier(detected)) acceptDetection(detected);
       });
     }
 
-    function acceptDetection(isbn) {
+    function acceptDetection(detected) {
       if (detectedRef.current || stoppedRef.current) return;
       detectedRef.current = true;
       setState('found');
       stopScanner();
-      onDetectedRef.current(isbn);
+      onDetectedRef.current(detected);
     }
   }, []);
 
@@ -129,16 +134,13 @@ export default function BarcodeScanner({ onDetected, onManualEntry, onClose, t }
         )}
       </div>
       {state === 'scanning' && <p className="barcode-scanner-help">{t('barcodeScannerHelp')}</p>}
-      <button type="button" className="ghost-button barcode-manual-button" onClick={onManualEntry}>
-        <Keyboard size={16} /> {t('enterIsbn')}
-      </button>
     </section>
   );
 }
 
-async function supportsNativeEan13() {
-  if (typeof window === 'undefined' || !('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) return false;
-  if (typeof window.BarcodeDetector.getSupportedFormats !== 'function') return true;
-  const formats = await window.BarcodeDetector.getSupportedFormats();
-  return formats.includes('ean_13');
+async function supportedNativeFormats() {
+  if (typeof window === 'undefined' || !('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) return [];
+  if (typeof window.BarcodeDetector.getSupportedFormats !== 'function') return [];
+  const supported = scannerFormats(await window.BarcodeDetector.getSupportedFormats());
+  return requiredNativeFormats.every((format) => supported.includes(format)) ? supported : [];
 }

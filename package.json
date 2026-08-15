@@ -7,6 +7,7 @@
     "dev": "next dev --hostname 0.0.0.0",
     "lint": "eslint . --max-warnings=0",
     "test:book-discovery": "node --test scripts/book-discovery.test.mjs",
+    "test:unified-search": "node --test scripts/unified-book-search.test.mjs",
     "test:search": "node scripts/search-quality.mjs",
     "build": "next build",
     "start": "next start --hostname 0.0.0.0"

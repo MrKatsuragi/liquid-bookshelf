@@ -11,6 +11,10 @@ create table public.books (
   publisher text,
   publication_year text,
   isbn text,
+  barcode text,
+  media_type text,
+  series text,
+  issue_number text,
   status public.book_status not null default 'owned',
   is_read boolean not null default false,
   lent_to text,
@@ -19,6 +23,10 @@ create table public.books (
   constraint books_cover_path_not_data_check check (cover_path is null or cover_path !~* '^(data:image/|blob:)'),
   constraint books_language_known_check check (language is null or language in ('tr', 'en', 'de', 'other')),
   constraint books_publication_year_format_check check (publication_year is null or publication_year ~ '^\d{4}$'),
+  constraint books_media_type_check check (media_type is null or media_type in ('book', 'comic', 'graphic_novel', 'manga')),
+  constraint books_barcode_length_check check (barcode is null or char_length(barcode) <= 64),
+  constraint books_series_length_check check (series is null or char_length(series) <= 500),
+  constraint books_issue_number_length_check check (issue_number is null or char_length(issue_number) <= 64),
   constraint lent_books_need_name check (status <> 'lent' or nullif(btrim(lent_to), '') is not null),
   constraint non_lent_books_have_no_lent_to check (status = 'lent' or lent_to is null)
 );

@@ -23,7 +23,6 @@ import {
   Grid2X2,
   HelpCircle,
   ImageIcon,
-  Keyboard,
   Library,
   ListChecks,
   LockKeyhole,
@@ -49,7 +48,8 @@ import {
 } from 'lucide-react';
 import BarcodeScanner from '@/components/barcode-scanner';
 import { coverCandidateKey } from '@/lib/book-search/candidates';
-import { isValidIsbn, normalizeIsbn } from '@/lib/book-search/isbn';
+import { detectIdentifier, identifierStatusKey, isExactIdentifier } from '@/lib/book-search/identifier';
+import { buildBookSearchRequest } from '@/lib/book-search/request';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/browser';
 import { appLanguages, createTranslator, normalizeAppLanguage } from '@/lib/i18n';
 import { isAuthSessionError, withAuthRetry } from '@/lib/supabase/session-recovery';
@@ -76,6 +76,10 @@ const emptyDraft = {
   publisher: '',
   publication_year: '',
   isbn: '',
+  barcode: '',
+  media_type: 'book',
+  series: '',
+  issue_number: '',
   status: 'owned',
   is_read: false,
   lent_to: '',
@@ -107,6 +111,12 @@ const bookLanguageOptions = [
   ['en', 'English'],
   ['de', 'German'],
   ['other', 'Other'],
+];
+const bookMediaTypeOptions = [
+  ['book', 'mediaBook'],
+  ['comic', 'mediaComic'],
+  ['graphic_novel', 'mediaGraphicNovel'],
+  ['manga', 'mediaManga'],
 ];
 const themeOptions = [
   ['light', Sun, 'Light'],
@@ -225,6 +235,7 @@ export default function BookshelfApp() {
   const metadataSanitizeRef = useRef(new Set());
   const profileLoadRef = useRef(0);
   const libraryLoadRef = useRef(0);
+  const bookIdentifierColumnsAvailableRef = useRef(null);
   const authGenerationRef = useRef(0);
   const authRecoveryNoticeRef = useRef(false);
   const pendingThemePreferenceRef = useRef(null);
@@ -527,16 +538,18 @@ export default function BookshelfApp() {
   useEffect(() => {
     window.clearTimeout(lookupTimer.current);
     lookupAbort.current?.abort();
-    if (!modal || !suggestionsOpen || bookLookup.trim().length < 3) {
-      if (!modal || bookLookup.trim().length < 3) setSuggestions([]);
-      if (!modal || bookLookup.trim().length < 3) setCoverCandidates([]);
+    const detected = detectIdentifier(bookLookup);
+    const lookupReady = isBookLookupReady(detected);
+    if (!modal || !suggestionsOpen || !lookupReady) {
+      if (!modal || !lookupReady) setSuggestions([]);
+      if (!modal || !lookupReady) setCoverCandidates([]);
       setLookupLoading(false);
       return;
     }
 
     lookupTimer.current = window.setTimeout(async () => {
-      const query = bookLookup.trim();
-      const cacheKey = `${normalizeSearchText(query)}|${searchLanguage}|${appLanguage}|fast`;
+      const query = detected.value;
+      const cacheKey = `${detected.type}:${normalizeSearchText(query)}|${searchLanguage}|${appLanguage}|fast`;
       const cached = lookupCache.current.get(cacheKey);
       if (cached) {
         setSuggestions(cached.results);
@@ -775,7 +788,11 @@ export default function BookshelfApp() {
   }
 
   async function fetchBookSuggestions(query, mode = 'fast', signal) {
-    const params = new URLSearchParams({ q: query, mode, language: searchLanguage, locale: appLanguage });
+    const { params } = buildBookSearchRequest(query, {
+      mode,
+      language: searchLanguage,
+      locale: appLanguage,
+    });
     const response = await fetch(`/api/book-search?${params}`, { signal });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Book search failed');
@@ -788,12 +805,13 @@ export default function BookshelfApp() {
 
   async function showMoreEditions() {
     const query = bookLookup.trim();
-    if (query.length < 3 || lookupDeepLoading) return;
+    const detected = detectIdentifier(query);
+    if (!isBookLookupReady(detected) || lookupDeepLoading) return;
 
     lookupAbort.current?.abort();
     const controller = new AbortController();
     lookupAbort.current = controller;
-    const cacheKey = `${normalizeSearchText(query)}|${searchLanguage}|${appLanguage}|deep`;
+    const cacheKey = `${detected.type}:${normalizeSearchText(detected.value)}|${searchLanguage}|${appLanguage}|deep`;
     const cached = lookupCache.current.get(cacheKey);
     if (cached) {
       setSuggestions(cached.results);
@@ -1109,13 +1127,17 @@ export default function BookshelfApp() {
     return { session: sessionData.session, user: sessionData.session.user, expired: false };
   }
 
-  async function lookupBookByIsbn(value, signal) {
-    const isbn = normalizeIsbn(value);
-    if (!isValidIsbn(isbn)) throw new Error(t('invalidIsbn'));
-    const cacheKey = `isbn:${isbn}|all|${appLanguage}|deep`;
+  async function lookupBookIdentifier(value, signal) {
+    const detected = typeof value === 'object' ? value : detectIdentifier(value);
+    if (!isBookLookupReady(detected) || detected.type === 'text') throw new Error(t('invalidIdentifier'));
+    const cacheKey = `${detected.type}:${detected.value}|all|${appLanguage}|deep`;
     const cached = lookupCache.current.get(cacheKey);
     const data = cached || await (async () => {
-      const params = new URLSearchParams({ isbn, mode: 'deep', language: 'all', locale: appLanguage });
+      const { params } = buildBookSearchRequest(detected.value, {
+        mode: 'deep',
+        language: 'all',
+        locale: appLanguage,
+      });
       const response = await fetch(`/api/book-search?${params}`, { signal });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || t('bookSearchFailed'));
@@ -1134,13 +1156,18 @@ export default function BookshelfApp() {
     setDeepLookupAvailable(false);
     if (data.results[0]) {
       useSuggestion(data.results[0]);
-      return { found: true, isbn, result: data.results[0] };
+      return { found: true, detected, result: data.results[0] };
     }
 
-    setDraft((current) => ({ ...current, isbn }));
+    setDraft((current) => ({
+      ...current,
+      isbn: detected.lookup === 'isbn' ? detected.value : current.isbn,
+      barcode: detected.lookup === 'isbn' ? current.barcode : detected.value,
+      media_type: detected.lookup === 'comic' ? 'comic' : current.media_type,
+    }));
     setSuggestionsOpen(false);
     setSelectedBookNotice(false);
-    return { found: false, isbn };
+    return { found: false, detected };
   }
 
   function applySavedThemePreference(user) {
@@ -1605,6 +1632,10 @@ export default function BookshelfApp() {
       publisher: book.publisher || '',
       publication_year: book.publication_year || '',
       isbn: book.isbn || '',
+      barcode: book.barcode || '',
+      media_type: normalizeBookMediaType(book.media_type || ''),
+      series: book.series || '',
+      issue_number: book.issue_number || '',
       status: book.status,
       is_read: Boolean(book.is_read),
       lent_to: book.lent_to || '',
@@ -1684,6 +1715,10 @@ export default function BookshelfApp() {
       publisher: book.editionPublisher || book.displayPublisher || book.publisher || '',
       publication_year: book.editionYear || book.year || '',
       isbn: book.editionISBN || book.isbn || '',
+      barcode: book.editionBarcode || book.barcode || current.barcode || '',
+      media_type: normalizeBookMediaType(book.editionMediaType || book.media_type || book.mediaType || current.media_type),
+      series: book.editionSeries || book.series || '',
+      issue_number: book.editionIssueNumber || book.issue_number || book.issueNumber || '',
       metadataTags: book.metadataTags || [],
     }));
     setBookLookup(selectedTitle);
@@ -1732,6 +1767,25 @@ export default function BookshelfApp() {
     return true;
   }
 
+  async function bookIdentifierColumnsAvailable() {
+    if (bookIdentifierColumnsAvailableRef.current !== null) {
+      return bookIdentifierColumnsAvailableRef.current;
+    }
+    const { error } = await protectedRequest(
+      () => supabase.from('books').select('barcode, media_type, series, issue_number').limit(1),
+      'book-identifier-schema-check',
+    );
+    if (!error) {
+      bookIdentifierColumnsAvailableRef.current = true;
+      return true;
+    }
+    if (isMissingBookIdentifierColumnError(error)) {
+      bookIdentifierColumnsAvailableRef.current = false;
+      return false;
+    }
+    throw error;
+  }
+
   async function saveBook(event) {
     event?.preventDefault?.();
     if (!session?.user) {
@@ -1774,6 +1828,13 @@ export default function BookshelfApp() {
       }
     }
 
+    let identifierColumnsAvailable = false;
+    try {
+      identifierColumnsAvailable = await bookIdentifierColumnsAvailable();
+    } catch (error) {
+      console.warn('[Bookshelf metadata] Identifier schema check failed', { code: error?.code || 'unknown' });
+    }
+    let metadataSyncWarning = '';
     const payload = {
       user_id: session.user.id,
       title: draft.title.trim(),
@@ -1788,6 +1849,16 @@ export default function BookshelfApp() {
       is_read: Boolean(draft.is_read),
       lent_to: draft.status === 'lent' ? draft.lent_to.trim() : null,
     };
+    if (identifierColumnsAvailable) {
+      Object.assign(payload, {
+        barcode: draft.barcode.trim() || null,
+        media_type: normalizeBookMediaType(draft.media_type) || null,
+        series: draft.series.trim() || null,
+        issue_number: draft.issue_number.trim() || null,
+      });
+    } else if (draft.barcode.trim() || draft.series.trim() || draft.issue_number.trim() || !['', 'book'].includes(draft.media_type)) {
+      metadataSyncWarning = t('bookIdentifierNeedsMigration');
+    }
 
     let { data: book, error } = draft.id
       ? await protectedRequest(
@@ -1799,9 +1870,10 @@ export default function BookshelfApp() {
         'book-save',
       );
 
-    if (isMissingBookMetadataColumnError(error) || isMissingColumnError(error, 'cover_path')) {
-      if (uploadedCoverPath) await supabase.storage.from(bookCoverBucket).remove([uploadedCoverPath]);
+    if (isMissingBookMetadataColumnError(error) || isMissingBookIdentifierColumnError(error) || isMissingColumnError(error, 'cover_path')) {
+      const missingIdentifierColumns = isMissingBookIdentifierColumnError(error);
       if (isMissingColumnError(error, 'cover_path') && draft.coverFile) {
+        if (uploadedCoverPath) await supabase.storage.from(bookCoverBucket).remove([uploadedCoverPath]);
         showNotice(t('bookCoverNeedsMigration'), 'error');
         return false;
       }
@@ -1813,6 +1885,14 @@ export default function BookshelfApp() {
         delete fallbackPayload.publisher;
         delete fallbackPayload.publication_year;
         delete fallbackPayload.isbn;
+      }
+      if (missingIdentifierColumns) {
+        delete fallbackPayload.barcode;
+        delete fallbackPayload.media_type;
+        delete fallbackPayload.series;
+        delete fallbackPayload.issue_number;
+        bookIdentifierColumnsAvailableRef.current = false;
+        metadataSyncWarning = t('bookIdentifierNeedsMigration');
       }
       if (missingCoverPathColumn) delete fallbackPayload.cover_path;
       const fallbackResult = draft.id
@@ -1826,9 +1906,7 @@ export default function BookshelfApp() {
         );
       book = fallbackResult.data;
       error = fallbackResult.error;
-      if (!error && missingMetadataColumns) {
-        showNotice(t('bookMetadataNeedsMigration'), 'warning');
-      }
+      if (!error && missingMetadataColumns) metadataSyncWarning = t('bookMetadataNeedsMigration');
     }
 
     if (error) {
@@ -1860,7 +1938,7 @@ export default function BookshelfApp() {
       categories: previousBook?.categories || [],
     };
     closeBookModal(true);
-    showNotice(draft.id ? t('bookUpdated') : t('bookAdded'), 'success');
+    showNotice(metadataSyncWarning || (draft.id ? t('bookUpdated') : t('bookAdded')), metadataSyncWarning ? 'warning' : 'success');
     setBooks((currentBooks) =>
       draft.id
         ? currentBooks.map((item) => (item.id === book.id ? hydratedBook : item))
@@ -2830,7 +2908,7 @@ export default function BookshelfApp() {
           lookupDiagnostics={lookupDiagnostics}
           deepLookupAvailable={deepLookupAvailable}
           onShowMoreEditions={showMoreEditions}
-          onLookupIsbn={lookupBookByIsbn}
+          onLookupIdentifier={lookupBookIdentifier}
           onSelectSuggestion={useSuggestion}
           onClose={requestCloseBookModal}
           onSubmit={saveBook}
@@ -2857,7 +2935,7 @@ export default function BookshelfApp() {
           lookupDiagnostics={lookupDiagnostics}
           deepLookupAvailable={deepLookupAvailable}
           onShowMoreEditions={showMoreEditions}
-          onLookupIsbn={lookupBookByIsbn}
+          onLookupIdentifier={lookupBookIdentifier}
           onSelectSuggestion={useSuggestion}
           onClose={requestCloseBookModal}
           onSubmit={saveBook}
@@ -3325,19 +3403,20 @@ function BookModal({
   lookupDiagnostics,
   deepLookupAvailable,
   onShowMoreEditions,
-  onLookupIsbn,
+  onLookupIdentifier,
   onSelectSuggestion,
   onClose,
   onSubmit,
   t,
 }) {
   const [coverUploadError, setCoverUploadError] = useState('');
-  const [discoveryMode, setDiscoveryMode] = useState('search');
-  const [isbnEntry, setIsbnEntry] = useState(draft.isbn || '');
-  const [isbnLookupLoading, setIsbnLookupLoading] = useState(false);
-  const [isbnLookupMessage, setIsbnLookupMessage] = useState('');
-  const isbnLookupAbortRef = useRef(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [identifierLookupLoading, setIdentifierLookupLoading] = useState(false);
+  const [identifierMessage, setIdentifierMessage] = useState('');
+  const identifierLookupAbortRef = useRef(null);
+  const lastScannedIdentifierRef = useRef('');
   const orderedCoverCandidates = useMemo(() => coverPickerCandidates(coverCandidates), [coverCandidates]);
+  const detectedIdentifier = useMemo(() => detectIdentifier(bookLookup), [bookLookup]);
   const searchLanguageDropdownOptions = searchLanguageOptions.map(([value, label, shortLabel]) => ({
     value,
     label: value === 'all' ? t('allEditions') : localizeBookLanguageLabel(value, t) || label,
@@ -3347,10 +3426,14 @@ function BookModal({
     value,
     label: value ? localizeBookLanguageLabel(value, t) : t('languageUnknown'),
   }));
+  const mediaTypeDropdownOptions = bookMediaTypeOptions.map(([value, labelKey]) => ({
+    value,
+    label: t(labelKey),
+  }));
   useEffect(() => {
     suggestions.slice(0, 5).forEach((book) => preloadCoverUrl(book.displayCover || book.cover_url));
   }, [suggestions]);
-  useEffect(() => () => isbnLookupAbortRef.current?.abort(), []);
+  useEffect(() => () => identifierLookupAbortRef.current?.abort(), []);
   const coverPreviewBook = {
     ...draft,
     cover_url: draft.coverPreviewUrl || (draft.removeCover ? '' : draft.cover_url),
@@ -3387,47 +3470,51 @@ function BookModal({
     }
   }
 
-  function changeDiscoveryMode(nextMode) {
-    isbnLookupAbortRef.current?.abort();
-    setIsbnLookupLoading(false);
-    setIsbnLookupMessage('');
-    setDiscoveryMode(nextMode);
-    if (nextMode === 'search') {
-      setSuggestionsOpen(bookLookup.trim().length >= 3);
-    } else {
-      setSuggestionsOpen(false);
-    }
-  }
-
-  async function submitIsbn(value = isbnEntry) {
-    const isbn = normalizeIsbn(value);
-    setIsbnEntry(isbn);
-    if (!isValidIsbn(isbn)) {
-      setIsbnLookupMessage(t('invalidIsbn'));
+  async function submitIdentifier(detected) {
+    if (!isExactIdentifier(detected) || !isBookLookupReady(detected)) {
+      setIdentifierMessage(t('invalidIdentifier'));
       return;
     }
 
-    isbnLookupAbortRef.current?.abort();
+    identifierLookupAbortRef.current?.abort();
     const controller = new AbortController();
-    isbnLookupAbortRef.current = controller;
-    setIsbnLookupLoading(true);
-    setIsbnLookupMessage('');
+    identifierLookupAbortRef.current = controller;
+    setIdentifierLookupLoading(true);
+    setIdentifierMessage(t(detected.lookup === 'isbn' ? 'lookingUpEdition' : 'lookingUpIdentifier'));
     try {
-      const result = await onLookupIsbn(isbn, controller.signal);
-      if (result.found) {
-        setDiscoveryMode('search');
-      } else {
-        setDiscoveryMode('isbn');
-        setIsbnLookupMessage(t('isbnMetadataNotFound'));
-      }
+      const result = await onLookupIdentifier(detected, controller.signal);
+      setIdentifierMessage(result.found
+        ? ''
+        : t(detected.lookup === 'isbn' ? 'isbnMetadataNotFound' : 'barcodeMetadataNotFound'));
     } catch (error) {
-      if (error.name !== 'AbortError') setIsbnLookupMessage(error.message || t('bookSearchFailed'));
+      if (error.name !== 'AbortError') setIdentifierMessage(error.message || t('bookSearchFailed'));
     } finally {
-      if (!controller.signal.aborted) setIsbnLookupLoading(false);
+      if (!controller.signal.aborted) setIdentifierLookupLoading(false);
     }
   }
 
+  async function handleScannedIdentifier(detected) {
+    const scanKey = `${detected.type}:${detected.value}`;
+    if (lastScannedIdentifierRef.current === scanKey) return;
+    lastScannedIdentifierRef.current = scanKey;
+    setScannerOpen(false);
+    setBookLookup(detected.value);
+    setSuggestionsOpen(false);
+    setDraft((current) => ({
+      ...current,
+      isbn: detected.lookup === 'isbn' ? detected.value : current.isbn,
+      barcode: detected.lookup === 'isbn' ? current.barcode : detected.value,
+      media_type: detected.lookup === 'comic' ? 'comic' : current.media_type,
+    }));
+    await submitIdentifier(detected);
+  }
+
   const hasVisibleCover = Boolean(coverPreviewBook.cover_url || draft.cover_path) && !draft.removeCover;
+  const detectedStatusKey = isBookLookupReady(detectedIdentifier) ? identifierStatusKey(detectedIdentifier) : '';
+  const identifierStatus = identifierMessage
+    || ((identifierLookupLoading || lookupLoading) && detectedIdentifier.type !== 'text'
+      ? t(detectedIdentifier.lookup === 'isbn' ? 'lookingUpEdition' : 'lookingUpIdentifier')
+      : detectedStatusKey ? t(detectedStatusKey) : '');
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" onPointerDown={onClose}>
@@ -3450,101 +3537,79 @@ function BookModal({
                 <input
                   value={bookLookup}
                   onChange={(event) => {
-                    setDiscoveryMode('search');
-                    setIsbnLookupMessage('');
-                    setSuggestionsOpen(true);
-                    setBookLookup(event.target.value);
-                    setDraft((current) => ({ ...current, title: event.target.value }));
+                    const nextValue = event.target.value;
+                    const nextDetected = detectIdentifier(nextValue);
+                    identifierLookupAbortRef.current?.abort();
+                    setIdentifierLookupLoading(false);
+                    setIdentifierMessage('');
+                    setScannerOpen(false);
+                    setSuggestionsOpen(isBookLookupReady(nextDetected));
+                    setBookLookup(nextValue);
+                    setDraft((current) => {
+                      if (nextDetected.lookup === 'isbn') {
+                        return { ...current, isbn: nextDetected.value, barcode: '' };
+                      }
+                      if (nextDetected.type !== 'text') {
+                        return {
+                          ...current,
+                          isbn: '',
+                          barcode: nextDetected.value,
+                          media_type: nextDetected.lookup === 'comic' ? 'comic' : current.media_type,
+                        };
+                      }
+                      return { ...current, title: nextValue };
+                    });
                   }}
                   onFocus={() => {
-                    setDiscoveryMode('search');
-                    if (bookLookup.trim().length >= 3) setSuggestionsOpen(true);
+                    if (isBookLookupReady(detectedIdentifier)) setSuggestionsOpen(true);
                   }}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter') return;
+                    event.preventDefault();
+                    if (isExactIdentifier(detectedIdentifier)) submitIdentifier(detectedIdentifier);
+                    else if (isBookLookupReady(detectedIdentifier)) setSuggestionsOpen(true);
+                  }}
+                  aria-label={t('searchPlaceholder')}
+                  autoComplete="off"
                   placeholder={t('searchPlaceholder')}
                 />
               </div>
+              <button
+                type="button"
+                className={scannerOpen ? 'icon-button soft book-search-camera active' : 'icon-button soft book-search-camera'}
+                onClick={() => {
+                  const nextOpen = !scannerOpen;
+                  if (nextOpen) lastScannedIdentifierRef.current = '';
+                  setScannerOpen(nextOpen);
+                  setSuggestionsOpen(nextOpen ? false : isBookLookupReady(detectedIdentifier));
+                }}
+                aria-label={t('scanBarcode')}
+                title={t('scanBarcode')}
+                aria-expanded={scannerOpen}
+              >
+                <Camera size={18} />
+              </button>
               <Dropdown
                 className="search-language-control"
                 value={searchLanguage}
                 options={searchLanguageDropdownOptions}
                 onChange={(nextValue) => {
                   setSearchLanguage(nextValue);
-                  setSuggestionsOpen(bookLookup.trim().length >= 3);
+                  setSuggestionsOpen(isBookLookupReady(detectedIdentifier));
                 }}
                 label={t('bookSearchLanguage')}
                 compact
               />
             </div>
-            <div className="book-discovery-modes" role="tablist" aria-label={t('bookDiscoveryMethod')}>
-              <button
-                type="button"
-                className={discoveryMode === 'search' ? 'active' : ''}
-                onClick={() => changeDiscoveryMode('search')}
-                role="tab"
-                aria-selected={discoveryMode === 'search'}
-              >
-                <Search size={15} /> {t('search')}
-              </button>
-              <button
-                type="button"
-                className={discoveryMode === 'scan' ? 'active' : ''}
-                onClick={() => changeDiscoveryMode('scan')}
-                role="tab"
-                aria-selected={discoveryMode === 'scan'}
-              >
-                <Camera size={15} /> {t('scanBarcode')}
-              </button>
-              <button
-                type="button"
-                className={discoveryMode === 'isbn' ? 'active' : ''}
-                onClick={() => {
-                  setIsbnEntry(draft.isbn || isbnEntry);
-                  changeDiscoveryMode('isbn');
-                }}
-                role="tab"
-                aria-selected={discoveryMode === 'isbn'}
-              >
-                <Keyboard size={15} /> {t('enterIsbn')}
-              </button>
-            </div>
-            {discoveryMode === 'scan' && (
+            {identifierStatus && <p className="identifier-status" role="status">{identifierStatus}</p>}
+            {scannerOpen && (
               <BarcodeScanner
-                onDetected={(isbn) => submitIsbn(isbn)}
-                onManualEntry={() => changeDiscoveryMode('isbn')}
-                onClose={() => changeDiscoveryMode('search')}
+                onDetected={handleScannedIdentifier}
+                onClose={() => setScannerOpen(false)}
                 t={t}
               />
             )}
-            {discoveryMode === 'isbn' && (
-              <div className="isbn-lookup-panel">
-                <label>
-                  {t('isbn')}
-                  <div className="isbn-lookup-row">
-                    <input
-                      value={isbnEntry}
-                      onChange={(event) => {
-                        setIsbnEntry(event.target.value);
-                        setIsbnLookupMessage('');
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter') {
-                          event.preventDefault();
-                          submitIsbn();
-                        }
-                      }}
-                      inputMode="numeric"
-                      autoComplete="off"
-                      placeholder={t('isbnPlaceholder')}
-                    />
-                    <button type="button" className="primary-button" onClick={() => submitIsbn()} disabled={isbnLookupLoading}>
-                      {isbnLookupLoading ? t('lookingUpIsbn') : t('lookUpIsbn')}
-                    </button>
-                  </div>
-                </label>
-                {isbnLookupMessage && <p className="isbn-lookup-message">{isbnLookupMessage}</p>}
-              </div>
-            )}
-            {discoveryMode === 'search' && suggestionsOpen ? (
+            {suggestionsOpen ? (
               <div className="results-panel">
                 {lookupLoading && <p className="muted search-loading"><WandSparkles size={16} />{t('searchingBooks')}</p>}
                 {!lookupLoading && suggestions.length === 0 && (
@@ -3583,7 +3648,7 @@ function BookModal({
                     <span>
                       <strong>{book.displayTitle || book.title}</strong>
                       <small>
-                        {[book.displayAuthor || book.author || t('unknownAuthor'), book.series, book.languageLabel || book.displayLanguage || book.language, book.displayPublisher || book.publisher, book.year, book.isbn]
+                        {[book.displayAuthor || book.author || t('unknownAuthor'), book.series, book.languageLabel || book.displayLanguage || book.language, book.displayPublisher || book.publisher, book.year, book.isbn || book.barcode]
                           .filter(Boolean)
                           .join(' | ')}
                       </small>
@@ -3596,7 +3661,7 @@ function BookModal({
                   </button>
                 )}
               </div>
-            ) : discoveryMode === 'search' ? (
+            ) : (
               draft.title && selectedBookNotice && (
                 <button type="button" className="selected-result-note" onClick={() => setSuggestionsOpen(true)}>
                   <CheckCircle2 size={16} />
@@ -3606,7 +3671,7 @@ function BookModal({
                   </span>
                 </button>
               )
-            ) : null}
+            )}
             {draft.title && (
               <div className="desktop-selected-preview">
                   <Cover book={coverPreviewBook} large priority />
@@ -3683,6 +3748,27 @@ function BookModal({
               <label>
                 {t('isbn')}
                 <input value={draft.isbn || ''} onChange={(event) => setDraft({ ...draft, isbn: event.target.value })} inputMode="numeric" />
+              </label>
+              <label>
+                {t('barcode')}
+                <input value={draft.barcode || ''} onChange={(event) => setDraft({ ...draft, barcode: event.target.value.replace(/\D/g, '').slice(0, 32) })} inputMode="numeric" />
+              </label>
+              <label>
+                {t('mediaType')}
+                <Dropdown
+                  value={draft.media_type || 'book'}
+                  options={mediaTypeDropdownOptions}
+                  onChange={(nextValue) => setDraft({ ...draft, media_type: nextValue })}
+                  label={t('mediaType')}
+                />
+              </label>
+              <label>
+                {t('series')}
+                <input value={draft.series || ''} onChange={(event) => setDraft({ ...draft, series: event.target.value })} />
+              </label>
+              <label>
+                {t('issueNumber')}
+                <input value={draft.issue_number || ''} onChange={(event) => setDraft({ ...draft, issue_number: event.target.value })} />
               </label>
             </div>
 
@@ -4868,6 +4954,18 @@ function normalizeBookLanguage(value) {
   return '';
 }
 
+function normalizeBookMediaType(value) {
+  const normalized = String(value || '').trim().toLowerCase().replaceAll('-', '_').replaceAll(' ', '_');
+  return ['book', 'comic', 'graphic_novel', 'manga'].includes(normalized) ? normalized : '';
+}
+
+function isBookLookupReady(detected) {
+  if (!detected?.value) return false;
+  if (detected.type === 'text') return detected.value.length >= 3;
+  if (detected.type === 'unknown_numeric') return detected.value.length >= 6;
+  return true;
+}
+
 function localizeBookLanguageLabel(value, t) {
   if (value === 'tr') return t('languageTurkish');
   if (value === 'en') return t('languageEnglish');
@@ -4893,6 +4991,10 @@ function serializeBookDraft(draft) {
     publisher: draft.publisher || '',
     publication_year: draft.publication_year || '',
     isbn: draft.isbn || '',
+    barcode: draft.barcode || '',
+    media_type: draft.media_type || '',
+    series: draft.series || '',
+    issue_number: draft.issue_number || '',
     status: draft.status || 'owned',
     is_read: Boolean(draft.is_read),
     lent_to: draft.lent_to || '',
@@ -4904,12 +5006,16 @@ function serializeBookDraft(draft) {
 
 function isMissingColumnError(error, columnName) {
   if (!error) return false;
-  const text = `${error.message || ''} ${error.details || ''} ${error.hint || ''}`;
-  return error.code === '42703' || error.code === 'PGRST204' || text.toLowerCase().includes(columnName.toLowerCase());
+  const text = `${error.message || ''} ${error.details || ''} ${error.hint || ''}`.toLowerCase();
+  return text.includes(String(columnName || '').toLowerCase());
 }
 
 function isMissingBookMetadataColumnError(error) {
   return ['language', 'publisher', 'publication_year', 'isbn'].some((column) => isMissingColumnError(error, column));
+}
+
+function isMissingBookIdentifierColumnError(error) {
+  return ['barcode', 'media_type', 'series', 'issue_number'].some((column) => isMissingColumnError(error, column));
 }
 
 function isMissingProfileExperienceColumnError(error) {
