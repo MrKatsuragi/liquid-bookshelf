@@ -12,7 +12,7 @@ import {
   isValidIsbn,
   normalizeIsbn,
 } from '../lib/book-search/isbn.js';
-import { buildSearchContext } from '../lib/book-search/query.js';
+import { buildSearchContext, findSeriesIntent } from '../lib/book-search/query.js';
 import { settleProviderCalls } from '../lib/book-search/search-service.js';
 import { normalizeSearchText } from '../lib/book-search/text.js';
 import { normalizeGoogleVolume } from '../lib/book-search/providers/google-books.js';
@@ -140,6 +140,11 @@ test('localized provider variants retain the intended author and reject unrelate
     publisher: 'Panama Yayincilik', isbn13: '9786059127349', series: 'Metro',
   }], metroContext);
   assert.equal(metro.author, 'Dmitry Glukhovsky');
+});
+
+test('ISBN-only searches do not inherit an unrelated series intent', () => {
+  assert.equal(findSeriesIntent(''), null);
+  assert.equal(buildSearchContext({ isbn: '9783453322097' }).intent, null);
 });
 
 test('provider failure does not discard successful provider results', async () => {
