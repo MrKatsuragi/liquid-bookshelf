@@ -48,6 +48,7 @@ import {
 } from 'lucide-react';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/browser';
 import { appLanguages, createTranslator, normalizeAppLanguage } from '@/lib/i18n';
+import { isAuthSessionError, withAuthRetry } from '@/lib/supabase/session-recovery';
 
 const supabase = createSupabaseBrowserClient();
 const baseTabs = [
@@ -192,6 +193,9 @@ export default function BookshelfApp() {
   const [onboardingSkippedAt, setOnboardingSkippedAt] = useState('');
   const [lastSeenRelease, setLastSeenRelease] = useState('');
   const [profileReady, setProfileReady] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
+  const [authVersion, setAuthVersion] = useState(0);
+  const [libraryLoadError, setLibraryLoadError] = useState('');
   const [updateSplashOpen, setUpdateSplashOpen] = useState(false);
   const [tourActive, setTourActive] = useState(false);
   const [tourStep, setTourStep] = useState(0);
@@ -216,6 +220,9 @@ export default function BookshelfApp() {
   const autoOnboardingHandledRef = useRef(false);
   const metadataSanitizeRef = useRef(new Set());
   const profileLoadRef = useRef(0);
+  const libraryLoadRef = useRef(0);
+  const authGenerationRef = useRef(0);
+  const authRecoveryNoticeRef = useRef(false);
   const pendingThemePreferenceRef = useRef(null);
   const pendingAuthLanguageRef = useRef(null);
 
@@ -346,50 +353,79 @@ export default function BookshelfApp() {
   }, [themePreference]);
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase) {
+      setAuthReady(true);
+      return undefined;
+    }
 
-    supabase.auth.getSession().then(async ({ data }) => {
-      const { nextSession, freshUser } = data.session
-        ? await getFreshAuthSession(data.session)
-        : { nextSession: null, freshUser: null };
-      if (freshUser) {
-        pendingAuthLanguageRef.current = readPreAuthLanguage();
-        await sanitizeAuthMetadata(freshUser);
-      }
-      applySavedThemePreference(freshUser);
-      setSession(nextSession);
-    });
-    const { data: listener } = supabase.auth.onAuthStateChange(async (event, incomingSession) => {
-      const { nextSession, freshUser } = incomingSession
-        ? await getFreshAuthSession(incomingSession)
-        : { nextSession: null, freshUser: null };
-      if (nextSession?.user) {
-        const guestPrefs = JSON.parse(localStorage.getItem('liquid-bookshelf:guest') || '{}');
-        const userKey = `liquid-bookshelf:${nextSession.user.id}`;
-        const userPrefs = JSON.parse(localStorage.getItem(userKey) || '{}');
-        localStorage.setItem(userKey, JSON.stringify({ ...guestPrefs, ...userPrefs }));
-      }
-      if (freshUser) {
-        pendingAuthLanguageRef.current = readPreAuthLanguage();
-        sanitizeAuthMetadata(freshUser);
-      }
-      if (event === 'SIGNED_OUT' || !nextSession) {
-        resetSignedOutState();
-      }
-      applySavedThemePreference(freshUser);
-      setSession((currentSession) => {
-        if (
-          currentSession?.user?.id &&
-          nextSession?.user?.id === currentSession.user.id &&
-          (event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED')
-        ) {
-          return { ...currentSession, user: nextSession.user };
+    let cancelled = false;
+    const initializationGeneration = authGenerationRef.current;
+    const { data: listener } = supabase.auth.onAuthStateChange((event, incomingSession) => {
+      if (event === 'INITIAL_SESSION') {
+        if (!incomingSession) {
+          authRecoveryNoticeRef.current = false;
+          resetSignedOutState();
+          setSession(null);
+          setAuthReady(true);
+        } else {
+          setSession(incomingSession);
+          setAuthReady(false);
         }
-        return nextSession;
-      });
+        return;
+      }
+
+      authGenerationRef.current += 1;
+
+      if (event === 'SIGNED_OUT' || !incomingSession) {
+        authRecoveryNoticeRef.current = false;
+        resetSignedOutState();
+        setSession(null);
+        setAuthReady(true);
+        return;
+      }
+
+      authRecoveryNoticeRef.current = false;
+      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+        setAuthVersion((current) => current + 1);
+      }
+
+      const guestPrefs = JSON.parse(localStorage.getItem('liquid-bookshelf:guest') || '{}');
+      const userKey = `liquid-bookshelf:${incomingSession.user.id}`;
+      const userPrefs = JSON.parse(localStorage.getItem(userKey) || '{}');
+      localStorage.setItem(userKey, JSON.stringify({ ...guestPrefs, ...userPrefs }));
+      pendingAuthLanguageRef.current = readPreAuthLanguage();
+      applySavedThemePreference(incomingSession.user);
+      sanitizeAuthMetadata(incomingSession.user);
+      setSession(incomingSession);
+      setAuthReady(true);
     });
 
-    return () => listener.subscription.unsubscribe();
+    resolveInitialAuthSession().then(({ session: resolvedSession, user: freshUser, expired, recovery }) => {
+      if (cancelled || authGenerationRef.current !== initializationGeneration) return;
+
+      if (expired || !resolvedSession) {
+        resetSignedOutState();
+        setSession(null);
+        setAuthReady(true);
+        if (expired) {
+          showNotice(recovery?.clockSkew ? t('deviceClockIncorrect') : t('sessionExpired'), 'warning');
+        }
+        return;
+      }
+
+      authGenerationRef.current += 1;
+      setAuthVersion((current) => current + 1);
+      pendingAuthLanguageRef.current = readPreAuthLanguage();
+      applySavedThemePreference(freshUser || resolvedSession.user);
+      sanitizeAuthMetadata(freshUser || resolvedSession.user);
+      setSession(resolvedSession);
+      setAuthReady(true);
+    });
+
+    return () => {
+      cancelled = true;
+      listener.subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -436,7 +472,7 @@ export default function BookshelfApp() {
   useEffect(() => {
     const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
     if (saved.viewMode) setViewMode(saved.viewMode);
-    if (!session?.user) {
+    if (!authReady || !session?.user) {
       setProfileImage('');
       setProfileAvatarId('');
       setProfileAvatarPath('');
@@ -445,7 +481,7 @@ export default function BookshelfApp() {
     }
 
     loadUserProfile(session.user);
-  }, [preferenceKey, session?.user?.id]);
+  }, [authReady, authVersion, preferenceKey, session?.user?.id]);
 
   useEffect(() => {
     const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
@@ -453,13 +489,16 @@ export default function BookshelfApp() {
   }, [preferenceKey, viewMode]);
 
   useEffect(() => {
-    if (!session?.user || !supabase) return;
+    if (!authReady || !session?.user || !supabase) return;
     const metadata = session.user.user_metadata || {};
     if (!metadata.profileImage && !metadata.profile_image) return;
-    supabase.auth.updateUser({ data: { profileImage: null, profile_image: null } }).then(({ data, error }) => {
+    protectedRequest(
+      () => supabase.auth.updateUser({ data: { profileImage: null, profile_image: null } }),
+      'auth-metadata-cleanup',
+    ).then(({ data, error }) => {
       if (!error && data?.user) setSession((current) => (current ? { ...current, user: data.user } : current));
     });
-  }, [session?.user?.id]);
+  }, [authReady, authVersion, session?.user?.id]);
 
   useEffect(() => {
     window.clearTimeout(noticeTimer.current);
@@ -471,7 +510,7 @@ export default function BookshelfApp() {
   }, [notice]);
 
   useEffect(() => {
-    if (!session?.user) {
+    if (!authReady || !session?.user) {
       setBooks([]);
       setTags([]);
       setCategories([]);
@@ -479,7 +518,7 @@ export default function BookshelfApp() {
       return;
     }
     refreshLibrary();
-  }, [session?.user?.id]);
+  }, [authReady, authVersion, session?.user?.id]);
 
   useEffect(() => {
     window.clearTimeout(lookupTimer.current);
@@ -614,29 +653,66 @@ export default function BookshelfApp() {
     setOpenMenuId(null);
   }
 
+  function handleAuthRecoveryFailure(recovery) {
+    if (!recovery?.failed || authRecoveryNoticeRef.current) return;
+    authRecoveryNoticeRef.current = true;
+    if (!recovery.refreshed) {
+      authGenerationRef.current += 1;
+      resetSignedOutState();
+      setSession(null);
+      setAuthReady(true);
+    }
+    showNotice(recovery.clockSkew ? t('deviceClockIncorrect') : t('sessionExpired'), 'warning');
+  }
+
+  async function protectedRequest(operation, context) {
+    const result = await withAuthRetry(supabase, operation, { context });
+    handleAuthRecoveryFailure(result?.authRecovery);
+    return result;
+  }
+
   async function refreshLibrary() {
     if (!supabase || !session?.user) return;
+    const loadId = libraryLoadRef.current + 1;
+    libraryLoadRef.current = loadId;
+    const userId = session.user.id;
+    const sessionGeneration = authGenerationRef.current;
     const initialLoad = !booksLoaded && books.length === 0;
     const previousScrollX = typeof window !== 'undefined' ? window.scrollX : 0;
     const previousScrollY = typeof window !== 'undefined' ? window.scrollY : 0;
+    setLibraryLoadError('');
     if (initialLoad) {
       setLoading(true);
       setBooksLoaded(false);
     }
 
     const [booksResult, tagsResult, categoriesResult] = await Promise.all([
-      supabase
-        .from('books')
-        .select('*, book_tags(tags(*)), book_categories(categories(*))')
-        .order('created_at', { ascending: false }),
-      supabase.from('tags').select('*').order('name'),
-      supabase.from('categories').select('*').order('sort_order').order('name'),
+      protectedRequest(
+        () => supabase
+          .from('books')
+          .select('*, book_tags(tags(*)), book_categories(categories(*))')
+          .order('created_at', { ascending: false }),
+        'books-load',
+      ),
+      protectedRequest(() => supabase.from('tags').select('*').order('name'), 'tags-load'),
+      protectedRequest(
+        () => supabase.from('categories').select('*').order('sort_order').order('name'),
+        'categories-load',
+      ),
     ]);
 
+    const isCurrentLoad = () => (
+      loadId === libraryLoadRef.current
+      && sessionGeneration === authGenerationRef.current
+      && session?.user?.id === userId
+    );
+
+    if (!isCurrentLoad()) return;
     if (initialLoad) setLoading(false);
     const error = booksResult.error || tagsResult.error || categoriesResult.error;
     if (error) {
-      showNotice(error.message, 'error');
+      setLibraryLoadError(isAuthSessionError(error) ? t('sessionExpired') : (error.message || t('sessionExpired')));
+      if (!isAuthSessionError(error)) showNotice(error.message, 'error');
       setBooksLoaded(true);
       return;
     }
@@ -647,10 +723,13 @@ export default function BookshelfApp() {
         tags: book.book_tags.map((row) => row.tags).filter(Boolean),
         categories: book.book_categories.map((row) => row.categories).filter(Boolean),
       })),
+      isCurrentLoad,
     );
+    if (!isCurrentLoad()) return;
     setBooks(hydratedBooks);
     setTags(tagsResult.data);
     setCategories(categoriesResult.data);
+    setLibraryLoadError('');
     setBooksLoaded(true);
     if (!initialLoad) {
       window.requestAnimationFrame(() => {
@@ -659,7 +738,7 @@ export default function BookshelfApp() {
     }
   }
 
-  async function hydrateBookCoverUrls(rawBooks) {
+  async function hydrateBookCoverUrls(rawBooks, isCurrentLoad = () => true) {
     if (!supabase) return rawBooks;
     const paths = [...new Set(rawBooks.map((book) => book.cover_path).filter(Boolean))];
     if (paths.length === 0) return rawBooks;
@@ -670,6 +749,7 @@ export default function BookshelfApp() {
         if (url) signedUrls.set(path, url);
       }),
     );
+    if (!isCurrentLoad()) return rawBooks;
     return rawBooks.map((book) => ({
       ...book,
       cover_url: book.cover_path ? (signedUrls.get(book.cover_path) || '') : book.cover_url,
@@ -678,8 +758,12 @@ export default function BookshelfApp() {
 
   async function getBookCoverSignedUrl(path) {
     if (!supabase || !path) return '';
-    const { data, error } = await supabase.storage.from(bookCoverBucket).createSignedUrl(path, 60 * 60);
+    const { data, error } = await protectedRequest(
+      () => supabase.storage.from(bookCoverBucket).createSignedUrl(path, 60 * 60),
+      'book-cover-signed-url',
+    );
     if (error) {
+      if (isAuthSessionError(error)) return '';
       console.warn('[Bookshelf covers] Signed cover URL failed', { path, error });
       return '';
     }
@@ -857,12 +941,14 @@ export default function BookshelfApp() {
     if (metadataSanitizeRef.current.has(sanitizeKey)) return false;
     metadataSanitizeRef.current.add(sanitizeKey);
 
-    const { data, error } = await supabase.auth.updateUser({ data: cleanup });
+    const { data, error } = await protectedRequest(
+      () => supabase.auth.updateUser({ data: cleanup }),
+      'auth-metadata-sanitize',
+    );
     if (error) {
       showNotice(error.message, 'error');
       return false;
     }
-    await supabase.auth.refreshSession();
     if (data?.user) setSession((current) => (current ? { ...current, user: data.user } : current));
     return true;
   }
@@ -965,6 +1051,7 @@ export default function BookshelfApp() {
     setTourReplayMode(false);
     autoOnboardingHandledRef.current = false;
     setBooksLoaded(false);
+    setLibraryLoadError('');
     setAppLanguage(readPreAuthLanguage() || 'en');
     setUsername('');
     setEmail('');
@@ -990,14 +1077,32 @@ export default function BookshelfApp() {
     setNotice({ message, type, id: Date.now() });
   }
 
-  async function getFreshAuthSession(sessionToRefresh) {
-    if (!supabase || !sessionToRefresh?.user) return { nextSession: sessionToRefresh, freshUser: null };
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data?.user) {
-      console.warn('[Bookshelf theme] Fresh auth user fetch failed', { error });
-      return { nextSession: sessionToRefresh, freshUser: null };
+  async function resolveInitialAuthSession() {
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError || !sessionData?.session) {
+      return { session: null, user: null, expired: false };
     }
-    return { nextSession: { ...sessionToRefresh, user: data.user }, freshUser: data.user };
+
+    const userResult = await withAuthRetry(
+      supabase,
+      () => supabase.auth.getUser(),
+      { context: 'startup-user' },
+    );
+    if (userResult?.data?.user) {
+      const { data: latestSessionData } = await supabase.auth.getSession();
+      const latestSession = latestSessionData?.session || sessionData.session;
+      return {
+        session: { ...latestSession, user: userResult.data.user },
+        user: userResult.data.user,
+        expired: false,
+      };
+    }
+
+    if (userResult?.authRecovery?.failed && !userResult.authRecovery.refreshed) {
+      return { session: null, user: null, expired: true, recovery: userResult.authRecovery };
+    }
+
+    return { session: sessionData.session, user: sessionData.session.user, expired: false };
   }
 
   function applySavedThemePreference(user) {
@@ -1010,7 +1115,7 @@ export default function BookshelfApp() {
     localStorage.setItem(themeStorageKey, savedTheme);
   }
 
-  function handleThemePreferenceChange(nextPreference) {
+  async function handleThemePreferenceChange(nextPreference) {
     const nextThemePreference = normalizeTheme(nextPreference) || 'system';
     pendingThemePreferenceRef.current = nextThemePreference;
     setThemePreference(nextThemePreference);
@@ -1021,30 +1126,35 @@ export default function BookshelfApp() {
       return;
     }
 
-    supabase.auth.updateUser({ data: { themePreference: nextThemePreference } }).then(({ data, error }) => {
-      if (error) {
-        pendingThemePreferenceRef.current = null;
-        showNotice(t('themeSaveFailed', { message: error.message }), 'warning');
-        return;
-      }
+    const { data, error } = await protectedRequest(
+      () => supabase.auth.updateUser({ data: { themePreference: nextThemePreference } }),
+      'theme-preference-save',
+    );
+    if (error) {
       pendingThemePreferenceRef.current = null;
-      if (data?.user) setSession((current) => (current ? { ...current, user: data.user } : current));
-    });
+      showNotice(t('themeSaveFailed', { message: error.message }), 'warning');
+      return;
+    }
+    pendingThemePreferenceRef.current = null;
+    if (data?.user) setSession((current) => (current ? { ...current, user: data.user } : current));
   }
 
   async function handleAppLanguageQuickChange(nextLanguage) {
     const normalizedLanguage = normalizeAppLanguage(nextLanguage);
     setAppLanguage(normalizedLanguage);
     if (!supabase || !session?.user) return;
-    const { error } = await supabase
-      .from('profiles')
-      .upsert({
-        user_id: session.user.id,
-        username,
-        avatar_path: profileAvatarPath || null,
-        profile_avatar_id: profileAvatarPath ? null : profileAvatarId,
-        app_language: normalizedLanguage,
-      });
+    const { error } = await protectedRequest(
+      () => supabase
+        .from('profiles')
+        .upsert({
+          user_id: session.user.id,
+          username,
+          avatar_path: profileAvatarPath || null,
+          profile_avatar_id: profileAvatarPath ? null : profileAvatarId,
+          app_language: normalizedLanguage,
+        }),
+      'profile-language-quick-change',
+    );
     if (isMissingColumnError(error, 'app_language')) {
       showNotice(t('appLanguageNeedsMigration'), 'warning');
       return;
@@ -1056,31 +1166,38 @@ export default function BookshelfApp() {
     if (!supabase || !user) return;
     const loadId = profileLoadRef.current + 1;
     profileLoadRef.current = loadId;
+    const sessionGeneration = authGenerationRef.current;
     setProfileReady(false);
     autoOnboardingHandledRef.current = false;
     const fallbackUsername = user.user_metadata?.username || '';
     const fallbackAvatarId = user.user_metadata?.profileAvatarId || user.user_metadata?.profile_avatar_id || pickRandomDefaultAvatarId();
     const initialLastSeenRelease = isPostReleaseAccount(user) ? currentReleaseId : null;
 
-    let { data: profile, error } = await supabase
-      .from('profiles')
-      .select('username, avatar_path, profile_avatar_id, app_language, onboarding_completed_at, last_seen_release')
-      .eq('user_id', user.id)
-      .maybeSingle();
+    let { data: profile, error } = await protectedRequest(
+      () => supabase
+        .from('profiles')
+        .select('username, avatar_path, profile_avatar_id, app_language, onboarding_completed_at, last_seen_release')
+        .eq('user_id', user.id)
+        .maybeSingle(),
+      'profile-load',
+    );
 
     if (isMissingColumnError(error, 'app_language') || isMissingProfileExperienceColumnError(error)) {
-      const fallbackResult = await supabase
-        .from('profiles')
-        .select('username, avatar_path, profile_avatar_id')
-        .eq('user_id', user.id)
-        .maybeSingle();
+      const fallbackResult = await protectedRequest(
+        () => supabase
+          .from('profiles')
+          .select('username, avatar_path, profile_avatar_id')
+          .eq('user_id', user.id)
+          .maybeSingle(),
+        'profile-load-fallback',
+      );
       profile = fallbackResult.data;
       error = fallbackResult.error;
     }
 
     if (error && error.code !== 'PGRST116') {
       console.warn('[Bookshelf profile] Profile fetch failed', { userId: user.id, error });
-      showNotice(`Profile could not load: ${error.message}`, 'warning');
+      if (!isAuthSessionError(error)) showNotice(`Profile could not load: ${error.message}`, 'warning');
       setUsername(fallbackUsername);
       setProfileAvatarId(fallbackAvatarId);
       setProfileAvatarPath('');
@@ -1090,30 +1207,36 @@ export default function BookshelfApp() {
     }
 
     if (!profile) {
-      let { data: inserted, error: insertError } = await supabase
-        .from('profiles')
-        .upsert({
-          user_id: user.id,
-          username: fallbackUsername,
-          profile_avatar_id: fallbackAvatarId,
-          avatar_path: null,
-          app_language: 'en',
-          onboarding_completed_at: null,
-          last_seen_release: initialLastSeenRelease,
-        })
-        .select('username, avatar_path, profile_avatar_id, app_language, onboarding_completed_at, last_seen_release')
-        .single();
-      if (isMissingColumnError(insertError, 'app_language') || isMissingProfileExperienceColumnError(insertError)) {
-        const fallbackInsert = await supabase
+      let { data: inserted, error: insertError } = await protectedRequest(
+        () => supabase
           .from('profiles')
           .upsert({
             user_id: user.id,
             username: fallbackUsername,
             profile_avatar_id: fallbackAvatarId,
             avatar_path: null,
+            app_language: 'en',
+            onboarding_completed_at: null,
+            last_seen_release: initialLastSeenRelease,
           })
-          .select('username, avatar_path, profile_avatar_id')
-          .single();
+          .select('username, avatar_path, profile_avatar_id, app_language, onboarding_completed_at, last_seen_release')
+          .single(),
+        'profile-create',
+      );
+      if (isMissingColumnError(insertError, 'app_language') || isMissingProfileExperienceColumnError(insertError)) {
+        const fallbackInsert = await protectedRequest(
+          () => supabase
+            .from('profiles')
+            .upsert({
+              user_id: user.id,
+              username: fallbackUsername,
+              profile_avatar_id: fallbackAvatarId,
+              avatar_path: null,
+            })
+            .select('username, avatar_path, profile_avatar_id')
+            .single(),
+          'profile-create-fallback',
+        );
         inserted = fallbackInsert.data;
         insertError = fallbackInsert.error;
       }
@@ -1124,7 +1247,7 @@ export default function BookshelfApp() {
       profile = inserted || { username: fallbackUsername, profile_avatar_id: fallbackAvatarId, avatar_path: null, app_language: 'en', onboarding_completed_at: null, last_seen_release: initialLastSeenRelease };
     }
 
-    if (loadId !== profileLoadRef.current) {
+    if (loadId !== profileLoadRef.current || sessionGeneration !== authGenerationRef.current) {
       return;
     }
     setUsername(profile.username || fallbackUsername);
@@ -1143,9 +1266,10 @@ export default function BookshelfApp() {
       pendingAuthLanguageRef.current = null;
       localStorage.removeItem(preAuthLanguageKey);
       if (pendingLanguage !== normalizeAppLanguage(profile.app_language || 'en')) {
-        const { error: languageSyncError } = await supabase
-          .from('profiles')
-          .upsert({ user_id: user.id, app_language: pendingLanguage });
+        const { error: languageSyncError } = await protectedRequest(
+          () => supabase.from('profiles').upsert({ user_id: user.id, app_language: pendingLanguage }),
+          'profile-language-sync',
+        );
         if (languageSyncError && !isMissingColumnError(languageSyncError, 'app_language')) {
           showNotice(languageSyncError.message, 'warning');
         }
@@ -1154,7 +1278,7 @@ export default function BookshelfApp() {
 
     if (profile.avatar_path) {
       const signedUrl = await getAvatarSignedUrl(profile.avatar_path);
-      if (loadId === profileLoadRef.current) {
+      if (loadId === profileLoadRef.current && sessionGeneration === authGenerationRef.current) {
         setProfileImage(signedUrl || '');
       }
     } else {
@@ -1164,8 +1288,12 @@ export default function BookshelfApp() {
 
   async function getAvatarSignedUrl(path) {
     if (!supabase || !path) return '';
-    const { data, error } = await supabase.storage.from('avatars').createSignedUrl(path, 60 * 60);
+    const { data, error } = await protectedRequest(
+      () => supabase.storage.from('avatars').createSignedUrl(path, 60 * 60),
+      'avatar-signed-url',
+    );
     if (error) {
+      if (isAuthSessionError(error)) return '';
       console.warn('[Bookshelf profile] Signed avatar URL failed', { path, error });
       showNotice(`Profile picture could not load: ${error.message}`, 'warning');
       return '';
@@ -1205,13 +1333,16 @@ export default function BookshelfApp() {
       try {
         const compressedAvatar = await prepareAvatarUpload(nextProfile.profileFile);
         nextAvatarPath = `${session.user.id}/avatar-${Date.now()}.webp`;
-        const { error: uploadError } = await supabase.storage
-          .from('avatars')
-          .upload(nextAvatarPath, compressedAvatar, {
-            contentType: 'image/webp',
-            cacheControl: '60',
-            upsert: true,
-          });
+        const { error: uploadError } = await protectedRequest(
+          () => supabase.storage
+            .from('avatars')
+            .upload(nextAvatarPath, compressedAvatar, {
+              contentType: 'image/webp',
+              cacheControl: '60',
+              upsert: true,
+            }),
+          'avatar-upload',
+        );
         if (uploadError) throw uploadError;
       } catch (error) {
         console.warn('[Bookshelf profile] Custom avatar upload failed', { error });
@@ -1220,29 +1351,35 @@ export default function BookshelfApp() {
       }
     }
 
-    let { data, error } = await supabase
-      .from('profiles')
-      .upsert({
-        user_id: session.user.id,
-        username: nextProfile.username,
-        avatar_path: nextAvatarPath || null,
-        profile_avatar_id: nextAvatarPath ? null : nextProfile.profileAvatarId,
-        app_language: normalizeAppLanguage(nextProfile.appLanguage),
-      })
-      .select('username, avatar_path, profile_avatar_id, app_language')
-      .single();
-
-    if (isMissingColumnError(error, 'app_language')) {
-      const fallbackSave = await supabase
+    let { data, error } = await protectedRequest(
+      () => supabase
         .from('profiles')
         .upsert({
           user_id: session.user.id,
           username: nextProfile.username,
           avatar_path: nextAvatarPath || null,
           profile_avatar_id: nextAvatarPath ? null : nextProfile.profileAvatarId,
+          app_language: normalizeAppLanguage(nextProfile.appLanguage),
         })
-        .select('username, avatar_path, profile_avatar_id')
-        .single();
+        .select('username, avatar_path, profile_avatar_id, app_language')
+        .single(),
+      'profile-save',
+    );
+
+    if (isMissingColumnError(error, 'app_language')) {
+      const fallbackSave = await protectedRequest(
+        () => supabase
+          .from('profiles')
+          .upsert({
+            user_id: session.user.id,
+            username: nextProfile.username,
+            avatar_path: nextAvatarPath || null,
+            profile_avatar_id: nextAvatarPath ? null : nextProfile.profileAvatarId,
+          })
+          .select('username, avatar_path, profile_avatar_id')
+          .single(),
+        'profile-save-fallback',
+      );
       data = fallbackSave.data;
       error = fallbackSave.error;
       if (!error) {
@@ -1271,9 +1408,12 @@ export default function BookshelfApp() {
       await supabase.storage.from('avatars').remove([previousAvatarPath]);
     }
 
-    const cleanupResult = await supabase.auth.updateUser({
-      data: { profileImage: null, profile_image: null, avatarData: null, avatar_data: null },
-    });
+    const cleanupResult = await protectedRequest(
+      () => supabase.auth.updateUser({
+        data: { profileImage: null, profile_image: null, avatarData: null, avatar_data: null },
+      }),
+      'auth-profile-metadata-cleanup',
+    );
     if (!cleanupResult.error && cleanupResult.data?.user) {
       setSession((current) => (current ? { ...current, user: cleanupResult.data.user } : current));
     }
@@ -1353,11 +1493,14 @@ export default function BookshelfApp() {
 
   async function removeBookCoverIfUnreferenced(path, currentBookId = '') {
     if (!supabase || !path) return;
-    const { data, error } = await supabase
-      .from('books')
-      .select('id')
-      .eq('cover_path', path)
-      .limit(2);
+    const { data, error } = await protectedRequest(
+      () => supabase
+        .from('books')
+        .select('id')
+        .eq('cover_path', path)
+        .limit(2),
+      'book-cover-reference-check',
+    );
     if (isMissingColumnError(error, 'cover_path')) return;
     if (error) {
       console.warn('[Bookshelf covers] Could not check cover references', { path, error });
@@ -1534,9 +1677,12 @@ export default function BookshelfApp() {
       return false;
     }
     const redirectTo = `${window.location.origin}/auth/confirm`;
-    const { data, error } = await supabase.auth.updateUser(
-      { email: emailToSave },
-      { emailRedirectTo: redirectTo },
+    const { data, error } = await protectedRequest(
+      () => supabase.auth.updateUser(
+        { email: emailToSave },
+        { emailRedirectTo: redirectTo },
+      ),
+      'email-change-request',
     );
     if (error) {
       showNotice(error.message, 'error');
@@ -1572,13 +1718,16 @@ export default function BookshelfApp() {
       try {
         const compressedCover = await prepareBookCoverUpload(draft.coverFile);
         uploadedCoverPath = `${session.user.id}/cover-${Date.now()}.webp`;
-        const { error: uploadError } = await supabase.storage
-          .from(bookCoverBucket)
-          .upload(uploadedCoverPath, compressedCover, {
-            contentType: 'image/webp',
-            cacheControl: '3600',
-            upsert: true,
-          });
+        const { error: uploadError } = await protectedRequest(
+          () => supabase.storage
+            .from(bookCoverBucket)
+            .upload(uploadedCoverPath, compressedCover, {
+              contentType: 'image/webp',
+              cacheControl: '3600',
+              upsert: true,
+            }),
+          'book-cover-upload',
+        );
         if (uploadError) throw uploadError;
         nextCoverPath = uploadedCoverPath;
       } catch (error) {
@@ -1603,8 +1752,14 @@ export default function BookshelfApp() {
     };
 
     let { data: book, error } = draft.id
-      ? await supabase.from('books').update(payload).eq('id', draft.id).select().single()
-      : await supabase.from('books').insert(payload).select().single();
+      ? await protectedRequest(
+        () => supabase.from('books').update(payload).eq('id', draft.id).select().single(),
+        'book-save',
+      )
+      : await protectedRequest(
+        () => supabase.from('books').insert(payload).select().single(),
+        'book-save',
+      );
 
     if (isMissingBookMetadataColumnError(error) || isMissingColumnError(error, 'cover_path')) {
       if (uploadedCoverPath) await supabase.storage.from(bookCoverBucket).remove([uploadedCoverPath]);
@@ -1623,8 +1778,14 @@ export default function BookshelfApp() {
       }
       if (missingCoverPathColumn) delete fallbackPayload.cover_path;
       const fallbackResult = draft.id
-        ? await supabase.from('books').update(fallbackPayload).eq('id', draft.id).select().single()
-        : await supabase.from('books').insert(fallbackPayload).select().single();
+        ? await protectedRequest(
+          () => supabase.from('books').update(fallbackPayload).eq('id', draft.id).select().single(),
+          'book-save-fallback',
+        )
+        : await protectedRequest(
+          () => supabase.from('books').insert(fallbackPayload).select().single(),
+          'book-save-fallback',
+        );
       book = fallbackResult.data;
       error = fallbackResult.error;
       if (!error && missingMetadataColumns) {
@@ -1677,7 +1838,11 @@ export default function BookshelfApp() {
         ...draft.metadataTags.map((tag) => `meta:${tag}`).filter(Boolean),
       ]),
     ];
-    await supabase.from('book_tags').delete().eq('book_id', bookId);
+    const { error: deleteError } = await protectedRequest(
+      () => supabase.from('book_tags').delete().eq('book_id', bookId),
+      'book-tags-delete',
+    );
+    if (deleteError) throw deleteError;
     if (names.length === 0) return [];
 
     const tagRows = [];
@@ -1687,18 +1852,24 @@ export default function BookshelfApp() {
         tagRows.push(existing);
         continue;
       }
-      const { data, error } = await supabase
-        .from('tags')
-        .insert({ user_id: session.user.id, name })
-        .select()
-        .single();
+      const { data, error } = await protectedRequest(
+        () => supabase
+          .from('tags')
+          .insert({ user_id: session.user.id, name })
+          .select()
+          .single(),
+        'tag-create',
+      );
       if (error) throw error;
       tagRows.push(data);
     }
 
-    const { error } = await supabase
-      .from('book_tags')
-      .insert(tagRows.map((tag) => ({ book_id: bookId, tag_id: tag.id })));
+    const { error } = await protectedRequest(
+      () => supabase
+        .from('book_tags')
+        .insert(tagRows.map((tag) => ({ book_id: bookId, tag_id: tag.id }))),
+      'book-tags-insert',
+    );
     if (error) throw error;
     return tagRows;
   }
@@ -1710,10 +1881,13 @@ export default function BookshelfApp() {
       return;
     }
 
-    const { error } = await supabase
-      .from('books')
-      .update({ status, lent_to: null })
-      .eq('id', book.id);
+    const { error } = await protectedRequest(
+      () => supabase
+        .from('books')
+        .update({ status, lent_to: null })
+        .eq('id', book.id),
+      'book-status-update',
+    );
     if (error) {
       showNotice(error.message, 'error');
       return;
@@ -1724,7 +1898,10 @@ export default function BookshelfApp() {
   }
 
   async function updateReadStatus(book, isRead) {
-    const { error } = await supabase.from('books').update({ is_read: isRead }).eq('id', book.id);
+    const { error } = await protectedRequest(
+      () => supabase.from('books').update({ is_read: isRead }).eq('id', book.id),
+      'book-read-status-update',
+    );
     if (error) {
       showNotice(error.message, 'error');
       return;
@@ -1751,7 +1928,10 @@ export default function BookshelfApp() {
     const cover = await findCoverCandidate(book);
     if (!cover) return { status: 'not-found' };
 
-    const { error } = await supabase.from('books').update({ cover_url: cover }).eq('id', book.id);
+    const { error } = await protectedRequest(
+      () => supabase.from('books').update({ cover_url: cover }).eq('id', book.id),
+      'book-cover-update',
+    );
     if (error) return { status: 'failed', error };
     return { status: 'found', cover };
   }
@@ -1778,7 +1958,10 @@ export default function BookshelfApp() {
     const ids = selectedVisibleBooks.map((book) => book.id);
     if (ids.length === 0) return;
 
-    const { error } = await supabase.from('books').update({ is_read: isRead }).in('id', ids);
+    const { error } = await protectedRequest(
+      () => supabase.from('books').update({ is_read: isRead }).in('id', ids),
+      'books-read-status-bulk-update',
+    );
     if (error) {
       showNotice(error.message, 'error');
       return;
@@ -1800,10 +1983,13 @@ export default function BookshelfApp() {
   async function confirmLending(lentTo) {
     const name = lentTo.trim();
     if (!name || !lendingRequest?.books?.length) return;
-    const { error } = await supabase
-      .from('books')
-      .update({ status: 'lent', lent_to: name })
-      .in('id', lendingRequest.books.map((book) => book.id));
+    const { error } = await protectedRequest(
+      () => supabase
+        .from('books')
+        .update({ status: 'lent', lent_to: name })
+        .in('id', lendingRequest.books.map((book) => book.id)),
+      'books-lending-update',
+    );
     if (error) {
       showNotice(error.message, 'error');
       return;
@@ -1878,7 +2064,10 @@ export default function BookshelfApp() {
 
   async function deleteSelectedBooks(ids) {
     const coverPaths = books.filter((book) => ids.includes(book.id)).map((book) => book.cover_path).filter(Boolean);
-    const { error } = await supabase.from('books').delete().in('id', ids);
+    const { error } = await protectedRequest(
+      () => supabase.from('books').delete().in('id', ids),
+      'books-delete-bulk',
+    );
     if (error) {
       showNotice(error.message, 'error');
       return;
@@ -1905,7 +2094,10 @@ export default function BookshelfApp() {
 
   async function deleteConfirmedBook(bookId) {
     const coverPath = books.find((book) => book.id === bookId)?.cover_path || '';
-    const { error } = await supabase.from('books').delete().eq('id', bookId);
+    const { error } = await protectedRequest(
+      () => supabase.from('books').delete().eq('id', bookId),
+      'book-delete',
+    );
     if (error) {
       showNotice(error.message, 'error');
       return;
@@ -1920,10 +2112,13 @@ export default function BookshelfApp() {
     if (!supabase || !session?.user) return;
     setBulkProgress(t('preparingExcelExport'));
     try {
-      const { data, error } = await supabase
-        .from('books')
-        .select('*, book_tags(tags(*)), book_categories(categories(*))')
-        .order('created_at', { ascending: false });
+      const { data, error } = await protectedRequest(
+        () => supabase
+          .from('books')
+          .select('*, book_tags(tags(*)), book_categories(categories(*))')
+          .order('created_at', { ascending: false }),
+        'books-export',
+      );
       if (error) throw error;
 
       const ExcelJS = await import('exceljs');
@@ -2088,11 +2283,14 @@ export default function BookshelfApp() {
     if (!supabase || !session?.user) return;
     setLastSeenRelease(currentReleaseId);
     setUpdateSplashOpen(false);
-    const { data, error } = await supabase
-      .from('profiles')
-      .upsert({ user_id: session.user.id, last_seen_release: currentReleaseId })
-      .select('last_seen_release')
-      .single();
+    const { data, error } = await protectedRequest(
+      () => supabase
+        .from('profiles')
+        .upsert({ user_id: session.user.id, last_seen_release: currentReleaseId })
+        .select('last_seen_release')
+        .single(),
+      'release-splash-acknowledge',
+    );
     if (isMissingProfileExperienceColumnError(error)) {
       showNotice(formatSupabaseProfileSyncError(error, t), 'warning');
       return;
@@ -2113,11 +2311,14 @@ export default function BookshelfApp() {
     if (!supabase || !session?.user) return false;
     const timestamp = new Date().toISOString();
     const payload = { onboarding_completed_at: timestamp };
-    const { data, error } = await supabase
-      .from('profiles')
-      .upsert({ user_id: session.user.id, ...payload })
-      .select('onboarding_completed_at')
-      .single();
+    const { data, error } = await protectedRequest(
+      () => supabase
+        .from('profiles')
+        .upsert({ user_id: session.user.id, ...payload })
+        .select('onboarding_completed_at')
+        .single(),
+      'onboarding-state-save',
+    );
     if (isMissingProfileExperienceColumnError(error)) {
       showNotice(formatSupabaseProfileSyncError(error, t), 'warning');
       return false;
@@ -2529,7 +2730,14 @@ export default function BookshelfApp() {
 
           <section className={`library-view ${viewMode}`}>
               {loading && <div className="empty-state">{t('loadingLibrary')}</div>}
+            {!loading && libraryLoadError && (
+              <div className="empty-state library-load-error">
+                <Library size={42} />
+                <p>{libraryLoadError}</p>
+              </div>
+            )}
             {!loading &&
+              !libraryLoadError &&
               visibleBooks.map((book, index) => (
                 <BookCard
                   key={book.id}
@@ -2553,7 +2761,7 @@ export default function BookshelfApp() {
                   t={t}
                 />
               ))}
-            {!loading && visibleBooks.length === 0 && (
+            {!loading && !libraryLoadError && visibleBooks.length === 0 && (
               <div className="empty-state" data-tour={books.length === 0 ? 'empty-library' : undefined}>
                 <Library size={42} />
                 <p>{t('noBooksMatch')}</p>
