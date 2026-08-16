@@ -158,7 +158,7 @@ function readPreAuthLanguage() {
   return ['en', 'tr', 'de'].includes(value) ? value : null;
 }
 
-export default function BookshelfApp() {
+export default function BookshelfApp({ previewDiagnosticsEnabled = false }) {
   const [session, setSession] = useState(null);
   const [books, setBooks] = useState([]);
   const [tags, setTags] = useState([]);
@@ -301,8 +301,10 @@ export default function BookshelfApp() {
   }, [t]);
 
   useEffect(() => {
-    setCoverDebugEnabled(new URLSearchParams(window.location.search).get('coverDebug') === '1');
-  }, []);
+    setCoverDebugEnabled(
+      previewDiagnosticsEnabled && new URLSearchParams(window.location.search).get('coverDebug') === '1',
+    );
+  }, [previewDiagnosticsEnabled]);
 
   useEffect(() => {
     if (!configured || session || authMode !== 'signup' || signupStep !== 1) {
