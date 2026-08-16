@@ -4,6 +4,13 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
+## v2.3.1 — Mobile Input Stability
+
+### Fixed
+
+- Fixed site-wide mobile input focus instability that disrupted caret movement, text selection, long-press editing, and keyboard behavior.
+- Dropdown dismissal no longer blurs unrelated active form controls while users edit text.
+
 ## v2.3.0 — Unified Search & Edition Metadata
 
 ### Added
