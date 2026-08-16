@@ -64,6 +64,11 @@ test('provider groups preserve Books/Comics routing without inventing a comic pr
   assert.ok(activeProviders({ ...base, providerGroup: 'all' }).length >= 2);
 });
 
+test('Google Books is the lowest-priority normal provider', () => {
+  const providers = activeProviders({ query: 'Metro', variants: ['Metro'], providerVariants: ['Metro'], providerGroup: 'books', mode: 'fast' });
+  assert.equal(providers.at(-1)?.id, 'google-books');
+});
+
 test('Add Book renders one unified row and retains the manual form', async () => {
   const source = await readFile(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
   assert.equal(source.includes('book-discovery-modes'), false);

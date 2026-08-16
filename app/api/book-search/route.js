@@ -17,7 +17,7 @@ import { readBookMetadataCache, writeBookMetadataCache } from '@/lib/server/book
 export const runtime = 'nodejs';
 
 const memoryCache = new Map();
-const cacheVersion = 'provider-editions-v14';
+const cacheVersion = 'provider-editions-v15-google-provider';
 const memoryCacheTtl = 20 * 60 * 1000;
 const resultLimits = { fast: 18, deep: 40 };
 
