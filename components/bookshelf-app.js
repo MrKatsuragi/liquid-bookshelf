@@ -82,6 +82,7 @@ const emptyDraft = {
   cover_path: '',
   coverFile: null,
   coverPreviewUrl: '',
+  coverCandidates: [],
   removeCover: false,
   language: '',
   publisher: '',
@@ -260,6 +261,10 @@ export default function BookshelfApp() {
   const lookupAbort = useRef(null);
   const lookupDeepTimer = useRef(null);
   const lookupCache = useRef(new Map());
+  const coverLookupCache = useRef(new Map());
+  const coverLookupInFlight = useRef(new Map());
+  const coverLookupAttempted = useRef(new Set());
+  const coverSearchGenerationRef = useRef(0);
   const noticeTimer = useRef(null);
   const selectedBookNoticeTimer = useRef(null);
   const filterMenuButtonRef = useRef(null);
@@ -631,6 +636,7 @@ export default function BookshelfApp() {
   }, [authReady, authVersion, session?.user?.id]);
 
   useEffect(() => {
+    const generation = ++coverSearchGenerationRef.current;
     window.clearTimeout(lookupTimer.current);
     window.clearTimeout(lookupDeepTimer.current);
     lookupAbort.current?.abort();
@@ -653,6 +659,7 @@ export default function BookshelfApp() {
         setSuggestions(cached.results);
         setCoverCandidates(cached.coverCandidates || []);
         setLookupDiagnostics(cached.diagnostics || null);
+        enrichVisibleSuggestionCovers(cached.results, generation);
         const cachedDeep = lookupCache.current.get(deepCacheKey);
         if (cachedDeep) {
           setCoverCandidates(cachedDeep.coverCandidates || cached.coverCandidates || []);
@@ -680,6 +687,7 @@ export default function BookshelfApp() {
         setCoverCandidates(data.coverCandidates || []);
         setLookupDiagnostics(data.diagnostics || null);
         setDeepLookupAvailable(true);
+        enrichVisibleSuggestionCovers(data.results, generation);
         scheduleBackgroundDeepLookup(query, deepCacheKey);
       } catch (error) {
         if (error.name === 'AbortError') return;
@@ -705,6 +713,7 @@ export default function BookshelfApp() {
           setCoverCandidates(deepData.coverCandidates || []);
           setLookupDiagnostics(deepData.diagnostics || null);
           setDeepLookupAvailable(true);
+          enrichVisibleSuggestionCovers(deepData.results, generation);
         } catch (error) {
           if (error.name !== 'AbortError') console.warn('[Book search] Background deep search failed');
         } finally {
@@ -939,6 +948,65 @@ export default function BookshelfApp() {
     };
   }
 
+  async function enrichBookCover(book, { force = false, generation = coverSearchGenerationRef.current } = {}) {
+    if (!book || generation !== coverSearchGenerationRef.current) return null;
+    const key = coverLookupKey(book);
+    if (!key || (!force && preferredCoverUrl(book))) return null;
+    if (coverLookupAttempted.current.has(key) && !force) {
+      return coverLookupCache.current.get(key) || null;
+    }
+
+    if (!coverLookupInFlight.current.has(key)) {
+      coverLookupAttempted.current.add(key);
+      const params = new URLSearchParams({
+        title: book.displayTitle || book.title || '',
+        author: book.displayAuthor || book.author || '',
+        isbn13: book.editionISBN || book.isbn13 || '',
+        isbn10: book.isbn10 || '',
+      });
+      coverLookupInFlight.current.set(key, fetch(`/api/book-cover?${params}`)
+        .then(async (response) => {
+          const payload = await response.json();
+          if (!response.ok) return null;
+          return payload.cover?.url ? payload.cover : null;
+        })
+        .catch(() => null)
+        .then((cover) => {
+          if (cover?.url) coverLookupCache.current.set(key, cover);
+          return cover;
+        })
+        .finally(() => coverLookupInFlight.current.delete(key)));
+    }
+
+    const cover = await coverLookupInFlight.current.get(key);
+    if (!cover || generation !== coverSearchGenerationRef.current) return null;
+    const enriched = {
+      ...book,
+      cover_url: cover.url,
+      displayCover: cover.url,
+      editionCover: cover.url,
+      coverCandidates: [...(book.coverCandidates || []), cover],
+    };
+    setSuggestions((current) => current.map((candidate) => candidate.id === book.id ? enriched : candidate));
+    setCoverCandidates((current) => [
+      ...current.filter((candidate) => candidate.id !== book.id),
+      enriched,
+    ]);
+    return cover;
+  }
+
+  async function enrichVisibleSuggestionCovers(results, generation = coverSearchGenerationRef.current) {
+    const candidates = results.slice(0, 5).filter((book) => !preferredCoverUrl(book));
+    let nextIndex = 0;
+    const worker = async () => {
+      while (nextIndex < candidates.length) {
+        const book = candidates[nextIndex++];
+        await enrichBookCover(book, { generation });
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, candidates.length) }, worker));
+  }
+
   async function showMoreEditions() {
     const query = bookLookup.trim();
     const detected = detectIdentifier(query);
@@ -954,6 +1022,7 @@ export default function BookshelfApp() {
       setCoverCandidates(cached.coverCandidates || []);
       setLookupDiagnostics(cached.diagnostics || null);
       setDeepLookupAvailable(false);
+      enrichVisibleSuggestionCovers(cached.results);
       return;
     }
 
@@ -965,6 +1034,7 @@ export default function BookshelfApp() {
       setCoverCandidates(data.coverCandidates || []);
       setLookupDiagnostics(data.diagnostics || null);
       setDeepLookupAvailable(false);
+      enrichVisibleSuggestionCovers(data.results);
     } catch (error) {
       if (error.name !== 'AbortError') showNotice(`${error.message}. Fast results are still available.`, 'warning');
     } finally {
@@ -1296,6 +1366,7 @@ export default function BookshelfApp() {
     setCoverCandidates(data.coverCandidates);
     setLookupDiagnostics(data.diagnostics);
     setDeepLookupAvailable(false);
+    enrichVisibleSuggestionCovers(data.results);
     if (data.results[0]) {
       useSuggestion(data.results[0]);
       return { found: true, detected, result: data.results[0] };
@@ -1983,6 +2054,7 @@ export default function BookshelfApp() {
       title: selectedTitle,
       author: selectedAuthor,
       cover_url: selectedCoverUrl,
+      coverCandidates: book.coverCandidates || [],
       cover_path: '',
       coverFile: null,
       coverPreviewUrl: '',
@@ -2002,6 +2074,14 @@ export default function BookshelfApp() {
     setSelectedBookNotice(true);
     window.clearTimeout(selectedBookNoticeTimer.current);
     selectedBookNoticeTimer.current = window.setTimeout(() => setSelectedBookNotice(false), 1500);
+    if (!selectedCoverUrl) {
+      enrichBookCover(book).then((cover) => {
+        if (!cover) return;
+        setDraft((current) => current.title === selectedTitle && current.author === selectedAuthor
+          ? { ...current, cover_url: cover.url, coverCandidates: [...(current.coverCandidates || []), cover] }
+          : current);
+      });
+    }
   }
 
   async function signOut() {
@@ -3226,6 +3306,7 @@ export default function BookshelfApp() {
           onShowMoreEditions={showMoreEditions}
           onLookupIdentifier={lookupBookIdentifier}
           onSelectSuggestion={useSuggestion}
+          onCoverExhausted={(book) => enrichBookCover(book, { force: true })}
           onClose={requestCloseBookModal}
           onSubmit={saveBook}
           t={t}
@@ -3254,6 +3335,7 @@ export default function BookshelfApp() {
           onShowMoreEditions={showMoreEditions}
           onLookupIdentifier={lookupBookIdentifier}
           onSelectSuggestion={useSuggestion}
+          onCoverExhausted={(book) => enrichBookCover(book, { force: true })}
           onClose={requestCloseBookModal}
           onSubmit={saveBook}
           t={t}
@@ -3835,6 +3917,7 @@ function BookModal({
   onShowMoreEditions,
   onLookupIdentifier,
   onSelectSuggestion,
+  onCoverExhausted,
   onClose,
   onSubmit,
   t,
@@ -4075,7 +4158,11 @@ function BookModal({
                     className={draft.cover_url === preferredCoverUrl(book) && draft.title === (book.displayTitle || book.title) ? 'result-row selected' : 'result-row'}
                     onClick={() => onSelectSuggestion(book)}
                   >
-                    <Cover book={book} priority={index < 5} />
+                    <Cover
+                      book={book}
+                      priority={index < 5}
+                      onExhausted={() => onCoverExhausted?.(book)}
+                    />
                     <span>
                       <strong>{book.displayTitle || book.title}</strong>
                       <small>
@@ -4105,7 +4192,7 @@ function BookModal({
             )}
             {draft.title && (
               <div className="desktop-selected-preview">
-                  <Cover book={coverPreviewBook} large priority />
+                  <Cover book={coverPreviewBook} large priority onExhausted={() => onCoverExhausted?.(coverPreviewBook)} />
                 <div>
                   <h3>{draft.title}</h3>
                   <p>{draft.author || t('unknownAuthor')}</p>
@@ -4124,7 +4211,7 @@ function BookModal({
             <div className="edit-panel">
             <div className="selected-book-editor">
               <div className="editable-cover">
-                <Cover book={coverPreviewBook} large priority />
+                <Cover book={coverPreviewBook} large priority onExhausted={() => onCoverExhausted?.(coverPreviewBook)} />
                 <div className="cover-overlay-actions">
                   <label className="cover-overlay-button" title={t('uploadCover')} aria-label={t('uploadCover')}>
                     <Upload size={16} />
@@ -5497,6 +5584,14 @@ function preferredCoverUrl(book = {}) {
   return coverSourceEntries(book)[0]?.url || '';
 }
 
+function coverLookupKey(book = {}) {
+  const isbn = String(book.editionISBN || book.isbn13 || book.isbn10 || book.isbn || '').replace(/[^0-9X]/gi, '').toUpperCase();
+  if (isbn) return `isbn:${isbn}`;
+  const title = normalizeSearchText(book.displayTitle || book.title || '');
+  if (!title) return '';
+  return `title:${title}|author:${normalizeSearchText(book.displayAuthor || book.author || '')}`;
+}
+
 const preloadedCoverUrls = new Set();
 
 function preloadCoverUrl(url = '') {
@@ -5557,15 +5652,24 @@ function PasswordChangePanel({ onBack, onSubmit, t }) {
   );
 }
 
-function Cover({ book, large = false, priority = false }) {
+function Cover({ book, large = false, priority = false, onExhausted }) {
   const coverUrls = coverSourceEntries(book);
   const [failedUrls, setFailedUrls] = useState([]);
+  const exhaustedSourceRef = useRef('');
   const sourceKey = coverUrls.map((entry) => entry.url).join('|');
   const coverUrl = coverUrls.find((entry) => !failedUrls.includes(entry.url))?.url || '';
 
   useEffect(() => {
     setFailedUrls([]);
+    exhaustedSourceRef.current = '';
   }, [sourceKey]);
+
+  useEffect(() => {
+    if (coverUrls.length > 0 && !coverUrl && exhaustedSourceRef.current !== sourceKey) {
+      exhaustedSourceRef.current = sourceKey;
+      onExhausted?.();
+    }
+  }, [coverUrl, coverUrls.length, onExhausted, sourceKey]);
 
   if (coverUrl) {
     return (
