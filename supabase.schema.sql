@@ -71,11 +71,15 @@ create table public.profiles (
   avatar_path text,
   profile_avatar_id text,
   app_language text not null default 'en',
+  country_code text,
+  country_initialized_at timestamptz,
+  language_initialized_at timestamptz,
   onboarding_completed_at timestamptz,
   last_seen_release text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint profiles_app_language_check check (app_language in ('en', 'tr', 'de')),
+  constraint profiles_country_code_check check (country_code is null or country_code ~ '^[A-Z]{2}$'),
   constraint profiles_avatar_path_not_data check (avatar_path is null or avatar_path !~* '^(data:image/|blob:)')
 );
 

@@ -235,6 +235,75 @@ select {
   gap: 5px;
 }
 
+.account-menu-label {
+  color: #60737b;
+  font-size: 0.75rem;
+  padding: 4px 9px 0;
+}
+
+.country-picker {
+  display: grid;
+  gap: 6px;
+}
+
+.country-picker input {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid rgba(19, 40, 56, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.74);
+  color: #1b3340;
+  padding: 9px 10px;
+}
+
+.country-picker-current {
+  color: #1b3340;
+  font-size: 0.82rem;
+  font-weight: 800;
+  padding: 2px 9px;
+}
+
+.country-options {
+  display: grid;
+  max-height: 180px;
+  gap: 3px;
+  overflow-y: auto;
+}
+
+.country-options button {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #1b3340;
+  padding: 6px 9px;
+  text-align: left;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.country-options button span { min-width: 0; flex: 1; }
+.country-options button small { color: #60737b; font-size: 0.7rem; }
+.country-options button:hover,
+.country-options button.selected { background: rgba(31, 111, 138, 0.12); }
+.country-menu-note { color: #856116; padding: 0 9px; }
+
+.country-setup-dialog {
+  width: min(440px, calc(100vw - 28px));
+  display: grid;
+  gap: 12px;
+  padding: 24px;
+}
+
+.country-setup-dialog h2,
+.country-setup-dialog p { margin: 0; }
+.country-setup-eyebrow,
+.country-privacy-note { color: #60737b; font-weight: 800; }
+.country-setup-actions { margin-top: 4px; }
+
 .account-menu-section + .danger-section {
   border-top: 1px solid rgba(19, 40, 56, 0.1);
   padding-top: 10px;
@@ -2752,6 +2821,22 @@ select {
   background: rgba(35, 42, 48, 0.98);
   box-shadow: 0 22px 54px rgba(0, 0, 0, 0.42);
 }
+
+[data-resolved-theme='dark'] .country-picker input {
+  background: rgba(24, 34, 43, 0.94);
+  border-color: rgba(224, 240, 246, 0.18);
+  color: #eef7fa;
+}
+
+[data-resolved-theme='dark'] .country-picker-current,
+[data-resolved-theme='dark'] .country-options button { color: #eef7fa; }
+[data-resolved-theme='dark'] .country-options button small,
+[data-resolved-theme='dark'] .country-menu-label,
+[data-resolved-theme='dark'] .country-menu-note,
+[data-resolved-theme='dark'] .country-setup-eyebrow,
+[data-resolved-theme='dark'] .country-privacy-note { color: #afc2ca; }
+[data-resolved-theme='dark'] .country-options button:hover,
+[data-resolved-theme='dark'] .country-options button.selected { background: rgba(120, 196, 221, 0.16); }
 
 [data-resolved-theme='dark'] .cover-overlay-button {
   border-color: rgba(235, 246, 248, 0.16);

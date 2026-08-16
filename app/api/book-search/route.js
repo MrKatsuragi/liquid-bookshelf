@@ -7,6 +7,7 @@ import {
   toClientCandidate,
 } from '@/lib/book-search/candidates';
 import { isValidIsbn, normalizeIsbn } from '@/lib/book-search/isbn';
+import { normalizeCountryCode } from '@/lib/book-search/country';
 import { detectIdentifier } from '@/lib/book-search/identifier';
 import { providerLabels } from '@/lib/book-search/provider-registry';
 import { buildSearchContext } from '@/lib/book-search/query';
@@ -17,7 +18,7 @@ import { readBookMetadataCache, writeBookMetadataCache } from '@/lib/server/book
 export const runtime = 'nodejs';
 
 const memoryCache = new Map();
-const cacheVersion = 'provider-editions-v14';
+const cacheVersion = 'search-v3-country-language-v1';
 const memoryCacheTtl = 20 * 60 * 1000;
 const resultLimits = { fast: 18, deep: 40 };
 
@@ -39,6 +40,7 @@ export async function GET(request) {
   const providerGroup = normalizeProviderGroup(searchParams.get('resultType'));
   const mode = searchParams.get('mode') === 'deep' ? 'deep' : 'fast';
   const languageFilter = normalizeLanguageFilter(searchParams.get('language'));
+  const countryCode = normalizeCountryCode(searchParams.get('country'));
   const uiLocale = normalizeUiLocale(searchParams.get('locale'));
   const coverOnly = searchParams.get('coverOnly') === '1';
   const debug = searchParams.get('debug') === '1';
@@ -66,6 +68,7 @@ export async function GET(request) {
     providerGroup,
     mode,
     languageFilter,
+    countryCode,
     uiLocale,
     coverOnly,
   });
@@ -122,8 +125,9 @@ async function discoverWithCache(cacheKey, context) {
   }
 
   const discovery = await discoverBooks(context);
-  memoryCache.set(cacheKey, { createdAt: Date.now(), discovery });
-  if (canCacheDiscovery(discovery)) {
+  const cacheable = canCacheDiscovery(discovery);
+  if (cacheable) {
+    memoryCache.set(cacheKey, { createdAt: Date.now(), discovery });
     await writeBookMetadataCache({
       cacheKey,
       lookupType: context.isbn ? 'isbn' : 'query',
@@ -146,6 +150,9 @@ function buildDiscoveryCacheKey(context) {
     context.coverOnly ? 'cover' : 'book',
     context.isbn || context.identifier || context.query,
     context.author,
+    context.languageFilter,
+    context.countryCode,
+    context.preferredSearchLanguage,
   ].filter(Boolean).join('|'));
 }
 
@@ -156,6 +163,8 @@ function buildDiagnostics({ context, discovery, ranked, languageCounts, startedA
     query: context.query,
     uiLocale: context.uiLocale,
     languageFilter: context.languageFilter,
+    countryCode: context.countryCode,
+    preferredSearchLanguage: context.preferredSearchLanguage,
     intent: context.intent?.id || '',
     identifierType: context.identifierType || '',
     rawRecords: discovery.rawRecordCount,
@@ -171,6 +180,9 @@ function buildDiagnostics({ context, discovery, ranked, languageCounts, startedA
       year: candidate.publicationYear,
       isbn: candidate.isbn,
       source: candidate.sources.join(', '),
+      relevanceBucket: candidate.relevanceBucket,
+      popularityScore: candidate.popularityScore,
+      popularitySignals: candidate.popularitySignals,
       score: Math.round(candidate.score * 100) / 100,
     })),
   };
@@ -215,7 +227,7 @@ function timedJson(payload, startedAt) {
 }
 
 function normalizeLanguageFilter(value) {
-  return ['tr', 'en', 'de'].includes(value) ? value : 'all';
+  return ['auto', 'tr', 'en', 'de', 'all'].includes(value) ? value : 'all';
 }
 
 function normalizeUiLocale(value) {
