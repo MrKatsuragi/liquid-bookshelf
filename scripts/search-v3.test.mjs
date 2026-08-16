@@ -5,7 +5,9 @@ import { filterByEditionLanguage, mergeCandidates, rankCandidates } from '../lib
 import { shouldAutoStartTutorial, shouldShowReleaseSplash } from '../lib/onboarding-logic.js';
 import { buildSearchContext } from '../lib/book-search/query.js';
 import { canCacheDiscovery } from '../lib/book-search/search-service.js';
+import { normalizeSearchLanguage } from '../lib/book-search/session-language.js';
 import { normalizeSearchText } from '../lib/book-search/text.js';
+import { createTranslator } from '../lib/i18n.js';
 
 test('Turkish matching is accent-insensitive but preserves display text', () => {
   assert.equal(normalizeSearchText('suc ve ceza'), normalizeSearchText('Suç ve Ceza'));
@@ -56,6 +58,15 @@ test('auto and explicit language contexts remain distinct', () => {
   assert.equal(explicit.preferredSearchLanguage, 'en');
 });
 
+test('search language memory accepts only independent tab values', () => {
+  assert.equal(normalizeSearchLanguage('auto'), 'auto');
+  assert.equal(normalizeSearchLanguage('tr'), 'tr');
+  assert.equal(normalizeSearchLanguage('de'), 'de');
+  assert.equal(normalizeSearchLanguage('all'), 'all');
+  assert.equal(normalizeSearchLanguage('banana'), 'all');
+  assert.equal(normalizeSearchLanguage(''), 'all');
+});
+
 test('country picker exposes the complete ISO list and searches codes and aliases', () => {
   const countries = countryNames('en');
   assert.equal(countries.length, 249);
@@ -67,6 +78,16 @@ test('country picker exposes the complete ISO list and searches codes and aliase
   assert.equal(filterCountryOptions(countries, 'TR')[0].code, 'TR');
   assert.equal(filterCountryOptions(countries, 'jap')[0].code, 'JP');
   assert.equal(filterCountryOptions(countryNames('de'), 'deu')[0].code, 'DE');
+});
+
+test('country labels use localized names and unset search stays global', () => {
+  const englishCountries = countryNames('en');
+  const labelFor = (code) => englishCountries.find((country) => country.code === code)?.name;
+  assert.equal(labelFor('TR'), 'Türkiye');
+  assert.equal(labelFor('CA'), 'Canada');
+  assert.equal(labelFor('GB'), 'United Kingdom');
+  assert.equal(labelFor('DE'), 'Germany');
+  assert.equal(createTranslator('en')('globalSearch'), 'Global search');
 });
 
 test('profile state is required before automatic splash or tutorial decisions', () => {

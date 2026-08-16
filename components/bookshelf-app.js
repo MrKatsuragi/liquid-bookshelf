@@ -51,6 +51,7 @@ import { coverCandidateKey } from '@/lib/book-search/candidates';
 import { detectIdentifier, identifierStatusKey, isExactIdentifier } from '@/lib/book-search/identifier';
 import { buildBookSearchRequest } from '@/lib/book-search/request';
 import { countryDefaultLanguage, countryNames, filterCountryOptions, normalizeCountryCode } from '@/lib/book-search/country';
+import { normalizeSearchLanguage } from '@/lib/book-search/session-language';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/browser';
 import { appLanguages, createTranslator, normalizeAppLanguage } from '@/lib/i18n';
 import { shouldAutoStartTutorial, shouldReplayTutorial, shouldShowReleaseSplash } from '@/lib/onboarding-logic';
@@ -129,6 +130,7 @@ const themeOptions = [
 const bookCoverBucket = 'book-covers';
 const themeStorageKey = 'liquid-bookshelf:theme';
 const preAuthLanguageKey = 'liquid_bookshelf_language';
+const searchLanguageStorageKey = 'liquid-bookshelf:book-search-language';
 const APP_DISPLAY_VERSION = 'v2.3.1';
 const currentReleaseId = '2.3.1';
 const releaseProfileCutoff = '2026-08-11T00:00:00.000Z';
@@ -145,6 +147,25 @@ const defaultAvatarOptions = [
   { id: 'female-3', label: 'Dark-skinned woman avatar', bg: '#e7f7ff', hair: '#18151d', shirt: '#357a96', skin: '#6a402c', variant: 'afro' },
   { id: 'female-4', label: 'Short-haired woman avatar', bg: '#edf7ee', hair: '#2b3a2f', shirt: '#668f5b', skin: '#b98261', variant: 'bob' },
 ];
+
+function readSearchLanguageSession() {
+  if (typeof window === 'undefined') return 'all';
+  try {
+    return normalizeSearchLanguage(window.sessionStorage.getItem(searchLanguageStorageKey));
+  } catch {
+    return 'all';
+  }
+}
+
+function writeSearchLanguageSession(value) {
+  if (typeof window === 'undefined') return;
+  const normalized = normalizeSearchLanguage(value);
+  try {
+    window.sessionStorage.setItem(searchLanguageStorageKey, normalized);
+  } catch {
+    // Session storage can be unavailable in privacy-restricted browsers.
+  }
+}
 
 function normalizeUsernameValue(value) {
   return String(value || '').trim().toLowerCase();
@@ -293,6 +314,10 @@ export default function BookshelfApp() {
     if (savedTheme) setThemePreference(savedTheme);
     const savedLanguage = readPreAuthLanguage() || 'en';
     setAppLanguage(savedLanguage);
+  }, []);
+
+  useEffect(() => {
+    setSearchLanguage(readSearchLanguageSession());
   }, []);
 
   function handlePreAuthLanguageChange(nextLanguage) {
@@ -1255,6 +1280,12 @@ export default function BookshelfApp() {
     if (error) showNotice(error.message, 'warning');
   }
 
+  function handleSearchLanguageChange(nextLanguage) {
+    const normalizedLanguage = normalizeSearchLanguage(nextLanguage);
+    setSearchLanguage(normalizedLanguage);
+    writeSearchLanguageSession(normalizedLanguage);
+  }
+
   async function saveCountryPreference(nextCountry, { initializeLanguage = !languageInitializedAt, markSeen = false } = {}) {
     const normalizedCountry = normalizeCountryCode(nextCountry);
     const now = new Date().toISOString();
@@ -1722,7 +1753,6 @@ export default function BookshelfApp() {
     setDraft(nextDraft);
     setDraftBaseline(nextDraft);
     setBookLookup('');
-    setSearchLanguage('all');
     setSuggestions([]);
     setCoverCandidates([]);
     setSelectedBookNotice(false);
@@ -1760,7 +1790,6 @@ export default function BookshelfApp() {
     setDraft(nextDraft);
     setDraftBaseline(nextDraft);
     setBookLookup(book.title);
-    setSearchLanguage('all');
     setSuggestions([]);
     setCoverCandidates([]);
     setSelectedBookNotice(false);
@@ -2451,6 +2480,9 @@ export default function BookshelfApp() {
   }
 
   const allTabs = localizedTabs;
+  const searchCountryLabel = countryCode
+    ? countryNames(appLanguage).find((option) => option.code === countryCode)?.name || t('globalSearch')
+    : t('globalSearch');
 
   const visibleBooks = useMemo(() => {
     const needle = normalizeSearchText(searchText);
@@ -3039,7 +3071,8 @@ export default function BookshelfApp() {
           bookLookup={bookLookup}
           setBookLookup={setBookLookup}
           searchLanguage={searchLanguage}
-          setSearchLanguage={setSearchLanguage}
+          onSearchLanguageChange={handleSearchLanguageChange}
+          countryLabel={searchCountryLabel}
           setSuggestionsOpen={setSuggestionsOpen}
           suggestionsOpen={suggestionsOpen}
           suggestions={suggestions}
@@ -3066,7 +3099,8 @@ export default function BookshelfApp() {
           bookLookup={bookLookup}
           setBookLookup={setBookLookup}
           searchLanguage={searchLanguage}
-          setSearchLanguage={setSearchLanguage}
+          onSearchLanguageChange={handleSearchLanguageChange}
+          countryLabel={searchCountryLabel}
           setSuggestionsOpen={setSuggestionsOpen}
           suggestionsOpen={suggestionsOpen}
           suggestions={suggestions}
@@ -3641,7 +3675,8 @@ function BookModal({
   bookLookup,
   setBookLookup,
   searchLanguage,
-  setSearchLanguage,
+  onSearchLanguageChange,
+  countryLabel,
   setSuggestionsOpen,
   suggestionsOpen,
   suggestions,
@@ -3780,6 +3815,7 @@ function BookModal({
 
         <div className="modal-layout">
           <div>
+            <p className="book-search-country" aria-live="polite">{countryLabel}</p>
             <div className="book-search-row">
               <div className="search-box">
                 <Search size={20} />
@@ -3843,7 +3879,7 @@ function BookModal({
                 value={searchLanguage}
                 options={searchLanguageDropdownOptions}
                 onChange={(nextValue) => {
-                  setSearchLanguage(nextValue);
+                  onSearchLanguageChange(nextValue);
                   setSuggestionsOpen(isBookLookupReady(detectedIdentifier));
                 }}
                 label={t('bookSearchLanguage')}
@@ -3877,7 +3913,7 @@ function BookModal({
                         key={value}
                         className={searchLanguage === value ? 'active' : ''}
                         onClick={() => {
-                          setSearchLanguage(value);
+                          onSearchLanguageChange(value);
                           setSuggestionsOpen(bookLookup.trim().length >= 3);
                         }}
                       >

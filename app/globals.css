@@ -1696,6 +1696,13 @@ select {
   min-width: 0;
 }
 
+.book-search-country {
+  margin: 0 0 6px;
+  color: #60737b;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
 .book-search-camera {
   width: 42px;
   height: 42px;
@@ -2997,6 +3004,10 @@ select {
 
 [data-resolved-theme='dark'] .profile-server-state.failed {
   color: #ff99a8;
+}
+
+[data-resolved-theme='dark'] .book-search-country {
+  color: #a9c0c8;
 }
 
 [data-resolved-theme='dark'] .theme-switcher,
