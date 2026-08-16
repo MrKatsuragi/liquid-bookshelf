@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowDownAZ,
@@ -55,6 +55,7 @@ import { normalizeSearchLanguage } from '@/lib/book-search/session-language';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/browser';
 import { appLanguages, createTranslator, normalizeAppLanguage } from '@/lib/i18n';
 import { shouldAutoStartTutorial, shouldReplayTutorial, shouldShowReleaseSplash } from '@/lib/onboarding-logic';
+import { currentReleaseId, release } from '@/lib/release';
 import { isAuthSessionError, withAuthRetry } from '@/lib/supabase/session-recovery';
 
 const supabase = createSupabaseBrowserClient();
@@ -104,7 +105,6 @@ const viewOptions = [
 ];
 const searchLanguageOptions = [
   ['all', 'All Languages', 'All'],
-  ['auto', 'Auto', 'Auto'],
   ['tr', 'Turkish', 'TR'],
   ['en', 'English', 'EN'],
   ['de', 'German', 'DE'],
@@ -131,10 +131,7 @@ const bookCoverBucket = 'book-covers';
 const themeStorageKey = 'liquid-bookshelf:theme';
 const preAuthLanguageKey = 'liquid_bookshelf_language';
 const searchLanguageStorageKey = 'liquid-bookshelf:book-search-language';
-const APP_DISPLAY_VERSION = 'v2.3.1';
-const currentReleaseId = '2.3.1';
 const releaseProfileCutoff = '2026-08-11T00:00:00.000Z';
-const releaseNotesUrl = 'https://github.com/MrKatsuragi/liquid-bookshelf/releases/tag/v2.3.1';
 const largeMetadataKeyPattern = /(profile_?image|image|avatar|photo|picture|pfp)/i;
 const mobileTourMenuSteps = new Set([4, 5]);
 const defaultAvatarOptions = [
@@ -254,6 +251,7 @@ export default function BookshelfApp() {
   const [booksLoaded, setBooksLoaded] = useState(false);
   const lookupTimer = useRef(null);
   const lookupAbort = useRef(null);
+  const lookupDeepTimer = useRef(null);
   const lookupCache = useRef(new Map());
   const noticeTimer = useRef(null);
   const selectedBookNoticeTimer = useRef(null);
@@ -262,6 +260,7 @@ export default function BookshelfApp() {
   const accountButtonRef = useRef(null);
   const accountMenuRef = useRef(null);
   const tourOpenedFilterMenu = useRef(false);
+  const tourOpenedAccountMenu = useRef(false);
   const onboardingFlowRef = useRef({ userId: '', splashEvaluated: false, tutorialEvaluated: false });
   const metadataSanitizeRef = useRef(new Set());
   const profileLoadRef = useRef(0);
@@ -275,6 +274,22 @@ export default function BookshelfApp() {
   const pendingAuthLanguageRef = useRef(null);
 
   const configured = isSupabaseConfigured();
+  const isTutorialTester = session?.user?.email?.trim().toLowerCase() === 'tester@example.com';
+  const prepareTourTarget = useCallback((target) => {
+    if (target === 'replay-tutorial') {
+      if (!accountMenuOpen) {
+        tourOpenedAccountMenu.current = true;
+        setAccountMenuOpen(true);
+      }
+      setAccountMenuView('main');
+      return;
+    }
+    if (tourOpenedAccountMenu.current) {
+      tourOpenedAccountMenu.current = false;
+      setAccountMenuOpen(false);
+      setAccountMenuView('main');
+    }
+  }, [accountMenuOpen]);
   const preferenceKey = session?.user?.id ? `liquid-bookshelf:${session.user.id}` : 'liquid-bookshelf:guest';
   const t = useMemo(() => createTranslator(appLanguage), [appLanguage]);
   const localizedTabs = useMemo(
@@ -610,6 +625,7 @@ export default function BookshelfApp() {
 
   useEffect(() => {
     window.clearTimeout(lookupTimer.current);
+    window.clearTimeout(lookupDeepTimer.current);
     lookupAbort.current?.abort();
     const detected = detectIdentifier(bookLookup);
     const lookupReady = isBookLookupReady(detected);
@@ -617,19 +633,31 @@ export default function BookshelfApp() {
       if (!modal || !lookupReady) setSuggestions([]);
       if (!modal || !lookupReady) setCoverCandidates([]);
       setLookupLoading(false);
+      setLookupDeepLoading(false);
       return;
     }
 
     lookupTimer.current = window.setTimeout(async () => {
       const query = detected.value;
       const cacheKey = `${detected.type}:${normalizeSearchText(query)}|${searchLanguage}|${countryCode || 'none'}|${appLanguage}|fast`;
+      const deepCacheKey = `${detected.type}:${normalizeSearchText(query)}|${searchLanguage}|${countryCode || 'none'}|${appLanguage}|deep`;
       const cached = lookupCache.current.get(cacheKey);
       if (cached) {
         setSuggestions(cached.results);
         setCoverCandidates(cached.coverCandidates || []);
         setLookupDiagnostics(cached.diagnostics || null);
+        const cachedDeep = lookupCache.current.get(deepCacheKey);
+        if (cachedDeep) {
+          setCoverCandidates(cachedDeep.coverCandidates || cached.coverCandidates || []);
+          setLookupDiagnostics(cachedDeep.diagnostics || cached.diagnostics || null);
+        }
         setDeepLookupAvailable(true);
         setLookupLoading(false);
+        if (!cachedDeep) {
+          const controller = new AbortController();
+          lookupAbort.current = controller;
+          scheduleBackgroundDeepLookup(query, deepCacheKey);
+        }
         return;
       }
 
@@ -645,6 +673,7 @@ export default function BookshelfApp() {
         setCoverCandidates(data.coverCandidates || []);
         setLookupDiagnostics(data.diagnostics || null);
         setDeepLookupAvailable(true);
+        scheduleBackgroundDeepLookup(query, deepCacheKey);
       } catch (error) {
         if (error.name === 'AbortError') return;
         setSuggestions([]);
@@ -656,6 +685,32 @@ export default function BookshelfApp() {
         if (!controller.signal.aborted) setLookupLoading(false);
       }
     }, 280);
+
+    function scheduleBackgroundDeepLookup(query, deepCacheKey) {
+      lookupDeepTimer.current = window.setTimeout(async () => {
+        const controller = lookupAbort.current;
+        if (!controller || controller.signal.aborted) return;
+        setLookupDeepLoading(true);
+        try {
+          const deepData = await fetchBookSuggestions(query, 'deep', controller.signal);
+          if (controller.signal.aborted) return;
+          lookupCache.current.set(deepCacheKey, deepData);
+          setCoverCandidates(deepData.coverCandidates || []);
+          setLookupDiagnostics(deepData.diagnostics || null);
+          setDeepLookupAvailable(true);
+        } catch (error) {
+          if (error.name !== 'AbortError') console.warn('[Book search] Background deep search failed');
+        } finally {
+          if (!controller.signal.aborted) setLookupDeepLoading(false);
+        }
+      }, 160);
+    }
+
+    return () => {
+      window.clearTimeout(lookupTimer.current);
+      window.clearTimeout(lookupDeepTimer.current);
+      lookupAbort.current?.abort();
+    };
   }, [appLanguage, bookLookup, countryCode, modal, searchLanguage, suggestionsOpen]);
 
   useEffect(() => {
@@ -2669,6 +2724,11 @@ export default function BookshelfApp() {
       tourOpenedFilterMenu.current = false;
       setFilterMenuOpen(false);
     }
+    if (tourOpenedAccountMenu.current) {
+      tourOpenedAccountMenu.current = false;
+      setAccountMenuOpen(false);
+      setAccountMenuView('main');
+    }
     setTourActive(false);
     setTourStep(0);
     if (isReplay) {
@@ -2679,6 +2739,9 @@ export default function BookshelfApp() {
   }
 
   function restartOnboarding({ replay = false } = {}) {
+    tourOpenedAccountMenu.current = false;
+    setAccountMenuOpen(false);
+    setAccountMenuView('main');
     setTourStep(0);
     setTourReplayMode(shouldReplayTutorial({ explicitReplay: replay }));
     setTourActive(true);
@@ -3011,9 +3074,7 @@ export default function BookshelfApp() {
                   setAccountMenuView('main');
                   exportLibraryToExcel();
                 }}
-                onReplayTutorial={
-                  () => restartOnboarding({ replay: true })
-                }
+                onReplayTutorial={isTutorialTester ? () => restartOnboarding({ replay: true }) : undefined}
                 onSignOut={() => {
                   setAccountMenuOpen(false);
                   setAccountMenuView('main');
@@ -3216,6 +3277,8 @@ export default function BookshelfApp() {
       {updateSplashOpen && (
         <ReleaseSplash
           onContinue={acknowledgeReleaseSplash}
+          releaseVersion={release.displayVersion}
+          releaseNotesUrl={release.releaseNotesUrl}
           t={t}
         />
       )}
@@ -3242,6 +3305,8 @@ export default function BookshelfApp() {
           onFinish={() => finishOnboarding('completed')}
           mobileTargets={mobileTourLayout}
           hasBooks={books.length > 0}
+          includeReplayTutorial={isTutorialTester}
+          onPrepareTarget={prepareTourTarget}
           t={t}
         />
       )}
@@ -3256,12 +3321,12 @@ export default function BookshelfApp() {
   );
 }
 
-function ReleaseSplash({ onContinue, t }) {
+function ReleaseSplash({ onContinue, releaseVersion, releaseNotesUrl, t }) {
   return createPortal(
     <div className="modal-backdrop update-splash-backdrop" role="presentation">
       <section className="glass update-splash" role="dialog" aria-modal="true" aria-labelledby="update-splash-title">
         <span>{t('whatsNewEyebrow')}</span>
-        <h2 id="update-splash-title">{t('whatsNewTitle')}</h2>
+        <h2 id="update-splash-title">{t('whatsNewTitle', { version: releaseVersion })}</h2>
         <p>{t('whatsNewIntro')}</p>
         <ul>
           <li>{t('whatsNewHighlightExperience')}</li>
@@ -3697,7 +3762,7 @@ function AccountMenu({
           <span><Download size={16} /> {t('exportLibrary')}</span>
         </button>
         {onReplayTutorial && (
-          <button type="button" className="account-menu-row" onClick={onReplayTutorial} role="menuitem">
+          <button type="button" className="account-menu-row" onClick={onReplayTutorial} role="menuitem" data-tour="replay-tutorial">
             <span><HelpCircle size={16} /> {t('replayTutorial')}</span>
           </button>
         )}
@@ -4625,7 +4690,7 @@ function ConfirmDialog({ request, onClose, t }) {
   );
 }
 
-function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false, hasBooks = false, t }) {
+function OnboardingTour({ step, setStep, onSkip, onFinish, onPrepareTarget, mobileTargets = false, hasBooks = false, includeReplayTutorial = false, t }) {
   const [targetRect, setTargetRect] = useState(null);
   const [targetCloneHtml, setTargetCloneHtml] = useState('');
   const [cardStyle, setCardStyle] = useState({});
@@ -4643,8 +4708,11 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
         ? { target: 'book-card', fallbackTarget: 'controls', title: t('tourBookCardTitle'), body: t('tourBookCard') }
         : { target: 'empty-library', title: t('tourEmptyLibraryTitle'), body: t('tourEmptyLibrary') },
       { target: 'profile', title: t('tourProfileTitle'), body: t('tourProfile') },
+      ...(includeReplayTutorial
+        ? [{ target: 'replay-tutorial', title: t('tourReplayTitle'), body: t('tourReplay') }]
+        : []),
     ],
-    [hasBooks, t],
+    [hasBooks, includeReplayTutorial, t],
   );
   const current = steps[step] || steps[0];
   const targetName =
@@ -4670,22 +4738,25 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
 
       const isMobileTarget = mobileTargets && (targetName === 'mobile-sort' || targetName === 'mobile-view-switcher');
       const targetPadding = isMobileTarget ? 5 : 8;
+      const viewportWidth = window.visualViewport?.width || window.innerWidth;
+      const viewportHeight = window.visualViewport?.height || window.innerHeight;
       const spotlight = {
         top: Math.max(8, rect.top - targetPadding),
         left: Math.max(8, rect.left - targetPadding),
-        width: Math.min(window.innerWidth - 16, rect.width + targetPadding * 2),
+        width: Math.min(viewportWidth - 16, rect.width + targetPadding * 2),
         height: rect.height + targetPadding * 2,
+        padding: targetPadding,
       };
-      const cardWidth = isMobileTarget ? Math.min(326, window.innerWidth - 28) : Math.min(390, window.innerWidth - 24);
+      const cardWidth = isMobileTarget ? Math.min(326, viewportWidth - 28) : Math.min(390, viewportWidth - 24);
       const estimatedCardHeight = isMobileTarget ? 168 : 230;
       const gap = isMobileTarget ? 8 : 14;
       let top = spotlight.top + spotlight.height + gap;
-      if (top + estimatedCardHeight > window.innerHeight) top = spotlight.top - estimatedCardHeight - gap;
+      if (top + estimatedCardHeight > viewportHeight) top = spotlight.top - estimatedCardHeight - gap;
       if (top < 12) top = 12;
-      let left = Math.min(window.innerWidth - cardWidth - 12, Math.max(12, spotlight.left));
-      if (window.innerWidth >= 760 && spotlight.left + spotlight.width + cardWidth + gap < window.innerWidth) {
+      let left = Math.min(viewportWidth - cardWidth - 12, Math.max(12, spotlight.left));
+      if (viewportWidth >= 760 && spotlight.left + spotlight.width + cardWidth + gap < viewportWidth) {
         left = spotlight.left + spotlight.width + gap;
-        top = Math.min(window.innerHeight - estimatedCardHeight - 12, Math.max(12, spotlight.top));
+        top = Math.min(viewportHeight - estimatedCardHeight - 12, Math.max(12, spotlight.top));
       }
 
       setTargetCloneHtml(target.outerHTML);
@@ -4720,6 +4791,8 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
     setTargetCloneHtml('');
     setCardStyle({});
 
+    onPrepareTarget?.(current.target);
+
     if (!targetName) {
       frameId = window.requestAnimationFrame(() => {
         if (!isCurrentRequest()) return;
@@ -4743,12 +4816,14 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
 
     window.addEventListener('resize', remeasure);
     window.addEventListener('scroll', remeasure, true);
+    window.visualViewport?.addEventListener('resize', remeasure);
     return () => {
       window.cancelAnimationFrame(frameId);
       window.removeEventListener('resize', remeasure);
       window.removeEventListener('scroll', remeasure, true);
+      window.visualViewport?.removeEventListener('resize', remeasure);
     };
-  }, [current.fallbackTarget, mobileTargets, step, targetName]);
+  }, [current.fallbackTarget, current.target, mobileTargets, onPrepareTarget, step, targetName]);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -4794,10 +4869,10 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
             <div
               className="tour-target-clone"
               style={{
-                top: targetRect.top + 8,
-                left: targetRect.left + 8,
-                width: Math.max(0, targetRect.width - 16),
-                height: Math.max(0, targetRect.height - 16),
+                top: targetRect.top + targetRect.padding,
+                left: targetRect.left + targetRect.padding,
+                width: Math.max(0, targetRect.width - targetRect.padding * 2),
+                height: Math.max(0, targetRect.height - targetRect.padding * 2),
               }}
               dangerouslySetInnerHTML={{ __html: targetCloneHtml }}
             />
@@ -5078,8 +5153,8 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
                 <Check size={17} /> {saving ? t('saving') : t('saveChanges')}
               </button>
             </div>
-            <div className="profile-version" aria-label={`Liquid Bookshelf ${APP_DISPLAY_VERSION}`}>
-              Liquid Bookshelf {APP_DISPLAY_VERSION}
+            <div className="profile-version" aria-label={`Liquid Bookshelf ${release.displayVersion}`}>
+              Liquid Bookshelf {release.displayVersion}
             </div>
           </>
         )}

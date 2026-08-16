@@ -7,7 +7,7 @@ import {
   toClientCandidate,
 } from '@/lib/book-search/candidates';
 import { isValidIsbn, normalizeIsbn } from '@/lib/book-search/isbn';
-import { normalizeCountryCode } from '@/lib/book-search/country';
+import { countryDefaultLanguage, normalizeCountryCode } from '@/lib/book-search/country';
 import { detectIdentifier } from '@/lib/book-search/identifier';
 import { providerLabels } from '@/lib/book-search/provider-registry';
 import { buildSearchContext } from '@/lib/book-search/query';
@@ -18,7 +18,7 @@ import { readBookMetadataCache, writeBookMetadataCache } from '@/lib/server/book
 export const runtime = 'nodejs';
 
 const memoryCache = new Map();
-const cacheVersion = 'search-v3-country-language-v1';
+const cacheVersion = 'search-v3-country-language-v2';
 const memoryCacheTtl = 20 * 60 * 1000;
 const resultLimits = { fast: 18, deep: 40 };
 
@@ -72,10 +72,15 @@ export async function GET(request) {
     uiLocale,
     coverOnly,
   });
-  const discoveryCacheKey = buildDiscoveryCacheKey(context);
+  const discoveryContext = {
+    ...context,
+    languageFilter: 'all',
+    preferredSearchLanguage: countryDefaultLanguage(countryCode) || context.uiLocale,
+  };
+  const discoveryCacheKey = buildDiscoveryCacheKey(discoveryContext);
 
   try {
-    const discovery = await discoverWithCache(discoveryCacheKey, context);
+    const discovery = await discoverWithCache(discoveryCacheKey, discoveryContext);
     const ranked = rankCandidates(discovery.candidates, context);
     const languageCounts = countLanguages(discovery.candidates);
     const filtered = filterByEditionLanguage(ranked, context.languageFilter)
@@ -150,9 +155,7 @@ function buildDiscoveryCacheKey(context) {
     context.coverOnly ? 'cover' : 'book',
     context.isbn || context.identifier || context.query,
     context.author,
-    context.languageFilter,
     context.countryCode,
-    context.preferredSearchLanguage,
   ].filter(Boolean).join('|'));
 }
 
@@ -227,7 +230,7 @@ function timedJson(payload, startedAt) {
 }
 
 function normalizeLanguageFilter(value) {
-  return ['auto', 'tr', 'en', 'de', 'all'].includes(value) ? value : 'all';
+  return ['all', 'tr', 'en', 'de'].includes(value) ? value : 'all';
 }
 
 function normalizeUiLocale(value) {

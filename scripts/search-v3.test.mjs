@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { countryDefaultLanguage, countryNames, filterCountryOptions, normalizeCountryCode, shouldAutoDetectCountry, supportedCountryCodes } from '../lib/book-search/country.js';
-import { filterByEditionLanguage, mergeCandidates, rankCandidates } from '../lib/book-search/candidates.js';
+import { countLanguages, filterByEditionLanguage, mergeCandidates, rankCandidates } from '../lib/book-search/candidates.js';
 import { shouldAutoStartTutorial, shouldShowReleaseSplash } from '../lib/onboarding-logic.js';
 import { buildSearchContext } from '../lib/book-search/query.js';
 import { canCacheDiscovery } from '../lib/book-search/search-service.js';
 import { normalizeSearchLanguage } from '../lib/book-search/session-language.js';
 import { normalizeSearchText } from '../lib/book-search/text.js';
 import { createTranslator, dictionaries } from '../lib/i18n.js';
+import { release } from '../lib/release.js';
 
 test('Turkish matching is accent-insensitive but preserves display text', () => {
   assert.equal(normalizeSearchText('suc ve ceza'), normalizeSearchText('Suç ve Ceza'));
@@ -60,22 +61,39 @@ test('provider degradation is not cacheable but disabled optional providers are'
   assert.equal(canCacheDiscovery({ candidates: [{ title: 'Found' }], groups: [{ error: 'not configured', disabled: true }] }), true);
 });
 
-test('auto and explicit language contexts remain distinct', () => {
-  const auto = buildSearchContext({ query: 'Saftirik', languageFilter: 'auto', countryCode: 'TR', uiLocale: 'en' });
+test('All Editions uses country preference while explicit language overrides it', () => {
+  const all = buildSearchContext({ query: 'Saftirik', languageFilter: 'all', countryCode: 'TR', uiLocale: 'en' });
   const explicit = buildSearchContext({ query: 'Saftirik', languageFilter: 'en', countryCode: 'TR', uiLocale: 'en' });
-  assert.equal(auto.languageFilter, 'auto');
-  assert.equal(auto.preferredSearchLanguage, 'en');
+  assert.equal(all.languageFilter, 'all');
+  assert.equal(all.preferredSearchLanguage, 'tr');
   assert.equal(explicit.languageFilter, 'en');
   assert.equal(explicit.preferredSearchLanguage, 'en');
 });
 
 test('search language memory accepts only independent tab values', () => {
-  assert.equal(normalizeSearchLanguage('auto'), 'auto');
+  assert.equal(normalizeSearchLanguage('auto'), 'all');
   assert.equal(normalizeSearchLanguage('tr'), 'tr');
   assert.equal(normalizeSearchLanguage('de'), 'de');
   assert.equal(normalizeSearchLanguage('all'), 'all');
   assert.equal(normalizeSearchLanguage('banana'), 'all');
   assert.equal(normalizeSearchLanguage(''), 'all');
+});
+
+test('aggregate language counts dedupe duplicate ISBN editions', () => {
+  const context = buildSearchContext({ query: 'Metro 2033', languageFilter: 'all', countryCode: 'TR' });
+  const editions = mergeCandidates([
+    { id: 'google-1', title: 'Metro 2033', author: 'Dmitry Glukhovsky', language: 'en', isbn13: '9780000000000' },
+    { id: 'open-library-1', title: 'Metro 2033', author: 'Dmitry Glukhovsky', language: 'en', isbn13: '9780000000000' },
+    { id: 'turkish-1', title: 'Metro 2033', author: 'Dmitry Glukhovsky', language: 'tr', isbn13: '9780000000001' },
+  ], context);
+  assert.equal(editions.length, 2);
+  assert.deepEqual(countLanguages(editions), { turkish: 1, english: 1, german: 0, all: 2 });
+});
+
+test('release splash and profile use the same canonical release', () => {
+  assert.equal(release.version, '2.3.1');
+  assert.equal(release.displayVersion, 'v2.3.1');
+  assert.match(release.releaseNotesUrl, /v2\.3\.1$/);
 });
 
 test('country picker exposes the complete ISO list and searches codes and aliases', () => {

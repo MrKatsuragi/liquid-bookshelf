@@ -9,6 +9,7 @@
     "test:book-discovery": "node --test scripts/book-discovery.test.mjs",
     "test:unified-search": "node --test scripts/unified-book-search.test.mjs",
     "test:search-v3": "node --test scripts/search-v3.test.mjs",
+    "test:release-onboarding": "node --test scripts/release-onboarding.test.mjs",
     "test:search": "node scripts/search-quality.mjs",
     "build": "next build",
     "start": "next start --hostname 0.0.0.0"
