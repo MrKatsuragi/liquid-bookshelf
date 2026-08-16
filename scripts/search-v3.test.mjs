@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { countryDefaultLanguage, countryNames, filterCountryOptions, normalizeCountryCode, supportedCountryCodes } from '../lib/book-search/country.js';
+import { countryDefaultLanguage, countryNames, filterCountryOptions, normalizeCountryCode, shouldAutoDetectCountry, supportedCountryCodes } from '../lib/book-search/country.js';
 import { filterByEditionLanguage, mergeCandidates, rankCandidates } from '../lib/book-search/candidates.js';
 import { shouldAutoStartTutorial, shouldShowReleaseSplash } from '../lib/onboarding-logic.js';
 import { buildSearchContext } from '../lib/book-search/query.js';
@@ -42,6 +42,17 @@ test('country defaults are stable and account values are ISO codes', () => {
   assert.equal(countryDefaultLanguage('TR'), 'tr');
   assert.equal(countryDefaultLanguage('DE'), 'de');
   assert.equal(countryDefaultLanguage('CA'), 'en');
+});
+
+test('country auto-detection waits for a loaded profile and runs once per user', () => {
+  assert.equal(shouldAutoDetectCountry({ userId: 'user-1', profileReady: false }), false);
+  assert.equal(shouldAutoDetectCountry({ userId: 'user-1', profileReady: true, countryCode: 'TR' }), false);
+  assert.equal(shouldAutoDetectCountry({ userId: 'user-1', profileReady: true, countryInitializedAt: '2026-08-16T00:00:00.000Z' }), false);
+  assert.equal(shouldAutoDetectCountry({ userId: 'user-1', profileReady: true, attemptedUserId: 'user-1' }), false);
+  assert.equal(shouldAutoDetectCountry({ userId: 'user-1', profileReady: true }), true);
+  assert.equal(normalizeCountryCode('tr'), 'TR');
+  assert.equal(normalizeCountryCode('CA'), 'CA');
+  assert.equal(normalizeCountryCode('not-a-country'), '');
 });
 
 test('provider degradation is not cacheable but disabled optional providers are', () => {

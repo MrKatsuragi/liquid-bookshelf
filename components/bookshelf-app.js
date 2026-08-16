@@ -50,7 +50,7 @@ import BarcodeScanner from '@/components/barcode-scanner';
 import { coverCandidateKey } from '@/lib/book-search/candidates';
 import { detectIdentifier, identifierStatusKey, isExactIdentifier } from '@/lib/book-search/identifier';
 import { buildBookSearchRequest } from '@/lib/book-search/request';
-import { countryDefaultLanguage, countryNames, filterCountryOptions, normalizeCountryCode } from '@/lib/book-search/country';
+import { countryDefaultLanguage, countryNames, filterCountryOptions, normalizeCountryCode, shouldAutoDetectCountry } from '@/lib/book-search/country';
 import { normalizeSearchLanguage } from '@/lib/book-search/session-language';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/browser';
 import { appLanguages, createTranslator, normalizeAppLanguage } from '@/lib/i18n';
@@ -270,6 +270,7 @@ export default function BookshelfApp() {
   const authGenerationRef = useRef(0);
   const authRecoveryNoticeRef = useRef(false);
   const profileCountryColumnsAvailableRef = useRef(null);
+  const countryDetectionAttemptRef = useRef('');
   const pendingThemePreferenceRef = useRef(null);
   const pendingAuthLanguageRef = useRef(null);
 
@@ -524,6 +525,7 @@ export default function BookshelfApp() {
     const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
     if (saved.viewMode) setViewMode(saved.viewMode);
     if (!authReady || !session?.user) {
+      countryDetectionAttemptRef.current = '';
       setProfileImage('');
       setProfileAvatarId('');
       setProfileAvatarPath('');
@@ -535,11 +537,39 @@ export default function BookshelfApp() {
   }, [authReady, authVersion, preferenceKey, session?.user?.id]);
 
   useEffect(() => {
-    if (!authReady || !session?.user || !profileReady || !countrySchemaAvailable) return;
-    if (countryCode || countryInitializedAt || countryPromptOpen) return;
-    setCountryPromptView('intro');
-    setCountryPromptOpen(true);
-  }, [authReady, countryCode, countryInitializedAt, countryPromptOpen, countrySchemaAvailable, profileReady, session?.user?.id]);
+    const userId = session?.user?.id;
+    if (!authReady || !shouldAutoDetectCountry({
+      userId,
+      profileReady,
+      countryCode,
+      countryInitializedAt,
+      attemptedUserId: countryDetectionAttemptRef.current,
+    })) return;
+    countryDetectionAttemptRef.current = userId;
+    let active = true;
+
+    async function initializeCountry() {
+      try {
+        const response = await fetch('/api/country', { cache: 'no-store' });
+        if (!response.ok) return;
+        const data = await response.json();
+        const detected = normalizeCountryCode(data.country);
+        if (!active || !detected) return;
+        await saveCountryPreference(detected, {
+          detected: true,
+          initializeLanguage: !languageInitializedAt,
+          markSeen: true,
+        });
+      } catch {
+        // Country detection is optional. Manual selection remains available.
+      }
+    }
+
+    initializeCountry();
+    return () => {
+      active = false;
+    };
+  }, [authReady, countryCode, countryInitializedAt, languageInitializedAt, profileReady, session?.user?.id]);
 
   useEffect(() => {
     const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
@@ -1286,12 +1316,13 @@ export default function BookshelfApp() {
     writeSearchLanguageSession(normalizedLanguage);
   }
 
-  async function saveCountryPreference(nextCountry, { initializeLanguage = !languageInitializedAt, markSeen = false } = {}) {
+  async function saveCountryPreference(nextCountry, { detected = false, initializeLanguage = !languageInitializedAt, markSeen = false } = {}) {
     const normalizedCountry = normalizeCountryCode(nextCountry);
     const now = new Date().toISOString();
+    const nextCountryInitializedAt = detected || !countryInitializedAt ? now : countryInitializedAt;
     if (!supabase || !session?.user) {
       setCountryCode(normalizedCountry);
-      setCountryInitializedAt(now);
+      setCountryInitializedAt(nextCountryInitializedAt);
       if (process.env.NODE_ENV !== 'production') {
         console.warn('Country persistence unavailable until profile migration is applied');
       }
@@ -1299,7 +1330,7 @@ export default function BookshelfApp() {
     }
     if (!countrySchemaAvailable) {
       setCountryCode(normalizedCountry);
-      setCountryInitializedAt(now);
+      setCountryInitializedAt(nextCountryInitializedAt);
       if (process.env.NODE_ENV !== 'production') {
         console.warn('Country persistence unavailable until profile migration is applied');
       }
@@ -1312,7 +1343,7 @@ export default function BookshelfApp() {
     const payload = {
       user_id: session.user.id,
       country_code: normalizedCountry || null,
-      country_initialized_at: now,
+      country_initialized_at: nextCountryInitializedAt,
       ...(initializeLanguage && !languageInitializedAt
         ? { app_language: nextLanguage, language_initialized_at: nextLanguageInitializedAt }
         : {}),
@@ -1325,7 +1356,7 @@ export default function BookshelfApp() {
       profileCountryColumnsAvailableRef.current = false;
       setCountrySchemaAvailable(false);
       setCountryCode(normalizedCountry);
-      setCountryInitializedAt(now);
+      setCountryInitializedAt(nextCountryInitializedAt);
       if (process.env.NODE_ENV !== 'production') {
         console.warn('Country persistence unavailable until profile migration is applied');
       }
@@ -1336,7 +1367,7 @@ export default function BookshelfApp() {
       return false;
     }
     setCountryCode(normalizeCountryCode(data?.country_code || normalizedCountry));
-    setCountryInitializedAt(data?.country_initialized_at || now);
+    setCountryInitializedAt(data?.country_initialized_at || nextCountryInitializedAt);
     setLanguageInitializedAt(data?.language_initialized_at || nextLanguageInitializedAt || '');
     if (data?.app_language) setAppLanguage(normalizeAppLanguage(data.app_language));
     if (!markSeen) showNotice(t('countryUpdated'), 'success');
@@ -1348,13 +1379,12 @@ export default function BookshelfApp() {
     try {
       const response = await fetch('/api/country', { cache: 'no-store' });
       const data = await response.json();
-      const localeCountry = normalizeCountryCode(navigator.language?.split('-')[1] || '');
-      const detected = normalizeCountryCode(data.country || localeCountry);
+      const detected = normalizeCountryCode(data.country);
       if (!detected) {
         setCountryPromptView('manual');
         return;
       }
-      if (await saveCountryPreference(detected, { initializeLanguage: !languageInitializedAt })) setCountryPromptOpen(false);
+      if (await saveCountryPreference(detected, { detected: true, initializeLanguage: !languageInitializedAt })) setCountryPromptOpen(false);
     } catch {
       setCountryPromptView('manual');
     } finally {
