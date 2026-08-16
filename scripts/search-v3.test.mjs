@@ -90,6 +90,27 @@ test('aggregate language counts dedupe duplicate ISBN editions', () => {
   assert.deepEqual(countLanguages(editions), { turkish: 1, english: 1, german: 0, all: 2 });
 });
 
+test('ranking is independent of provider arrival order', () => {
+  const context = buildSearchContext({ query: 'Metro', languageFilter: 'tr', countryCode: 'TR' });
+  const providers = [
+    { id: 'google', title: 'Metro 2033', author: 'Dmitry Glukhovsky', language: 'tr', isbn13: '9786059127349', publisher: 'Panama Yayıncılık', year: '2015', coverUrl: 'https://example.test/metro-2033.jpg', source: 'Google Books' },
+    { id: 'open-library', title: 'Metro 2035', author: 'Dmitry Glukhovsky', language: 'tr', isbn13: '9786059127356', publisher: 'Panama Yayıncılık', year: '2016', coverUrl: 'https://example.test/metro-2035.jpg', source: 'Open Library Edition' },
+    { id: 'generic', title: 'metro', author: 'Unknown Author', language: 'tr', source: 'Google Books' },
+    { id: 'duplicate', title: 'Metro 2033', author: 'Dmitry Glukhovsky', language: 'tr', isbn13: '9786059127349', publisher: 'Panama Yayıncılık', year: '2015', source: 'Open Library Edition' },
+  ];
+  const expected = rankCandidates(mergeCandidates(providers, context), context).map((book) => book.id);
+  const permutations = [
+    [0, 1, 2, 3],
+    [3, 2, 0, 1],
+    [2, 1, 3, 0],
+  ];
+  for (const order of permutations) {
+    const ranked = rankCandidates(mergeCandidates(order.map((index) => providers[index]), context), context);
+    assert.deepEqual(ranked.map((book) => book.id), expected);
+  }
+  assert.ok(expected.indexOf('generic') > expected.indexOf('google'));
+});
+
 test('release splash and profile use the same canonical release', () => {
   assert.equal(release.version, '2.3.1');
   assert.equal(release.displayVersion, 'v2.3.1');

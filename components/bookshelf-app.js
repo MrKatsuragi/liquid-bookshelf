@@ -56,6 +56,13 @@ import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabas
 import { appLanguages, createTranslator, normalizeAppLanguage } from '@/lib/i18n';
 import { shouldAutoStartTutorial, shouldReplayTutorial, shouldShowReleaseSplash } from '@/lib/onboarding-logic';
 import { currentReleaseId, release } from '@/lib/release';
+import {
+  mergeProfileData,
+  normalizeReleaseId,
+  PROFILE_BASIC_SELECT,
+  PROFILE_CORE_SELECT,
+  PROFILE_COUNTRY_SELECT,
+} from '@/lib/profile-persistence';
 import { isAuthSessionError, withAuthRetry } from '@/lib/supabase/session-recovery';
 
 const supabase = createSupabaseBrowserClient();
@@ -1467,28 +1474,44 @@ export default function BookshelfApp() {
     let { data: profile, error } = await protectedRequest(
       () => supabase
         .from('profiles')
-        .select('username, avatar_path, profile_avatar_id, app_language, country_code, country_initialized_at, language_initialized_at, onboarding_completed_at, last_seen_release')
+        .select(PROFILE_CORE_SELECT)
         .eq('user_id', user.id)
         .maybeSingle(),
       'profile-load',
     );
 
-    if (isMissingColumnError(error, 'app_language') || isMissingProfileExperienceColumnError(error) || isMissingCountryColumnError(error)) {
-      profileCountryColumnsAvailableRef.current = !isMissingCountryColumnError(error);
-      setCountrySchemaAvailable(profileCountryColumnsAvailableRef.current);
+    if (isMissingColumnError(error, 'app_language') || isMissingProfileExperienceColumnError(error)) {
       const fallbackResult = await protectedRequest(
         () => supabase
           .from('profiles')
-          .select('username, avatar_path, profile_avatar_id')
+          .select(PROFILE_BASIC_SELECT)
           .eq('user_id', user.id)
           .maybeSingle(),
         'profile-load-fallback',
       );
       profile = fallbackResult.data;
       error = fallbackResult.error;
-    } else if (!error) {
-      profileCountryColumnsAvailableRef.current = true;
-      setCountrySchemaAvailable(true);
+    }
+
+    if (!error && profile) {
+      const countryResult = await protectedRequest(
+        () => supabase
+          .from('profiles')
+          .select(PROFILE_COUNTRY_SELECT)
+          .eq('user_id', user.id)
+          .maybeSingle(),
+        'profile-country-load',
+      );
+      if (isMissingCountryColumnError(countryResult.error)) {
+        profileCountryColumnsAvailableRef.current = false;
+        setCountrySchemaAvailable(false);
+      } else if (countryResult.error) {
+        console.warn('[Bookshelf profile] Country fields could not load', { userId: user.id, error: countryResult.error });
+      } else {
+        profileCountryColumnsAvailableRef.current = true;
+        setCountrySchemaAvailable(true);
+        profile = mergeProfileData(profile, countryResult.data);
+      }
     }
 
     if (error && error.code !== 'PGRST116') {
@@ -1512,29 +1535,25 @@ export default function BookshelfApp() {
             profile_avatar_id: fallbackAvatarId,
             avatar_path: null,
             app_language: 'en',
-            country_code: null,
-            country_initialized_at: null,
-            language_initialized_at: null,
             onboarding_completed_at: null,
             last_seen_release: initialLastSeenRelease,
           })
-          .select('username, avatar_path, profile_avatar_id, app_language, country_code, country_initialized_at, language_initialized_at, onboarding_completed_at, last_seen_release')
+          .select(PROFILE_CORE_SELECT)
           .single(),
         'profile-create',
       );
-      if (isMissingColumnError(insertError, 'app_language') || isMissingProfileExperienceColumnError(insertError) || isMissingCountryColumnError(insertError)) {
-        profileCountryColumnsAvailableRef.current = !isMissingCountryColumnError(insertError);
-        setCountrySchemaAvailable(profileCountryColumnsAvailableRef.current);
+      if (isMissingColumnError(insertError, 'app_language') || isMissingProfileExperienceColumnError(insertError)) {
+        const fallbackPayload = {
+          user_id: user.id,
+          username: fallbackUsername,
+          profile_avatar_id: fallbackAvatarId,
+          avatar_path: null,
+        };
         const fallbackInsert = await protectedRequest(
           () => supabase
             .from('profiles')
-            .upsert({
-              user_id: user.id,
-              username: fallbackUsername,
-              profile_avatar_id: fallbackAvatarId,
-              avatar_path: null,
-            })
-            .select('username, avatar_path, profile_avatar_id')
+            .upsert(fallbackPayload)
+            .select(PROFILE_BASIC_SELECT)
             .single(),
           'profile-create-fallback',
         );
@@ -1545,7 +1564,26 @@ export default function BookshelfApp() {
         console.warn('[Bookshelf profile] Profile creation failed', { userId: user.id, error: insertError });
         showNotice(`Profile could not be created: ${insertError.message}`, 'warning');
       }
-      profile = inserted || { username: fallbackUsername, profile_avatar_id: fallbackAvatarId, avatar_path: null, app_language: 'en', country_code: null, country_initialized_at: null, language_initialized_at: null, onboarding_completed_at: null, last_seen_release: initialLastSeenRelease };
+      profile = inserted || { username: fallbackUsername, profile_avatar_id: fallbackAvatarId, avatar_path: null, app_language: 'en', onboarding_completed_at: null, last_seen_release: initialLastSeenRelease };
+    }
+
+    if (profile && profileCountryColumnsAvailableRef.current !== false && profileCountryColumnsAvailableRef.current === null) {
+      const countryResult = await protectedRequest(
+        () => supabase
+          .from('profiles')
+          .select(PROFILE_COUNTRY_SELECT)
+          .eq('user_id', user.id)
+          .maybeSingle(),
+        'profile-country-load-after-create',
+      );
+      if (isMissingCountryColumnError(countryResult.error)) {
+        profileCountryColumnsAvailableRef.current = false;
+        setCountrySchemaAvailable(false);
+      } else if (!countryResult.error) {
+        profileCountryColumnsAvailableRef.current = true;
+        setCountrySchemaAvailable(true);
+        profile = mergeProfileData(profile, countryResult.data);
+      }
     }
 
     if (loadId !== profileLoadRef.current || sessionGeneration !== authGenerationRef.current) {
@@ -1561,7 +1599,7 @@ export default function BookshelfApp() {
     setOnboardingCompleted(Boolean(profile.onboarding_completed_at));
     setOnboardingCompletedAt(profile.onboarding_completed_at || '');
     setOnboardingSkippedAt('');
-    setLastSeenRelease(profile.last_seen_release || '');
+    setLastSeenRelease(normalizeReleaseId(profile.last_seen_release || ''));
     setProfileAvatarPath(profile.avatar_path || '');
     setProfileAvatarId(profile.avatar_path ? '' : (profile.profile_avatar_id || fallbackAvatarId));
     setProfileReady(true);
@@ -2666,8 +2704,6 @@ export default function BookshelfApp() {
 
   async function acknowledgeReleaseSplash() {
     if (!supabase || !session?.user) return;
-    setLastSeenRelease(currentReleaseId);
-    setUpdateSplashOpen(false);
     const { data, error } = await protectedRequest(
       () => supabase
         .from('profiles')
@@ -2684,7 +2720,8 @@ export default function BookshelfApp() {
       showNotice(formatSupabaseProfileSyncError(error, t), 'warning');
       return;
     }
-    setLastSeenRelease(data?.last_seen_release || currentReleaseId);
+    setLastSeenRelease(normalizeReleaseId(data?.last_seen_release || currentReleaseId));
+    setUpdateSplashOpen(false);
   }
 
   function selectAllVisible() {
