@@ -1976,12 +1976,13 @@ export default function BookshelfApp() {
     const selectedTitle = book.displayTitle || book.title;
     const selectedAuthor = book.displayAuthor || book.author;
     const selectedLanguage = normalizeBookLanguage(book.editionLanguage || book.displayLanguage || book.language || '');
-    preloadCoverUrl(book.displayCover || book.cover_url);
+    const selectedCoverUrl = preferredCoverUrl(book);
+    preloadCoverUrl(selectedCoverUrl);
     setDraft((current) => ({
       ...current,
       title: selectedTitle,
       author: selectedAuthor,
-      cover_url: book.displayCover || book.cover_url,
+      cover_url: selectedCoverUrl,
       cover_path: '',
       coverFile: null,
       coverPreviewUrl: '',
@@ -3860,7 +3861,7 @@ function BookModal({
     label: t(labelKey),
   }));
   useEffect(() => {
-    suggestions.slice(0, 5).forEach((book) => preloadCoverUrl(book.displayCover || book.cover_url));
+    suggestions.slice(0, 5).forEach((book) => preloadCoverUrl(preferredCoverUrl(book)));
   }, [suggestions]);
   useEffect(() => () => identifierLookupAbortRef.current?.abort(), []);
   const coverPreviewBook = {
@@ -4071,7 +4072,7 @@ function BookModal({
                   <button
                     type="button"
                     key={book.id}
-                    className={draft.cover_url === (book.displayCover || book.cover_url) && draft.title === (book.displayTitle || book.title) ? 'result-row selected' : 'result-row'}
+                    className={draft.cover_url === preferredCoverUrl(book) && draft.title === (book.displayTitle || book.title) ? 'result-row selected' : 'result-row'}
                     onClick={() => onSelectSuggestion(book)}
                   >
                     <Cover book={book} priority={index < 5} />
@@ -4192,7 +4193,7 @@ function BookModal({
                 <div className="cover-strip" aria-label={t('chooseAnotherCover')}>
                   {orderedCoverCandidates
                     .map((book) => {
-                      const coverUrl = book.displayCover || book.cover_url;
+                      const coverUrl = preferredCoverUrl(book);
                       return (
                         <button
                           type="button"
@@ -5468,6 +5469,34 @@ function resolveThemePreference(preference, systemDark) {
   return preference === 'system' ? (systemDark ? 'dark' : 'light') : preference;
 }
 
+function coverSourceEntries(book = {}) {
+  const entries = [
+    ...(Array.isArray(book.coverCandidates) ? book.coverCandidates : []),
+    { url: book.cover_url, source: book.source },
+    { url: book.displayCover, source: book.source },
+    { url: book.editionCover, source: book.editionSource || book.source },
+    { url: book.coverUrl, source: book.source },
+    { url: book.coverUrls?.large, source: book.source },
+    { url: book.coverUrls?.medium, source: book.source },
+    { url: book.coverUrls?.small, source: book.source },
+  ];
+  const seen = new Set();
+  return entries.map((entry) => ({
+    ...entry,
+    url: String(entry?.url || '').trim(),
+  })).filter((entry) => {
+    if (!entry.url) return false;
+    const key = coverCandidateKey(entry.url, book);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function preferredCoverUrl(book = {}) {
+  return coverSourceEntries(book)[0]?.url || '';
+}
+
 const preloadedCoverUrls = new Set();
 
 function preloadCoverUrl(url = '') {
@@ -5529,14 +5558,16 @@ function PasswordChangePanel({ onBack, onSubmit, t }) {
 }
 
 function Cover({ book, large = false, priority = false }) {
-  const [failedUrl, setFailedUrl] = useState('');
-  const coverUrl = book.cover_url || '';
+  const coverUrls = coverSourceEntries(book);
+  const [failedUrls, setFailedUrls] = useState([]);
+  const sourceKey = coverUrls.map((entry) => entry.url).join('|');
+  const coverUrl = coverUrls.find((entry) => !failedUrls.includes(entry.url))?.url || '';
 
   useEffect(() => {
-    setFailedUrl('');
-  }, [coverUrl]);
+    setFailedUrls([]);
+  }, [sourceKey]);
 
-  if (coverUrl && failedUrl !== coverUrl) {
+  if (coverUrl) {
     return (
       <span className={large ? 'book-cover large' : 'book-cover'}>
         <img
@@ -5545,7 +5576,7 @@ function Cover({ book, large = false, priority = false }) {
           loading={priority ? 'eager' : 'lazy'}
           decoding="async"
           fetchPriority={priority ? 'high' : 'auto'}
-          onError={() => setFailedUrl(coverUrl)}
+          onError={() => setFailedUrls((current) => [...new Set([...current, coverUrl])])}
         />
       </span>
     );
@@ -5591,10 +5622,11 @@ function normalizeSearchText(value = '') {
 function coverPickerCandidates(candidates = []) {
   const keyed = new Map();
   candidates.forEach((candidate) => {
-    const coverUrl = candidate.displayCover || candidate.cover_url || '';
-    const key = coverCandidateKey(coverUrl, candidate);
-    if (!coverUrl || keyed.has(key)) return;
-    keyed.set(key, { ...candidate, cover_url: coverUrl, displayCover: coverUrl });
+    coverSourceEntries(candidate).forEach((entry) => {
+      const key = coverCandidateKey(entry.url, candidate);
+      if (!entry.url || keyed.has(key)) return;
+      keyed.set(key, { ...candidate, cover_url: entry.url, displayCover: entry.url, coverCandidates: [entry] });
+    });
   });
 
   return [...keyed.values()];

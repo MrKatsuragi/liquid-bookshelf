@@ -3,6 +3,7 @@ import {
   buildCoverCandidates,
   countLanguages,
   filterByEditionLanguage,
+  normalizeCandidate,
   rankCandidates,
   toClientCandidate,
 } from '@/lib/book-search/candidates';
@@ -81,8 +82,11 @@ export async function GET(request) {
 
   try {
     const discovery = await discoverWithCache(discoveryCacheKey, discoveryContext);
-    const ranked = rankCandidates(discovery.candidates, context);
-    const languageCounts = countLanguages(discovery.candidates);
+    // Cached rows may predate the client-facing cover aliases. Normalize both
+    // cache hits and live provider results through the same canonical model.
+    const normalizedCandidates = discovery.candidates.map(normalizeCandidate).filter(Boolean);
+    const ranked = rankCandidates(normalizedCandidates, context);
+    const languageCounts = countLanguages(normalizedCandidates);
     const filtered = filterByEditionLanguage(ranked, context.languageFilter)
       .filter((candidate) => !coverOnly || candidate.coverUrl)
       .slice(0, coverOnly ? 8 : resultLimits[mode]);

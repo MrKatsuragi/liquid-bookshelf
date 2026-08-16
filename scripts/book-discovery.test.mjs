@@ -4,6 +4,8 @@ import {
   buildCoverCandidates,
   filterByEditionLanguage,
   mergeCandidates,
+  normalizeCandidate,
+  toClientCandidate,
   rankCandidates,
 } from '../lib/book-search/candidates.js';
 import { canCacheDiscovery } from '../lib/book-search/search-service.js';
@@ -190,4 +192,58 @@ test('cover candidates deduplicate provider IDs without reordering selection', (
     { id: 'two', title: 'Two', authors: ['B'], author: 'B', source: 'Open Library Edition', sources: ['Open Library Edition'], coverUrl: 'https://covers.openlibrary.org/b/id/123-L.jpg', sourceIds: { openLibraryEdition: 'OL2M' }, score: 3 },
   ]);
   assert.deepEqual(candidates.map((candidate) => candidate.id), ['one', 'two']);
+});
+
+test('ISBN merge preserves a valid cover when the other provider has none', () => {
+  const withCover = {
+    id: 'with-cover',
+    title: 'Metro 2033',
+    author: 'Dmitry Glukhovsky',
+    source: 'Google Books',
+    isbn13: '9786059127349',
+    coverUrl: 'http://books.google.com/books/content?id=metro&zoom=1',
+  };
+  const withoutCover = {
+    id: 'without-cover',
+    title: 'Metro 2033',
+    author: 'Dmitry Glukhovsky',
+    source: 'Open Library Edition',
+    isbn13: '9786059127349',
+  };
+
+  for (const order of [[withCover, withoutCover], [withoutCover, withCover]]) {
+    const [merged] = mergeCandidates(order);
+    assert.equal(merged.coverUrl, 'https://books.google.com/books/content?id=metro&zoom=1');
+    assert.equal(toClientCandidate(merged).cover_url, merged.coverUrl);
+  }
+});
+
+test('same-edition cover alternatives stay valid and stable', () => {
+  const merged = mergeCandidates([
+    {
+      id: 'a', title: 'One Piece', source: 'Google Books', isbn13: '9780306406157',
+      coverUrl: 'https://books.google.com/books/content?id=one&zoom=1',
+    },
+    {
+      id: 'b', title: 'One Piece', source: 'Open Library Edition', isbn13: '9780306406157',
+      coverUrl: 'https://covers.openlibrary.org/b/id/123-L.jpg',
+    },
+  ])[0];
+
+  assert.deepEqual(merged.coverCandidates.map((cover) => cover.url), [
+    'https://covers.openlibrary.org/b/id/123-L.jpg',
+    'https://books.google.com/books/content?id=one&zoom=1',
+  ]);
+  assert.deepEqual(buildCoverCandidates([merged]).map((candidate) => candidate.cover_url), merged.coverCandidates.map((cover) => cover.url));
+});
+
+test('legacy cached cover aliases normalize into the canonical cover model', () => {
+  const candidate = normalizeCandidate({
+    title: 'Suç ve Ceza',
+    cover_url: 'http://covers.openlibrary.org/b/id/456-M.jpg',
+    source: 'Open Library Edition',
+  });
+
+  assert.equal(candidate.coverUrl, 'https://covers.openlibrary.org/b/id/456-M.jpg');
+  assert.equal(candidate.coverCandidates[0].url, candidate.coverUrl);
 });
