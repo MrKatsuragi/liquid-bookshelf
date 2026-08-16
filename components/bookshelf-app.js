@@ -49,6 +49,7 @@ import {
 import BarcodeScanner from '@/components/barcode-scanner';
 import { coverCandidateKey } from '@/lib/book-search/candidates';
 import { summarizeCoverDiagnostics } from '@/lib/cover-diagnostic';
+import { classifyCoverSave, coverPayload, normalizeSelectedCover, selectedExternalCover } from '@/lib/cover-persistence';
 import { detectIdentifier, identifierStatusKey, isExactIdentifier } from '@/lib/book-search/identifier';
 import { buildBookSearchRequest } from '@/lib/book-search/request';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/browser';
@@ -1709,13 +1710,14 @@ export default function BookshelfApp({ previewDiagnosticsEnabled = false }) {
     const selectedTitle = book.displayTitle || book.title;
     const selectedAuthor = book.displayAuthor || book.author;
     const selectedLanguage = normalizeBookLanguage(book.editionLanguage || book.displayLanguage || book.language || '');
-    preloadCoverUrl(book.displayCover || book.cover_url);
+    const selectedCover = normalizeSelectedCover(book);
+    preloadCoverUrl(selectedCover.type === 'external' ? selectedCover.url : '');
     setDraft((current) => ({
       ...current,
       title: selectedTitle,
       author: selectedAuthor,
-      cover_url: book.displayCover || book.cover_url,
-      cover_path: '',
+      cover_url: selectedCover.type === 'external' ? selectedCover.url : '',
+      cover_path: selectedCover.type === 'storage' ? selectedCover.path : '',
       coverFile: null,
       coverPreviewUrl: '',
       removeCover: false,
@@ -1836,6 +1838,12 @@ export default function BookshelfApp({ previewDiagnosticsEnabled = false }) {
       }
     }
 
+    const selectedCover = normalizeSelectedCover({ ...draft, cover_path: nextCoverPath });
+    const persistedCover = coverPayload({ ...draft, cover_path: nextCoverPath });
+    if (process.env.NODE_ENV !== 'production') {
+      console.debug('[Bookshelf cover persistence] selected cover', { type: selectedCover.type });
+    }
+
     let identifierColumnsAvailable = false;
     try {
       identifierColumnsAvailable = await bookIdentifierColumnsAvailable();
@@ -1847,8 +1855,7 @@ export default function BookshelfApp({ previewDiagnosticsEnabled = false }) {
       user_id: session.user.id,
       title: draft.title.trim(),
       author: draft.author.trim() || 'Unknown author',
-      cover_url: nextCoverPath ? null : (draft.removeCover ? null : (draft.cover_url.trim() || null)),
-      cover_path: nextCoverPath || null,
+      ...persistedCover,
       language: normalizeBookLanguage(draft.language) || null,
       publisher: draft.publisher.trim() || null,
       publication_year: draft.publication_year.trim() || null,
@@ -1921,6 +1928,11 @@ export default function BookshelfApp({ previewDiagnosticsEnabled = false }) {
       if (uploadedCoverPath) await supabase.storage.from(bookCoverBucket).remove([uploadedCoverPath]);
       showNotice(error.message, 'error');
       return false;
+    }
+
+    const coverSaveStatus = classifyCoverSave({ selectedCover, savedPayload: book });
+    if (process.env.NODE_ENV !== 'production') {
+      console.debug('[Bookshelf cover persistence] saved', { status: coverSaveStatus, type: selectedCover.type });
     }
 
     let nextTags;
@@ -2046,19 +2058,27 @@ export default function BookshelfApp({ previewDiagnosticsEnabled = false }) {
     const response = await fetch(`/api/book-search?${params}`);
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Cover search failed');
-    return (data.results || []).find((result) => result.cover_url)?.cover_url || '';
+    return selectedExternalCover((data.results || []).find((result) => selectedExternalCover(result)) || {});
   }
 
   async function findAndSaveCover(book) {
-    if (book.cover_url) return { status: 'skipped' };
+    if (book.cover_url || book.cover_path) return { status: 'skipped' };
     const cover = await findCoverCandidate(book);
     if (!cover) return { status: 'not-found' };
 
-    const { error } = await protectedRequest(
-      () => supabase.from('books').update({ cover_url: cover }).eq('id', book.id),
+    const { data, error } = await protectedRequest(
+      () => supabase
+        .from('books')
+        .update({ cover_url: cover, cover_path: null })
+        .eq('id', book.id)
+        .or('cover_url.is.null,cover_url.eq.')
+        .or('cover_path.is.null,cover_path.eq.')
+        .select('id, cover_url, cover_path')
+        .maybeSingle(),
       'book-cover-update',
     );
     if (error) return { status: 'failed', error };
+    if (!data) return { status: 'skipped' };
     return { status: 'found', cover };
   }
 
@@ -3484,7 +3504,7 @@ function BookModal({
     label: t(labelKey),
   }));
   useEffect(() => {
-    suggestions.slice(0, 5).forEach((book) => preloadCoverUrl(book.displayCover || book.cover_url));
+    suggestions.slice(0, 5).forEach((book) => preloadCoverUrl(selectedExternalCover(book)));
   }, [suggestions]);
   useEffect(() => () => identifierLookupAbortRef.current?.abort(), []);
   const coverPreviewBook = {
@@ -3694,10 +3714,10 @@ function BookModal({
                   <button
                     type="button"
                     key={book.id}
-                    className={draft.cover_url === (book.displayCover || book.cover_url) && draft.title === (book.displayTitle || book.title) ? 'result-row selected' : 'result-row'}
+                    className={draft.cover_url === selectedExternalCover(book) && draft.title === (book.displayTitle || book.title) ? 'result-row selected' : 'result-row'}
                     onClick={() => onSelectSuggestion(book)}
                   >
-                    <Cover book={book} priority={index < 5} />
+                    <Cover book={{ ...book, cover_url: selectedExternalCover(book) }} priority={index < 5} />
                     <span>
                       <strong>{book.displayTitle || book.title}</strong>
                       <small>
@@ -3815,7 +3835,7 @@ function BookModal({
                 <div className="cover-strip" aria-label={t('chooseAnotherCover')}>
                   {orderedCoverCandidates
                     .map((book) => {
-                      const coverUrl = book.displayCover || book.cover_url;
+                      const coverUrl = selectedExternalCover(book);
                       return (
                         <button
                           type="button"
@@ -5198,7 +5218,7 @@ function normalizeSearchText(value = '') {
 function coverPickerCandidates(candidates = []) {
   const keyed = new Map();
   candidates.forEach((candidate) => {
-    const coverUrl = candidate.displayCover || candidate.cover_url || '';
+    const coverUrl = selectedExternalCover(candidate);
     const key = coverCandidateKey(coverUrl, candidate);
     if (!coverUrl || keyed.has(key)) return;
     keyed.set(key, { ...candidate, cover_url: coverUrl, displayCover: coverUrl });

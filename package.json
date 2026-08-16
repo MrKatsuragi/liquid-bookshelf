@@ -10,6 +10,7 @@
     "test:unified-search": "node --test scripts/unified-book-search.test.mjs",
     "test:search": "node scripts/search-quality.mjs",
     "test:cover": "node --test scripts/cover-diagnostic.test.mjs",
+    "test:cover-backfill": "node --test scripts/cover-persistence.test.mjs",
     "build": "next build",
     "start": "next start --hostname 0.0.0.0"
   },
