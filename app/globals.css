@@ -1290,6 +1290,25 @@ select {
   object-position: center;
 }
 
+.cover-diagnostic-panel { width: min(100%, 1080px); margin: 24px auto 0; padding: 18px; border: 1px solid rgba(73, 104, 117, 0.32); border-radius: 14px; background: rgba(235, 245, 247, 0.92); color: #17303b; box-shadow: 0 16px 35px rgba(31, 58, 72, 0.12); }
+.cover-diagnostic-header, .cover-diagnostic-actions, .cover-diagnostic-summary, .cover-diagnostic-entry-heading { display: flex; align-items: center; }
+.cover-diagnostic-header { justify-content: space-between; gap: 18px; }
+.cover-diagnostic-header h2 { margin: 4px 0; font-size: 1.1rem; }
+.cover-diagnostic-header p, .cover-diagnostic-note { margin: 0; color: #55717b; font-size: 0.85rem; }
+.cover-diagnostic-actions { flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.cover-diagnostic-actions select { min-height: 38px; padding: 0 10px; border: 1px solid rgba(73, 104, 117, 0.32); border-radius: 8px; background: rgba(255, 255, 255, 0.78); color: inherit; font-size: 0.85rem; }
+.cover-diagnostic-note { margin-top: 10px; }
+.cover-diagnostic-summary { flex-wrap: wrap; gap: 7px; margin-top: 14px; }
+.cover-diagnostic-summary span, .cover-diagnostic-summary strong, .cover-diagnostic-entry code { padding: 4px 7px; border-radius: 6px; background: rgba(255, 255, 255, 0.68); font-size: 0.75rem; }
+.cover-diagnostic-list { display: grid; gap: 7px; margin-top: 12px; max-height: 420px; overflow: auto; }
+.cover-diagnostic-entry { display: grid; gap: 3px; padding: 9px 10px; border: 1px solid rgba(73, 104, 117, 0.2); border-radius: 8px; background: rgba(255, 255, 255, 0.54); font-size: 0.78rem; }
+.cover-diagnostic-entry-heading { justify-content: space-between; gap: 10px; }
+.cover-diagnostic-entry > span { overflow-wrap: anywhere; color: #55717b; }
+[data-resolved-theme='dark'] .cover-diagnostic-panel { border-color: rgba(190, 220, 228, 0.24); background: rgba(31, 43, 49, 0.96); color: #edf6f7; }
+[data-resolved-theme='dark'] .cover-diagnostic-header p, [data-resolved-theme='dark'] .cover-diagnostic-note, [data-resolved-theme='dark'] .cover-diagnostic-entry > span { color: #a8bdc3; }
+[data-resolved-theme='dark'] .cover-diagnostic-actions select, [data-resolved-theme='dark'] .cover-diagnostic-summary span, [data-resolved-theme='dark'] .cover-diagnostic-summary strong, [data-resolved-theme='dark'] .cover-diagnostic-entry code, [data-resolved-theme='dark'] .cover-diagnostic-entry { border-color: rgba(190, 220, 228, 0.2); background: rgba(13, 23, 28, 0.68); color: inherit; }
+@media (max-width: 720px) { .cover-diagnostic-panel { padding: 14px; } .cover-diagnostic-header { align-items: stretch; flex-direction: column; } .cover-diagnostic-actions { justify-content: stretch; } .cover-diagnostic-actions select, .cover-diagnostic-actions button { flex: 1 1 100%; } }
+
 .book-cover.large {
   width: 88px;
   border-radius: 8px;

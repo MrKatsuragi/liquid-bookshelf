@@ -48,6 +48,7 @@ import {
 } from 'lucide-react';
 import BarcodeScanner from '@/components/barcode-scanner';
 import { coverCandidateKey } from '@/lib/book-search/candidates';
+import { summarizeCoverDiagnostics } from '@/lib/cover-diagnostic';
 import { detectIdentifier, identifierStatusKey, isExactIdentifier } from '@/lib/book-search/identifier';
 import { buildBookSearchRequest } from '@/lib/book-search/request';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/browser';
@@ -221,6 +222,7 @@ export default function BookshelfApp() {
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [bulkProgress, setBulkProgress] = useState('');
   const [booksLoaded, setBooksLoaded] = useState(false);
+  const [coverDebugEnabled, setCoverDebugEnabled] = useState(false);
   const lookupTimer = useRef(null);
   const lookupAbort = useRef(null);
   const lookupCache = useRef(new Map());
@@ -297,6 +299,10 @@ export default function BookshelfApp() {
     showNotice(t('oauthFailed'), 'error');
     window.history.replaceState({}, '', window.location.pathname);
   }, [t]);
+
+  useEffect(() => {
+    setCoverDebugEnabled(new URLSearchParams(window.location.search).get('coverDebug') === '1');
+  }, []);
 
   useEffect(() => {
     if (!configured || session || authMode !== 'signup' || signupStep !== 1) {
@@ -2886,6 +2892,7 @@ export default function BookshelfApp() {
               </div>
             )}
           </section>
+          {coverDebugEnabled && session?.user && booksLoaded && <CoverDiagnosticPanel books={books} />}
         </>
       )}
 
@@ -3100,6 +3107,50 @@ function BulkActionBar({
           <Trash2 size={15} /> {t('delete')}
         </button>
       </div>
+    </section>
+  );
+}
+
+function CoverDiagnosticPanel({ books }) {
+  const [audit, setAudit] = useState(null);
+  const [running, setRunning] = useState(false);
+  const [scope, setScope] = useState('sample');
+  const [error, setError] = useState('');
+  const missingBooks = useMemo(() => books.filter((book) => !book.cover_url && !book.cover_path), [books]);
+  const referencedBooks = useMemo(() => books.filter((book) => Boolean(book.cover_url || book.cover_path)), [books]);
+
+  async function runAudit(nextScope = scope) {
+    const selectedBooks = nextScope === 'all' ? books : [...missingBooks.slice(0, 10), ...referencedBooks.slice(0, 10)];
+    setRunning(true);
+    setError('');
+    try {
+      const response = await fetch('/api/cover-diagnostic', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ books: selectedBooks }) });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || 'Cover audit failed.');
+      setAudit(payload);
+    } catch (auditError) {
+      setAudit(null);
+      setError(auditError.message || 'Cover audit failed.');
+    } finally { setRunning(false); }
+  }
+
+  const summary = audit?.summary || summarizeCoverDiagnostics([]);
+  const failures = audit?.entries?.filter((entry) => entry.failureCode !== 'WORKING') || [];
+  return (
+    <section className="cover-diagnostic-panel" data-cover-debug>
+      <div className="cover-diagnostic-header">
+        <div><span className="eyebrow">Preview diagnostic</span><h2>Cover audit</h2><p>Read-only checks for saved cover references, remote responses, and exact-ISBN provider fallbacks.</p></div>
+        <div className="cover-diagnostic-actions">
+          <select value={scope} onChange={(event) => setScope(event.target.value)} aria-label="Cover audit scope"><option value="sample">10 missing + 10 referenced</option><option value="all">All books in this library</option></select>
+          <button type="button" className="secondary-button" onClick={() => runAudit()} disabled={running || books.length === 0}>{running ? 'Auditing...' : 'Run cover audit'}</button>
+        </div>
+      </div>
+      <p className="cover-diagnostic-note">This tool never writes, deletes, or repairs book rows.</p>
+      {error && <p className="profile-error">{error}</p>}
+      {audit && <>
+        <div className="cover-diagnostic-summary" aria-label="Cover audit summary"><strong>{summary.total} audited</strong><span>Working: {summary.working}</span><span>Missing/broken: {summary.missing}</span>{Object.entries(summary.byFailureCode || {}).filter(([code]) => code !== 'WORKING').map(([code, count]) => <span key={code}>{code}: {count}</span>)}</div>
+        <div className="cover-diagnostic-list">{(failures.length ? failures : audit.entries).map((entry) => <article key={entry.bookId || `${entry.title}-${entry.isbn}`} className="cover-diagnostic-entry"><div className="cover-diagnostic-entry-heading"><strong>{entry.title || 'Untitled book'}</strong><code>{entry.failureCode}</code></div><span>{entry.author || 'Unknown author'}{entry.isbn ? ` · ISBN ${entry.isbn}` : ''}</span><span>Stored: {entry.hasStoredCover ? (entry.sourceHost || (entry.hasStoragePath ? 'private storage path' : 'reference')) : 'none'}{entry.httpStatus ? ` · HTTP ${entry.httpStatus}` : ''}{entry.contentType ? ` · ${entry.contentType}` : ''}</span>{entry.googleBooksMatch?.coverAvailable && <span>Google Books cover available ({entry.googleBooksMatch.coverHost || 'provider'})</span>}{entry.openLibraryMatch?.coverAvailable && <span>Open Library cover available ({entry.openLibraryMatch.coverHost || 'provider'})</span>}</article>)}</div>
+      </>}
     </section>
   );
 }
