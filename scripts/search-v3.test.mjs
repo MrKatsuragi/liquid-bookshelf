@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { countryDefaultLanguage, normalizeCountryCode } from '../lib/book-search/country.js';
+import { countryDefaultLanguage, countryNames, filterCountryOptions, normalizeCountryCode, supportedCountryCodes } from '../lib/book-search/country.js';
 import { filterByEditionLanguage, mergeCandidates, rankCandidates } from '../lib/book-search/candidates.js';
+import { shouldAutoStartTutorial, shouldShowReleaseSplash } from '../lib/onboarding-logic.js';
 import { buildSearchContext } from '../lib/book-search/query.js';
 import { canCacheDiscovery } from '../lib/book-search/search-service.js';
 import { normalizeSearchText } from '../lib/book-search/text.js';
@@ -53,4 +54,31 @@ test('auto and explicit language contexts remain distinct', () => {
   assert.equal(auto.preferredSearchLanguage, 'en');
   assert.equal(explicit.languageFilter, 'en');
   assert.equal(explicit.preferredSearchLanguage, 'en');
+});
+
+test('country picker exposes the complete ISO list and searches codes and aliases', () => {
+  const countries = countryNames('en');
+  assert.equal(countries.length, 249);
+  assert.equal(countries.length, supportedCountryCodes().length);
+  for (const code of ['TR', 'CA', 'GB', 'US', 'DE', 'JP', 'KR', 'ZA', 'ZW']) {
+    assert.ok(countries.some((country) => country.code === code));
+  }
+  assert.equal(filterCountryOptions(countries, 'can')[0].code, 'CA');
+  assert.equal(filterCountryOptions(countries, 'TR')[0].code, 'TR');
+  assert.equal(filterCountryOptions(countries, 'jap')[0].code, 'JP');
+  assert.equal(filterCountryOptions(countryNames('de'), 'deu')[0].code, 'DE');
+});
+
+test('profile state is required before automatic splash or tutorial decisions', () => {
+  assert.equal(shouldShowReleaseSplash({ profileLoaded: false, lastSeenRelease: '', currentReleaseId: '2.3.1' }), false);
+  assert.equal(shouldAutoStartTutorial({ profileLoaded: false, lastSeenRelease: '2.3.1', currentReleaseId: '2.3.1' }), false);
+  assert.equal(shouldShowReleaseSplash({ profileLoaded: true, lastSeenRelease: '2.3.1', currentReleaseId: '2.3.1' }), false);
+  assert.equal(shouldAutoStartTutorial({ profileLoaded: true, lastSeenRelease: '2.3.1', currentReleaseId: '2.3.1', onboardingCompleted: true }), false);
+});
+
+test('automatic onboarding decisions are one-time while explicit replay remains available', () => {
+  assert.equal(shouldShowReleaseSplash({ profileLoaded: true, lastSeenRelease: '', currentReleaseId: '2.3.1' }), true);
+  assert.equal(shouldShowReleaseSplash({ profileLoaded: true, lastSeenRelease: '', currentReleaseId: '2.3.1', alreadyEvaluated: true }), false);
+  assert.equal(shouldAutoStartTutorial({ profileLoaded: true, lastSeenRelease: '2.3.1', currentReleaseId: '2.3.1' }), true);
+  assert.equal(shouldAutoStartTutorial({ profileLoaded: true, lastSeenRelease: '2.3.1', currentReleaseId: '2.3.1', alreadyEvaluated: true }), false);
 });

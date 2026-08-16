@@ -53,6 +53,7 @@ import { buildBookSearchRequest } from '@/lib/book-search/request';
 import { countryDefaultLanguage, countryNames, filterCountryOptions, normalizeCountryCode } from '@/lib/book-search/country';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/browser';
 import { appLanguages, createTranslator, normalizeAppLanguage } from '@/lib/i18n';
+import { shouldAutoStartTutorial, shouldReplayTutorial, shouldShowReleaseSplash } from '@/lib/onboarding-logic';
 import { isAuthSessionError, withAuthRetry } from '@/lib/supabase/session-recovery';
 
 const supabase = createSupabaseBrowserClient();
@@ -240,7 +241,7 @@ export default function BookshelfApp() {
   const accountButtonRef = useRef(null);
   const accountMenuRef = useRef(null);
   const tourOpenedFilterMenu = useRef(false);
-  const autoOnboardingHandledRef = useRef(false);
+  const onboardingFlowRef = useRef({ userId: '', splashEvaluated: false, tutorialEvaluated: false });
   const metadataSanitizeRef = useRef(new Set());
   const profileLoadRef = useRef(0);
   const libraryLoadRef = useRef(0);
@@ -1094,7 +1095,7 @@ export default function BookshelfApp() {
     setTourActive(false);
     setTourStep(0);
     setTourReplayMode(false);
-    autoOnboardingHandledRef.current = false;
+    onboardingFlowRef.current = { userId: '', splashEvaluated: false, tutorialEvaluated: false };
     setBooksLoaded(false);
     setLibraryLoadError('');
     setAppLanguage(readPreAuthLanguage() || 'en');
@@ -1256,11 +1257,17 @@ export default function BookshelfApp() {
 
   async function saveCountryPreference(nextCountry, { initializeLanguage = !languageInitializedAt, markSeen = false } = {}) {
     const normalizedCountry = normalizeCountryCode(nextCountry);
-    if (!supabase || !session?.user || !countrySchemaAvailable) {
+    const now = new Date().toISOString();
+    if (!supabase || !session?.user) {
       showNotice(t('countryNeedsMigration'), 'warning');
       return false;
     }
-    const now = new Date().toISOString();
+    if (!countrySchemaAvailable) {
+      setCountryCode(normalizedCountry);
+      setCountryInitializedAt(now);
+      showNotice(t('countryNeedsMigration'), 'warning');
+      return true;
+    }
     const nextLanguage = initializeLanguage && !languageInitializedAt
       ? countryDefaultLanguage(normalizedCountry)
       : appLanguage;
@@ -1327,7 +1334,6 @@ export default function BookshelfApp() {
     profileLoadRef.current = loadId;
     const sessionGeneration = authGenerationRef.current;
     setProfileReady(false);
-    autoOnboardingHandledRef.current = false;
     const fallbackUsername = user.user_metadata?.username || '';
     const fallbackAvatarId = user.user_metadata?.profileAvatarId || user.user_metadata?.profile_avatar_id || pickRandomDefaultAvatarId();
     const initialLastSeenRelease = isPostReleaseAccount(user) ? currentReleaseId : null;
@@ -2488,21 +2494,48 @@ export default function BookshelfApp() {
   );
 
   useEffect(() => {
-    if (!session?.user || !profileReady || updateSplashOpen || tourActive) return;
-    if (lastSeenRelease === currentReleaseId) return;
-    setUpdateSplashOpen(true);
-  }, [lastSeenRelease, profileReady, session?.user, tourActive, updateSplashOpen]);
+    const userId = session?.user?.id;
+    if (!userId || !profileReady || tourActive) return;
+    if (onboardingFlowRef.current.userId !== userId) {
+      onboardingFlowRef.current = { userId, splashEvaluated: false, tutorialEvaluated: false };
+    }
+    if (onboardingFlowRef.current.splashEvaluated) return;
+    onboardingFlowRef.current.splashEvaluated = true;
+    if (shouldShowReleaseSplash({
+      profileLoaded: profileReady,
+      lastSeenRelease,
+      currentReleaseId,
+      alreadyEvaluated: false,
+    })) {
+      setUpdateSplashOpen(true);
+    }
+  }, [lastSeenRelease, profileReady, session?.user?.id, tourActive]);
 
   useEffect(() => {
-    if (!session?.user || !profileReady || updateSplashOpen || tourActive) return;
-    if (lastSeenRelease !== currentReleaseId) return;
-    if (onboardingCompleted) return;
-    if (autoOnboardingHandledRef.current) return;
-    autoOnboardingHandledRef.current = true;
+    const userId = session?.user?.id;
+    if (!userId || !profileReady) return;
+    if (onboardingFlowRef.current.userId !== userId) {
+      onboardingFlowRef.current = { userId, splashEvaluated: false, tutorialEvaluated: false };
+    }
+    if (onboardingFlowRef.current.tutorialEvaluated) return;
+    if (!shouldAutoStartTutorial({
+      profileLoaded: profileReady,
+      lastSeenRelease,
+      currentReleaseId,
+      onboardingCompleted,
+      alreadyEvaluated: false,
+      splashOpen: updateSplashOpen,
+    })) {
+      if (!updateSplashOpen && lastSeenRelease === currentReleaseId) {
+        onboardingFlowRef.current.tutorialEvaluated = true;
+      }
+      return;
+    }
+    onboardingFlowRef.current.tutorialEvaluated = true;
     setTourReplayMode(false);
     setTourActive(true);
     setTourStep(0);
-  }, [lastSeenRelease, onboardingCompleted, profileReady, session?.user, tourActive, updateSplashOpen]);
+  }, [lastSeenRelease, onboardingCompleted, profileReady, session?.user?.id, tourActive, updateSplashOpen]);
 
   async function acknowledgeReleaseSplash() {
     if (!supabase || !session?.user) return;
@@ -2560,7 +2593,6 @@ export default function BookshelfApp() {
 
   async function finishOnboarding(kind = 'completed') {
     const isReplay = tourReplayMode;
-    autoOnboardingHandledRef.current = true;
     if (tourOpenedFilterMenu.current) {
       tourOpenedFilterMenu.current = false;
       setFilterMenuOpen(false);
@@ -2576,7 +2608,7 @@ export default function BookshelfApp() {
 
   function restartOnboarding({ replay = false } = {}) {
     setTourStep(0);
-    setTourReplayMode(replay);
+    setTourReplayMode(shouldReplayTutorial({ explicitReplay: replay }));
     setTourActive(true);
     setModal(null);
     setAccountMenuOpen(false);
@@ -3400,8 +3432,9 @@ function OAuthButtons({ onProvider, t }) {
 
 function CountryPicker({ value, locale, disabled = false, onChange, t }) {
   const [query, setQuery] = useState('');
-  const options = useMemo(() => filterCountryOptions(countryNames(locale), query).slice(0, 12), [locale, query]);
-  const selected = countryNames(locale).find((option) => option.code === value);
+  const countries = useMemo(() => countryNames(locale), [locale]);
+  const options = useMemo(() => filterCountryOptions(countries, query), [countries, query]);
+  const selected = countries.find((option) => option.code === value);
   return (
     <div className="country-picker">
       <input
@@ -3482,6 +3515,7 @@ function AccountMenu({
   t,
 }) {
   const currentLanguage = appLanguages.find(([value]) => value === appLanguage)?.[1] || 'English';
+  const currentCountry = countryNames(appLanguage).find((option) => option.code === countryCode)?.name || t('countryUnset');
   const themeLabel = t(themePreference || 'system');
 
   if (view === 'appearance') {
@@ -3532,12 +3566,21 @@ function AccountMenu({
             </button>
           ))}
         </div>
+      </div>
+    );
+  }
+
+  if (view === 'country') {
+    return (
+      <div className="account-menu glass" ref={refObject} role="menu" style={style}>
+        <button type="button" className="account-back-row" onClick={() => setView('main')}>
+          <ChevronRight size={15} />
+          {t('countryRegion')}
+        </button>
         <div className="account-menu-section country-menu-section">
-          <strong className="account-menu-label">{t('countryRegion')}</strong>
           <CountryPicker
             value={countryCode}
             locale={appLanguage}
-            disabled={!countrySchemaAvailable}
             onChange={onCountryChange}
             t={t}
           />
@@ -3566,6 +3609,11 @@ function AccountMenu({
         <button type="button" className="account-menu-row" onClick={() => setView('language')} role="menuitem">
           <span><Globe2 size={16} /> {t('language')}</span>
           <small>{currentLanguage}</small>
+          <ChevronRight size={15} />
+        </button>
+        <button type="button" className="account-menu-row" onClick={() => setView('country')} role="menuitem">
+          <span><Globe2 size={16} /> {t('countryRegion')}</span>
+          <small>{currentCountry}</small>
           <ChevronRight size={15} />
         </button>
         <button type="button" className="account-menu-row" onClick={onExport} role="menuitem">
