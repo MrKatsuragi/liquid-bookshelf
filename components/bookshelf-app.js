@@ -3118,16 +3118,18 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
   const selected = options.find((option) => option.value === value) || options[0];
 
   useEffect(() => {
+    if (!open) return undefined;
+
     function close(event) {
       if (!rootRef.current?.contains(event.target)) {
         setOpen(false);
-        blurActiveFormControl();
+        blurActiveFormControl(rootRef.current);
       }
     }
     function closeOnEscape(event) {
       if (event.key === 'Escape') {
         setOpen(false);
-        blurActiveFormControl();
+        blurActiveFormControl(rootRef.current);
       }
     }
     document.addEventListener('pointerdown', close);
@@ -3136,12 +3138,12 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
       document.removeEventListener('pointerdown', close);
       document.removeEventListener('keydown', closeOnEscape);
     };
-  }, []);
+  }, [open]);
 
   function choose(nextValue) {
     onChange(nextValue);
     setOpen(false);
-    blurActiveFormControl();
+    blurActiveFormControl(rootRef.current);
   }
 
   return (
@@ -3186,7 +3188,7 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
               event.preventDefault();
               event.stopPropagation();
               setOpen(false);
-              blurActiveFormControl();
+              blurActiveFormControl(rootRef.current);
             }}
           />
           <div className="dropdown-popover" role="listbox" aria-label={label}>
@@ -4909,10 +4911,11 @@ function revokeLocalObjectUrl(url) {
   }
 }
 
-function blurActiveFormControl() {
+function blurActiveFormControl(container = null) {
   if (typeof document === 'undefined') return;
   const activeElement = document.activeElement;
   if (!activeElement || typeof activeElement.blur !== 'function') return;
+  if (container && !container.contains(activeElement)) return;
   if (activeElement.matches?.('input, select, textarea, [contenteditable="true"]')) {
     activeElement.blur();
   }
