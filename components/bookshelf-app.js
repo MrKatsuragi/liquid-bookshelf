@@ -1290,13 +1290,19 @@ export default function BookshelfApp() {
     const normalizedCountry = normalizeCountryCode(nextCountry);
     const now = new Date().toISOString();
     if (!supabase || !session?.user) {
-      showNotice(t('countryNeedsMigration'), 'warning');
-      return false;
+      setCountryCode(normalizedCountry);
+      setCountryInitializedAt(now);
+      if (process.env.NODE_ENV !== 'production') {
+        console.warn('Country persistence unavailable until profile migration is applied');
+      }
+      return true;
     }
     if (!countrySchemaAvailable) {
       setCountryCode(normalizedCountry);
       setCountryInitializedAt(now);
-      showNotice(t('countryNeedsMigration'), 'warning');
+      if (process.env.NODE_ENV !== 'production') {
+        console.warn('Country persistence unavailable until profile migration is applied');
+      }
       return true;
     }
     const nextLanguage = initializeLanguage && !languageInitializedAt
@@ -1318,8 +1324,12 @@ export default function BookshelfApp() {
     if (isMissingCountryColumnError(error)) {
       profileCountryColumnsAvailableRef.current = false;
       setCountrySchemaAvailable(false);
-      showNotice(t('countryNeedsMigration'), 'warning');
-      return false;
+      setCountryCode(normalizedCountry);
+      setCountryInitializedAt(now);
+      if (process.env.NODE_ENV !== 'production') {
+        console.warn('Country persistence unavailable until profile migration is applied');
+      }
+      return true;
     }
     if (error) {
       showNotice(t('countrySaveFailed'), 'warning');
@@ -2957,8 +2967,10 @@ export default function BookshelfApp() {
                 appLanguage={appLanguage}
                 onLanguageChange={handleAppLanguageQuickChange}
                 countryCode={countryCode}
-                onCountryChange={(nextCountry) => saveCountryPreference(nextCountry, { initializeLanguage: !languageInitializedAt })}
-                countrySchemaAvailable={countrySchemaAvailable}
+                onCountryChange={async (nextCountry) => {
+                  const saved = await saveCountryPreference(nextCountry, { initializeLanguage: !languageInitializedAt });
+                  if (saved) setAccountMenuView('main');
+                }}
                 onEditProfile={() => {
                   setAccountMenuOpen(false);
                   setAccountMenuView('main');
@@ -3471,6 +3483,10 @@ function CountryPicker({ value, locale, disabled = false, onChange, t }) {
   const selected = countries.find((option) => option.code === value);
   return (
     <div className="country-picker">
+      <div className="country-picker-current" aria-live="polite">
+        <span>{t('currentCountry')}</span>
+        <strong>{selected?.name || t('countryUnset')}</strong>
+      </div>
       <input
         type="search"
         value={query}
@@ -3479,7 +3495,6 @@ function CountryPicker({ value, locale, disabled = false, onChange, t }) {
         aria-label={t('countrySearchPlaceholder')}
         disabled={disabled}
       />
-      <div className="country-picker-current">{selected?.name || t('countryUnset')}</div>
       <div className="country-options" role="listbox" aria-label={t('countryRegion')}>
         {options.map((option) => (
           <button
@@ -3541,7 +3556,6 @@ function AccountMenu({
   onLanguageChange,
   countryCode,
   onCountryChange,
-  countrySchemaAvailable,
   onEditProfile,
   onExport,
   onReplayTutorial,
@@ -3618,7 +3632,6 @@ function AccountMenu({
             onChange={onCountryChange}
             t={t}
           />
-          {!countrySchemaAvailable && <small className="country-menu-note">{t('countryNeedsMigration')}</small>}
         </div>
       </div>
     );

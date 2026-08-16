@@ -7,7 +7,7 @@ import { buildSearchContext } from '../lib/book-search/query.js';
 import { canCacheDiscovery } from '../lib/book-search/search-service.js';
 import { normalizeSearchLanguage } from '../lib/book-search/session-language.js';
 import { normalizeSearchText } from '../lib/book-search/text.js';
-import { createTranslator } from '../lib/i18n.js';
+import { createTranslator, dictionaries } from '../lib/i18n.js';
 
 test('Turkish matching is accent-insensitive but preserves display text', () => {
   assert.equal(normalizeSearchText('suc ve ceza'), normalizeSearchText('Suç ve Ceza'));
@@ -88,6 +88,9 @@ test('country labels use localized names and unset search stays global', () => {
   assert.equal(labelFor('GB'), 'United Kingdom');
   assert.equal(labelFor('DE'), 'Germany');
   assert.equal(createTranslator('en')('globalSearch'), 'Global search');
+  assert.equal(dictionaries.en.countryNeedsMigration, undefined);
+  assert.equal(dictionaries.tr.countryNeedsMigration, undefined);
+  assert.equal(dictionaries.de.countryNeedsMigration, undefined);
 });
 
 test('profile state is required before automatic splash or tutorial decisions', () => {

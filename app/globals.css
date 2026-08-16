@@ -257,10 +257,21 @@ select {
 }
 
 .country-picker-current {
+  display: grid;
+  gap: 2px;
+  border: 1px solid rgba(19, 40, 56, 0.1);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.38);
+  color: #60737b;
+  font-size: 0.72rem;
+  font-weight: 850;
+  padding: 7px 9px;
+}
+
+.country-picker-current strong {
   color: #1b3340;
-  font-size: 0.82rem;
-  font-weight: 800;
-  padding: 2px 9px;
+  font-size: 0.88rem;
+  font-weight: 900;
 }
 
 .country-options {
@@ -289,8 +300,6 @@ select {
 .country-options button small { color: #60737b; font-size: 0.7rem; }
 .country-options button:hover,
 .country-options button.selected { background: rgba(31, 111, 138, 0.12); }
-.country-menu-note { color: #856116; padding: 0 9px; }
-
 .country-setup-dialog {
   width: min(440px, calc(100vw - 28px));
   display: grid;
@@ -2835,11 +2844,15 @@ select {
   color: #eef7fa;
 }
 
-[data-resolved-theme='dark'] .country-picker-current,
+[data-resolved-theme='dark'] .country-picker-current {
+  border-color: rgba(224, 240, 246, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #afc2ca;
+}
+[data-resolved-theme='dark'] .country-picker-current strong,
 [data-resolved-theme='dark'] .country-options button { color: #eef7fa; }
 [data-resolved-theme='dark'] .country-options button small,
 [data-resolved-theme='dark'] .country-menu-label,
-[data-resolved-theme='dark'] .country-menu-note,
 [data-resolved-theme='dark'] .country-setup-eyebrow,
 [data-resolved-theme='dark'] .country-privacy-note { color: #afc2ca; }
 [data-resolved-theme='dark'] .country-options button:hover,
