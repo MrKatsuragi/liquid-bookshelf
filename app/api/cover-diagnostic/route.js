@@ -26,7 +26,7 @@ async function diagnoseBook(book) {
   const normalizedIsbn = normalizeIsbn(book.isbn);
   const shouldCheckProviders = Boolean(normalizedIsbn) && (!hasCoverReference || probe?.requestFailed || probe?.status === 404 || probe?.status === 403);
   const providers = shouldCheckProviders ? await lookupProviderCovers(normalizedIsbn) : { google: null, openLibrary: null };
-  return { bookId: book.id, title: book.title, author: book.author, isbn: normalizedIsbn, hasStoredCover: hasCoverReference, storedCoverUrl: redactCoverUrl(book.cover_url), sourceHost: coverHost(book.cover_url), hasStoragePath: Boolean(book.cover_path), httpStatus: probe?.status || 0, contentType: probe?.contentType || '', contentLength: probe?.contentLength || '', redirected: Boolean(probe?.redirected), directLoadable: Boolean(probe?.isImage), nextImageLoadable: null, nextImageInvolved: false, googleBooksMatch: providers.google, openLibraryMatch: providers.openLibrary, failureCode: classifyCoverFailure({ book, probe, ...providers }) };
+  return { bookId: book.id, title: book.title, author: book.author, isbn: normalizedIsbn, hasStoredCover: hasCoverReference, storedCoverUrl: redactCoverUrl(book.cover_url), sourceHost: coverHost(book.cover_url), hasStoragePath: Boolean(book.cover_path), httpStatus: probe?.status || 0, contentType: probe?.contentType || '', contentLength: probe?.contentLength || '', redirected: Boolean(probe?.redirected), directLoadable: Boolean(probe?.isImage), requestError: probe?.error || '', nextImageLoadable: null, nextImageInvolved: false, googleBooksMatch: providers.google, openLibraryMatch: providers.openLibrary, failureCode: classifyCoverFailure({ book, probe, ...providers }) };
 }
 
 async function probeCoverUrl(value) {
@@ -36,7 +36,9 @@ async function probeCoverUrl(value) {
     const response = await fetch(url, { method: 'GET', redirect: 'manual', headers: { Accept: 'image/*', Range: 'bytes=0-0' }, signal: AbortSignal.timeout(8000) });
     const contentType = response.headers.get('content-type') || '';
     const contentLength = response.headers.get('content-length') || '';
-    if (response.body?.cancel) await response.body.cancel();
+    if (response.body?.cancel) {
+      try { await response.body.cancel(); } catch { /* preserve the HTTP result for diagnostics */ }
+    }
     return { status: response.status, contentType, contentLength, redirected: response.status >= 300 && response.status < 400, isImage: response.status >= 200 && response.status < 300 && contentType.toLowerCase().startsWith('image/') };
   } catch (error) { return { requestFailed: true, error: error?.name || 'request failed' }; }
 }
@@ -50,7 +52,7 @@ async function lookupProviderCovers(isbn) {
 function compactProviderMatch(result, isbn) {
   const records = Array.isArray(result?.records) ? result.records : [];
   const match = records.find((record) => record.isbn === isbn || record.isbn13 === isbn || record.isbn10 === isbn);
-  return { provider: result?.provider || '', found: Boolean(match), coverAvailable: Boolean(match?.coverUrl), coverHost: coverHost(match?.coverUrl || ''), title: match?.title || '', author: match?.author || '', publisher: match?.publisher || '', language: match?.language || '', year: match?.publicationYear || '', status: result?.status || 0 };
+  return { provider: result?.provider || '', found: Boolean(match), coverAvailable: Boolean(match?.coverUrl), coverHost: coverHost(match?.coverUrl || ''), title: match?.title || '', author: match?.author || '', publisher: match?.publisher || '', language: match?.language || '', year: match?.publicationYear || '', status: result?.status || 0, error: result?.error || '' };
 }
 
 async function mapWithConcurrency(items, concurrency, worker) {
@@ -60,4 +62,3 @@ async function mapWithConcurrency(items, concurrency, worker) {
   await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, consume));
   return results;
 }
-
