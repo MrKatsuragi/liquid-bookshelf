@@ -81,6 +81,34 @@ test('same ISBN merges providers while distinct language editions remain separat
   assert.equal(merged.some((book) => book.language === 'de'), true);
 });
 
+test('Google fills a stronger edition without replacing its authoritative metadata', () => {
+  const context = buildSearchContext({ query: 'Metro 2033', uiLocale: 'en' });
+  const merged = mergeCandidates([
+    {
+      id: 'open', source: 'Open Library Edition', title: 'Metro 2033', authors: ['Dmitry Glukhovsky'],
+      language: 'en', publisher: 'Gollancz', publicationYear: '2009', isbn13: '9780575089914',
+    },
+    {
+      id: 'google', source: 'Google Books', title: 'Metro 2033', authors: ['Dmitry Glukhovsky'],
+      language: 'en', publisher: 'Gollancz', publicationYear: '2009', isbn13: '9780575089914',
+      coverUrl: 'http://books.google.com/books/content?id=metro',
+    },
+  ], context);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].source, 'Open Library Edition');
+  assert.equal(merged[0].coverUrl, 'https://books.google.com/books/content?id=metro');
+  assert.deepEqual(merged[0].sources.sort(), ['Google Books', 'Open Library Edition']);
+});
+
+test('Google-only exact relevance can outrank an unrelated stronger-provider result', () => {
+  const context = buildSearchContext({ query: 'Watchmen', uiLocale: 'en' });
+  const ranked = rankCandidates([
+    { source: 'Open Library Edition', title: 'Watch the Men', authors: ['Someone Else'], language: 'en', providerRank: 0 },
+    { source: 'Google Books', title: 'Watchmen', authors: ['Alan Moore'], language: 'en', providerRank: 0 },
+  ], context);
+  assert.equal(ranked[0].title, 'Watchmen');
+});
+
 test('missing provider language is inferred only from strong localized edition evidence', () => {
   const context = buildSearchContext({ query: 'Saftirik', uiLocale: 'en', languageFilter: 'tr' });
   const [candidate] = mergeCandidates([{
