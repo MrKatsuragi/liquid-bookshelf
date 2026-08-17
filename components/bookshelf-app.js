@@ -70,6 +70,7 @@ const emptyDraft = {
   author: '',
   cover_url: '',
   cover_path: '',
+  cover_display_url: '',
   coverFile: null,
   coverPreviewUrl: '',
   removeCover: false,
@@ -829,7 +830,7 @@ export default function BookshelfApp() {
     if (!isCurrentLoad()) return rawBooks;
     return rawBooks.map((book) => ({
       ...book,
-      cover_url: book.cover_path ? (signedUrls.get(book.cover_path) || '') : book.cover_url,
+      cover_display_url: book.cover_path ? (signedUrls.get(book.cover_path) || '') : '',
     }));
   }
 
@@ -845,6 +846,24 @@ export default function BookshelfApp() {
       return '';
     }
     return data?.signedUrl || '';
+  }
+
+  async function importExternalBookCover(bookId, externalCoverUrl) {
+    const response = await fetch('/api/book-cover/import', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ bookId, externalCoverUrl }),
+    });
+    let result = {};
+    try {
+      result = await response.json();
+    } catch {
+      result = {};
+    }
+    if (!response.ok || !result.coverPath) {
+      throw new Error(result.error || t('coverBackupSkipped'));
+    }
+    return result;
   }
 
   async function fetchBookSuggestions(query, mode = 'fast', signal) {
@@ -1726,6 +1745,7 @@ export default function BookshelfApp() {
       author: book.author,
       cover_url: book.cover_url || '',
       cover_path: book.cover_path || '',
+      cover_display_url: book.cover_display_url || '',
       coverFile: null,
       coverPreviewUrl: '',
       removeCover: false,
@@ -1809,6 +1829,7 @@ export default function BookshelfApp() {
       author: selectedAuthor,
       cover_url: book.displayCover || book.cover_url,
       cover_path: '',
+      cover_display_url: '',
       coverFile: null,
       coverPreviewUrl: '',
       removeCover: false,
@@ -1904,7 +1925,16 @@ export default function BookshelfApp() {
 
     const previousBook = books.find((item) => item.id === draft.id);
     const previousCoverPath = previousBook?.cover_path || draft.cover_path || '';
-    let nextCoverPath = draft.removeCover ? '' : previousCoverPath;
+    const previousCoverUrl = previousBook?.cover_url || '';
+    const externalCoverUrl = !draft.coverFile && !draft.removeCover ? draft.cover_url.trim() : '';
+    const externalCoverChanged = Boolean(
+      previousBook
+      && !draft.coverFile
+      && !draft.removeCover
+      && externalCoverUrl !== previousCoverUrl,
+    );
+    const shouldImportExternalCover = Boolean(externalCoverUrl && (!draft.id || externalCoverChanged));
+    let nextCoverPath = draft.removeCover || externalCoverChanged ? '' : previousCoverPath;
     let uploadedCoverPath = '';
 
     if (draft.coverFile) {
@@ -1922,7 +1952,7 @@ export default function BookshelfApp() {
           'book-cover-upload',
         );
         if (uploadError) throw uploadError;
-        nextCoverPath = uploadedCoverPath;
+      nextCoverPath = uploadedCoverPath;
       } catch (error) {
         showNotice(error.message || t('coverUploadFailed'), 'error');
         return false;
@@ -1940,7 +1970,7 @@ export default function BookshelfApp() {
       user_id: session.user.id,
       title: draft.title.trim(),
       author: draft.author.trim() || 'Unknown author',
-      cover_url: nextCoverPath ? null : (draft.removeCover ? null : (draft.cover_url.trim() || null)),
+      cover_url: draft.removeCover ? null : (draft.cover_url.trim() || null),
       cover_path: nextCoverPath || null,
       language: normalizeBookLanguage(draft.language) || null,
       publisher: draft.publisher.trim() || null,
@@ -2016,6 +2046,17 @@ export default function BookshelfApp() {
       return false;
     }
 
+    let coverBackupWarning = '';
+    if (shouldImportExternalCover && book?.id) {
+      try {
+        const imported = await importExternalBookCover(book.id, externalCoverUrl);
+        book = { ...book, cover_path: imported.coverPath };
+      } catch (error) {
+        coverBackupWarning = t('coverBackupSkipped');
+        console.warn('[Bookshelf covers] External cover backup skipped', { code: error?.code || 'import_failed' });
+      }
+    }
+
     let nextTags;
     try {
       nextTags = await syncBookTags(book.id, draft.tags);
@@ -2030,7 +2071,7 @@ export default function BookshelfApp() {
     }
     if (book.cover_path) {
       const signedCoverUrl = await getBookCoverSignedUrl(book.cover_path);
-      book = { ...book, cover_url: signedCoverUrl || '' };
+      book = { ...book, cover_display_url: signedCoverUrl || '' };
     }
     const hydratedBook = {
       ...previousBook,
@@ -2039,7 +2080,8 @@ export default function BookshelfApp() {
       categories: previousBook?.categories || [],
     };
     closeBookModal(true);
-    showNotice(metadataSyncWarning || (draft.id ? t('bookUpdated') : t('bookAdded')), metadataSyncWarning ? 'warning' : 'success');
+    const noticeMessage = metadataSyncWarning || coverBackupWarning || (draft.id ? t('bookUpdated') : t('bookAdded'));
+    showNotice(noticeMessage, metadataSyncWarning || coverBackupWarning ? 'warning' : 'success');
     setBooks((currentBooks) =>
       draft.id
         ? currentBooks.map((item) => (item.id === book.id ? hydratedBook : item))
@@ -2231,7 +2273,7 @@ export default function BookshelfApp() {
   }
 
   async function bulkFindCovers() {
-    const candidates = selectedVisibleBooks.filter((book) => !book.cover_url);
+    const candidates = selectedVisibleBooks.filter((book) => !book.cover_display_url && !book.cover_url);
     if (candidates.length === 0) {
       showNotice('Selected books already have covers.', 'info');
       return;
@@ -3547,7 +3589,7 @@ function BookModal({
   useEffect(() => () => identifierLookupAbortRef.current?.abort(), []);
   const coverPreviewBook = {
     ...draft,
-    cover_url: draft.coverPreviewUrl || (draft.removeCover ? '' : draft.cover_url),
+    cover_url: draft.coverPreviewUrl || (draft.removeCover ? '' : (draft.cover_display_url || draft.cover_url)),
   };
 
   async function selectCoverFile(file) {
@@ -3566,6 +3608,7 @@ function BookModal({
         coverPreviewUrl: previewUrl,
         cover_url: '',
         cover_path: '',
+        cover_display_url: '',
         removeCover: false,
       }));
     } catch {
@@ -3576,6 +3619,7 @@ function BookModal({
         coverPreviewUrl: '',
         cover_url: '',
         cover_path: '',
+        cover_display_url: '',
         removeCover: false,
       }));
     }
@@ -3816,7 +3860,7 @@ function BookModal({
                       className="cover-overlay-button danger"
                       onClick={() => {
                         revokeLocalObjectUrl(draft.coverPreviewUrl);
-                        setDraft({ ...draft, cover_url: '', cover_path: '', coverFile: null, coverPreviewUrl: '', removeCover: true });
+                        setDraft({ ...draft, cover_url: '', cover_path: '', cover_display_url: '', coverFile: null, coverPreviewUrl: '', removeCover: true });
                       }}
                       title={t('removeCover')}
                       aria-label={t('removeCover')}
@@ -3882,7 +3926,7 @@ function BookModal({
                           onClick={() => {
                             preloadCoverUrl(coverUrl);
                             revokeLocalObjectUrl(draft.coverPreviewUrl);
-                            setDraft({ ...draft, cover_url: coverUrl, cover_path: '', coverFile: null, coverPreviewUrl: '', removeCover: false });
+                            setDraft({ ...draft, cover_url: coverUrl, cover_path: '', cover_display_url: '', coverFile: null, coverPreviewUrl: '', removeCover: false });
                           }}
                           title={t('useCoverFrom', { title: book.displayTitle || book.title })}
                         >
@@ -5196,7 +5240,7 @@ function PasswordChangePanel({ onBack, onSubmit, t }) {
 
 function Cover({ book, large = false, priority = false }) {
   const [failedUrl, setFailedUrl] = useState('');
-  const coverUrl = book.cover_url || '';
+  const coverUrl = book.cover_display_url || book.cover_url || '';
 
   useEffect(() => {
     setFailedUrl('');
