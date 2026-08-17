@@ -61,7 +61,63 @@ select {
   position: fixed;
   inset: 0;
   background: transparent;
+  pointer-events: auto;
   touch-action: auto;
+}
+
+.interaction-debug-panel {
+  position: fixed;
+  right: 8px;
+  bottom: 8px;
+  z-index: 200;
+  width: min(360px, calc(100vw - 16px));
+  max-height: min(42dvh, 340px);
+  overflow: auto;
+  border: 1px solid rgba(19, 40, 56, 0.28);
+  border-radius: 8px;
+  background: rgba(248, 252, 253, 0.98);
+  box-shadow: 0 18px 40px rgba(24, 45, 58, 0.24);
+  color: #1b3340;
+  font: 12px/1.35 ui-monospace, SFMono-Regular, Consolas, monospace;
+  padding: 8px;
+}
+
+.interaction-debug-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 5px;
+}
+
+.interaction-debug-header button {
+  border: 0;
+  border-radius: 5px;
+  background: rgba(19, 40, 56, 0.08);
+  color: inherit;
+  font: inherit;
+  padding: 3px 6px;
+}
+
+.interaction-debug-state {
+  border-top: 1px solid rgba(19, 40, 56, 0.12);
+  border-bottom: 1px solid rgba(19, 40, 56, 0.12);
+  margin-bottom: 5px;
+  padding: 4px 0;
+}
+
+.interaction-debug-panel ol {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.interaction-debug-panel li {
+  display: grid;
+  grid-template-columns: auto auto auto auto;
+  gap: 5px;
+  min-width: max-content;
 }
 
 .menu-dismiss-backdrop {
@@ -2751,6 +2807,17 @@ select {
   border-color: rgba(235, 246, 248, 0.14);
   background: rgba(35, 42, 48, 0.98);
   box-shadow: 0 22px 54px rgba(0, 0, 0, 0.42);
+}
+
+[data-resolved-theme='dark'] .interaction-debug-panel {
+  border-color: rgba(235, 246, 248, 0.18);
+  background: rgba(27, 33, 39, 0.98);
+  color: #edf3f4;
+}
+
+[data-resolved-theme='dark'] .interaction-debug-header button {
+  background: rgba(235, 246, 248, 0.1);
+  color: inherit;
 }
 
 [data-resolved-theme='dark'] .cover-overlay-button {

@@ -160,6 +160,19 @@ function readPreAuthLanguage() {
   return ['en', 'tr', 'de'].includes(value) ? value : null;
 }
 
+function interactionDebugElement(target) {
+  let node = target;
+  while (node && node !== document) {
+    if (node.dataset?.interactionDebug) return node;
+    node = node.parentElement;
+  }
+  return null;
+}
+
+function interactionDebugTarget(target) {
+  return interactionDebugElement(target)?.dataset.interactionDebug || null;
+}
+
 export default function BookshelfApp() {
   const [session, setSession] = useState(null);
   const [books, setBooks] = useState([]);
@@ -225,6 +238,8 @@ export default function BookshelfApp() {
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [bulkProgress, setBulkProgress] = useState('');
   const [booksLoaded, setBooksLoaded] = useState(false);
+  const [interactionDebugEnabled, setInteractionDebugEnabled] = useState(false);
+  const [interactionEvents, setInteractionEvents] = useState([]);
   const lookupTimer = useRef(null);
   const lookupAbort = useRef(null);
   const lookupCache = useRef(new Map());
@@ -246,9 +261,11 @@ export default function BookshelfApp() {
   const pendingThemePreferenceRef = useRef(null);
   const pendingAuthLanguageRef = useRef(null);
   const dismissInteractionGuardRef = useRef(null);
+  const interactionMenuOpenRef = useRef(false);
   if (!dismissInteractionGuardRef.current) {
     dismissInteractionGuardRef.current = createDismissInteractionGuard();
   }
+  interactionMenuOpenRef.current = Boolean(openMenuId || accountMenuOpen || filterMenuOpen);
 
   const configured = isSupabaseConfigured();
   const hydrationState = getHydrationState({
@@ -590,6 +607,46 @@ export default function BookshelfApp() {
   }, [notice]);
 
   useEffect(() => {
+    const productionHosts = new Set(['liquid-bookshelf.vercel.app', 'www.liquid-bookshelf.vercel.app']);
+    const enabled = new URLSearchParams(window.location.search).get('interactionDebug') === '1'
+      && !productionHosts.has(window.location.hostname);
+    setInteractionDebugEnabled(enabled);
+  }, []);
+
+  useEffect(() => {
+    if (!interactionDebugEnabled) return undefined;
+
+    const eventTypes = ['pointerdown', 'pointerup', 'pointercancel', 'touchstart', 'touchend', 'click'];
+    function recordInteraction(event) {
+      const target = interactionDebugTarget(event.target);
+      if (!target) return;
+      const targetElement = interactionDebugElement(event.target);
+      const rect = target === 'menu-backdrop' && targetElement
+        ? (() => {
+          const bounds = targetElement.getBoundingClientRect();
+          return `${Math.round(bounds.width)}x${Math.round(bounds.height)} @ ${Math.round(bounds.left)},${Math.round(bounds.top)}`;
+        })()
+        : '';
+      setInteractionEvents((current) => [
+        ...current.slice(-19),
+        {
+          type: event.type,
+          target,
+          currentTarget: 'document',
+          pointerType: event.pointerType || 'n/a',
+          pointerId: Number.isFinite(event.pointerId) ? event.pointerId : 'n/a',
+          timeStamp: Math.round(event.timeStamp),
+          menuOpen: interactionMenuOpenRef.current,
+          rect,
+        },
+      ]);
+    }
+
+    eventTypes.forEach((type) => document.addEventListener(type, recordInteraction, true));
+    return () => eventTypes.forEach((type) => document.removeEventListener(type, recordInteraction, true));
+  }, [interactionDebugEnabled]);
+
+  useEffect(() => {
     const guard = dismissInteractionGuardRef.current;
 
     function beginInteraction(event) {
@@ -597,9 +654,11 @@ export default function BookshelfApp() {
     }
 
     function consumeDismissedClick(event) {
-      if (!guard.consume(event)) return;
+      const dismissal = guard.consume(event);
+      if (!dismissal) return;
       event.preventDefault();
       event.stopPropagation();
+      dismissal.onDismiss?.();
     }
 
     function clearDismissedInteraction() {
@@ -737,31 +796,34 @@ export default function BookshelfApp() {
     };
   }, [accountMenuOpen]);
 
-  function absorbDismissEvent(event) {
-    if (event.type === 'pointerdown') dismissInteractionGuardRef.current.mark(event);
+  function consumeDismissClick(event, onDismiss) {
+    if (event.type === 'pointerdown') dismissInteractionGuardRef.current.mark(event, onDismiss);
     event.stopPropagation();
-  }
-
-  function consumeDismissClick(event) {
-    absorbDismissEvent(event);
     if (event.type === 'click') event.preventDefault();
+    if (event.type === 'click') onDismiss();
   }
 
   function closeFilterMenuFromBackdropClick(event) {
-    consumeDismissClick(event);
-    tourOpenedFilterMenu.current = false;
-    setFilterMenuOpen(false);
+    consumeDismissClick(event, () => {
+      tourOpenedFilterMenu.current = false;
+      setFilterMenuOpen(false);
+    });
   }
 
   function closeAccountMenuFromBackdropClick(event) {
-    consumeDismissClick(event);
-    setAccountMenuOpen(false);
-    setAccountMenuView('main');
+    consumeDismissClick(event, () => {
+      setAccountMenuOpen(false);
+      setAccountMenuView('main');
+    });
   }
 
   function closeBookMenuFromBackdropClick(event) {
-    consumeDismissClick(event);
-    setOpenMenuId(null);
+    consumeDismissClick(event, () => setOpenMenuId(null));
+  }
+
+  function cancelDismissInteraction(event) {
+    dismissInteractionGuardRef.current.clear();
+    event.stopPropagation();
   }
 
   function handleAuthRecoveryFailure(recovery) {
@@ -2809,6 +2871,7 @@ export default function BookshelfApp() {
                 aria-controls="library-filter-tabs"
                 aria-label={t('libraryFilters')}
                 title={t('libraryFilters')}
+                data-interaction-debug="filter-trigger"
               >
                 <Menu size={18} />
               </button>
@@ -2816,7 +2879,10 @@ export default function BookshelfApp() {
                 <div
                   className="filter-dismiss-backdrop"
                   aria-hidden="true"
+                  data-interaction-debug="menu-backdrop"
                   onPointerDownCapture={closeFilterMenuFromBackdropClick}
+                  onPointerUp={(event) => event.stopPropagation()}
+                  onPointerCancel={cancelDismissInteraction}
                   onClick={closeFilterMenuFromBackdropClick}
                 />,
                 document.body,
@@ -2827,6 +2893,7 @@ export default function BookshelfApp() {
                   id="library-filter-tabs"
                   className="tabs open"
                   aria-label={t('libraryFilters')}
+                  data-interaction-debug="filter-menu"
                 >
                   <div className="mobile-menu-label">{t('libraryFilters')}</div>
                   {allTabs.map((tab) => {
@@ -2921,7 +2988,7 @@ export default function BookshelfApp() {
               {selectionMode ? <X size={17} /> : <CheckSquare size={18} />}
               <span>{selectionMode ? t('cancel') : t('select')}</span>
             </button>
-            <button className="add-button toolbar-add-button" onClick={openAddBook} data-tour="add-book">
+            <button className="add-button toolbar-add-button" onClick={openAddBook} data-tour="add-book" data-interaction-debug="add-book">
               <BookPlus size={18} /> <span>{t('addBook')}</span>
             </button>
             <div className="account-popover-root">
@@ -2936,6 +3003,7 @@ export default function BookshelfApp() {
                 aria-haspopup="menu"
                 aria-expanded={accountMenuOpen}
                 data-tour="profile"
+                data-interaction-debug="account-trigger"
               >
                 <Avatar email={session.user.email} src={profileImage} avatarId={profileAvatarId} username={username} />
               </button>
@@ -2947,7 +3015,10 @@ export default function BookshelfApp() {
               <div
                 className="menu-dismiss-backdrop"
                 aria-hidden="true"
+                data-interaction-debug="menu-backdrop"
                 onPointerDownCapture={closeAccountMenuFromBackdropClick}
+                onPointerUp={(event) => event.stopPropagation()}
+                onPointerCancel={cancelDismissInteraction}
                 onClick={closeAccountMenuFromBackdropClick}
               />
               <AccountMenu
@@ -3002,7 +3073,10 @@ export default function BookshelfApp() {
             <div
               className="book-menu-dismiss-backdrop"
               aria-hidden="true"
+              data-interaction-debug="menu-backdrop"
               onPointerDownCapture={closeBookMenuFromBackdropClick}
+              onPointerUp={(event) => event.stopPropagation()}
+              onPointerCancel={cancelDismissInteraction}
               onClick={closeBookMenuFromBackdropClick}
             />,
             document.body,
@@ -3200,7 +3274,39 @@ export default function BookshelfApp() {
         </button>,
         document.body,
       )}
+
+      {interactionDebugEnabled && (
+        <InteractionDebugPanel
+          events={interactionEvents}
+          menuOpen={interactionMenuOpenRef.current}
+          onClear={() => setInteractionEvents([])}
+        />
+      )}
     </main>
+  );
+}
+
+function InteractionDebugPanel({ events, menuOpen, onClear }) {
+  return (
+    <aside className="interaction-debug-panel" aria-live="polite">
+      <div className="interaction-debug-header">
+        <strong>Interaction debug</strong>
+        <button type="button" onClick={onClear}>Clear Log</button>
+      </div>
+      <div className="interaction-debug-state">Menu: {menuOpen ? 'open' : 'closed'}</div>
+      <ol>
+        {events.map((event, index) => (
+          <li key={`${event.timeStamp}-${index}`}>
+            <span>{index + 1}. {event.type}</span>
+            <span>{event.target}</span>
+            <span>{event.pointerType} p:{event.pointerId}</span>
+            <span>{event.menuOpen ? 'open' : 'closed'}</span>
+            <span>{event.currentTarget} @{event.timeStamp}</span>
+            {event.rect && <span>{event.rect}</span>}
+          </li>
+        ))}
+      </ol>
+    </aside>
   );
 }
 
@@ -3327,11 +3433,14 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
   }
 
   function closeFromBackdrop(event) {
-    if (event.type === 'pointerdown') dismissGuard?.mark(event);
+    const dismiss = () => {
+      setOpen(false);
+      blurActiveFormControl(rootRef.current);
+    };
+    if (event.type === 'pointerdown') dismissGuard?.mark(event, dismiss);
     event.stopPropagation();
     if (event.type === 'click') event.preventDefault();
-    setOpen(false);
-    blurActiveFormControl(rootRef.current);
+    if (event.type === 'click') dismiss();
   }
 
   return (
@@ -3343,6 +3452,7 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
         aria-expanded={open}
         aria-label={label}
         title={label}
+        data-interaction-debug="dropdown-trigger"
         onClick={() => setOpen((current) => !current)}
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
@@ -3360,10 +3470,16 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
           <div
             className="dropdown-dismiss-backdrop"
             aria-hidden="true"
+            data-interaction-debug="menu-backdrop"
             onPointerDownCapture={closeFromBackdrop}
+            onPointerUp={(event) => event.stopPropagation()}
+            onPointerCancel={(event) => {
+              dismissGuard?.clear();
+              event.stopPropagation();
+            }}
             onClick={closeFromBackdrop}
           />
-          <div className="dropdown-popover" role="listbox" aria-label={label}>
+          <div className="dropdown-popover" role="listbox" aria-label={label} data-interaction-debug="dropdown-menu">
             {options.map((option) => (
               <button
                 key={option.value}
@@ -3470,7 +3586,7 @@ function AccountMenu({
 
   if (view === 'appearance') {
     return (
-      <div className="account-menu glass" ref={refObject} role="menu" style={style}>
+      <div className="account-menu glass" ref={refObject} role="menu" style={style} data-interaction-debug="account-menu">
         <button type="button" className="account-back-row" onClick={() => setView('main')}>
           <ChevronRight size={15} />
           {t('appearance')}
@@ -3496,7 +3612,7 @@ function AccountMenu({
 
   if (view === 'language') {
     return (
-      <div className="account-menu glass" ref={refObject} role="menu" style={style}>
+      <div className="account-menu glass" ref={refObject} role="menu" style={style} data-interaction-debug="account-menu">
         <button type="button" className="account-back-row" onClick={() => setView('main')}>
           <ChevronRight size={15} />
           {t('language')}
@@ -3521,7 +3637,7 @@ function AccountMenu({
   }
 
   return (
-    <div className="account-menu glass" ref={refObject} role="menu" style={style}>
+    <div className="account-menu glass" ref={refObject} role="menu" style={style} data-interaction-debug="account-menu">
       <div className="account-menu-profile">
         <Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} large />
         <div>
@@ -4061,6 +4177,7 @@ function BookCard({
     <article
       className={`book-card glass ${viewMode} ${selected ? 'selected' : ''}`}
       data-tour={index === 0 ? 'book-card' : undefined}
+      data-interaction-debug="book-card"
       role="button"
       tabIndex={selectionMode ? -1 : 0}
       onClick={() => {
@@ -4143,6 +4260,7 @@ function BookMenu({ book, open, onToggle, onDelete, onStatus, onReadStatus, onFi
   return (
     <div
       className="book-menu"
+      data-interaction-debug="three-dot-menu"
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
     >
@@ -4152,12 +4270,13 @@ function BookMenu({ book, open, onToggle, onDelete, onStatus, onReadStatus, onFi
         title={t('bookActions')}
         type="button"
         disabled={disabled}
+        data-interaction-debug="menu-trigger"
       >
         <MoreVertical size={18} />
       </button>
 
       {open && (
-        <div className="menu-popover">
+        <div className="menu-popover" data-interaction-debug="menu">
           {!book.cover_url && (
             <button
               onClick={(event) => runMenuAction(event, onFindCover)}
