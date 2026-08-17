@@ -54,6 +54,7 @@ import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabas
 import { appLanguages, createTranslator, normalizeAppLanguage } from '@/lib/i18n';
 import { getHydrationState, isCurrentUserRequest, shouldCreateProfile } from '@/lib/auth/hydration';
 import { isAuthSessionError, withAuthRetry } from '@/lib/supabase/session-recovery';
+import { createDismissInteractionGuard } from '@/lib/ui/dismiss-interaction-guard';
 
 const supabase = createSupabaseBrowserClient();
 const baseTabs = [
@@ -244,6 +245,10 @@ export default function BookshelfApp() {
   const authRecoveryNoticeRef = useRef(false);
   const pendingThemePreferenceRef = useRef(null);
   const pendingAuthLanguageRef = useRef(null);
+  const dismissInteractionGuardRef = useRef(null);
+  if (!dismissInteractionGuardRef.current) {
+    dismissInteractionGuardRef.current = createDismissInteractionGuard();
+  }
 
   const configured = isSupabaseConfigured();
   const hydrationState = getHydrationState({
@@ -585,6 +590,33 @@ export default function BookshelfApp() {
   }, [notice]);
 
   useEffect(() => {
+    const guard = dismissInteractionGuardRef.current;
+
+    function beginInteraction(event) {
+      guard.start(event);
+    }
+
+    function consumeDismissedClick(event) {
+      if (!guard.consume(event)) return;
+      event.preventDefault();
+      event.stopPropagation();
+    }
+
+    function clearDismissedInteraction() {
+      guard.clear();
+    }
+
+    document.addEventListener('pointerdown', beginInteraction, true);
+    document.addEventListener('click', consumeDismissedClick, true);
+    document.addEventListener('pointercancel', clearDismissedInteraction, true);
+    return () => {
+      document.removeEventListener('pointerdown', beginInteraction, true);
+      document.removeEventListener('click', consumeDismissedClick, true);
+      document.removeEventListener('pointercancel', clearDismissedInteraction, true);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!session?.user) {
       setBooks([]);
       setTags([]);
@@ -706,12 +738,13 @@ export default function BookshelfApp() {
   }, [accountMenuOpen]);
 
   function absorbDismissEvent(event) {
+    if (event.type === 'pointerdown') dismissInteractionGuardRef.current.mark(event);
     event.stopPropagation();
   }
 
   function consumeDismissClick(event) {
-    event.preventDefault();
-    event.stopPropagation();
+    absorbDismissEvent(event);
+    if (event.type === 'click') event.preventDefault();
   }
 
   function closeFilterMenuFromBackdropClick(event) {
@@ -2634,6 +2667,7 @@ export default function BookshelfApp() {
               onChange={handlePreAuthLanguageChange}
               label={t('language')}
               leadingIcon={<Globe2 size={15} />}
+              dismissGuard={dismissInteractionGuardRef.current}
               compact
             />
           </div>
@@ -2782,10 +2816,7 @@ export default function BookshelfApp() {
                 <div
                   className="filter-dismiss-backdrop"
                   aria-hidden="true"
-                  onPointerDown={absorbDismissEvent}
-                  onPointerUp={absorbDismissEvent}
-                  onTouchStart={absorbDismissEvent}
-                  onTouchEnd={absorbDismissEvent}
+                  onPointerDownCapture={closeFilterMenuFromBackdropClick}
                   onClick={closeFilterMenuFromBackdropClick}
                 />,
                 document.body,
@@ -2823,6 +2854,7 @@ export default function BookshelfApp() {
                         options={localizedSortOptions.map(([value, label]) => ({ value, label }))}
                         onChange={setSortBy}
                         label={t('sort')}
+                        dismissGuard={dismissInteractionGuardRef.current}
                       />
                     </div>
                     <div className="mobile-menu-label">{t('libraryViewMode')}</div>
@@ -2864,6 +2896,7 @@ export default function BookshelfApp() {
                 onChange={setSortBy}
                 label={t('sort')}
                 leadingIcon={<ArrowDownAZ size={16} />}
+                dismissGuard={dismissInteractionGuardRef.current}
               />
             </div>
             <div className="view-switcher" aria-label={t('libraryViewMode')} data-tour="view-switcher">
@@ -2914,10 +2947,7 @@ export default function BookshelfApp() {
               <div
                 className="menu-dismiss-backdrop"
                 aria-hidden="true"
-                onPointerDown={absorbDismissEvent}
-                onPointerUp={absorbDismissEvent}
-                onTouchStart={absorbDismissEvent}
-                onTouchEnd={absorbDismissEvent}
+                onPointerDownCapture={closeAccountMenuFromBackdropClick}
                 onClick={closeAccountMenuFromBackdropClick}
               />
               <AccountMenu
@@ -2972,10 +3002,7 @@ export default function BookshelfApp() {
             <div
               className="book-menu-dismiss-backdrop"
               aria-hidden="true"
-              onPointerDown={absorbDismissEvent}
-              onPointerUp={absorbDismissEvent}
-              onTouchStart={absorbDismissEvent}
-              onTouchEnd={absorbDismissEvent}
+              onPointerDownCapture={closeBookMenuFromBackdropClick}
               onClick={closeBookMenuFromBackdropClick}
             />,
             document.body,
@@ -3061,6 +3088,7 @@ export default function BookshelfApp() {
           onShowMoreEditions={showMoreEditions}
           onLookupIdentifier={lookupBookIdentifier}
           onSelectSuggestion={useSuggestion}
+          dismissGuard={dismissInteractionGuardRef.current}
           onClose={requestCloseBookModal}
           onSubmit={saveBook}
           t={t}
@@ -3088,6 +3116,7 @@ export default function BookshelfApp() {
           onShowMoreEditions={showMoreEditions}
           onLookupIdentifier={lookupBookIdentifier}
           onSelectSuggestion={useSuggestion}
+          dismissGuard={dismissInteractionGuardRef.current}
           onClose={requestCloseBookModal}
           onSubmit={saveBook}
           t={t}
@@ -3263,7 +3292,7 @@ function AppLogo() {
   );
 }
 
-function Dropdown({ value, options, onChange, label, leadingIcon, compact = false, className = '' }) {
+function Dropdown({ value, options, onChange, label, leadingIcon, compact = false, className = '', dismissGuard }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   const selected = options.find((option) => option.value === value) || options[0];
@@ -3297,6 +3326,14 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
     blurActiveFormControl(rootRef.current);
   }
 
+  function closeFromBackdrop(event) {
+    if (event.type === 'pointerdown') dismissGuard?.mark(event);
+    event.stopPropagation();
+    if (event.type === 'click') event.preventDefault();
+    setOpen(false);
+    blurActiveFormControl(rootRef.current);
+  }
+
   return (
     <div className={`bookshelf-dropdown ${compact ? 'compact' : ''} ${className}`} ref={rootRef}>
       <button
@@ -3323,24 +3360,8 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
           <div
             className="dropdown-dismiss-backdrop"
             aria-hidden="true"
-            onPointerDown={(event) => {
-              event.stopPropagation();
-            }}
-            onPointerUp={(event) => {
-              event.stopPropagation();
-            }}
-            onTouchStart={(event) => {
-              event.stopPropagation();
-            }}
-            onTouchEnd={(event) => {
-              event.stopPropagation();
-            }}
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              setOpen(false);
-              blurActiveFormControl(rootRef.current);
-            }}
+            onPointerDownCapture={closeFromBackdrop}
+            onClick={closeFromBackdrop}
           />
           <div className="dropdown-popover" role="listbox" aria-label={label}>
             {options.map((option) => (
@@ -3558,6 +3579,7 @@ function BookModal({
   onShowMoreEditions,
   onLookupIdentifier,
   onSelectSuggestion,
+  dismissGuard,
   onClose,
   onSubmit,
   t,
@@ -3753,6 +3775,7 @@ function BookModal({
                   setSuggestionsOpen(isBookLookupReady(detectedIdentifier));
                 }}
                 label={t('bookSearchLanguage')}
+                dismissGuard={dismissGuard}
                 compact
               />
             </div>
@@ -3898,6 +3921,7 @@ function BookModal({
                   options={bookLanguageDropdownOptions}
                   onChange={(nextValue) => setDraft({ ...draft, language: nextValue })}
                   label={t('language')}
+                  dismissGuard={dismissGuard}
                 />
               </label>
               <label>
@@ -3907,6 +3931,7 @@ function BookModal({
                   options={mediaTypeDropdownOptions}
                   onChange={(nextValue) => setDraft({ ...draft, media_type: nextValue })}
                   label={t('mediaType')}
+                  dismissGuard={dismissGuard}
                 />
               </label>
             </div>
