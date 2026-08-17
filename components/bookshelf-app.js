@@ -52,6 +52,7 @@ import { detectIdentifier, identifierStatusKey, isExactIdentifier } from '@/lib/
 import { buildBookSearchRequest } from '@/lib/book-search/request';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/browser';
 import { appLanguages, createTranslator, normalizeAppLanguage } from '@/lib/i18n';
+import { getHydrationState, isCurrentUserRequest, shouldCreateProfile } from '@/lib/auth/hydration';
 import { isAuthSessionError, withAuthRetry } from '@/lib/supabase/session-recovery';
 
 const supabase = createSupabaseBrowserClient();
@@ -210,6 +211,7 @@ export default function BookshelfApp() {
   const [authReady, setAuthReady] = useState(false);
   const [authVersion, setAuthVersion] = useState(0);
   const [libraryLoadError, setLibraryLoadError] = useState('');
+  const [profileLoadError, setProfileLoadError] = useState('');
   const [updateSplashOpen, setUpdateSplashOpen] = useState(false);
   const [tourActive, setTourActive] = useState(false);
   const [tourStep, setTourStep] = useState(0);
@@ -235,6 +237,7 @@ export default function BookshelfApp() {
   const metadataSanitizeRef = useRef(new Set());
   const profileLoadRef = useRef(0);
   const libraryLoadRef = useRef(0);
+  const currentUserIdRef = useRef(null);
   const bookIdentifierColumnsAvailableRef = useRef(null);
   const authGenerationRef = useRef(0);
   const authRecoveryNoticeRef = useRef(false);
@@ -242,6 +245,14 @@ export default function BookshelfApp() {
   const pendingAuthLanguageRef = useRef(null);
 
   const configured = isSupabaseConfigured();
+  const hydrationState = getHydrationState({
+    authReady,
+    profileReady,
+    profileError: profileLoadError,
+    booksLoaded,
+    booksError: libraryLoadError,
+    loading,
+  });
   const preferenceKey = session?.user?.id ? `liquid-bookshelf:${session.user.id}` : 'liquid-bookshelf:guest';
   const t = useMemo(() => createTranslator(appLanguage), [appLanguage]);
   const localizedTabs = useMemo(
@@ -375,24 +386,76 @@ export default function BookshelfApp() {
 
     let cancelled = false;
     const initializationGeneration = authGenerationRef.current;
+    async function settleIncomingSession(incomingSession, event, eventGeneration) {
+      const incomingUserId = incomingSession?.user?.id || null;
+      if (currentUserIdRef.current && currentUserIdRef.current !== incomingUserId) {
+        resetAuthenticatedDataForUserChange();
+      }
+      currentUserIdRef.current = incomingUserId;
+
+      let resolvedSession = incomingSession;
+      let resolvedUser = incomingSession?.user || null;
+      if (event === 'SIGNED_IN') {
+        setAuthReady(false);
+        const userResult = await withAuthRetry(
+          supabase,
+          () => supabase.auth.getUser(),
+          { context: 'signed-in-user' },
+        );
+        if (cancelled || eventGeneration !== authGenerationRef.current) return;
+        if (!userResult?.data?.user) {
+          if (userResult?.authRecovery?.failed) {
+            resetSignedOutState();
+            currentUserIdRef.current = null;
+            setSession(null);
+            setAuthReady(true);
+          }
+          return;
+        }
+        resolvedUser = userResult.data.user;
+        const { data: latestSessionData } = await supabase.auth.getSession();
+        resolvedSession = latestSessionData?.session
+          ? { ...latestSessionData.session, user: resolvedUser }
+          : { ...incomingSession, user: resolvedUser };
+        if (cancelled || eventGeneration !== authGenerationRef.current) return;
+      }
+
+      const guestPrefs = JSON.parse(localStorage.getItem('liquid-bookshelf:guest') || '{}');
+      const userKey = `liquid-bookshelf:${resolvedUser?.id || incomingUserId}`;
+      const userPrefs = JSON.parse(localStorage.getItem(userKey) || '{}');
+      localStorage.setItem(userKey, JSON.stringify({ ...guestPrefs, ...userPrefs }));
+      pendingAuthLanguageRef.current = readPreAuthLanguage();
+      applySavedThemePreference(resolvedUser);
+      sanitizeAuthMetadata(resolvedUser);
+      setSession(resolvedSession);
+      setAuthReady(true);
+    }
+
     const { data: listener } = supabase.auth.onAuthStateChange((event, incomingSession) => {
       if (event === 'INITIAL_SESSION') {
         if (!incomingSession) {
           authRecoveryNoticeRef.current = false;
+          currentUserIdRef.current = null;
           resetSignedOutState();
           setSession(null);
           setAuthReady(true);
         } else {
+          if (currentUserIdRef.current && currentUserIdRef.current !== incomingSession.user.id) {
+            resetAuthenticatedDataForUserChange();
+          }
+          currentUserIdRef.current = incomingSession.user.id;
           setSession(incomingSession);
           setAuthReady(false);
         }
         return;
       }
 
-      authGenerationRef.current += 1;
+      const eventGeneration = authGenerationRef.current + 1;
+      authGenerationRef.current = eventGeneration;
 
       if (event === 'SIGNED_OUT' || !incomingSession) {
         authRecoveryNoticeRef.current = false;
+        currentUserIdRef.current = null;
         resetSignedOutState();
         setSession(null);
         setAuthReady(true);
@@ -400,25 +463,18 @@ export default function BookshelfApp() {
       }
 
       authRecoveryNoticeRef.current = false;
-      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
         setAuthVersion((current) => current + 1);
       }
 
-      const guestPrefs = JSON.parse(localStorage.getItem('liquid-bookshelf:guest') || '{}');
-      const userKey = `liquid-bookshelf:${incomingSession.user.id}`;
-      const userPrefs = JSON.parse(localStorage.getItem(userKey) || '{}');
-      localStorage.setItem(userKey, JSON.stringify({ ...guestPrefs, ...userPrefs }));
-      pendingAuthLanguageRef.current = readPreAuthLanguage();
-      applySavedThemePreference(incomingSession.user);
-      sanitizeAuthMetadata(incomingSession.user);
-      setSession(incomingSession);
-      setAuthReady(true);
+      void settleIncomingSession(incomingSession, event, eventGeneration);
     });
 
     resolveInitialAuthSession().then(({ session: resolvedSession, user: freshUser, expired, recovery }) => {
       if (cancelled || authGenerationRef.current !== initializationGeneration) return;
 
       if (expired || !resolvedSession) {
+        currentUserIdRef.current = null;
         resetSignedOutState();
         setSession(null);
         setAuthReady(true);
@@ -429,6 +485,7 @@ export default function BookshelfApp() {
       }
 
       authGenerationRef.current += 1;
+      currentUserIdRef.current = freshUser?.id || resolvedSession.user.id;
       setAuthVersion((current) => current + 1);
       pendingAuthLanguageRef.current = readPreAuthLanguage();
       applySavedThemePreference(freshUser || resolvedSession.user);
@@ -487,13 +544,15 @@ export default function BookshelfApp() {
   useEffect(() => {
     const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
     if (saved.viewMode) setViewMode(saved.viewMode);
-    if (!authReady || !session?.user) {
+    if (!session?.user) {
       setProfileImage('');
       setProfileAvatarId('');
       setProfileAvatarPath('');
       setUsername('');
+      setProfileLoadError('');
       return;
     }
+    if (!authReady) return;
 
     loadUserProfile(session.user);
   }, [authReady, authVersion, preferenceKey, session?.user?.id]);
@@ -525,13 +584,14 @@ export default function BookshelfApp() {
   }, [notice]);
 
   useEffect(() => {
-    if (!authReady || !session?.user) {
+    if (!session?.user) {
       setBooks([]);
       setTags([]);
       setCategories([]);
       resetSignedOutState();
       return;
     }
+    if (!authReady) return;
     refreshLibrary();
   }, [authReady, authVersion, session?.user?.id]);
 
@@ -1067,6 +1127,7 @@ export default function BookshelfApp() {
     setOnboardingSkippedAt('');
     setLastSeenRelease('');
     setProfileReady(false);
+    setProfileLoadError('');
     setUpdateSplashOpen(false);
     setTourActive(false);
     setTourStep(0);
@@ -1093,6 +1154,24 @@ export default function BookshelfApp() {
     setFilterMenuOpen(false);
     setLendingRequest(null);
     setConfirmRequest(null);
+  }
+
+  function resetAuthenticatedDataForUserChange() {
+    setBooks([]);
+    setTags([]);
+    setCategories([]);
+    setBooksLoaded(false);
+    setLibraryLoadError('');
+    setProfileLoadError('');
+    setProfileReady(false);
+    setProfileImage('');
+    setProfileAvatarId('');
+    setProfileAvatarPath('');
+    setOnboardingCompleted(false);
+    setOnboardingCompletedAt('');
+    setOnboardingSkippedAt('');
+    setLastSeenRelease('');
+    setUsername('');
   }
 
   function showNotice(message, type = 'info') {
@@ -1231,8 +1310,19 @@ export default function BookshelfApp() {
     if (!supabase || !user) return;
     const loadId = profileLoadRef.current + 1;
     profileLoadRef.current = loadId;
+    const userId = user.id;
     const sessionGeneration = authGenerationRef.current;
-    setProfileReady(false);
+    const keepCurrentProfileVisible = profileReady && currentUserIdRef.current === userId;
+    const isCurrentProfileLoad = () => loadId === profileLoadRef.current
+      && isCurrentUserRequest({
+        requestUserId: userId,
+        currentUserId: currentUserIdRef.current,
+        requestGeneration: sessionGeneration,
+        currentGeneration: authGenerationRef.current,
+      });
+
+    if (!keepCurrentProfileVisible) setProfileReady(false);
+    setProfileLoadError('');
     autoOnboardingHandledRef.current = false;
     const fallbackUsername = user.user_metadata?.username || '';
     const fallbackAvatarId = user.user_metadata?.profileAvatarId || user.user_metadata?.profile_avatar_id || pickRandomDefaultAvatarId();
@@ -1247,6 +1337,8 @@ export default function BookshelfApp() {
       'profile-load',
     );
 
+    if (!isCurrentProfileLoad()) return;
+
     if (isMissingColumnError(error, 'app_language') || isMissingProfileExperienceColumnError(error)) {
       const fallbackResult = await protectedRequest(
         () => supabase
@@ -1258,20 +1350,21 @@ export default function BookshelfApp() {
       );
       profile = fallbackResult.data;
       error = fallbackResult.error;
+      if (!isCurrentProfileLoad()) return;
     }
 
     if (error && error.code !== 'PGRST116') {
       console.warn('[Bookshelf profile] Profile fetch failed', { userId: user.id, error });
-      if (!isAuthSessionError(error)) showNotice(`Profile could not load: ${error.message}`, 'warning');
-      setUsername(fallbackUsername);
-      setProfileAvatarId(fallbackAvatarId);
-      setProfileAvatarPath('');
-      setProfileImage('');
-      setProfileReady(false);
+      if (keepCurrentProfileVisible) {
+        if (!isAuthSessionError(error)) showNotice(`Profile could not refresh: ${error.message}`, 'warning');
+      } else {
+        setProfileLoadError(isAuthSessionError(error) ? t('sessionExpired') : `Profile could not load: ${error.message}`);
+        setProfileReady(false);
+      }
       return;
     }
 
-    if (!profile) {
+    if (shouldCreateProfile({ queryCompleted: true, profile, error })) {
       let { data: inserted, error: insertError } = await protectedRequest(
         () => supabase
           .from('profiles')
@@ -1305,16 +1398,21 @@ export default function BookshelfApp() {
         inserted = fallbackInsert.data;
         insertError = fallbackInsert.error;
       }
+      if (!isCurrentProfileLoad()) return;
       if (insertError) {
         console.warn('[Bookshelf profile] Profile creation failed', { userId: user.id, error: insertError });
-        showNotice(`Profile could not be created: ${insertError.message}`, 'warning');
+        if (keepCurrentProfileVisible) {
+          showNotice(`Profile could not refresh: ${insertError.message}`, 'warning');
+        } else {
+          setProfileLoadError(`Profile could not be created: ${insertError.message}`);
+          setProfileReady(false);
+        }
+        return;
       }
-      profile = inserted || { username: fallbackUsername, profile_avatar_id: fallbackAvatarId, avatar_path: null, app_language: 'en', onboarding_completed_at: null, last_seen_release: initialLastSeenRelease };
+      profile = inserted;
     }
 
-    if (loadId !== profileLoadRef.current || sessionGeneration !== authGenerationRef.current) {
-      return;
-    }
+    if (!profile || !isCurrentProfileLoad()) return;
     setUsername(profile.username || fallbackUsername);
     const pendingLanguage = pendingAuthLanguageRef.current;
     const resolvedAppLanguage = pendingLanguage || normalizeAppLanguage(profile.app_language || 'en');
@@ -1325,6 +1423,7 @@ export default function BookshelfApp() {
     setLastSeenRelease(profile.last_seen_release || '');
     setProfileAvatarPath(profile.avatar_path || '');
     setProfileAvatarId(profile.avatar_path ? '' : (profile.profile_avatar_id || fallbackAvatarId));
+    setProfileLoadError('');
     setProfileReady(true);
 
     if (pendingLanguage) {
@@ -1341,12 +1440,14 @@ export default function BookshelfApp() {
       }
     }
 
+    if (!isCurrentProfileLoad()) return;
+
     if (profile.avatar_path) {
       const signedUrl = await getAvatarSignedUrl(profile.avatar_path);
-      if (loadId === profileLoadRef.current && sessionGeneration === authGenerationRef.current) {
+      if (isCurrentProfileLoad()) {
         setProfileImage(signedUrl || '');
       }
-    } else {
+    } else if (isCurrentProfileLoad()) {
       setProfileImage('');
     }
   }
@@ -2611,7 +2712,15 @@ export default function BookshelfApp() {
         </section>
       )}
 
-      {configured && session && (
+      {configured && session && hydrationState !== 'ready' && (
+        <section className="empty-state library-hydration-state" aria-live="polite">
+          {hydrationState === 'profile-error' && <p>{profileLoadError}</p>}
+          {hydrationState === 'books-error' && <p>{libraryLoadError}</p>}
+          {hydrationState === 'loading' && <p>{t('loadingLibrary')}</p>}
+        </section>
+      )}
+
+      {configured && session && hydrationState === 'ready' && (
         <>
           <section className="toolbar glass" data-tour="controls">
             <div className="filter-popover-root" data-tour="filters">
