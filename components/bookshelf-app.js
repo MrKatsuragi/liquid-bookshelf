@@ -55,6 +55,7 @@ import { appLanguages, createTranslator, normalizeAppLanguage } from '@/lib/i18n
 import { getHydrationState, isCurrentUserRequest, shouldCreateProfile } from '@/lib/auth/hydration';
 import { isAuthSessionError, withAuthRetry } from '@/lib/supabase/session-recovery';
 import { createDismissInteractionGuard } from '@/lib/ui/dismiss-interaction-guard';
+import { APP_DISPLAY_VERSION, CURRENT_RELEASE_ID, RELEASE_NOTES_URL } from '@/lib/release';
 
 const supabase = createSupabaseBrowserClient();
 const baseTabs = [
@@ -129,10 +130,9 @@ const themeOptions = [
 const bookCoverBucket = 'book-covers';
 const themeStorageKey = 'liquid-bookshelf:theme';
 const preAuthLanguageKey = 'liquid_bookshelf_language';
-const APP_DISPLAY_VERSION = 'v2.3.1';
-const currentReleaseId = '2.3.1';
+const currentReleaseId = CURRENT_RELEASE_ID;
 const releaseProfileCutoff = '2026-08-11T00:00:00.000Z';
-const releaseNotesUrl = 'https://github.com/MrKatsuragi/liquid-bookshelf/releases/tag/v2.3.1';
+const releaseNotesUrl = RELEASE_NOTES_URL;
 const largeMetadataKeyPattern = /(profile_?image|image|avatar|photo|picture|pfp)/i;
 const mobileTourMenuSteps = new Set([4, 5]);
 const defaultAvatarOptions = [

@@ -4,6 +4,23 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
+## v2.3.2 — Mobile Stability & Search Reliability
+
+### Improved
+
+- More reliable Google Books fallback and provider degradation handling.
+- Safer Google OAuth session identity hydration before protected library data loads.
+- More stable regional/language-aware edition discovery.
+
+### Fixed
+
+- iPad Edit Book outside-taps now close only the editor; the underlying book
+  requires a separate tap.
+- Mobile account, filter, dropdown, and three-dot menu dismissal now consumes
+  the complete interaction instead of passing it through to the library.
+
+---
+
 ## v2.3.1 — Mobile Input Stability
 
 ### Fixed

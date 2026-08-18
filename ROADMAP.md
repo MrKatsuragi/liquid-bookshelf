@@ -1,66 +1,74 @@
 # Liquid Bookshelf Roadmap 🚀
 
-Ideas, improvements, and features planned for future versions of Liquid Bookshelf.
+Ideas, improvements, and features that may be added in future versions.
 
-Priorities may change as the app develops.
+This is a wishlist, not a release schedule. Priorities may change, and the
+roadmap is not a promise that every idea will ship.
 
-## Priority Guide
+## Will Be Added
 
-★★★★★ — Highest priority  
-★★★★☆ — High priority  
-★★★☆☆ — Medium priority  
-★★☆☆☆ — Lower priority  
-★☆☆☆☆ — Nice to have
+### 0. Improve Search 🔎
 
----
+The search system is still an ongoing project: better ranking, edition
+matching, localized results, series handling, and reliable discovery for books
+that are harder to find.
 
-## Planned
+### 1. Report Bug Button — ⭐⭐
 
-### ★★★★★ Better Search & Discovery
+Found something that should definitely not be doing that? Tell us before it
+develops a personality.
 
-Improve the book search system and ranking algorithm to make finding the correct book and edition easier.
+### 2. Recommendation / Suggestion Button — ⭐⭐
 
-Planned improvements include:
+A friendly way to send feature ideas from inside the app, kept separate from
+actual bug reports.
 
-- Better search result ranking
-- Better edition matching
-- Improved localized results
-- Better handling of series
-- Comic and graphic novel support
-- More reliable cover discovery
-- Better results for less common books
+### 3. Comic Support — ⭐⭐⭐⭐
 
----
+First-class comic organization and metadata, not merely finding a comic in
+search results.
 
-### ★★☆☆☆ Update Splash Screen
+### 4. Manga Support — ⭐⭐⭐⭐
 
-Show a small What's New screen after Liquid Bookshelf receives an update.
+First-class manga support with room for its own volumes, series handling,
+edition behavior, and metadata UX.
 
-The screen should:
+### 5. Daily Random Book From Your Library — ⭐⭐⭐
 
-- Appear only once per release
-- Show the most important changes
-- Include the current version
-- Allow the user to dismiss it
-- Link to the full release notes
+Can't decide what to read? Fine. We'll choose one book from your own library
+each day.
 
-No need to make people read the patch notes every time they open their bookshelf. 😭
+### 6. Public Book Ratings & Reviews — ⭐⭐⭐
 
----
+An IMDb-style public rating and review system for books, while keeping private
+library data separate from public review content.
 
-### ★★☆☆☆ Improved Tutorial & Replay
+### 7. Friend System — ⭐⭐⭐
 
-Expand the onboarding system so that:
+Add or follow friends and let them view a library read-only. Friends must not be
+able to edit, delete, or change statuses.
 
-- Existing users receive the tutorial once when the feature becomes available
-- New users automatically receive the tutorial
-- The tutorial can be replayed from the account/settings menu
-- Completing or skipping the tutorial is remembered across devices
+### 8. Hide a Book / Private Book Option — ⭐⭐
 
----
+🔒 Requires Friend System first — otherwise we'd be hiding books from nobody.
 
-## Future Ideas
+### 9. Donation Page — ⭐⭐
 
-More ideas will inevitably appear.
+A tasteful support page may eventually appear, along with a non-annoying
+top-of-site banner when it launches.
 
-This is software. The to-do list has a natural tendency to reproduce.
+### 10. Native/Desktop Apps — ⭐⭐⭐⭐
+
+Only if Liquid Bookshelf reaches enough users: Android, Windows/PC, and possibly
+iOS later. The website will keep running, and the same user/library data will
+remain shared.
+
+### 11. Stacked Vinyl-Style Bookshelf View — ⭐⭐
+
+A purely fun alternative view where books sit almost like stacked vinyl records
+on a shelf. It would complement the existing views, not replace them.
+
+### 12. More Sign-Up / Sign-In Options — ⭐ TBD
+
+Additional trustworthy identity providers may join the current options someday.
+No provider is being promised yet.

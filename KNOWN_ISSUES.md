@@ -1,24 +1,23 @@
 # Known Issues 🐛
 
-This page tracks currently known issues in Liquid Bookshelf.
+This page tracks the few things Liquid Bookshelf is still keeping an eye on.
 
 If you discover something that isn't listed here, feel free to open an issue.
 
 ## Current Issues
 
-### Onboarding tutorial does not start automatically
+### 🕵️ Google Auth occasionally has an identity crisis
 
-The onboarding tutorial currently does not appear automatically when a new account is created.
+Every now and then, signing in with Google and Supabase can briefly make Liquid
+Bookshelf act like it has forgotten which shelf belongs to you. An empty
+library or an odd account state may appear before the session settles.
 
-**Status:** Known issue  
-**Priority:** Medium
+We are still investigating the Google OAuth ↔ Supabase session handshake, so we
+will not pretend the exact cause is solved. If your library looks empty after
+Google sign-in, refreshing currently tends to bring it back.
 
-### Tutorial cannot currently be replayed
-
-Once inside the application, there is currently no option to manually start or replay the onboarding tutorial.
-
-**Status:** Planned fix  
-**Priority:** Medium
+⚠️ Your books are not being deleted. They are just playing hide-and-seek with
+the session for a moment.
 
 ---
 
