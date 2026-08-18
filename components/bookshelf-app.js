@@ -262,10 +262,14 @@ export default function BookshelfApp() {
   const pendingAuthLanguageRef = useRef(null);
   const dismissInteractionGuardRef = useRef(null);
   const interactionMenuOpenRef = useRef(false);
+  const interactionModalRef = useRef(null);
+  const interactionEditBookIdRef = useRef(null);
   if (!dismissInteractionGuardRef.current) {
     dismissInteractionGuardRef.current = createDismissInteractionGuard();
   }
   interactionMenuOpenRef.current = Boolean(openMenuId || accountMenuOpen || filterMenuOpen);
+  interactionModalRef.current = modal;
+  interactionEditBookIdRef.current = modal === 'edit' ? draft.id || null : null;
 
   const configured = isSupabaseConfigured();
   const hydrationState = getHydrationState({
@@ -637,6 +641,9 @@ export default function BookshelfApp() {
           pointerId: Number.isFinite(event.pointerId) ? event.pointerId : 'n/a',
           timeStamp: Math.round(event.timeStamp),
           menuOpen: interactionMenuOpenRef.current,
+          modal: interactionModalRef.current,
+          editOpen: interactionModalRef.current === 'edit',
+          activeEditBookId: interactionEditBookIdRef.current,
           rect,
         },
       ]);
@@ -824,6 +831,26 @@ export default function BookshelfApp() {
   function cancelDismissInteraction(event) {
     dismissInteractionGuardRef.current.clear();
     event.stopPropagation();
+  }
+
+  function appendInteractionDebugEvent(target) {
+    if (!interactionDebugEnabled) return;
+    setInteractionEvents((current) => [
+      ...current.slice(-19),
+      {
+        type: 'state',
+        target,
+        currentTarget: 'app',
+        pointerType: 'n/a',
+        pointerId: 'n/a',
+        timeStamp: Math.round(performance.now()),
+        menuOpen: interactionMenuOpenRef.current,
+        modal: interactionModalRef.current,
+        editOpen: interactionModalRef.current === 'edit',
+        activeEditBookId: interactionEditBookIdRef.current,
+        rect: '',
+      },
+    ]);
   }
 
   function handleAuthRecoveryFailure(recovery) {
@@ -3191,6 +3218,7 @@ export default function BookshelfApp() {
           onLookupIdentifier={lookupBookIdentifier}
           onSelectSuggestion={useSuggestion}
           dismissGuard={dismissInteractionGuardRef.current}
+          onOutsideDismiss={() => appendInteractionDebugEvent('EDIT_CLOSE')}
           onClose={requestCloseBookModal}
           onSubmit={saveBook}
           t={t}
@@ -3301,6 +3329,7 @@ function InteractionDebugPanel({ events, menuOpen, onClear }) {
             <span>{event.target}</span>
             <span>{event.pointerType} p:{event.pointerId}</span>
             <span>{event.menuOpen ? 'open' : 'closed'}</span>
+            <span>{event.editOpen ? `edit:${event.activeEditBookId || 'open'}` : `modal:${event.modal || 'none'}`}</span>
             <span>{event.currentTarget} @{event.timeStamp}</span>
             {event.rect && <span>{event.rect}</span>}
           </li>
@@ -3696,6 +3725,7 @@ function BookModal({
   onLookupIdentifier,
   onSelectSuggestion,
   dismissGuard,
+  onOutsideDismiss,
   onClose,
   onSubmit,
   t,
@@ -3729,6 +3759,25 @@ function BookModal({
     ...draft,
     cover_url: draft.coverPreviewUrl || (draft.removeCover ? '' : (draft.cover_display_url || draft.cover_url)),
   };
+
+  function handleBackdropInteraction(event) {
+    if (event.target !== event.currentTarget) return;
+    const dismiss = () => {
+      onOutsideDismiss?.();
+      onClose();
+    };
+    if (event.type === 'pointerdown') dismissGuard?.mark(event, dismiss);
+    event.stopPropagation();
+    if (event.type === 'click') {
+      event.preventDefault();
+      dismiss();
+    }
+  }
+
+  function clearBackdropInteraction(event) {
+    dismissGuard?.clear();
+    event.stopPropagation();
+  }
 
   async function selectCoverFile(file) {
     setCoverUploadError('');
@@ -3810,8 +3859,24 @@ function BookModal({
       : detectedStatusKey ? t(detectedStatusKey) : '');
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" onPointerDown={onClose}>
-      <form className="book-modal glass" onSubmit={onSubmit} onPointerDown={(event) => event.stopPropagation()}>
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      data-interaction-debug={mode === 'edit' ? 'edit-backdrop' : 'add-backdrop'}
+      onPointerDown={handleBackdropInteraction}
+      onPointerUp={(event) => {
+        if (event.target === event.currentTarget) event.stopPropagation();
+      }}
+      onPointerCancel={clearBackdropInteraction}
+      onClick={handleBackdropInteraction}
+    >
+      <form
+        className="book-modal glass"
+        data-interaction-debug={mode === 'edit' ? 'edit-dialog' : 'add-dialog'}
+        onSubmit={onSubmit}
+        onPointerDown={(event) => event.stopPropagation()}
+      >
         <div className="modal-header">
           <div>
             <span>{mode === 'add' ? t('addBook') : t('editBook')}</span>
@@ -4229,7 +4294,7 @@ function BookCard({
           <Cover book={book} large priority={index < 6} />
         </div>
       )}
-      <div className="book-info">
+      <div className="book-info" data-interaction-debug="book-card-edit-trigger">
         {viewMode === 'list' ? (
           <>
             <div className="list-title-line">

@@ -72,3 +72,43 @@ test('keyboard or non-pointer dismissal consumes the next click', () => {
   guard.mark({ type: 'click' });
   assert.ok(guard.consume({ type: 'click' }));
 });
+
+test('edit backdrop owns the complete dismissal tap', () => {
+  const guard = createDismissInteractionGuard();
+  let editMounted = true;
+  let bookBActivations = 0;
+
+  guard.mark({ type: 'pointerdown', pointerId: 21 }, () => {
+    editMounted = false;
+  });
+  assert.equal(editMounted, true);
+  assert.equal(guard.isPending(), true);
+
+  // The modal remains mounted through pointerup, so the underlying card cannot activate.
+  assert.equal(editMounted, true);
+  assert.equal(bookBActivations, 0);
+
+  guard.consume({ type: 'click', pointerId: 21 })?.onDismiss();
+  assert.equal(editMounted, false);
+  assert.equal(bookBActivations, 0);
+
+  // A separate second tap is allowed to open Book B normally.
+  bookBActivations += 1;
+  assert.equal(bookBActivations, 1);
+});
+
+test('a retargeted click cannot activate Book B after edit dismissal', () => {
+  const guard = createDismissInteractionGuard();
+  let editMounted = true;
+  let bookBActivations = 0;
+
+  guard.mark({ type: 'pointerdown', pointerId: 22 }, () => {
+    editMounted = false;
+  });
+  const dismissed = guard.consume({ type: 'click', pointerId: undefined });
+  dismissed?.onDismiss();
+
+  assert.equal(editMounted, false);
+  assert.equal(bookBActivations, 0);
+  assert.equal(guard.isPending(), false);
+});
