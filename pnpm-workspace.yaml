@@ -8,3 +8,6 @@ minimumReleaseAgeExclude:
   - '@supabase/storage-js@2.112.2'
   - '@supabase/supabase-js@2.112.2'
   - lucide-react@1.29.0
+
+overrides:
+  'exceljs@4.4.0>uuid': 11.1.1
