@@ -46,6 +46,7 @@ import {
   WandSparkles,
   X,
 } from 'lucide-react';
+import FeedbackMenu, { useFeedbackAdmin } from '@/components/feedback-menu';
 import BarcodeScanner from '@/components/barcode-scanner';
 import { coverCandidateKey } from '@/lib/book-search/candidates';
 import { detectIdentifier, identifierStatusKey, isExactIdentifier } from '@/lib/book-search/identifier';
@@ -206,6 +207,7 @@ export default function BookshelfApp() {
   const [deepLookupAvailable, setDeepLookupAvailable] = useState(false);
   const [searchLanguage, setSearchLanguage] = useState('all');
   const [modal, setModal] = useState(null);
+  const isFeedbackAdmin = useFeedbackAdmin(session?.user?.id);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [accountMenuView, setAccountMenuView] = useState('main');
   const [accountMenuPosition, setAccountMenuPosition] = useState({ top: '64px', left: '12px' });
@@ -3049,6 +3051,7 @@ export default function BookshelfApp() {
                 onClick={closeAccountMenuFromBackdropClick}
               />
               <AccountMenu
+                isFeedbackAdmin={isFeedbackAdmin}
                 refObject={accountMenuRef}
                 style={{
                   '--account-menu-top': accountMenuPosition.top,
@@ -3592,6 +3595,7 @@ function OAuthButtons({ onProvider, t }) {
 }
 
 function AccountMenu({
+  isFeedbackAdmin,
   refObject,
   style,
   view,
@@ -3695,6 +3699,7 @@ function AccountMenu({
           </button>
         )}
       </div>
+      <FeedbackMenu isAdmin={isFeedbackAdmin} />
       <div className="account-menu-section danger-section">
         <button type="button" className="account-menu-row danger" onClick={onSignOut} role="menuitem">
           <span><LogOut size={16} /> {t('signOut')}</span>
