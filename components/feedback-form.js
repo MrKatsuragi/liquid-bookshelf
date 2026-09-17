@@ -1,15 +1,43 @@
 "use client";
-import { useRef, useState } from "react";
-import { ArrowLeft, Bug, Lightbulb, Send } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Bug, Lightbulb, Send, X } from "lucide-react";
 import { CATEGORIES, MAX_SCREENSHOT_BYTES } from "@/lib/feedback/model";
 
-export default function FeedbackForm({ kind }) {
+export default function FeedbackForm({ kind, onClose, onSuccess, dismissGuard }) {
   const bug = kind === "bugs";
   const busy = useRef(false);
   const requestId = useRef(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState(false);
+  const dialog = useRef(null);
+  const dirty = useRef(false);
+  const closeButton = useRef(null);
+  const [discarding, setDiscarding] = useState(false);
+  useEffect(() => {
+    const previouslyFocused = document.activeElement;
+    const element = dialog.current;
+    element.showModal();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      element.close();
+      document.body.style.overflow = previousOverflow;
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
+    };
+  }, []);
+  function requestClose() {
+    if (busy.current) return;
+    if (dirty.current) setDiscarding(true);
+    else onClose();
+  }
+  function outside(event) {
+    if (event.target !== event.currentTarget) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom) return;
+    event.stopPropagation();
+    if (event.type === "pointerdown") dismissGuard?.mark(event, requestClose);
+    if (event.type === "click") { event.preventDefault(); requestClose(); }
+  }
   async function submit(event) {
     event.preventDefault();
     if (busy.current) return;
@@ -27,7 +55,7 @@ export default function FeedbackForm({ kind }) {
       if (bug) {
         data.expected_behavior = values.get("expected_behavior");
         data.reproduction_steps = values.get("reproduction_steps");
-        data.page_path = "/";
+        data.page_path = window.location.pathname;
       } else {
         data.benefit = values.get("benefit");
         data.category = values.get("category");
@@ -47,9 +75,9 @@ export default function FeedbackForm({ kind }) {
       const result = await response.json();
       if (!response.ok)
         throw new Error(
-          result.error || "Something went wrong. Please try again.",
+          result.error || "Couldn’t send that right now. Please try again.",
         );
-      setSuccess(true);
+      onSuccess(bug ? "Bug captured 🐛 We'll try not to let it escape." : "Idea added to the box 💡");
     } catch (err) {
       setError(err.message || "Could not send. Please try again.");
     } finally {
@@ -59,37 +87,27 @@ export default function FeedbackForm({ kind }) {
   }
   const Icon = bug ? Bug : Lightbulb;
   return (
-    <main className="feedback-shell feedback-form-shell">
-      <a className="feedback-back" href="/">
-        <ArrowLeft size={17} /> Back to your library
-      </a>
-      <section className="glass feedback-panel">
+    <dialog ref={dialog} className="glass feedback-compose-dialog" aria-labelledby="feedback-form-title" onCancel={(event) => { event.preventDefault(); requestClose(); }} onPointerDown={outside} onClick={outside}>
+      <section className="feedback-panel">
+        <button ref={closeButton} type="button" className="icon-button soft feedback-close" aria-label="Close feedback form" disabled={sending} onClick={requestClose}><X size={20} /></button>
         <div
           className={`feedback-emblem ${bug ? "bug-emblem" : "idea-emblem"}`}
         >
           <Icon size={25} />
         </div>
         <p className="feedback-eyebrow">LIQUID BOOKSHELF · FEEDBACK</p>
-        <h1>{bug ? "Report a Bug" : "Suggest Something"}</h1>
+        <h1 id="feedback-form-title">{bug ? "Report a Bug" : "Suggest Something"}</h1>
         <p className="feedback-intro">
           {bug
             ? "Found something that should definitely not be doing that? Tell us before it develops a personality."
             : "Got an idea that would make Liquid Bookshelf better? Throw it into the idea box."}
         </p>
-        {success ? (
-          <div className="feedback-success" role="status">
-            <h2>{bug ? "Bug captured 🐛" : "Idea added to the box 💡"}</h2>
-            <p>
-              {bug
-                ? "We’ll try not to let it escape."
-                : "Thanks for helping the library grow."}
-            </p>
-            <a className="primary-button feedback-link-button" href="/">
-              Back to your library
-            </a>
-          </div>
-        ) : (
-          <form onSubmit={submit} className="feedback-form">
+        {discarding && <div className="feedback-discard" role="alert">
+          <p>{bug ? "Discard this report?" : "Discard this idea?"}</p>
+          <button type="button" className="secondary-button" onClick={() => { setDiscarding(false); closeButton.current?.focus(); }}>Keep writing</button>
+          <button type="button" className="secondary-button" onClick={onClose}>Discard</button>
+        </div>}
+          <form onSubmit={submit} onInput={() => { dirty.current = true; }} onChange={() => { dirty.current = true; }} className="feedback-form">
             <fieldset disabled={sending}>
               <label>
                 {bug ? "Title" : "Idea title"}
@@ -190,8 +208,7 @@ export default function FeedbackForm({ kind }) {
               </button>
             </fieldset>
           </form>
-        )}
       </section>
-    </main>
+    </dialog>
   );
 }

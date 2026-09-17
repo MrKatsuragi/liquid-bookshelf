@@ -19,22 +19,22 @@ export function useFeedbackAdmin(userId) {
   // Bind the boolean to the current identity to prevent a flash on account switch.
   return Boolean(userId && verified === userId);
 }
-export default function FeedbackMenu({ isAdmin = false }) {
+export default function FeedbackMenu({ isAdmin = false, onOpenFeedback }) {
   return (
     <div className="account-menu-section feedback-menu">
       <small className="feedback-section-label">Feedback</small>
-      <a className="account-menu-row" role="menuitem" href="/feedback/bug">
+      <button type="button" className="account-menu-row" role="menuitem" onClick={() => onOpenFeedback("bugs")}>
         <span>
           <Bug size={16} /> Report a Bug
         </span>
         <ChevronRight size={15} />
-      </a>
-      <a className="account-menu-row" role="menuitem" href="/feedback/idea">
+      </button>
+      <button type="button" className="account-menu-row" role="menuitem" onClick={() => onOpenFeedback("ideas")}>
         <span>
           <Lightbulb size={16} /> Suggest Something
         </span>
         <ChevronRight size={15} />
-      </a>
+      </button>
       {isAdmin === true && (
         <a className="account-menu-row" role="menuitem" href="/admin/feedback">
           <span>

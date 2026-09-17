@@ -47,6 +47,7 @@ import {
   X,
 } from 'lucide-react';
 import FeedbackMenu, { useFeedbackAdmin } from '@/components/feedback-menu';
+import FeedbackForm from '@/components/feedback-form';
 import BarcodeScanner from '@/components/barcode-scanner';
 import { coverCandidateKey } from '@/lib/book-search/candidates';
 import { detectIdentifier, identifierStatusKey, isExactIdentifier } from '@/lib/book-search/identifier';
@@ -207,6 +208,7 @@ export default function BookshelfApp() {
   const [deepLookupAvailable, setDeepLookupAvailable] = useState(false);
   const [searchLanguage, setSearchLanguage] = useState('all');
   const [modal, setModal] = useState(null);
+  const [feedbackModal, setFeedbackModal] = useState(null);
   const isFeedbackAdmin = useFeedbackAdmin(session?.user?.id);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [accountMenuView, setAccountMenuView] = useState('main');
@@ -3051,6 +3053,11 @@ export default function BookshelfApp() {
                 onClick={closeAccountMenuFromBackdropClick}
               />
               <AccountMenu
+                onOpenFeedback={(kind) => {
+                  setAccountMenuOpen(false);
+                  setAccountMenuView('main');
+                  setFeedbackModal({ kind, userId: session.user.id });
+                }}
                 isFeedbackAdmin={isFeedbackAdmin}
                 refObject={accountMenuRef}
                 style={{
@@ -3197,6 +3204,16 @@ export default function BookshelfApp() {
           onSubmit={saveBook}
           t={t}
         />
+      )}
+
+      {feedbackModal && feedbackModal.userId === session?.user?.id && createPortal(
+        <FeedbackForm
+          key={feedbackModal.userId + feedbackModal.kind}
+          kind={feedbackModal.kind}
+          dismissGuard={dismissInteractionGuardRef.current}
+          onClose={() => setFeedbackModal(null)}
+          onSuccess={(message) => { setFeedbackModal(null); showNotice(message, 'success'); }}
+        />, document.body
       )}
 
       {modal === 'edit' && (
@@ -3595,6 +3612,7 @@ function OAuthButtons({ onProvider, t }) {
 }
 
 function AccountMenu({
+  onOpenFeedback,
   isFeedbackAdmin,
   refObject,
   style,
@@ -3699,7 +3717,7 @@ function AccountMenu({
           </button>
         )}
       </div>
-      <FeedbackMenu isAdmin={isFeedbackAdmin} />
+      <FeedbackMenu isAdmin={isFeedbackAdmin} onOpenFeedback={onOpenFeedback} />
       <div className="account-menu-section danger-section">
         <button type="button" className="account-menu-row danger" onClick={onSignOut} role="menuitem">
           <span><LogOut size={16} /> {t('signOut')}</span>

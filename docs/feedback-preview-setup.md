@@ -91,13 +91,18 @@ orphans later. The API never publishes these images or uses a privileged token.
 
 Authenticated Settings: Report a Bug, Suggest Something. Owner additionally sees
 Admin Page only after a successful boolean authorization check, tied to the current
-user ID so it cannot flash on a different account. The forms are separate pages,
-which preserves existing menu dismissal and Edit Book interaction code.
+user ID so it cannot flash on a different account. Both forms are shared native-dialog modals over the current library; opening, closing,
+submitting and canceling leave the URL and browser history unchanged. Normal
+`/feedback/bug` and `/feedback/idea` pages have been removed. `/admin/feedback`
+remains the private route. Dismissal uses the existing interaction guard and the
+browser top layer to avoid click-through. Dirty drafts require discard confirmation.
 
 Bug form: title, what happened, expected behavior, reproduction steps, screenshot.
 Idea form: title, description, benefit, optional category (Library/Search/Social/
 Design/Account/Other). Submit locks synchronously and disables the form while busy;
-retries reuse an idempotency key. Success: "Bug captured 🐛" / "Idea added to the box 💡".
+retries reuse an idempotency key. On a successful API response the modal closes and the existing app toast shows
+"Bug captured 🐛 We'll try not to let it escape." / "Idea added to the box 💡".
+Errors leave fields and attachments intact; retries reuse the same request ID.
 
 Control Room: Bug Box / Idea Box with inbox counts, 30-row pagination, status and
 submitter/title search, newest/oldest sorting, idea category filter, archive view,
@@ -176,3 +181,50 @@ Owner:
 
 No merge, production deploy, migration to Production, release tag or roadmap
 completion should happen until a separate approval/release task.
+
+## Feedback UX v2 verification and remaining setup
+
+The hosted failure is configuration, not a simulated success: the enable flag is
+unset/false, feedback tables and the private owner table are absent in the only
+hosted project, and the feedback bucket has not been provisioned. No separate
+Preview project/branch exists. These were confirmed using read-only schema checks.
+No migration or Storage change was applied during this pass. The server reports
+configuration unavailability clearly and logs bounded status/stage/error codes,
+without tokens, SQL errors, stack traces or submitted form content.
+
+The exact migration above is additive: it creates only feedback tables, private
+owner/helper objects, feedback triggers/grants/RLS and the private feedback bucket
+with policies scoped to that bucket. It does not update books, profiles or auth
+user records. Owner auth identities are referenced, not edited.
+
+Before real hosted tests, approve a database destination and apply the feedback
+migration to that approved environment, configure the owner UUID in both locations,
+and enable the flag for this Preview branch after verifying its Supabase URL/key
+point to that environment. Existing Production data and Storage remain untouched.
+The Preview-only production gate is retained. Missing migration alone is not the
+whole blocker: the enable flag and owner setup must also be completed.
+
+Repeatable component browser checks:
+
+1. Set FEEDBACK_BROWSER_CLI to the installed agent-browser executable.
+2. Run node scripts/feedback-modal.browser.mjs from this repository.
+
+This isolated harness temporarily swaps the local home page, starts a dedicated
+localhost server and restores the original page in a finally block. It uses the
+actual shared forms/menu and mobile toolbar styles, with explicitly mocked API
+responses for success/error tests. It does not prove hosted writes. It covers
+pathname preservation, 390/393/430/tablet widths, touch target dimensions, retry,
+discard confirmation, double-submit prevention and outside dismissal. Do not run
+it against a hosted URL. No runtime fixture is included in deployments.
+
+The supplied request did not include the referenced iPhone screenshot. CSS fixes
+address measurable mismatches: mixed toolbar control heights, undersized touch
+targets, and shrinkable inline SVGs. Physical Safari, on-screen keyboard behavior
+and visual comparison to the missing screenshot remain manual acceptance checks.
+
+Final UX v2 checks: 74 deterministic tests, 31 isolated component browser checks,
+44 live search cases, lint and build passed; dependency audit: zero vulnerabilities.
+Browser checks include phone widths, 820-pixel tablet and 844×390 landscape;
+pathname/history and scroll restoration are checked. Real unauthenticated admin
+page/list/detail/update requests return 404 and /api/admin/me returns false.
+Normal feedback routes return 404 after removal.

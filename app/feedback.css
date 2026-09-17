@@ -4,9 +4,6 @@
   margin: 0 auto;
   padding: 28px 0 64px;
 }
-.feedback-form-shell {
-  max-width: 700px;
-}
 .feedback-back {
   display: inline-flex;
   align-items: center;
@@ -116,14 +113,6 @@
   padding: 12px;
   background: #f8e1df;
   font-size: 14px;
-}
-.feedback-success {
-  padding: 24px 0;
-}
-.feedback-link-button {
-  text-decoration: none;
-  display: inline-flex;
-  margin-top: 16px;
 }
 .feedback-section-label {
   display: block;
@@ -344,4 +333,46 @@
   .feedback-detail-metadata dd {
     margin-bottom: 8px;
   }
+}
+
+/* The normal-user form lives in the browser top layer, over the current app. */
+.feedback-compose-dialog {
+  width: min(700px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  margin: auto;
+  padding: 0;
+  border-radius: 18px;
+  color: inherit;
+  background: #f2f8fa;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.feedback-compose-dialog::backdrop {
+  background: rgba(17, 33, 43, .32);
+  backdrop-filter: blur(7px);
+}
+.feedback-compose-dialog .feedback-panel { position: relative; }
+.feedback-compose-dialog h1 {
+  margin: 0 44px 14px 0;
+  font-size: clamp(25px, 4vw, 32px);
+}
+.feedback-close { position: absolute; top: 16px; right: 16px; }
+.feedback-discard {
+  border: 1px solid #899ba855;
+  padding: 12px;
+  border-radius: 12px;
+  margin-bottom: 16px;
+}
+.feedback-discard button { margin: 0 8px 4px 0; min-height: 44px; }
+[data-resolved-theme="dark"] .feedback-compose-dialog { background: #1c2b38; }
+@media (max-width: 600px) {
+  .feedback-compose-dialog {
+    width: calc(100% - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    border-radius: 14px;
+  }
+  .feedback-compose-dialog .feedback-panel {
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+  }
+  .feedback-close { top: 12px; right: 12px; }
 }

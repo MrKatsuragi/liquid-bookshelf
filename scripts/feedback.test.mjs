@@ -29,6 +29,7 @@ const request = (path, body, method = "POST") =>
   });
 function harness({
   admin = false,
+  enabled = true,
   user = { id: member },
   error = null,
   row = null,
@@ -74,7 +75,7 @@ function harness({
   };
   const handlers = createFeedbackHandlers({
     session: async () => ({ client, user, isAdmin: admin }),
-    enabled: () => true,
+    enabled: () => enabled,
     processImage: async (bytes) => bytes,
   });
   return { handlers, calls };
@@ -338,4 +339,55 @@ test("screenshot decoding rejects spoofed content and strips embedded metadata",
   assert.equal(metadata.orientation, undefined);
   assert.equal(metadata.width, 32);
   assert.equal(metadata.height, 48);
+});
+
+
+test("local bind address does not reject valid same-origin browser mutations", async () => {
+  const { handlers } = harness();
+  const req = new Request("http://0.0.0.0:3001/api/feedback/bugs", {
+    method: "POST", headers: { host: "localhost:3001", origin: "http://localhost:3001", "content-type": "application/json" }, body: JSON.stringify(input),
+  });
+  assert.equal((await handlers.submit(req, "bugs")).status, 201);
+  const forged = new Request("http://0.0.0.0:3001/api/feedback/bugs", {
+    method: "POST", headers: { host: "localhost:3001", origin: "https://evil.example", "content-type": "application/json" }, body: JSON.stringify(input),
+  });
+  assert.equal((await handlers.submit(forged, "bugs")).status, 403);
+});
+
+test("database failure never returns submission success or internal details", async () => {
+  const { handlers } = harness({ error: { code: "42P01", message: "private database details" } });
+  const response = await handlers.submit(request("/api/feedback/ideas", input), "ideas");
+  assert.equal(response.status, 503);
+  const result = await response.json();
+  assert.equal(result.ok, undefined);
+  assert.doesNotMatch(result.error, /42P01|private database details/);
+});
+
+test("normal feedback uses local callbacks and admin retains its route", () => {
+  const menu = readFileSync(new URL("../components/feedback-menu.js", import.meta.url), "utf8");
+  assert.ok(menu.includes('onOpenFeedback("bugs")'));
+  assert.ok(menu.includes('onOpenFeedback("ideas")'));
+  assert.ok(menu.includes('href="/admin/feedback"'));
+  assert.ok(!menu.includes('href="/feedback/'));
+  const form = readFileSync(new URL("../components/feedback-form.js", import.meta.url), "utf8");
+  assert.doesNotMatch(form, /href=|router\.push|window\.history/);
+  assert.ok(form.includes('onSuccess(bug'));
+});
+
+
+test("unconfigured feedback fails clearly without attempting a write", async () => {
+  const { handlers, calls } = harness({ enabled: false });
+  const response = await handlers.submit(request("/api/feedback/bugs", input), "bugs");
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /isn’t configured/);
+  assert.deepEqual(calls, []);
+});
+
+
+test("main app wires Settings feedback callbacks to session-bound modal state", () => {
+  const app = readFileSync(new URL("../components/bookshelf-app.js", import.meta.url), "utf8");
+  assert.match(app, /<AccountMenu\s+onOpenFeedback=\{\(kind\) =>/);
+  assert.ok(app.includes('setFeedbackModal({ kind, userId: session.user.id })'));
+  assert.ok(app.includes('feedbackModal.userId === session?.user?.id'));
+  assert.ok(app.includes('onOpenFeedback={onOpenFeedback}'));
 });

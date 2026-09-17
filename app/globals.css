@@ -4078,3 +4078,28 @@ select {
     grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   }
 }
+
+/* Keep control glyphs centered and immune to flex shrinking beside long text. */
+:is(.icon-button, .filter-menu-button, .add-button, .profile-button, .menu-trigger) {
+  flex-shrink: 0;
+}
+:is(.icon-button, .filter-menu-button, .add-button, .menu-trigger, .search-filter, .search-box, .account-menu-row, .account-back-row) svg {
+  display: block;
+  flex-shrink: 0;
+}
+@media (max-width: 700px) {
+  .toolbar :is(.filter-menu-button, .toolbar-add-button, .profile-button) {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .toolbar :is(.filter-menu-button, .toolbar-add-button, .search-filter) > svg {
+    width: 20px;
+    height: 20px;
+  }
+  .icon-button, .menu-trigger { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+}
