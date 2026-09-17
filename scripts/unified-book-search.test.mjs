@@ -69,16 +69,15 @@ test('Google Books is the lowest-priority normal provider', () => {
   assert.equal(providers.at(-1)?.id, 'google-books');
 });
 
-test('Add Book renders one unified row and retains the manual form', async () => {
+test('Add Book embeds search in metadata fields and retains ISBN scanning', async () => {
   const source = await readFile(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
   assert.equal(source.includes('book-discovery-modes'), false);
   assert.equal(source.includes('isbn-lookup-panel'), false);
   assert.equal(source.includes('onManualEntry='), false);
-  const searchIndex = source.indexOf('className="search-box"');
-  const cameraIndex = source.indexOf('book-search-camera', searchIndex);
-  const filterIndex = source.indexOf('className="search-language-control"', cameraIndex);
-  assert.ok(searchIndex >= 0 && cameraIndex > searchIndex && filterIndex > cameraIndex);
-  assert.ok(source.includes("{t('title')}"));
+  assert.ok(!source.includes('className="book-search-row"'));
+  assert.ok(source.includes('<BookFieldSearch field="title"'));
+  assert.ok(source.includes('<BookFieldSearch field="author"'));
+  assert.ok(source.includes('className="isbn-actions"'));
   assert.ok(source.includes("t('saveBook')"));
 });
 

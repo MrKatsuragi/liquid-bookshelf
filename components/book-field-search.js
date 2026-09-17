@@ -1,0 +1,51 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import { authorSuggestions, titleSuggestions } from '@/lib/book-search/field-adapters';
+const cache = new Map();
+const pending = new Map();
+async function searchField(field, query, locale) {
+  const key = `${field}:${query.toLowerCase()}:${locale}`;
+  const cached = cache.get(key);
+  if (cached && Date.now() - cached.at < 20 * 60 * 1000) return cached.rows;
+  if (pending.has(key)) return pending.get(key);
+  const promise = (async () => {
+    const params = new URLSearchParams({ q: query, locale, mode: 'fast', field });
+    const response = await fetch(`/api/book-search?${params}`);
+    if (!response.ok) throw new Error('Search is unavailable. You can still type manually.');
+    const data = await response.json();
+    const rows = field === 'title' ? titleSuggestions(data.results || [], query) : authorSuggestions(data.results || [], query);
+    if (cache.size >= 100) cache.delete(cache.keys().next().value);
+    cache.set(key, { rows, at: Date.now() }); return rows;
+  })();
+  pending.set(key, promise);
+  try { return await promise; } finally { pending.delete(key); }
+}
+export default function BookFieldSearch({ field, value, onChange, onSelect, locale = 'en', label }) {
+  const [query, setQuery] = useState(''); const [open, setOpen] = useState(false);
+  const [rows, setRows] = useState([]); const [loading, setLoading] = useState(false); const [error, setError] = useState('');
+  const generation = useRef(0);
+  useEffect(() => {
+    const version = ++generation.current;
+    if (!open || query.trim().length < 3) { setRows([]); setLoading(false); return; }
+    setRows([]); setLoading(true); setError('');
+    const timer = setTimeout(async () => {
+      try { const next = await searchField(field, query.trim(), locale); if (generation.current === version) setRows(next); }
+      catch (failure) { if (generation.current === version) setError(failure.message); }
+      finally { if (generation.current === version) setLoading(false); }
+    }, 350);
+    return () => { clearTimeout(timer); generation.current++; };
+  }, [query, field, locale, open]);
+  return <div className="book-field-search">
+    <label>{label}<input value={value} autoComplete="off" placeholder={`Start typing a ${field === 'title' ? 'book title' : 'author'}…`}
+      aria-expanded={open} aria-controls={`book-${field}-suggestions`}
+      onChange={event => { onChange(event.target.value); setQuery(event.target.value); setOpen(true); }}
+      onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); } if (event.key === 'Enter' && open) { event.preventDefault(); if (rows[0]) { onSelect(rows[0]); setOpen(false); } } }}
+      onBlur={event => { if (!event.currentTarget.parentElement.parentElement.contains(event.relatedTarget)) setOpen(false); }} /></label>
+    {!query && <small className="muted">Start typing to search {field === 'title' ? 'titles' : 'authors'}</small>}
+    {open && query.trim().length >= 3 && <div id={`book-${field}-suggestions`} className="field-suggestions" aria-label={`${label} suggestions`}>
+      {loading ? <p>Searching…</p> : error ? <p role="status">{error}</p> : rows.length === 0 ? <p>No matching {field === 'title' ? 'titles' : 'authors'}. Keep typing manually.</p> : rows.map((row, index) => <button type="button" key={field === 'title' ? row.id || index : row} onClick={() => { onSelect(row); setOpen(false); }}>
+        {field === 'author' ? <strong>{row}</strong> : <><strong>{row.displayTitle || row.title}</strong><small>{[row.author, row.publisher, row.language, row.year, row.isbn].filter(Boolean).join(' · ')}</small></>}
+      </button>)}
+    </div>}
+  </div>;
+}

@@ -25,6 +25,7 @@ export async function GET(request) {
   const startedAt = Date.now();
   const { searchParams } = new URL(request.url);
   const query = searchParams.get('q')?.trim() || '';
+  const field = ['title', 'author'].includes(searchParams.get('field')) ? searchParams.get('field') : '';
   const title = searchParams.get('title')?.trim() || '';
   const author = searchParams.get('author')?.trim() || '';
   const rawIsbn = searchParams.get('isbn')?.trim() || '';
@@ -70,12 +71,15 @@ export async function GET(request) {
     coverOnly,
   });
   const discoveryCacheKey = buildDiscoveryCacheKey(context);
+  context.field = field;
+  if (field) { context.intent = null; context.variants = [searchInput]; context.providerVariants = [searchInput]; }
 
   try {
-    const discovery = await discoverWithCache(discoveryCacheKey, context);
+    const discovery = await discoverWithCache(field ? `${discoveryCacheKey}|field:${field}` : discoveryCacheKey, context);
     const ranked = rankCandidates(discovery.candidates, context);
     const languageCounts = countLanguages(discovery.candidates);
     const filtered = filterByEditionLanguage(ranked, context.languageFilter)
+      .filter(candidate => !field || normalizeSearchText(field === 'title' ? candidate.title : candidate.author).includes(normalizeSearchText(searchInput)))
       .filter((candidate) => !coverOnly || candidate.coverUrl)
       .slice(0, coverOnly ? 8 : resultLimits[mode]);
     const diagnostics = buildDiagnostics({

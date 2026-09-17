@@ -1,0 +1,82 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import { Star, Send } from 'lucide-react';
+export default function BookCommunity({ entity, renderAvatar, viewerProfile }) {
+  const key = entity?.canonical_key || '';
+  const [data, setData] = useState(null); const [rating, setRating] = useState(null); const [hover, setHover] = useState(null);
+  const [body, setBody] = useState(''); const [busy, setBusy] = useState(false); const [message, setMessage] = useState('');
+  const lock = useRef(false); const list = useRef(null);
+  const currentKey = useRef(key);
+  currentKey.current = key;
+  useEffect(() => {
+    const controller = new AbortController(); setData(null); setMessage(''); setBody(''); setRating(null); setBusy(false); lock.current = false;
+    if (!key) return;
+    fetch(`/api/community?key=${encodeURIComponent(key)}`, { signal: controller.signal }).then(async response => {
+      const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Community is unavailable.');
+      if (!controller.signal.aborted) { setData(result); setRating(result.myRating || null); }
+    }).catch(error => { if (error.name !== 'AbortError') setMessage(error.message); });
+    return () => controller.abort();
+  }, [key]);
+  async function write(action, value) {
+    if (lock.current || !data?.available || data.demo) return;
+    const writingKey = key;
+    lock.current = true; setBusy(true); setMessage('');
+    try {
+      const response = await fetch('/api/community', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, entity, ...value }) });
+      const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Could not save. Try again.');
+      if (currentKey.current !== writingKey) return;
+      if (action === 'rating') { setRating(result.rating); setData(current => ({ ...current, summary: result.summary || current.summary })); }
+      else { const comment = { ...result.comment, profile: { ...result.comment.profile, avatarUrl: viewerProfile?.avatarUrl || '' } }; setData(current => ({ ...current, comments: [...current.comments, comment] })); setBody(''); }
+    } catch (error) { if (currentKey.current === writingKey) setMessage(error.message); } finally { if (currentKey.current === writingKey) { lock.current = false; setBusy(false); } }
+  }
+  async function older() {
+    if (lock.current || !data?.hasOlder || !data.comments[0]) return;
+    const readingKey = key;
+    lock.current = true; setBusy(true);
+    const oldHeight = list.current?.scrollHeight || 0;
+    try {
+      const cursor = data.comments[0];
+      const response = await fetch(`/api/community?key=${encodeURIComponent(key)}&before=${encodeURIComponent(cursor.created_at)}&beforeId=${cursor.id}`);
+      const result = await response.json(); if (!response.ok) throw new Error(result.error);
+      if (currentKey.current !== readingKey) return;
+      setData(current => ({ ...current, comments: [...result.comments, ...current.comments], hasOlder: result.hasOlder }));
+      requestAnimationFrame(() => { if (list.current) list.current.scrollTop += list.current.scrollHeight - oldHeight; });
+    } catch { if (currentKey.current === readingKey) setMessage('Could not load older comments.'); } finally { if (currentKey.current === readingKey) { lock.current = false; setBusy(false); } }
+  }
+  const selected = hover ?? rating ?? 0;
+  return <aside className="book-community">
+    <span className="community-eyebrow">Community</span>
+    {!key ? <p className="community-empty">Choose a book to see community ratings and comments.</p> : <>
+      {data?.demo && <p className="community-demo">Preview demo · synthetic examples · nothing is saved</p>}
+      {entity.approximate && <small className="muted">Matched by edition metadata; identifiers are more reliable.</small>}
+      <h3>Rating</h3>
+      <p className="rating-summary">{data?.summary?.count ? `${data.summary.average.toFixed(1)} ★ · ${data.summary.count} ratings${data.demo ? ' (demo)' : ''}` : 'No ratings yet'}</p>
+      <div className="rating-stars" role="group" aria-label="Your rating" onMouseLeave={() => setHover(null)}>
+        {[0, 1, 2, 3, 4].map(index => <span className="rating-star" key={index}>
+          <Star className="star-outline" /><span className="star-fill" style={{ width: `${Math.max(0, Math.min(1, selected - index)) * 100}%` }}><Star /></span>
+          {[0.5, 1].map(half => <button type="button" key={half} aria-label={`Rate ${index + half} stars`} aria-pressed={rating === index + half}
+            disabled={busy || !data?.available && !data?.demo} onMouseEnter={() => setHover(index + half)}
+            onFocus={() => setHover(index + half)} onBlur={() => setHover(null)} onClick={() => { if (data?.demo) { setRating(index + half); setMessage('Demo rating preview only — not saved.'); } else write('rating', { rating: index + half }); }} />)}
+        </span>)}
+      </div>
+      <small>{rating ? `${rating.toFixed(1)} / 5${data?.demo ? ' · demo selection' : ' · your rating'}` : 'Choose a half or whole star'}</small>
+      <hr /><h3>Comments</h3><p className="muted">Comments are public to signed-in readers.</p>
+      <div className="community-conversation" ref={list}>
+        {data?.hasOlder && <button type="button" className="soft-button" disabled={busy} onClick={older}>Load older</button>}
+        {data?.comments?.map(comment => <article className="community-message" key={comment.id}>
+          {renderAvatar?.(comment.profile) || <span className="avatar fallback">{comment.profile.username[0]}</span>}
+          <div><div className="message-byline"><strong>{comment.profile.username}</strong><time dateTime={comment.created_at}>{new Date(comment.created_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time></div><p>{comment.body}</p></div>
+        </article>)}
+        {data && !data.comments.length && <p className="community-empty">Start the conversation.</p>}
+      </div>
+      <div className="community-composer">
+        {renderAvatar?.(viewerProfile || { username: 'You' })}
+        <textarea aria-label="Write a public comment" placeholder={data?.demo ? 'Preview composer — sending is disabled' : 'Write a comment…'} value={body} maxLength={1000} rows={2} onChange={event => setBody(event.target.value)}
+          onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && window.matchMedia('(pointer: fine)').matches) { event.preventDefault(); if (body.trim()) write('comment', { body }); } }} />
+        <button type="button" className="icon-button soft" aria-label="Send comment" disabled={busy || !body.trim() || !data?.available || data?.demo} onClick={() => write('comment', { body })}><Send size={18} /></button>
+      </div><small className="muted">{body.length}/1000</small>
+      {data && !data.available && !data.demo && <p>Community is awaiting database setup.</p>}
+    </>}
+    {message && <p role="status" className="community-status">{message}</p>}
+  </aside>;
+}

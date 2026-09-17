@@ -33,6 +33,7 @@ import {
   MoreVertical,
   Moon,
   Palette,
+  Pencil,
   Rows3,
   Search,
   Square,
@@ -50,6 +51,9 @@ import FeedbackMenu, { useFeedbackAdmin } from '@/components/feedback-menu';
 import FeedbackForm from '@/components/feedback-form';
 import ConfirmDialog from '@/components/confirm-dialog';
 import LibraryHighlights from '@/components/library-highlights';
+import BookCommunity from '@/components/book-community';
+import BookFieldSearch from '@/components/book-field-search';
+import { canonicalBook } from '@/lib/community/model';
 import { createSignedUrlCache } from '@/lib/ui/signed-url-cache';
 import { localDateKey, previousLocalDateKey, selectDailyBook } from '@/lib/daily-book';
 import BarcodeScanner from '@/components/barcode-scanner';
@@ -180,7 +184,7 @@ function interactionDebugTarget(target) {
   return interactionDebugElement(target)?.dataset.interactionDebug || null;
 }
 
-export default function BookshelfApp() {
+export default function BookshelfApp({ discoveryDemo = false }) {
   const [session, setSession] = useState(null);
   const [books, setBooks] = useState([]);
   const [tags, setTags] = useState([]);
@@ -191,6 +195,7 @@ export default function BookshelfApp() {
   const [bookLookup, setBookLookup] = useState('');
   const [suggestions, setSuggestions] = useState([]);
   const [coverCandidates, setCoverCandidates] = useState([]);
+  const [communityEntity, setCommunityEntity] = useState(null);
   const [selectedBookNotice, setSelectedBookNotice] = useState(false);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [draft, setDraft] = useState(emptyDraft);
@@ -718,7 +723,7 @@ export default function BookshelfApp() {
     lookupAbort.current?.abort();
     const detected = detectIdentifier(bookLookup);
     const lookupReady = isBookLookupReady(detected);
-    if (!modal || !suggestionsOpen || !lookupReady) {
+    if (!['add', 'edit'].includes(modal) || !suggestionsOpen || !lookupReady) {
       if (!modal || !lookupReady) setSuggestions([]);
       if (!modal || !lookupReady) setCoverCandidates([]);
       setLookupLoading(false);
@@ -1329,6 +1334,10 @@ export default function BookshelfApp() {
   }
 
   function resetAuthenticatedDataForUserChange() {
+    setModal(null);
+    setDraft(emptyDraft);
+    setDraftBaseline(emptyDraft);
+    setCommunityEntity(null);
     storageUrlCacheRef.current.clear();
     setBooks([]);
     setTags([]);
@@ -1882,6 +1891,7 @@ export default function BookshelfApp() {
   function openAddBook() {
     const nextDraft = { ...emptyDraft };
     setModal('add');
+    setCommunityEntity(null);
     setDraft(nextDraft);
     setDraftBaseline(nextDraft);
     setBookLookup('');
@@ -1920,8 +1930,9 @@ export default function BookshelfApp() {
       tagInput: '',
       metadataTags: book.tags.filter((tag) => isMetadataTag(tag.name)).map((tag) => tag.name.replace(/^meta:/i, '')),
     };
-    setModal('edit');
+    setModal('view');
     setDraft(nextDraft);
+    setCommunityEntity(canonicalBook(book));
     setDraftBaseline(nextDraft);
     setBookLookup(book.title);
     setSearchLanguage('all');
@@ -1934,7 +1945,7 @@ export default function BookshelfApp() {
   }
 
   function requestCloseBookModal() {
-    if (isBookDraftDirty(draft, draftBaseline)) {
+    if (modal !== 'view' && isBookDraftDirty(draft, draftBaseline)) {
       setConfirmRequest({
         title: t('discardChanges'),
         message: t('discardChangesMessage'),
@@ -1972,6 +1983,7 @@ export default function BookshelfApp() {
   }
 
   function useSuggestion(book) {
+    setCommunityEntity(canonicalBook(book, { allowMetadata: false }));
     window.clearTimeout(lookupTimer.current);
     lookupAbort.current?.abort();
     setLookupLoading(false);
@@ -2243,6 +2255,7 @@ export default function BookshelfApp() {
         ? currentBooks.map((item) => (item.id === book.id ? hydratedBook : item))
         : [hydratedBook, ...currentBooks],
     );
+    if (draft.id) openEditBook(hydratedBook);
     return true;
   }
 
@@ -3166,6 +3179,7 @@ export default function BookshelfApp() {
           )}
 
           <LibraryHighlights
+            discoveryDemo={discoveryDemo}
             dailyBook={dailyBook}
             cover={dailyBook ? <Cover book={dailyBook} large priority /> : null}
             badges={dailyBook ? <Badges book={dailyBook} compact t={t} /> : null}
@@ -3234,7 +3248,10 @@ export default function BookshelfApp() {
 
       {modal === 'add' && (
         <BookModal
+          communityEntity={communityEntity}
+          locale={appLanguage}
           mode="add"
+          viewerProfile={{ username, avatarId: profileAvatarId, avatarUrl: profileImage }}
           draft={draft}
           setDraft={setDraft}
           bookLookup={bookLookup}
@@ -3270,9 +3287,14 @@ export default function BookshelfApp() {
         />, document.body
       )}
 
-      {modal === 'edit' && (
+      {['edit', 'view'].includes(modal) && (
         <BookModal
-          mode="edit"
+          communityEntity={communityEntity}
+          locale={appLanguage}
+          onEditMode={() => setModal('edit')}
+          viewerProfile={{ username, avatarId: profileAvatarId, avatarUrl: profileImage }}
+          onCancelEdit={() => { revokeLocalObjectUrl(draft.coverPreviewUrl); setDraft({ ...draftBaseline }); setModal('view'); setSuggestionsOpen(false); }}
+          mode={modal}
           draft={draft}
           setDraft={setDraft}
           bookLookup={bookLookup}
@@ -3782,24 +3804,19 @@ function AccountMenu({
   );
 }
 
-function BookModal({
+export function BookModal({
   mode,
+  communityEntity,
+  locale,
+  viewerProfile,
+  onEditMode,
+  onCancelEdit,
   draft,
   setDraft,
-  bookLookup,
   setBookLookup,
-  searchLanguage,
-  setSearchLanguage,
   setSuggestionsOpen,
-  suggestionsOpen,
   suggestions,
   coverCandidates,
-  selectedBookNotice,
-  lookupLoading,
-  lookupDeepLoading,
-  lookupDiagnostics,
-  deepLookupAvailable,
-  onShowMoreEditions,
   onLookupIdentifier,
   onSelectSuggestion,
   dismissGuard,
@@ -3809,18 +3826,14 @@ function BookModal({
   t,
 }) {
   const [coverUploadError, setCoverUploadError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [identifierLookupLoading, setIdentifierLookupLoading] = useState(false);
   const [identifierMessage, setIdentifierMessage] = useState('');
   const identifierLookupAbortRef = useRef(null);
   const lastScannedIdentifierRef = useRef('');
   const orderedCoverCandidates = useMemo(() => coverPickerCandidates(coverCandidates), [coverCandidates]);
-  const detectedIdentifier = useMemo(() => detectIdentifier(bookLookup), [bookLookup]);
-  const searchLanguageDropdownOptions = searchLanguageOptions.map(([value, label, shortLabel]) => ({
-    value,
-    label: value === 'all' ? t('allEditions') : localizeBookLanguageLabel(value, t) || label,
-    shortLabel,
-  }));
   const bookLanguageDropdownOptions = bookLanguageOptions.map(([value]) => ({
     value,
     label: value ? localizeBookLanguageLabel(value, t) : t('languageUnknown'),
@@ -3930,11 +3943,19 @@ function BookModal({
   }
 
   const hasVisibleCover = Boolean(coverPreviewBook.cover_url || draft.cover_path) && !draft.removeCover;
-  const detectedStatusKey = isBookLookupReady(detectedIdentifier) ? identifierStatusKey(detectedIdentifier) : '';
-  const identifierStatus = identifierMessage
-    || ((identifierLookupLoading || lookupLoading) && detectedIdentifier.type !== 'text'
-      ? t(detectedIdentifier.lookup === 'isbn' ? 'lookingUpEdition' : 'lookingUpIdentifier')
-      : detectedStatusKey ? t(detectedStatusKey) : '');
+
+  if (mode === 'view') return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={draft.title}
+    onPointerDown={handleBackdropInteraction} onPointerUp={event => { if (event.target === event.currentTarget) event.stopPropagation(); }} onPointerCancel={clearBackdropInteraction} onClick={handleBackdropInteraction}>
+    <section className="book-modal glass book-detail" onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
+      <div className="modal-header"><div><span>On your shelf</span><h2>Book details</h2></div><button type="button" className="icon-button soft" onClick={onClose} aria-label={t('close')}><X size={18} /></button></div>
+      <div className="modal-layout book-experience-layout"><div className="book-detail-metadata">
+        <div className="book-detail-cover"><Cover book={coverPreviewBook} large priority /><button type="button" className="detail-edit" onClick={onEditMode}><Pencil size={16} /> Edit</button></div>
+        <h2>{draft.title}</h2><p className="detail-author">{draft.author}</p>
+        <Badges book={{ ...draft, tags: draft.tags.map(name => ({ id: name, name })) }} t={t} />
+        <dl className="detail-values">{[[t('publisher'), draft.publisher], [t('language'), localizeBookLanguageLabel(draft.language, t)], [t('isbn'), draft.isbn], ['Year', draft.publication_year], [t('mediaType'), draft.media_type], ['Ownership', draft.status], ['Lent to', draft.lent_to], ['Series', draft.series], ['Issue', draft.issue_number], ['Barcode', draft.barcode]].filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      </div><BookCommunity entity={communityEntity} viewerProfile={viewerProfile} renderAvatar={profile => <Avatar username={profile.username} avatarId={profile.avatarId} src={profile.avatarUrl} />} /></div>
+    </section>
+  </div>;
 
   return (
     <div
@@ -3952,7 +3973,13 @@ function BookModal({
       <form
         className="book-modal glass"
         data-interaction-debug={mode === 'edit' ? 'edit-dialog' : 'add-dialog'}
-        onSubmit={onSubmit}
+        onClick={(event) => event.stopPropagation()}
+        onSubmit={async event => {
+          event.preventDefault();
+          if (savingRef.current) return;
+          savingRef.current = true; setSaving(true);
+          try { await onSubmit(event); } finally { savingRef.current = false; setSaving(false); }
+        }}
         onPointerDown={(event) => event.stopPropagation()}
       >
         <div className="modal-header">
@@ -3965,169 +3992,8 @@ function BookModal({
           </button>
         </div>
 
-        <div className="modal-layout">
-          <div>
-            <div className="book-search-row">
-              <div className="search-box">
-                <Search size={20} />
-                <input
-                  value={bookLookup}
-                  onChange={(event) => {
-                    const nextValue = event.target.value;
-                    const nextDetected = detectIdentifier(nextValue);
-                    identifierLookupAbortRef.current?.abort();
-                    setIdentifierLookupLoading(false);
-                    setIdentifierMessage('');
-                    setScannerOpen(false);
-                    setSuggestionsOpen(isBookLookupReady(nextDetected));
-                    setBookLookup(nextValue);
-                    setDraft((current) => {
-                      if (nextDetected.lookup === 'isbn') {
-                        return { ...current, isbn: nextDetected.value, barcode: '' };
-                      }
-                      if (nextDetected.type !== 'text') {
-                        return {
-                          ...current,
-                          isbn: '',
-                          barcode: nextDetected.value,
-                          media_type: nextDetected.lookup === 'comic' ? 'comic' : current.media_type,
-                        };
-                      }
-                      return { ...current, title: nextValue };
-                    });
-                  }}
-                  onFocus={() => {
-                    if (isBookLookupReady(detectedIdentifier)) setSuggestionsOpen(true);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key !== 'Enter') return;
-                    event.preventDefault();
-                    if (isExactIdentifier(detectedIdentifier)) submitIdentifier(detectedIdentifier);
-                    else if (isBookLookupReady(detectedIdentifier)) setSuggestionsOpen(true);
-                  }}
-                  aria-label={t('searchPlaceholder')}
-                  autoComplete="off"
-                  placeholder={t('searchPlaceholder')}
-                />
-              </div>
-              <button
-                type="button"
-                className={scannerOpen ? 'icon-button soft book-search-camera active' : 'icon-button soft book-search-camera'}
-                onClick={() => {
-                  const nextOpen = !scannerOpen;
-                  if (nextOpen) lastScannedIdentifierRef.current = '';
-                  setScannerOpen(nextOpen);
-                  setSuggestionsOpen(nextOpen ? false : isBookLookupReady(detectedIdentifier));
-                }}
-                aria-label={t('scanBarcode')}
-                title={t('scanBarcode')}
-                aria-expanded={scannerOpen}
-              >
-                <Camera size={18} />
-              </button>
-              <Dropdown
-                className="search-language-control"
-                value={searchLanguage}
-                options={searchLanguageDropdownOptions}
-                onChange={(nextValue) => {
-                  setSearchLanguage(nextValue);
-                  setSuggestionsOpen(isBookLookupReady(detectedIdentifier));
-                }}
-                label={t('bookSearchLanguage')}
-                dismissGuard={dismissGuard}
-                compact
-              />
-            </div>
-            {identifierStatus && <p className="identifier-status" role="status">{identifierStatus}</p>}
-            {scannerOpen && (
-              <BarcodeScanner
-                onDetected={handleScannedIdentifier}
-                onClose={() => setScannerOpen(false)}
-                t={t}
-              />
-            )}
-            {suggestionsOpen ? (
-              <div className="results-panel">
-                {lookupLoading && <p className="muted search-loading"><WandSparkles size={16} />{t('searchingBooks')}</p>}
-                {!lookupLoading && suggestions.length === 0 && (
-                  <p className="muted">{bookLookup.trim().length < 3 ? t('typeToSearch') : t('noSearchResults')}</p>
-                )}
-                {!lookupLoading && lookupDiagnostics?.languageCounts && (
-                  <div className="search-quality-line">
-                    {[
-                      ['tr', 'TR', lookupDiagnostics.languageCounts.turkish],
-                      ['en', 'EN', lookupDiagnostics.languageCounts.english],
-                      ['de', 'DE', lookupDiagnostics.languageCounts.german],
-                      ['all', 'ALL', lookupDiagnostics.languageCounts.all],
-                    ].map(([value, label, count]) => (
-                      <button
-                        type="button"
-                        key={value}
-                        className={searchLanguage === value ? 'active' : ''}
-                        onClick={() => {
-                          setSearchLanguage(value);
-                          setSuggestionsOpen(bookLookup.trim().length >= 3);
-                        }}
-                      >
-                        {label} {count || 0}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {suggestions.map((book, index) => (
-                  <button
-                    type="button"
-                    key={book.id}
-                    className={draft.cover_url === (book.displayCover || book.cover_url) && draft.title === (book.displayTitle || book.title) ? 'result-row selected' : 'result-row'}
-                    onClick={() => onSelectSuggestion(book)}
-                  >
-                    <Cover book={book} priority={index < 5} />
-                    <span>
-                      <strong>{book.displayTitle || book.title}</strong>
-                      <small>
-                        {[book.displayAuthor || book.author || t('unknownAuthor'), book.series, book.languageLabel || book.displayLanguage || book.language, book.displayPublisher || book.publisher, book.year, book.isbn || book.barcode]
-                          .filter(Boolean)
-                          .join(' | ')}
-                      </small>
-                    </span>
-                  </button>
-                ))}
-                {!lookupLoading && suggestions.length > 0 && deepLookupAvailable && (
-                  <button type="button" className="show-more-editions" onClick={onShowMoreEditions} disabled={lookupDeepLoading}>
-                    {lookupDeepLoading ? t('searchingDeeper') : t('showMoreEditions')}
-                  </button>
-                )}
-              </div>
-            ) : (
-              draft.title && selectedBookNotice && (
-                <button type="button" className="selected-result-note" onClick={() => setSuggestionsOpen(true)}>
-                  <CheckCircle2 size={16} />
-                  <span>
-                    <strong>{t('selectedBook')}</strong>
-                    <small>{[draft.title, draft.author].filter(Boolean).join(' | ')}</small>
-                  </span>
-                </button>
-              )
-            )}
-            {draft.title && (
-              <div className="desktop-selected-preview">
-                  <Cover book={coverPreviewBook} large priority />
-                <div>
-                  <h3>{draft.title}</h3>
-                  <p>{draft.author || t('unknownAuthor')}</p>
-                  <Badges
-                    book={{
-                      ...draft,
-                      tags: draft.tags.map((name) => ({ id: name, name })),
-                    }}
-                    t={t}
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-
-            <div className="edit-panel">
+        <div className="modal-layout book-experience-layout">
+          <div className="edit-panel">
             <div className="selected-book-editor">
               <div className="editable-cover">
                 <Cover book={coverPreviewBook} large priority />
@@ -4153,14 +4019,10 @@ function BookModal({
                 </div>
               </div>
               <div className="selected-book-fields">
-                <label>
-                  {t('title')}
-                  <input value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
-                </label>
-                <label>
-                  {t('author')}
-                  <input value={draft.author} onChange={(event) => setDraft({ ...draft, author: event.target.value })} />
-                </label>
+                <BookFieldSearch field="title" label={t('title')} value={draft.title} locale={locale}
+                  onChange={title => { setSuggestionsOpen(false); setDraft(current => ({ ...current, title })); }} onSelect={onSelectSuggestion} />
+                <BookFieldSearch field="author" label={t('author')} value={draft.author} locale={locale}
+                  onChange={author => setDraft(current => ({ ...current, author }))} onSelect={author => setDraft(current => ({ ...current, author }))} />
               </div>
             </div>
 
@@ -4172,6 +4034,7 @@ function BookModal({
               <label>
                 {t('isbn')}
                 <input value={draft.isbn || ''} onChange={(event) => setDraft({ ...draft, isbn: event.target.value })} inputMode="numeric" />
+                <div className="isbn-actions"><button type="button" className="soft-button" disabled={identifierLookupLoading} onClick={() => submitIdentifier(detectIdentifier(draft.isbn))}>Find edition</button><button type="button" className="icon-button soft" aria-label={t('scanBarcode')} onClick={() => { lastScannedIdentifierRef.current = ''; setScannerOpen(!scannerOpen); }}><Camera size={18} /></button></div>
               </label>
               <label>
                 {t('language')}
@@ -4195,6 +4058,9 @@ function BookModal({
               </label>
             </div>
 
+            {identifierMessage && <p role="status">{identifierMessage}</p>}
+            {scannerOpen && <BarcodeScanner onDetected={handleScannedIdentifier} onClose={() => setScannerOpen(false)} t={t} />}
+            <div className="metadata-grid"><label>Year<input value={draft.publication_year || ''} onChange={event => setDraft({ ...draft, publication_year: event.target.value })} /></label><label>Barcode<input value={draft.barcode || ''} onChange={event => setDraft({ ...draft, barcode: event.target.value })} /></label><label>Series<input value={draft.series || ''} onChange={event => setDraft({ ...draft, series: event.target.value })} /></label><label>Issue number<input value={draft.issue_number || ''} onChange={event => setDraft({ ...draft, issue_number: event.target.value })} /></label></div>
             {orderedCoverCandidates.length > 0 && (
               <div className="cover-picker">
                 <span>{t('otherCovers')}</span>
@@ -4272,11 +4138,12 @@ function BookModal({
               />
             </label>
 
-            <button className="primary-button">
+            <div className="editor-actions">{mode === 'edit' && <button type="button" className="soft-button" onClick={onCancelEdit} disabled={saving}>Cancel</button>}<button className="primary-button" disabled={saving}>
               <Check size={18} />
               {mode === 'add' ? t('saveBook') : t('saveChanges')}
-            </button>
+            </button></div>
           </div>
+          <BookCommunity entity={communityEntity} viewerProfile={viewerProfile} renderAvatar={profile => <Avatar username={profile.username} avatarId={profile.avatarId} src={profile.avatarUrl} />} />
         </div>
       </form>
     </div>
