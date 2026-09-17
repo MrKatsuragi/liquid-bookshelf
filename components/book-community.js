@@ -1,11 +1,11 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Star, Send } from 'lucide-react';
 export default function BookCommunity({ entity, renderAvatar, viewerProfile }) {
   const key = entity?.canonical_key || '';
-  const [data, setData] = useState(null); const [rating, setRating] = useState(null); const [hover, setHover] = useState(null);
+  const [data, setData] = useState(null); const [rating, setRating] = useState(null);
   const [body, setBody] = useState(''); const [busy, setBusy] = useState(false); const [message, setMessage] = useState('');
-  const lock = useRef(false); const list = useRef(null);
+  const lock = useRef(false); const list = useRef(null); const composer = useRef(null);
   const currentKey = useRef(key);
   currentKey.current = key;
   useEffect(() => {
@@ -43,7 +43,17 @@ export default function BookCommunity({ entity, renderAvatar, viewerProfile }) {
       requestAnimationFrame(() => { if (list.current) list.current.scrollTop += list.current.scrollHeight - oldHeight; });
     } catch { if (currentKey.current === readingKey) setMessage('Could not load older comments.'); } finally { if (currentKey.current === readingKey) { lock.current = false; setBusy(false); } }
   }
-  const selected = hover ?? rating ?? 0;
+  useEffect(() => {
+    const input = composer.current;
+    if (!input) return;
+    input.style.height = 'auto';
+    input.style.height = `${Math.min(input.scrollHeight, 172)}px`;
+    input.style.overflowY = input.scrollHeight > 172 ? 'auto' : 'hidden';
+  }, [body, data?.available, data?.demo]);
+  const selectRating = value => {
+    if (data?.demo) { setRating(value); setMessage('Demo rating preview only — not saved.'); }
+    else write('rating', { rating: value });
+  };
   return <aside className="book-community">
     <span className="community-eyebrow">Community</span>
     {!key ? <p className="community-empty">Choose a book to see community ratings and comments.</p> : <>
@@ -51,14 +61,7 @@ export default function BookCommunity({ entity, renderAvatar, viewerProfile }) {
       {entity.approximate && <small className="muted">Matched by edition metadata; identifiers are more reliable.</small>}
       <h3>Rating</h3>
       <p className="rating-summary">{data?.summary?.count ? `${data.summary.average.toFixed(1)} ★ · ${data.summary.count} ratings${data.demo ? ' (demo)' : ''}` : 'No ratings yet'}</p>
-      <div className="rating-stars" role="group" aria-label="Your rating" onMouseLeave={() => setHover(null)}>
-        {[0, 1, 2, 3, 4].map(index => <span className="rating-star" key={index}>
-          <Star className="star-outline" /><span className="star-fill" style={{ width: `${Math.max(0, Math.min(1, selected - index)) * 100}%` }}><Star /></span>
-          {[0.5, 1].map(half => <button type="button" key={half} aria-label={`Rate ${index + half} stars`} aria-pressed={rating === index + half}
-            disabled={busy || !data?.available && !data?.demo} onMouseEnter={() => setHover(index + half)}
-            onFocus={() => setHover(index + half)} onBlur={() => setHover(null)} onClick={() => { if (data?.demo) { setRating(index + half); setMessage('Demo rating preview only — not saved.'); } else write('rating', { rating: index + half }); }} />)}
-        </span>)}
-      </div>
+      <RatingControl rating={rating} disabled={busy || !data?.available && !data?.demo} onSelect={selectRating} />
       <small>{rating ? `${rating.toFixed(1)} / 5${data?.demo ? ' · demo selection' : ' · your rating'}` : 'Choose a half or whole star'}</small>
       <hr /><h3>Comments</h3><p className="muted">Comments are public to signed-in readers.</p>
       <div className="community-conversation" ref={list}>
@@ -71,7 +74,7 @@ export default function BookCommunity({ entity, renderAvatar, viewerProfile }) {
       </div>
       <div className="community-composer">
         {renderAvatar?.(viewerProfile || { username: 'You' })}
-        <textarea aria-label="Write a public comment" placeholder={data?.demo ? 'Preview composer — sending is disabled' : 'Write a comment…'} value={body} maxLength={1000} rows={2} onChange={event => setBody(event.target.value)}
+        <textarea ref={composer} aria-label="Write a public comment" placeholder={data?.demo ? 'Preview composer — sending is disabled' : 'Write a comment…'} value={body} maxLength={1000} rows={1} onChange={event => setBody(event.target.value)}
           onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && window.matchMedia('(pointer: fine)').matches) { event.preventDefault(); if (body.trim()) write('comment', { body }); } }} />
         <button type="button" className="icon-button soft" aria-label="Send comment" disabled={busy || !body.trim() || !data?.available || data?.demo} onClick={() => write('comment', { body })}><Send size={18} /></button>
       </div><small className="muted">{body.length}/1000</small>
@@ -80,3 +83,18 @@ export default function BookCommunity({ entity, renderAvatar, viewerProfile }) {
     {message && <p role="status" className="community-status">{message}</p>}
   </aside>;
 }
+
+const RatingControl = memo(function RatingControl({ rating, disabled, onSelect }) {
+  const [hover, setHover] = useState(null);
+  const selected = hover ?? rating ?? 0;
+  return (
+      <div className="rating-stars" role="group" aria-label="Your rating" onPointerLeave={() => setHover(null)}>
+        {[0, 1, 2, 3, 4].map(index => <span className="rating-star" key={index}>
+          <Star className="star-outline" /><span className="star-fill" style={{ width: `${Math.max(0, Math.min(1, selected - index)) * 100}%` }}><Star /></span>
+          {[0.5, 1].map(half => <button type="button" key={half} aria-label={`Rate ${index + half} stars`} aria-pressed={rating === index + half}
+            disabled={disabled} onPointerEnter={() => setHover(index + half)}
+            onFocus={() => setHover(index + half)} onBlur={() => setHover(null)} onClick={() => onSelect(index + half)} />)}
+        </span>)}
+      </div>
+  );
+});

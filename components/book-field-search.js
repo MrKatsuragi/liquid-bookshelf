@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { authorSuggestions, titleSuggestions } from '@/lib/book-search/field-adapters';
+import { normalizeSearchText } from '@/lib/book-search/text';
 const cache = new Map();
 const pending = new Map();
 async function searchField(field, query, locale) {
-  const key = `${field}:${query.toLowerCase()}:${locale}`;
+  const key = `${field}:${normalizeSearchText(query)}:${locale}`;
   const cached = cache.get(key);
   if (cached && Date.now() - cached.at < 20 * 60 * 1000) return cached.rows;
   if (pending.has(key)) return pending.get(key);
@@ -41,10 +42,12 @@ export default function BookFieldSearch({ field, value, onChange, onSelect, loca
       onChange={event => { onChange(event.target.value); setQuery(event.target.value); setOpen(true); }}
       onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); } if (event.key === 'Enter' && open) { event.preventDefault(); if (rows[0]) { onSelect(rows[0]); setOpen(false); } } }}
       onBlur={event => { if (!event.currentTarget.parentElement.parentElement.contains(event.relatedTarget)) setOpen(false); }} /></label>
-    {!query && <small className="muted">Start typing to search {field === 'title' ? 'titles' : 'authors'}</small>}
+    <small className="muted">{field === 'title' ? 'Searches book titles' : 'Shows books by that author'}</small>
     {open && query.trim().length >= 3 && <div id={`book-${field}-suggestions`} className="field-suggestions" aria-label={`${label} suggestions`}>
-      {loading ? <p>Searching…</p> : error ? <p role="status">{error}</p> : rows.length === 0 ? <p>No matching {field === 'title' ? 'titles' : 'authors'}. Keep typing manually.</p> : rows.map((row, index) => <button type="button" key={field === 'title' ? row.id || index : row} onClick={() => { onSelect(row); setOpen(false); }}>
-        {field === 'author' ? <strong>{row}</strong> : <><strong>{row.displayTitle || row.title}</strong><small>{[row.author, row.publisher, row.language, row.year, row.isbn].filter(Boolean).join(' · ')}</small></>}
+      {loading ? <p>Searching…</p> : error ? <p role="status">{error}</p> : rows.length === 0 ? <p>No matching books. Keep typing manually.</p> : rows.map((row, index) => <button type="button" key={row.id || index}
+        onPointerDown={event => event.preventDefault()}
+        onClick={() => { onSelect(row); setOpen(false); }}>
+        <strong>{row.displayTitle || row.title}</strong><small>{[row.editionAuthor || row.displayAuthor || row.author || row.authors?.join(', '), row.publisher, row.language, row.year, row.isbn].filter(Boolean).join(' · ')}</small>
       </button>)}
     </div>}
   </div>;

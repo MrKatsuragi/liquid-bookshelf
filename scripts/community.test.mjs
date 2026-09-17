@@ -37,7 +37,7 @@ test('all ten half-star values work; invalid ratings and fabricated averages do 
 test('title and author adapters never mix result types and normalize Turkish text', () => {
   const rows = [{ title: 'Suç ve Ceza', author: 'Fyodor Dostoyevsky' }, { title: 'Dostluk', author: 'Ada Reader' }, { title: 'Another edition', author: 'Fyodor Dostoyevsky' }];
   assert.deepEqual(titleSuggestions(rows, 'dost').map(row => row.title), ['Dostluk']);
-  assert.deepEqual(authorSuggestions(rows, 'dost'), ['Fyodor Dostoyevsky']);
+  assert.deepEqual(authorSuggestions(rows, 'dost').map(book => book.title), ['Another edition', 'Suç ve Ceza']);
   assert.equal(titleSuggestions(rows, 'suc').length, 1);
   assert.deepEqual(titleSuggestions(rows, ''), []);
   assert.equal(buildDnbCql('dost', { field: 'author' }), 'PER="dost"');

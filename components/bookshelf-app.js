@@ -53,6 +53,7 @@ import ConfirmDialog from '@/components/confirm-dialog';
 import LibraryHighlights from '@/components/library-highlights';
 import BookCommunity from '@/components/book-community';
 import BookFieldSearch from '@/components/book-field-search';
+import { selectedBookMetadata } from '@/lib/book-search/field-adapters';
 import { canonicalBook } from '@/lib/community/model';
 import { createSignedUrlCache } from '@/lib/ui/signed-url-cache';
 import { localDateKey, previousLocalDateKey, selectDailyBook } from '@/lib/daily-book';
@@ -1987,29 +1988,21 @@ export default function BookshelfApp({ discoveryDemo = false }) {
     window.clearTimeout(lookupTimer.current);
     lookupAbort.current?.abort();
     setLookupLoading(false);
-    const selectedTitle = book.displayTitle || book.title;
-    const selectedAuthor = book.displayAuthor || book.author;
-    const selectedLanguage = normalizeBookLanguage(book.editionLanguage || book.displayLanguage || book.language || '');
-    preloadCoverUrl(book.displayCover || book.cover_url);
+    const metadata = selectedBookMetadata(book);
+    const selectedTitle = metadata.title;
+    const selectedLanguage = normalizeBookLanguage(metadata.language);
+    preloadCoverUrl(metadata.cover_url);
     setDraft((current) => ({
       ...current,
-      title: selectedTitle,
-      author: selectedAuthor,
-      cover_url: book.displayCover || book.cover_url,
+      ...metadata,
       cover_path: '',
       cover_display_url: '',
       coverFile: null,
       coverPreviewUrl: '',
       removeCover: false,
       language: selectedLanguage,
-      publisher: book.editionPublisher || book.displayPublisher || book.publisher || '',
-      publication_year: book.editionYear || book.year || '',
-      isbn: book.editionISBN || book.isbn || '',
       barcode: book.editionBarcode || book.barcode || current.barcode || '',
       media_type: normalizeBookMediaType(book.editionMediaType || book.media_type || book.mediaType || current.media_type),
-      series: book.editionSeries || book.series || '',
-      issue_number: book.editionIssueNumber || book.issue_number || book.issueNumber || '',
-      metadataTags: book.metadataTags || [],
     }));
     setBookLookup(selectedTitle);
     setSuggestionsOpen(false);
@@ -3951,8 +3944,8 @@ export function BookModal({
       <div className="modal-layout book-experience-layout"><div className="book-detail-metadata">
         <div className="book-detail-cover"><Cover book={coverPreviewBook} large priority /><button type="button" className="detail-edit" onClick={onEditMode}><Pencil size={16} /> Edit</button></div>
         <h2>{draft.title}</h2><p className="detail-author">{draft.author}</p>
-        <Badges book={{ ...draft, tags: draft.tags.map(name => ({ id: name, name })) }} t={t} />
-        <dl className="detail-values">{[[t('publisher'), draft.publisher], [t('language'), localizeBookLanguageLabel(draft.language, t)], [t('isbn'), draft.isbn], ['Year', draft.publication_year], [t('mediaType'), draft.media_type], ['Ownership', draft.status], ['Lent to', draft.lent_to], ['Series', draft.series], ['Issue', draft.issue_number], ['Barcode', draft.barcode]].filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+        <Badges detail book={{ ...draft, tags: draft.tags.map(name => ({ id: name, name })) }} t={t} />
+        <dl className="detail-values">{[[t('publisher'), draft.publisher || '—'], [t('language'), draft.language ? localizeBookLanguageLabel(draft.language, t) : '—'], ['Year', draft.publication_year || '—'], [t('isbn'), draft.isbn], [t('mediaType'), draft.media_type], ['Lent to', draft.status === 'lent' ? draft.lent_to : ''], ['Series', draft.series], ['Issue', draft.issue_number], ['Barcode', draft.barcode]].filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       </div><BookCommunity entity={communityEntity} viewerProfile={viewerProfile} renderAvatar={profile => <Avatar username={profile.username} avatarId={profile.avatarId} src={profile.avatarUrl} />} /></div>
     </section>
   </div>;
@@ -3992,7 +3985,7 @@ export function BookModal({
           </button>
         </div>
 
-        <div className="modal-layout book-experience-layout">
+        <div className="modal-layout book-experience-layout metadata-only-layout">
           <div className="edit-panel">
             <div className="selected-book-editor">
               <div className="editable-cover">
@@ -4022,7 +4015,7 @@ export function BookModal({
                 <BookFieldSearch field="title" label={t('title')} value={draft.title} locale={locale}
                   onChange={title => { setSuggestionsOpen(false); setDraft(current => ({ ...current, title })); }} onSelect={onSelectSuggestion} />
                 <BookFieldSearch field="author" label={t('author')} value={draft.author} locale={locale}
-                  onChange={author => setDraft(current => ({ ...current, author }))} onSelect={author => setDraft(current => ({ ...current, author }))} />
+                  onChange={author => setDraft(current => ({ ...current, author }))} onSelect={onSelectSuggestion} />
               </div>
             </div>
 
@@ -4033,8 +4026,7 @@ export function BookModal({
               </label>
               <label>
                 {t('isbn')}
-                <input value={draft.isbn || ''} onChange={(event) => setDraft({ ...draft, isbn: event.target.value })} inputMode="numeric" />
-                <div className="isbn-actions"><button type="button" className="soft-button" disabled={identifierLookupLoading} onClick={() => submitIdentifier(detectIdentifier(draft.isbn))}>Find edition</button><button type="button" className="icon-button soft" aria-label={t('scanBarcode')} onClick={() => { lastScannedIdentifierRef.current = ''; setScannerOpen(!scannerOpen); }}><Camera size={18} /></button></div>
+                <div className="isbn-control"><input value={draft.isbn || ''} onChange={(event) => setDraft({ ...draft, isbn: event.target.value })} inputMode="numeric" /><div className="isbn-actions"><button type="button" className="icon-button soft" aria-label={t('scanBarcode')} onClick={() => { lastScannedIdentifierRef.current = ''; setScannerOpen(!scannerOpen); }}><Camera size={18} /></button></div></div>
               </label>
               <label>
                 {t('language')}
@@ -4046,7 +4038,12 @@ export function BookModal({
                   dismissGuard={dismissGuard}
                 />
               </label>
-              <label>
+              <label>Year<input value={draft.publication_year || ''} onChange={event => setDraft({ ...draft, publication_year: event.target.value })} /></label>
+            </div>
+
+            {identifierMessage && <p role="status">{identifierMessage}</p>}
+            {scannerOpen && <BarcodeScanner onDetected={handleScannedIdentifier} onClose={() => setScannerOpen(false)} t={t} />}
+            <div className="metadata-grid">              <label>
                 {t('mediaType')}
                 <Dropdown
                   value={draft.media_type || 'book'}
@@ -4055,12 +4052,7 @@ export function BookModal({
                   label={t('mediaType')}
                   dismissGuard={dismissGuard}
                 />
-              </label>
-            </div>
-
-            {identifierMessage && <p role="status">{identifierMessage}</p>}
-            {scannerOpen && <BarcodeScanner onDetected={handleScannedIdentifier} onClose={() => setScannerOpen(false)} t={t} />}
-            <div className="metadata-grid"><label>Year<input value={draft.publication_year || ''} onChange={event => setDraft({ ...draft, publication_year: event.target.value })} /></label><label>Barcode<input value={draft.barcode || ''} onChange={event => setDraft({ ...draft, barcode: event.target.value })} /></label><label>Series<input value={draft.series || ''} onChange={event => setDraft({ ...draft, series: event.target.value })} /></label><label>Issue number<input value={draft.issue_number || ''} onChange={event => setDraft({ ...draft, issue_number: event.target.value })} /></label></div>
+              </label><label>Barcode<input value={draft.barcode || ''} onChange={event => setDraft({ ...draft, barcode: event.target.value })} /></label><label>Series<input value={draft.series || ''} onChange={event => setDraft({ ...draft, series: event.target.value })} /></label><label>Issue number<input value={draft.issue_number || ''} onChange={event => setDraft({ ...draft, issue_number: event.target.value })} /></label></div>
             {orderedCoverCandidates.length > 0 && (
               <div className="cover-picker">
                 <span>{t('otherCovers')}</span>
@@ -4143,7 +4135,6 @@ export function BookModal({
               {mode === 'add' ? t('saveBook') : t('saveChanges')}
             </button></div>
           </div>
-          <BookCommunity entity={communityEntity} viewerProfile={viewerProfile} renderAvatar={profile => <Avatar username={profile.username} avatarId={profile.avatarId} src={profile.avatarUrl} />} />
         </div>
       </form>
     </div>
@@ -4359,7 +4350,7 @@ function BookMenu({ book, open, onToggle, onDelete, onStatus, onReadStatus, onFi
   );
 }
 
-function Badges({ book, compact = false, t }) {
+function Badges({ book, compact = false, detail = false, t }) {
   const visibleTags = book.tags.filter((tag) => !isMetadataTag(tag.name));
   const shownTags = compact ? [] : visibleTags.slice(0, 3);
   const extraTagCount = compact ? 0 : visibleTags.length - shownTags.length;
@@ -4376,7 +4367,7 @@ function Badges({ book, compact = false, t }) {
       )}
       {book.status === 'lent' && (
         <span className="badge lent">
-          <UserRound size={11} /> {t('lentTo').toUpperCase()} {book.lent_to}
+          <UserRound size={11} /> {detail ? t('lent').toUpperCase() : t('lentTo').toUpperCase()} {!detail && book.lent_to}
         </span>
       )}
       {shownTags.map((tag) => (

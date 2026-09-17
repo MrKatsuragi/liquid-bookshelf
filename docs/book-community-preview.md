@@ -5,10 +5,24 @@ The existing feedback migration is still separate and pending.
 
 ## UI
 
-- Today's Pick stays visible, selects unread books first, and reuses the current local library and resolved cover. Its active card has more vertical padding. The tilted, faded side cards are visual demos of the same book; they have no carousel behavior or separate signing requests.
+- Today's Pick stays visible, selects unread books first, and reuses the current local library and resolved cover. The centered module is at most 760px wide; its front face is at most 652px with a 220px minimum content height. A tinted light/dark surface differentiates it from the page. The inward-angled, faded side slices are visual demos of the same book; they have no carousel behavior or separate signing requests.
 - Existing books open in read-only detail mode with a large cover, title/author and an Edit button. Edit/Cancel stays on the same URL. Save keeps the targeted local-state mutation.
-- Add/Edit uses two equal desktop columns (metadata/community), stacked below 700px. Title/Author search is embedded in the respective field. ISBN lookup and scanning remain beside ISBN. Year, barcode, series and issue metadata are also editable.
-- Searches begin after typing at least three characters, debounce 350ms, deduplicate concurrent requests and cache in memory for 20 minutes. Search v3 providers, normalization and ranking are shared. Field-specific provider query adapters and result filtering prevent mixing author/title suggestions. Selecting an author changes only Author.
+- Add/Edit contains only private metadata, with no Community panel or Find edition button. Metadata uses the full width in four desktop columns, two tablet columns and one phone column. The camera is integrated beside ISBN. Year, barcode, series and issue metadata are also editable.
+- Searches begin after typing at least three characters, debounce 350ms, deduplicate concurrent requests and cache in memory for 20 minutes. Search v3 providers, normalization and ranking are shared. Both fields return complete book/edition rows. Title intent ranks exact, prefix, contained, normalized token and one-typo matches before provider quality ties. Author intent ranks matching author names first, then normalized titles A–Z within each author group. Either selection fills all available metadata using the same transformation, including editionAuthor and author-array fallback. Pointer selection retains input focus so mobile blur cannot remove a result before selection. Failed field-provider responses show a temporary-unavailable message and are not cached as empty results; ordinary Search v3 behavior remains unchanged. Intent caches stay separate because title results cannot safely represent the full list of an author’s books.
+
+## Refinement behavior
+
+- Community is mounted only in Book Detail view. Add/Edit selection does not fetch social data.
+- Detail reserves Publisher, Language and Year rows, using `—` when missing. Owned has no badge or Ownership row; Borrowed/Lent appear beside reading status. Lent-to identity stays in metadata. Author is 1.2rem, semibold, below the title.
+- Hover state originally lived in the entire Community panel, rerendering its comments on each half-star boundary. It now lives in an isolated memoized rating control; there is no per-pixel handler. Ten half-star tap zones remain. No measured FPS claim is made.
+- Composer starts at one line, grows with content to 172px (roughly 7 lines), then scrolls internally. Manual resizing is disabled; successful Send clears content and returns it to one line.
+- Discovery uses 900px perspective with opposite 28-degree Y rotations and 0.38 side opacity. Front-face overlap exposes nominal side strips of about 22.5% on desktop and 15% on phone; actual projected widths vary with perspective. All three faces reuse the same cover element/URL; no new signing path exists.
+- Phone menus have a 32px visible box, centered 16px dots and a 44px effective touch area. Medium titles reserve the visible box space; list titles gain 8px by reducing reserved right padding. Cover-card titles remain below the menu.
+- Existing signing cache/deduplication, lazy covers, same-account hydration guards and targeted library mutations are unchanged.
+
+## Verification
+
+113 deterministic tests passed, including isolated PGlite feedback/community RLS checks. 245 browser checks passed: book experience 115, Daily Pick 27, feedback 45, toolbar/menu 52 and login 6. Lint/build passed; dependency audit found no known vulnerabilities. The live search script completed with exit code 0; upstream provider rate limits prevented confirming live `dosto` results in that run. Mocked edition results cover the matching/sorting/full-autofill behavior, including iPhone-sized selection. Hosted community persistence remains untested and disabled because no migration was applied.
 
 ## Community identity
 

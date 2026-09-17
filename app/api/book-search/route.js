@@ -12,6 +12,7 @@ import { providerLabels } from '@/lib/book-search/provider-registry';
 import { buildSearchContext } from '@/lib/book-search/query';
 import { canCacheDiscovery, discoverBooks } from '@/lib/book-search/search-service';
 import { normalizeSearchText } from '@/lib/book-search/text';
+import { authorSuggestions, fieldSearchUnavailable, titleSuggestions } from '@/lib/book-search/field-adapters';
 import { readBookMetadataCache, writeBookMetadataCache } from '@/lib/server/book-metadata-cache';
 
 export const runtime = 'nodejs';
@@ -76,10 +77,12 @@ export async function GET(request) {
 
   try {
     const discovery = await discoverWithCache(field ? `${discoveryCacheKey}|field:${field}` : discoveryCacheKey, context);
+    if (field && fieldSearchUnavailable(discovery)) throw new Error('Field providers unavailable');
     const ranked = rankCandidates(discovery.candidates, context);
     const languageCounts = countLanguages(discovery.candidates);
-    const filtered = filterByEditionLanguage(ranked, context.languageFilter)
-      .filter(candidate => !field || normalizeSearchText(field === 'title' ? candidate.title : candidate.author).includes(normalizeSearchText(searchInput)))
+    const languageResults = filterByEditionLanguage(ranked, context.languageFilter);
+    const fieldResults = field === 'title' ? titleSuggestions(languageResults, searchInput) : field === 'author' ? authorSuggestions(languageResults, searchInput) : languageResults;
+    const filtered = fieldResults
       .filter((candidate) => !coverOnly || candidate.coverUrl)
       .slice(0, coverOnly ? 8 : resultLimits[mode]);
     const diagnostics = buildDiagnostics({
@@ -126,7 +129,7 @@ async function discoverWithCache(cacheKey, context) {
   }
 
   const discovery = await discoverBooks(context);
-  memoryCache.set(cacheKey, { createdAt: Date.now(), discovery });
+  if (!context.field || !fieldSearchUnavailable(discovery)) memoryCache.set(cacheKey, { createdAt: Date.now(), discovery });
   if (canCacheDiscovery(discovery)) {
     await writeBookMetadataCache({
       cacheKey,

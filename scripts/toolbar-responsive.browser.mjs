@@ -17,7 +17,7 @@ let checks = 0;
 
 try {
   await writeFile(page, `"use client";
-import { Menu, Search, ArrowDownAZ, Grid2X2, Rows3, CheckSquare, BookPlus } from 'lucide-react';
+import { Menu, Search, ArrowDownAZ, Grid2X2, Rows3, CheckSquare, BookPlus, Ellipsis } from 'lucide-react';
 export default function Harness(){return <main className="app-shell"><section className="toolbar glass">
  <div className="filter-popover-root"><button className="filter-menu-button" aria-label="Library filters"><Menu size={18}/></button></div>
  <div className="search-filter"><Search size={18}/><input placeholder="Search library"/></div>
@@ -26,7 +26,7 @@ export default function Harness(){return <main className="app-shell"><section cl
  <button className="select-mode-button"><CheckSquare size={18}/><span>Select</span></button>
  <button className="add-button toolbar-add-button"><BookPlus size={18}/><span>Add Book</span></button>
  <div className="account-popover-root"><button className="profile-button"><span className="avatar fallback">A</span></button></div>
- </section><section style={{height:400}}>Library</section></main>}`);
+ </section><section style={{height:400}}><article className="book-card glass medium"><div className="book-menu"><button className="menu-trigger" aria-label="Book actions"><Ellipsis size={18}/></button></div><div className="book-cover-wrap" style={{width:80,height:120}}/><div className="book-info"><h2>A very long book title that needs all the available horizontal room on a phone</h2><p>Example Author</p></div></article></section></main>}`);
   server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'dev', '--hostname', 'localhost', '--port', '3009'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
   server.stdout.on('data', (chunk) => process.stdout.write(chunk));
   server.stderr.on('data', (chunk) => process.stderr.write(chunk));
@@ -46,6 +46,10 @@ export default function Harness(){return <main className="app-shell"><section cl
       `control target ${width}`,
     ));
     assert.equal(layout.compact,width<=800,`compact layout ${width}`);
+    if ([390,393,430].includes(width)) {
+      const menu = await evaluate(`(()=>{const button=document.querySelector('.book-menu .menu-trigger'),glyph=button.querySelector('svg'),title=document.querySelector('.book-info h2'),b=button.getBoundingClientRect(),g=glyph.getBoundingClientRect(),t=title.getBoundingClientRect(),pseudo=getComputedStyle(button,'::before');return {target:[b.width,b.height],visual:b.width-parseFloat(pseudo.left)-parseFloat(pseudo.right),center:Math.max(Math.abs((g.left+g.right-b.left-b.right)/2),Math.abs((g.top+g.bottom-b.top-b.bottom)/2)),collision:t.right>b.left+6&&t.top<b.bottom-6&&t.bottom>b.top+6};})()`);
+      assert.deepEqual(menu.target,[44,44]);assert.equal(menu.visual,32);assert.ok(menu.center<=1);assert.equal(menu.collision,false);checks+=4;
+    }
     if(width===787 || width===393) console.log(await browser('screenshot',`.git/toolbar-${width}.png`));
     checks += 4;
   }
