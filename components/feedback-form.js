@@ -104,13 +104,13 @@ export default function FeedbackForm({ kind, onClose, onSuccess, dismissGuard })
         <button ref={closeButton} type="button" className="icon-button soft feedback-close" aria-label="Close feedback form" disabled={sending} onClick={requestClose}><X size={20} /></button>
         <p className="feedback-eyebrow">LIQUID BOOKSHELF · FEEDBACK</p>
         <header className="feedback-compose-heading">
-          <div className={`feedback-emblem ${bug ? "bug-emblem" : "idea-emblem"}`}><Icon size={23} /></div>
-          <div>
+          <div className="feedback-title-row">
+            <div className={`feedback-emblem ${bug ? "bug-emblem" : "idea-emblem"}`}><Icon size={23} /></div>
             <h1 id="feedback-form-title">{bug ? "Report a Bug" : "Suggest Something"}</h1>
-            <p className="feedback-intro">{bug
-              ? "Found something that should definitely not be doing that? Tell us before it develops a personality."
-              : "Got an idea that would make Liquid Bookshelf better? Throw it into the idea box."}</p>
           </div>
+          <p className="feedback-intro">{bug
+            ? "Found something that should definitely not be doing that? Tell us before it develops a personality."
+            : "Got an idea that would make Liquid Bookshelf better? Throw it into the idea box."}</p>
         </header>
         {discarding && <ConfirmDialog topLayer request={{
           title: bug ? "Discard this report?" : "Discard this idea?",

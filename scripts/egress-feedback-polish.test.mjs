@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createSignedUrlCache } from '../lib/ui/signed-url-cache.js';
+import { isPassiveSameAccountAuthEvent } from '../lib/auth/session-events.js';
 import { validateFeedbackFields } from '../lib/feedback/form-validation.js';
 import { dictionaries } from '../lib/i18n.js';
 
@@ -39,8 +40,8 @@ test('same-account token refresh preserves hydration generation and does not req
   const body=source.slice(start,source.indexOf('\n    });',start));
   let session, reloads=0, settlements=0;
   const generation={current:5};
-  const callback=new Function('currentUserIdRef','setSession','authGenerationRef','setAuthVersion','authRecoveryNoticeRef','settleIncomingSession', 'return (event,incomingSession)=>{'+body+'}');
-  const handle=callback({current:'same'},value=>{session=value},generation,()=>reloads++,{current:false},()=>settlements++);
+  const callback=new Function('currentUserIdRef','setSession','authGenerationRef','setAuthVersion','authRecoveryNoticeRef','settleIncomingSession','isPassiveSameAccountAuthEvent', 'return (event,incomingSession)=>{'+body+'}');
+  const handle=callback({current:'same'},value=>{session=value},generation,()=>reloads++,{current:false},()=>settlements++,isPassiveSameAccountAuthEvent);
   const incoming={user:{id:'same'},access_token:'refreshed-test-token'};
   handle('TOKEN_REFRESHED',incoming);
   assert.equal(session,incoming);assert.equal(generation.current,5);assert.equal(reloads,0);assert.equal(settlements,0);

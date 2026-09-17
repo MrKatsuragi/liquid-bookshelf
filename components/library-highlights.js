@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, ChevronDown, ChevronUp, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronUp, Sparkles } from "lucide-react";
 import { useState } from "react";
 
 export default function LibraryHighlights({ dailyBook, cover, badges, onOpen, t }) {
@@ -38,9 +38,6 @@ export default function LibraryHighlights({ dailyBook, cover, badges, onOpen, t 
                 {badges}
                 <span className="daily-book-nudge">{t("shelfNominatedThisOne")}</span>
               </span>
-            </button>
-            <button type="button" className="primary-button daily-book-open" onClick={onOpen}>
-              <BookOpen size={17} /> {t("openBook")}
             </button>
           </div>
         )}

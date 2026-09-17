@@ -57,8 +57,8 @@ export default function Harness() {
     await assertPath();
     const bounds = await evaluate(`(()=>{ const d=document.querySelector('dialog');const r=d.getBoundingClientRect();return {open:d.open,width:r.width,left:r.left,right:r.right,height:r.height,scroll:d.scrollHeight> d.clientHeight};})()`);
     assert.ok(bounds.open && bounds.left>=0 && bounds.right<=width+1 && bounds.height<=height, 'modal fits '+width);
-    const headingAlignment = await evaluate(`(()=>{ const heading=document.querySelector('.feedback-compose-heading');const icon=heading.querySelector('.feedback-emblem').getBoundingClientRect();const copy=heading.lastElementChild.getBoundingClientRect();return Math.abs((icon.top+icon.bottom-copy.top-copy.bottom)/2);})()`);
-    assert.ok(headingAlignment<=1, 'feedback header icon is vertically centered at '+width);
+    const headingLayout = await evaluate(`(()=>{ const heading=document.querySelector('.feedback-compose-heading');const row=heading.querySelector('.feedback-title-row').getBoundingClientRect();const icon=heading.querySelector('.feedback-emblem').getBoundingClientRect();const title=heading.querySelector('h1').getBoundingClientRect();const copy=heading.querySelector('.feedback-intro').getBoundingClientRect();return {alignment:Math.abs((icon.top+icon.bottom-title.top-title.bottom)/2),copyBelow:copy.top>=row.bottom+8,copySpansRow:copy.left<=icon.left+1};})()`);
+    assert.ok(headingLayout.alignment<=1 && headingLayout.copyBelow && headingLayout.copySpansRow, 'feedback title row and full-width description align at '+width);
     if(width===393) console.log(await browser('screenshot','.git/feedback-v2-mobile-light.png'));
     const controls = await evaluate(`Array.from(document.querySelectorAll('.toolbar button')).map(e=>{const r=e.getBoundingClientRect();return [r.width,r.height]})`);
     if(width<700) controls.forEach(([w,h])=>assert.ok(w>=44 && h>=44));

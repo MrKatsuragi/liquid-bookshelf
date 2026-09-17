@@ -88,5 +88,8 @@ These ideas are architectural context, not part of the current Preview:
 - The Today's Pick area may later become a horizontal discovery stack with
   modules such as Top Rated, Recently Read, Read Again, and Friends'
   Recommendations.
+- Cross-device library synchronization should eventually use a deliberate
+  strategy such as Realtime or manual/stale revalidation, rather than reloading
+  the full library whenever a tab regains focus.
 
 None of these directions are implemented by the Today's Pick Preview.

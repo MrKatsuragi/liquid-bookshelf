@@ -20,7 +20,7 @@ try {
 import { useState } from 'react';
 import LibraryHighlights from '@/components/library-highlights';
 const book={id:'daily-id',title:'A Very Long Book Title That Still Wraps Gracefully on a Phone',author:'Ada Reader'};
-const words={libraryHighlights:'Library highlights',todaysPick:"Today's Pick",shelfPickedForYou:'Your shelf picked something for you.',shelfNominatedThisOne:'Your shelf nominated this one.',openBook:'Open Book'};
+const words={libraryHighlights:'Library highlights',todaysPick:"Today's Pick",shelfPickedForYou:'Your shelf picked something for you.',shelfNominatedThisOne:'Your shelf nominated this one.'};
 export default function Harness(){const [hits,setHits]=useState(0);return <main className="app-shell"><section className="toolbar glass"><strong>Toolbar</strong></section><LibraryHighlights dailyBook={book} cover={<span className="book-cover large placeholder">B</span>} badges={<span className="badges"><span className="badge unread">UNREAD</span></span>} onOpen={()=>setHits(x=>x+1)} t={key=>words[key]||key}/><section id="library" className="library-view"><button id="below" onClick={()=>setHits(x=>x+100)}>Book below</button></section><output id="hits">{hits}</output></main>}`);
   server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'dev', '--hostname', 'localhost', '--port', '3008'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
   server.stdout.on('data', (chunk) => process.stdout.write(chunk));
@@ -39,15 +39,16 @@ export default function Harness(){const [hits,setHits]=useState(0);return <main 
     const collapsed = await evaluate(`(()=>{const h=document.querySelector('.daily-book-highlight').getBoundingClientRect();const l=document.querySelector('#library').getBoundingClientRect();return {height:h.height,left:h.left,right:h.right,libraryTop:l.top,overflow:document.documentElement.scrollWidth>innerWidth,panel:!!document.querySelector('.daily-book-panel')}})()`);
     assert.ok(collapsed.height <= 70 && !collapsed.panel && !collapsed.overflow);
     await browser('click','.daily-book-toggle');
-    const expanded = await evaluate(`(()=>{const h=document.querySelector('.daily-book-highlight').getBoundingClientRect();const l=document.querySelector('#library').getBoundingClientRect();const c=document.querySelector('.daily-book-feature .book-cover').getBoundingClientRect();return {left:h.left,right:h.right,libraryTop:l.top,coverWidth:c.width,overflow:document.documentElement.scrollWidth>innerWidth,title:document.querySelector('.daily-book-copy>strong').textContent,expanded:document.querySelector('.daily-book-toggle').getAttribute('aria-expanded')}})()`);
+    const expanded = await evaluate(`(()=>{const h=document.querySelector('.daily-book-highlight').getBoundingClientRect();const p=document.querySelector('.daily-book-panel').getBoundingClientRect();const f=document.querySelector('.daily-book-feature').getBoundingClientRect();const l=document.querySelector('#library').getBoundingClientRect();const c=document.querySelector('.daily-book-feature .book-cover').getBoundingClientRect();return {left:h.left,right:h.right,libraryTop:l.top,coverWidth:c.width,centerDelta:Math.abs((p.left+p.right-f.left-f.right)/2),overflow:document.documentElement.scrollWidth>innerWidth,title:document.querySelector('.daily-book-copy>strong').textContent,expanded:document.querySelector('.daily-book-toggle').getAttribute('aria-expanded'),redundantAction:!!document.querySelector('.daily-book-open')}})()`);
     assert.ok(expanded.libraryTop > collapsed.libraryTop + 80 && expanded.left >= 0 && expanded.right <= width + 1 && !expanded.overflow);
     assert.ok(expanded.coverWidth <= 128 && expanded.title.includes('Very Long') && expanded.expanded === 'true');
+    assert.ok(expanded.centerDelta <= 1 && !expanded.redundantAction);
     if(width===393) console.log(await browser('screenshot','.git/daily-book-phone-light.png'));
     if(width===820) console.log(await browser('screenshot','.git/daily-book-ipad-dark.png'));
     await browser('click','.daily-book-toggle');
     const restored = await evaluate(`({top:document.querySelector('#library').getBoundingClientRect().top,hits:document.querySelector('#hits').textContent,title:document.querySelector('.daily-book-highlight').textContent})`);
     assert.ok(Math.abs(restored.top-collapsed.libraryTop)<2 && restored.hits==='0' && restored.title.includes("Today's Pick"));
-    checks += 6;
+    checks += 7;
   }
 
   await browser('set','viewport','393','844');

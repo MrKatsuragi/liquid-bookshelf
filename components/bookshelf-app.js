@@ -59,6 +59,7 @@ import { buildBookSearchRequest } from '@/lib/book-search/request';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/browser';
 import { appLanguages, createTranslator, normalizeAppLanguage } from '@/lib/i18n';
 import { getHydrationState, isCurrentUserRequest, shouldCreateProfile } from '@/lib/auth/hydration';
+import { isPassiveSameAccountAuthEvent } from '@/lib/auth/session-events';
 import { isAuthSessionError, withAuthRetry } from '@/lib/supabase/session-recovery';
 import { createDismissInteractionGuard } from '@/lib/ui/dismiss-interaction-guard';
 import { APP_DISPLAY_VERSION, CURRENT_RELEASE_ID, RELEASE_NOTES_URL } from '@/lib/release';
@@ -269,6 +270,7 @@ export default function BookshelfApp() {
   const bookIdentifierColumnsAvailableRef = useRef(null);
   const authGenerationRef = useRef(0);
   const authRecoveryNoticeRef = useRef(false);
+  const signInPendingRef = useRef(false);
   const pendingThemePreferenceRef = useRef(null);
   const pendingAuthLanguageRef = useRef(null);
   const dismissInteractionGuardRef = useRef(null);
@@ -488,9 +490,9 @@ export default function BookshelfApp() {
         return;
       }
 
-      // Refreshing the token does not change this account's library/profile.
-      // Keep any in-flight hydration valid and use the refreshed session token.
-      if (event === 'TOKEN_REFRESHED' && incomingSession?.user?.id === currentUserIdRef.current) {
+      // Supabase may repeat these events when a background tab resumes. For the
+      // same account they only refresh auth state; library/profile data remains valid.
+      if (isPassiveSameAccountAuthEvent(event, incomingSession?.user?.id, currentUserIdRef.current)) {
         setSession(incomingSession);
         return;
       }
@@ -1080,36 +1082,45 @@ export default function BookshelfApp() {
 
   async function signIn(event) {
     event.preventDefault();
-    if (!supabase) return;
-    const identifier = email.trim();
-    if (!identifier || !password) {
+    if (!supabase || signInPendingRef.current) return;
+    const form = new FormData(event.currentTarget);
+    const identifier = String(form.get('signin_identifier') || email).trim();
+    const submittedPassword = String(form.get('password') || password);
+    if (!identifier || !submittedPassword) {
       showNotice(t('enterIdentifierAndPassword'), 'warning');
       return;
     }
 
-    let data;
-    let error;
-    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)) {
-      ({ data, error } = await supabase.auth.signInWithPassword({ email: identifier, password }));
-    } else {
-      const response = await fetch('/api/auth/username-login', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ username: identifier, password }),
-      });
-      const result = await response.json().catch(() => ({}));
-      if (response.ok && result.session) {
-        ({ data, error } = await supabase.auth.setSession(result.session));
+    signInPendingRef.current = true;
+    try {
+      let data;
+      let error;
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)) {
+        ({ data, error } = await supabase.auth.signInWithPassword({ email: identifier, password: submittedPassword }));
       } else {
-        error = new Error(t('invalidCredentials'));
+        const response = await fetch('/api/auth/username-login', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ username: identifier, password: submittedPassword }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (response.ok && result.session) {
+          ({ data, error } = await supabase.auth.setSession(result.session));
+        } else {
+          error = new Error(t('invalidCredentials'));
+        }
       }
-    }
-    if (error) {
+      if (error) {
+        showNotice(t('invalidCredentials'), 'error');
+        return;
+      }
+      await sanitizeAuthMetadata(data.user);
+      showNotice('Signed in.', 'success');
+    } catch {
       showNotice(t('invalidCredentials'), 'error');
-      return;
+    } finally {
+      signInPendingRef.current = false;
     }
-    await sanitizeAuthMetadata(data.user);
-    showNotice('Signed in.', 'success');
   }
 
   function authRedirectUrl() {
@@ -2877,7 +2888,7 @@ export default function BookshelfApp() {
                 <form onSubmit={signIn} className="auth-stack">
                 <label className="auth-field" htmlFor="signin-identifier">
                   {t('usernameOrEmail')}
-                  <input id="signin-identifier" name="signin_identifier" autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t('usernameOrEmail')} type="text" />
+                  <input id="signin-identifier" name="signin_identifier" autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t('usernameOrEmail')} type="text" required />
                 </label>
                 <label className="auth-field" htmlFor="signin-password">
                   {t('password')}
@@ -2891,9 +2902,10 @@ export default function BookshelfApp() {
                     visible={showSigninPassword}
                     onToggle={() => setShowSigninPassword((current) => !current)}
                     t={t}
+                    required
                   />
                 </label>
-                <button className="primary-button">{t('signIn')}</button>
+                <button type="submit" className="primary-button">{t('signIn')}</button>
                 </form>
               </>
             )}
@@ -3595,7 +3607,7 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
   );
 }
 
-function PasswordField({ id, name, autoComplete, value, onValueChange, placeholder, visible, onToggle, t }) {
+function PasswordField({ id, name, autoComplete, value, onValueChange, placeholder, visible, onToggle, t, required = false }) {
   const inputRef = useRef(null);
 
   function toggleVisibility() {
@@ -3626,6 +3638,7 @@ function PasswordField({ id, name, autoComplete, value, onValueChange, placehold
         onChange={(event) => onValueChange?.(event.target.value)}
         placeholder={placeholder}
         type={visible ? 'text' : 'password'}
+        required={required}
       />
       <button
         type="button"
