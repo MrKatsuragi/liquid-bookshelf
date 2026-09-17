@@ -1254,6 +1254,139 @@ select {
   overflow: visible;
 }
 
+.library-highlights {
+  display: grid;
+  margin: 0 0 12px;
+}
+
+.daily-book-highlight {
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.daily-book-toggle {
+  display: grid;
+  width: 100%;
+  min-height: 54px;
+  grid-template-columns: 34px minmax(0, 1fr) 24px;
+  gap: 11px;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  color: #183341;
+  padding: 8px 14px;
+  text-align: left;
+}
+
+.daily-book-kicker-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 10px;
+  background: rgba(169, 112, 75, 0.14);
+  color: #8a4f34;
+}
+
+.daily-book-teaser {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 9px;
+}
+
+.daily-book-teaser strong {
+  flex: 0 0 auto;
+  font-size: 0.88rem;
+}
+
+.daily-book-teaser span {
+  overflow: hidden;
+  color: #60737b;
+  font-size: 0.8rem;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.daily-book-toggle > svg {
+  justify-self: end;
+  color: #53727f;
+}
+
+.daily-book-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 18px;
+  align-items: center;
+  border-top: 1px solid rgba(19, 40, 56, 0.1);
+  padding: 20px;
+}
+
+.daily-book-feature {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  color: #183341;
+  padding: 0;
+  text-align: left;
+}
+
+.daily-book-feature .book-cover.large {
+  width: 128px;
+  border-radius: 9px;
+}
+
+.daily-book-copy {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+}
+
+.daily-book-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #8a4f34;
+  font-size: 0.72rem;
+  font-weight: 950;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.daily-book-copy > strong {
+  overflow-wrap: anywhere;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.45rem, 3vw, 2.15rem);
+  line-height: 1.08;
+}
+
+.daily-book-author {
+  color: #516973;
+  font-size: 0.96rem;
+  font-weight: 800;
+}
+
+.daily-book-nudge {
+  color: #60737b;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.9rem;
+  font-style: italic;
+}
+
+.daily-book-open {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
 .library-view.medium {
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
 }
@@ -2788,6 +2921,20 @@ select {
   box-shadow: 0 16px 42px rgba(0, 0, 0, 0.34);
 }
 
+[data-resolved-theme='dark'] .daily-book-toggle,
+[data-resolved-theme='dark'] .daily-book-feature,
+[data-resolved-theme='dark'] .daily-book-copy > strong { color: #edf3f4; }
+[data-resolved-theme='dark'] .daily-book-panel { border-top-color: rgba(235, 246, 248, 0.12); }
+[data-resolved-theme='dark'] .daily-book-teaser span,
+[data-resolved-theme='dark'] .daily-book-author,
+[data-resolved-theme='dark'] .daily-book-nudge,
+[data-resolved-theme='dark'] .daily-book-toggle > svg { color: #aebfc5; }
+[data-resolved-theme='dark'] .daily-book-kicker-icon {
+  background: rgba(233, 174, 134, 0.14);
+  color: #edba96;
+}
+[data-resolved-theme='dark'] .daily-book-label { color: #edba96; }
+
 [data-resolved-theme='dark'] .dropdown-trigger,
 [data-resolved-theme='dark'] .cover-upload-picker,
 [data-resolved-theme='dark'] .appearance-icon-grid button,
@@ -3484,6 +3631,23 @@ select {
   .select-mode-button {
     display: none;
   }
+
+  .daily-book-toggle { padding: 8px 10px; }
+  .daily-book-teaser { display: grid; gap: 1px; }
+  .daily-book-teaser span { font-size: 0.76rem; }
+  .daily-book-panel {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 15px;
+  }
+  .daily-book-feature {
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: 15px;
+    align-items: start;
+  }
+  .daily-book-feature .book-cover.large { width: 92px; }
+  .daily-book-copy > strong { font-size: clamp(1.2rem, 6vw, 1.65rem); }
+  .daily-book-open { width: 100%; }
 
   .tabs {
     width: min(320px, calc(100vw - 16px));

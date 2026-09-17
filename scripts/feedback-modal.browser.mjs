@@ -57,11 +57,13 @@ export default function Harness() {
     await assertPath();
     const bounds = await evaluate(`(()=>{ const d=document.querySelector('dialog');const r=d.getBoundingClientRect();return {open:d.open,width:r.width,left:r.left,right:r.right,height:r.height,scroll:d.scrollHeight> d.clientHeight};})()`);
     assert.ok(bounds.open && bounds.left>=0 && bounds.right<=width+1 && bounds.height<=height, 'modal fits '+width);
+    const headingAlignment = await evaluate(`(()=>{ const heading=document.querySelector('.feedback-compose-heading');const icon=heading.querySelector('.feedback-emblem').getBoundingClientRect();const copy=heading.lastElementChild.getBoundingClientRect();return Math.abs((icon.top+icon.bottom-copy.top-copy.bottom)/2);})()`);
+    assert.ok(headingAlignment<=1, 'feedback header icon is vertically centered at '+width);
     if(width===393) console.log(await browser('screenshot','.git/feedback-v2-mobile-light.png'));
     const controls = await evaluate(`Array.from(document.querySelectorAll('.toolbar button')).map(e=>{const r=e.getBoundingClientRect();return [r.width,r.height]})`);
     if(width<700) controls.forEach(([w,h])=>assert.ok(w>=44 && h>=44));
     await browser('click','button[aria-label="Close feedback form"]');
-    await assertPath(); checks+=3;
+    await assertPath(); checks+=4;
   }
   await browser('set','viewport','393','844');
   await evaluate(`document.documentElement.dataset.resolvedTheme='dark'; true`);

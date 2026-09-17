@@ -377,7 +377,7 @@
   .feedback-close { top: 12px; right: 12px; }
 }
 
-.feedback-compose-heading { display: flex; gap: 14px; align-items: flex-start; margin: 0 0 22px; }
+.feedback-compose-heading { display: flex; gap: 14px; align-items: center; margin: 0 0 22px; }
 .feedback-compose-heading > div:last-child { min-width: 0; flex: 1; }
 .feedback-compose-heading .feedback-emblem { width: 44px; height: 44px; flex: 0 0 44px; border-radius: 13px; }
 .feedback-compose-heading h1 { margin-bottom: 9px; }

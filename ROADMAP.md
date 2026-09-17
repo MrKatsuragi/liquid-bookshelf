@@ -72,3 +72,21 @@ on a shelf. It would complement the existing views, not replace them.
 
 Additional trustworthy identity providers may join the current options someday.
 No provider is being promised yet.
+
+## Future Product Directions — Documentation Only
+
+These ideas are architectural context, not part of the current Preview:
+
+- Add/Edit may eventually replace its separate lookup area with contextual
+  discovery inside Book Name, Author, Publisher, ISBN, and related fields.
+- Public ratings and reviews may be added while private library records remain
+  separate from community content.
+- A friend system may allow read-only library viewing.
+- Friends may eventually send book suggestions through an inbox. A recipient
+  could inspect one and add it in a distinct **Suggested / Unread** state; that
+  state would not mean Owned or Borrowed.
+- The Today's Pick area may later become a horizontal discovery stack with
+  modules such as Top Rated, Recently Read, Read Again, and Friends'
+  Recommendations.
+
+None of these directions are implemented by the Today's Pick Preview.

@@ -49,7 +49,9 @@ import {
 import FeedbackMenu, { useFeedbackAdmin } from '@/components/feedback-menu';
 import FeedbackForm from '@/components/feedback-form';
 import ConfirmDialog from '@/components/confirm-dialog';
+import LibraryHighlights from '@/components/library-highlights';
 import { createSignedUrlCache } from '@/lib/ui/signed-url-cache';
+import { localDateKey, previousLocalDateKey, selectDailyBook } from '@/lib/daily-book';
 import BarcodeScanner from '@/components/barcode-scanner';
 import { coverCandidateKey } from '@/lib/book-search/candidates';
 import { detectIdentifier, identifierStatusKey, isExactIdentifier } from '@/lib/book-search/identifier';
@@ -211,6 +213,7 @@ export default function BookshelfApp() {
   const [searchLanguage, setSearchLanguage] = useState('all');
   const [modal, setModal] = useState(null);
   const [feedbackModal, setFeedbackModal] = useState(null);
+  const [dailyDate, setDailyDate] = useState(() => localDateKey());
   const storageUrlCacheRef = useRef(null);
   storageUrlCacheRef.current ||= createSignedUrlCache();
   const isFeedbackAdmin = useFeedbackAdmin(session?.user?.id);
@@ -2660,6 +2663,21 @@ export default function BookshelfApp() {
     });
   }, [activeTab, books, searchText, sortBy]);
 
+  const dailyBook = useMemo(
+    () => selectDailyBook(books, session?.user?.id, dailyDate, previousLocalDateKey()),
+    [books, dailyDate, session?.user?.id],
+  );
+
+  useEffect(() => {
+    const now = new Date();
+    const nextLocalDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const timer = window.setTimeout(
+      () => setDailyDate(localDateKey()),
+      nextLocalDay.getTime() - now.getTime() + 1000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [dailyDate]);
+
   const selectedVisibleBooks = useMemo(
     () => visibleBooks.filter((book) => selectedIds.has(book.id)),
     [selectedIds, visibleBooks],
@@ -3134,6 +3152,14 @@ export default function BookshelfApp() {
             />,
             document.body,
           )}
+
+          <LibraryHighlights
+            dailyBook={dailyBook}
+            cover={dailyBook ? <Cover book={dailyBook} large priority /> : null}
+            badges={dailyBook ? <Badges book={dailyBook} compact t={t} /> : null}
+            onOpen={() => dailyBook && openEditBook(dailyBook)}
+            t={t}
+          />
 
           {selectionMode && (
             <BulkActionBar
