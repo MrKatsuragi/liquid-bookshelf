@@ -48,6 +48,8 @@ import {
 } from 'lucide-react';
 import FeedbackMenu, { useFeedbackAdmin } from '@/components/feedback-menu';
 import FeedbackForm from '@/components/feedback-form';
+import ConfirmDialog from '@/components/confirm-dialog';
+import { createSignedUrlCache } from '@/lib/ui/signed-url-cache';
 import BarcodeScanner from '@/components/barcode-scanner';
 import { coverCandidateKey } from '@/lib/book-search/candidates';
 import { detectIdentifier, identifierStatusKey, isExactIdentifier } from '@/lib/book-search/identifier';
@@ -209,6 +211,8 @@ export default function BookshelfApp() {
   const [searchLanguage, setSearchLanguage] = useState('all');
   const [modal, setModal] = useState(null);
   const [feedbackModal, setFeedbackModal] = useState(null);
+  const storageUrlCacheRef = useRef(null);
+  storageUrlCacheRef.current ||= createSignedUrlCache();
   const isFeedbackAdmin = useFeedbackAdmin(session?.user?.id);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [accountMenuView, setAccountMenuView] = useState('main');
@@ -481,6 +485,12 @@ export default function BookshelfApp() {
         return;
       }
 
+      // Refreshing the token does not change this account's library/profile.
+      // Keep any in-flight hydration valid and use the refreshed session token.
+      if (event === 'TOKEN_REFRESHED' && incomingSession?.user?.id === currentUserIdRef.current) {
+        setSession(incomingSession);
+        return;
+      }
       const eventGeneration = authGenerationRef.current + 1;
       authGenerationRef.current = eventGeneration;
 
@@ -962,16 +972,18 @@ export default function BookshelfApp() {
 
   async function getBookCoverSignedUrl(path) {
     if (!supabase || !path) return '';
-    const { data, error } = await protectedRequest(
-      () => supabase.storage.from(bookCoverBucket).createSignedUrl(path, 60 * 60),
-      'book-cover-signed-url',
-    );
-    if (error) {
-      if (isAuthSessionError(error)) return '';
-      console.warn('[Bookshelf covers] Signed cover URL failed', { path, error });
-      return '';
-    }
-    return data?.signedUrl || '';
+    return storageUrlCacheRef.current.resolve(currentUserIdRef.current, bookCoverBucket, path, async () => {
+      const { data, error } = await protectedRequest(
+        () => supabase.storage.from(bookCoverBucket).createSignedUrl(path, 60 * 60),
+        'book-cover-signed-url',
+      );
+      if (error) {
+        if (isAuthSessionError(error)) return '';
+        console.warn('[Bookshelf covers] Signed cover URL failed', { path, error });
+        return '';
+      }
+      return data?.signedUrl || '';
+    });
   }
 
   async function importExternalBookCover(bookId, externalCoverUrl) {
@@ -1261,6 +1273,7 @@ export default function BookshelfApp() {
   }
 
   function resetSignedOutState() {
+    storageUrlCacheRef.current.clear();
     setModal(null);
     setOpenMenuId(null);
     setProfileImage('');
@@ -1302,6 +1315,7 @@ export default function BookshelfApp() {
   }
 
   function resetAuthenticatedDataForUserChange() {
+    storageUrlCacheRef.current.clear();
     setBooks([]);
     setTags([]);
     setCategories([]);
@@ -1599,17 +1613,19 @@ export default function BookshelfApp() {
 
   async function getAvatarSignedUrl(path) {
     if (!supabase || !path) return '';
-    const { data, error } = await protectedRequest(
-      () => supabase.storage.from('avatars').createSignedUrl(path, 60 * 60),
-      'avatar-signed-url',
-    );
-    if (error) {
-      if (isAuthSessionError(error)) return '';
-      console.warn('[Bookshelf profile] Signed avatar URL failed', { path, error });
-      showNotice(`Profile picture could not load: ${error.message}`, 'warning');
-      return '';
-    }
-    return data?.signedUrl || '';
+    return storageUrlCacheRef.current.resolve(currentUserIdRef.current, 'avatars', path, async () => {
+      const { data, error } = await protectedRequest(
+        () => supabase.storage.from('avatars').createSignedUrl(path, 60 * 60),
+        'avatar-signed-url',
+      );
+      if (error) {
+        if (isAuthSessionError(error)) return '';
+        console.warn('[Bookshelf profile] Signed avatar URL failed', { path, error });
+        showNotice(`Profile picture could not load: ${error.message}`, 'warning');
+        return '';
+      }
+      return data?.signedUrl || '';
+    });
   }
 
   function clearSelection() {
@@ -4648,41 +4664,6 @@ function LendingDialog({ request, onClose, onConfirm, t }) {
   );
 }
 
-function ConfirmDialog({ request, onClose, t }) {
-  useEffect(() => {
-    function closeOnEscape(event) {
-      if (event.key === 'Escape') onClose();
-    }
-    document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [onClose]);
-
-  async function confirm() {
-    await request.onConfirm?.();
-  }
-
-  return (
-    <div className="confirm-backdrop" onPointerDown={onClose}>
-      <div className="confirm-dialog glass" onPointerDown={(event) => event.stopPropagation()}>
-        <h3>{request.title}</h3>
-        {request.message && <p className="confirm-message">{request.message}</p>}
-        <div className="confirm-actions">
-          <button type="button" className={request.danger ? 'danger-button' : 'primary-button'} onClick={confirm}>
-            {request.confirmLabel || t('confirm')}
-          </button>
-          {request.secondaryLabel && (
-            <button type="button" className="danger-button secondary-danger" onClick={request.onSecondary}>
-              {request.secondaryLabel}
-            </button>
-          )}
-          <button type="button" className="ghost-button" onClick={onClose}>
-            {t('cancel')}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false, hasBooks = false, t }) {
   const [targetRect, setTargetRect] = useState(null);
