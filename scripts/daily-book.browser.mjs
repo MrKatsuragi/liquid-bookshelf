@@ -36,29 +36,23 @@ export default function Harness(){const [hits,setHits]=useState(0);return <main 
   for (const [width,height] of [[390,844],[393,844],[430,844],[820,1180],[1180,820],[844,390]]) {
     await browser('set','viewport',String(width),String(height));
     await evaluate(`document.documentElement.dataset.resolvedTheme='${width===820?'dark':'light'}';true`);
-    const collapsed = await evaluate(`(()=>{const h=document.querySelector('.daily-book-highlight').getBoundingClientRect();const l=document.querySelector('#library').getBoundingClientRect();return {height:h.height,left:h.left,right:h.right,libraryTop:l.top,overflow:document.documentElement.scrollWidth>innerWidth,panel:!!document.querySelector('.daily-book-panel')}})()`);
-    assert.ok(collapsed.height <= 70 && !collapsed.panel && !collapsed.overflow);
-    await browser('click','.daily-book-toggle');
-    const expanded = await evaluate(`(()=>{const h=document.querySelector('.daily-book-highlight').getBoundingClientRect();const p=document.querySelector('.daily-book-panel').getBoundingClientRect();const f=document.querySelector('.daily-book-feature').getBoundingClientRect();const l=document.querySelector('#library').getBoundingClientRect();const c=document.querySelector('.daily-book-feature .book-cover').getBoundingClientRect();return {left:h.left,right:h.right,libraryTop:l.top,coverWidth:c.width,centerDelta:Math.abs((p.left+p.right-f.left-f.right)/2),overflow:document.documentElement.scrollWidth>innerWidth,title:document.querySelector('.daily-book-copy>strong').textContent,expanded:document.querySelector('.daily-book-toggle').getAttribute('aria-expanded'),redundantAction:!!document.querySelector('.daily-book-open')}})()`);
-    assert.ok(expanded.libraryTop > collapsed.libraryTop + 80 && expanded.left >= 0 && expanded.right <= width + 1 && !expanded.overflow);
-    assert.ok(expanded.coverWidth <= 128 && expanded.title.includes('Very Long') && expanded.expanded === 'true');
-    assert.ok(expanded.centerDelta <= 1 && !expanded.redundantAction);
+    const featured = await evaluate(`(()=>{const h=document.querySelector('.daily-book-highlight').getBoundingClientRect();const p=document.querySelector('.daily-book-panel').getBoundingClientRect();const f=document.querySelector('.daily-book-feature').getBoundingClientRect();const l=document.querySelector('#library').getBoundingClientRect();const c=document.querySelector('.daily-book-feature .book-cover').getBoundingClientRect();return {left:h.left,right:h.right,bottom:h.bottom,libraryTop:l.top,coverWidth:c.width,centerDelta:Math.abs((p.left+p.right-f.left-f.right)/2),overflow:document.documentElement.scrollWidth>innerWidth,title:document.querySelector('.daily-book-copy>strong').textContent,controls:!!document.querySelector('.daily-book-toggle,.daily-book-open')}})()`);
+    assert.ok(featured.libraryTop >= featured.bottom && featured.left >= 0 && featured.right <= width + 1 && !featured.overflow);
+    assert.ok(featured.coverWidth <= 128 && featured.title.includes('Very Long'));
+    assert.ok(featured.centerDelta <= 1 && !featured.controls);
     if(width===393) console.log(await browser('screenshot','.git/daily-book-phone-light.png'));
     if(width===820) console.log(await browser('screenshot','.git/daily-book-ipad-dark.png'));
-    await browser('click','.daily-book-toggle');
-    const restored = await evaluate(`({top:document.querySelector('#library').getBoundingClientRect().top,hits:document.querySelector('#hits').textContent,title:document.querySelector('.daily-book-highlight').textContent})`);
-    assert.ok(Math.abs(restored.top-collapsed.libraryTop)<2 && restored.hits==='0' && restored.title.includes("Today's Pick"));
-    checks += 7;
+    assert.equal(await evaluate(`document.querySelector('#hits').textContent`),'0');
+    checks += 4;
   }
 
   await browser('set','viewport','393','844');
-  await browser('click','.daily-book-toggle');
   await browser('click','.daily-book-feature');
   assert.equal(await evaluate(`document.querySelector('#hits').textContent`),'1');
   assert.equal(await evaluate('location.pathname'),originalPath);
   assert.equal(await evaluate('history.length'),originalHistory);
   checks += 3;
-  console.log(`Daily Book browser checks passed: ${checks}; collapsed/expanded flow, responsive layout, dark/light, click isolation and URL stability.`);
+  console.log(`Daily Book browser checks passed: ${checks}; permanent visibility, centered responsive layout, dark/light, feature interaction and URL stability.`);
 } finally {
   await writeFile(page, original);
   try { await browser('close'); } catch {}

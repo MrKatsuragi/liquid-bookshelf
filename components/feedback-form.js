@@ -171,6 +171,7 @@ export default function FeedbackForm({ kind, onClose, onSuccess, dismissGuard })
                     <small>Optional · JPEG, PNG or WebP · up to 3 MB</small>
                     <input
                       type="file"
+                      className="feedback-file-input"
                       name="screenshot" aria-invalid={Boolean(fieldErrors.screenshot)} aria-describedby={fieldErrors.screenshot ? "feedback-screenshot-error" : undefined}
                       accept="image/jpeg,image/png,image/webp"
                     />

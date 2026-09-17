@@ -90,6 +90,28 @@
   resize: vertical;
   line-height: 1.55;
 }
+.feedback-form .feedback-file-input {
+  padding: 8px;
+  min-height: 48px;
+  overflow: hidden;
+  font-size: 14px;
+}
+.feedback-file-input::file-selector-button {
+  min-height: 34px;
+  margin-right: 10px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #132838;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+[data-resolved-theme='dark'] .feedback-file-input::file-selector-button {
+  background: #cddce0;
+  color: #142027;
+}
 .feedback-form :focus-visible,
 .feedback-filters :focus-visible,
 .feedback-shell button:focus-visible,

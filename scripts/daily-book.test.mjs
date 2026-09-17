@@ -17,6 +17,22 @@ test('same user, local date, and library always selects the same book', () => {
   assert.equal(first.id, rerender.id);
 });
 
+test('unread books are preferred and an all-read library falls back to every eligible book', () => {
+  const mixed = books.map((book) => ({ ...book, is_read: book.id !== 'b' }));
+  assert.equal(selectDailyBook(mixed, 'user-one', '2026-09-17', '2026-09-16').id, 'b');
+  const allRead = books.map((book) => ({ ...book, is_read: true }));
+  assert.ok(allRead.some((book) => book.id === selectDailyBook(allRead, 'user-one', '2026-09-17', '2026-09-16').id));
+});
+
+test('the featured panel is always rendered and has no collapse or redundant open controls', () => {
+  const source = readFileSync(new URL('../components/library-highlights.js', import.meta.url), 'utf8');
+  assert.ok(source.includes('daily-book-panel'));
+  assert.ok(source.includes('daily-book-feature'));
+  assert.ok(!source.includes('expanded'));
+  assert.ok(!source.includes('daily-book-toggle'));
+  assert.ok(!source.includes('daily-book-open'));
+});
+
 test('selection ignores source order and presentation state', () => {
   const expected = selectDailyBook(books, 'user-one', '2026-09-17', '2026-09-16');
   assert.equal(selectDailyBook(books.toReversed(), 'user-one', '2026-09-17', '2026-09-16').id, expected.id);

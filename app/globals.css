@@ -1327,7 +1327,6 @@ select {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-top: 1px solid rgba(19, 40, 56, 0.1);
   padding: 20px;
 }
 
