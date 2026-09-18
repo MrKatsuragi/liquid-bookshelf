@@ -36,6 +36,7 @@ import {
   Pencil,
   Rows3,
   Search,
+  Share2,
   Square,
   Sun,
   Tag,
@@ -52,6 +53,7 @@ import FeedbackForm from '@/components/feedback-form';
 import ConfirmDialog from '@/components/confirm-dialog';
 import LibraryHighlights from '@/components/library-highlights';
 import BookCommunity from '@/components/book-community';
+import { PreviewSocialPanel, SocialMenuEntries, usePreviewSocial } from '@/components/preview-social';
 import BookFieldSearch from '@/components/book-field-search';
 import { selectedBookMetadata } from '@/lib/book-search/field-adapters';
 import { canonicalBook } from '@/lib/community/model';
@@ -1953,6 +1955,8 @@ export default function BookshelfApp({ discoveryDemo = false }) {
   function openEditBook(book) {
     const nextDraft = {
       id: book.id,
+      preview_suggested: Boolean(book.preview_suggested),
+      recommendation_source: book.recommendation_source,
       title: book.title,
       author: book.author,
       cover_url: book.cover_url || '',
@@ -2688,10 +2692,12 @@ export default function BookshelfApp({ discoveryDemo = false }) {
   }
 
   const allTabs = localizedTabs;
+  const social = usePreviewSocial({ enabled: discoveryDemo && authReady && hydrationState === 'ready', userId: session?.user?.id, books });
+  const displayBooks = useMemo(() => [...books, ...social.suggested], [books, social.suggested]);
 
   const visibleBooks = useMemo(() => {
     const needle = normalizeSearchText(searchText);
-    const filtered = books.filter((book) => {
+    const filtered = displayBooks.filter((book) => {
       const searchableText = [
         book.title,
         book.author,
@@ -2723,7 +2729,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
       if (sortBy === 'author-desc') return b.author.localeCompare(a.author);
       return new Date(b.created_at) - new Date(a.created_at);
     });
-  }, [activeTab, books, searchText, sortBy]);
+  }, [activeTab, displayBooks, searchText, sortBy]);
 
   const dailyBook = useMemo(() => dailyLock && dailyLock.user_id === session?.user?.id && dailyLock.local_date === dailyDate
     ? books.find(book=>book.id===dailyLock.selected_book_id) || null : null,[books,dailyLock,dailyDate,session?.user?.id]);
@@ -2759,7 +2765,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
   }, [dailyDate]);
 
   const selectedVisibleBooks = useMemo(
-    () => visibleBooks.filter((book) => selectedIds.has(book.id)),
+    () => visibleBooks.filter((book) => !book.preview_suggested && selectedIds.has(book.id)),
     [selectedIds, visibleBooks],
   );
 
@@ -2805,7 +2811,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
 
   function selectAllVisible() {
     setSelectionMode(true);
-    setSelectedIds(new Set(visibleBooks.map((book) => book.id)));
+    setSelectedIds(new Set(visibleBooks.filter(book => !book.preview_suggested).map((book) => book.id)));
   }
 
   async function persistOnboardingState(kind) {
@@ -3173,6 +3179,8 @@ export default function BookshelfApp({ discoveryDemo = false }) {
                   setAccountMenuView('main');
                   setFeedbackModal({ kind, userId: session.user.id });
                 }}
+                socialCount={social.count}
+                onOpenSocial={social.active ? kind => { setAccountMenuOpen(false); setAccountMenuView('main'); social.open({ kind }); } : undefined}
                 onClearCachedLibrary={() => {
                   setAccountMenuOpen(false);
                   setConfirmRequest({title:'Clear cached library data?',message:'Removes book information and cached images for your account from this device. Your server library is unchanged.',confirmLabel:'Clear cache',danger:true,onConfirm:async()=>{setConfirmRequest(null);await clearCachedLibrary();}});
@@ -3281,6 +3289,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
                   key={book.id}
                   index={index}
                   book={book}
+                  readOnly={Boolean(book.preview_suggested)}
                   viewMode={viewMode}
                   menuOpen={openMenuId === book.id}
                   onToggleMenu={() => setOpenMenuId(openMenuId === book.id ? null : book.id)}
@@ -3289,7 +3298,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
                   onStatus={(status) => updateBookStatus(book, status)}
                   onReadStatus={(isRead) => updateReadStatus(book, isRead)}
                   onFindCover={() => findSingleCover(book)}
-                  selectionMode={selectionMode}
+                  selectionMode={selectionMode && !book.preview_suggested}
                   selected={selectedIds.has(book.id)}
                   onSelect={() => toggleSelection(book.id)}
                   onEnterSelection={() => {
@@ -3354,7 +3363,9 @@ export default function BookshelfApp({ discoveryDemo = false }) {
         <BookModal
           communityEntity={communityEntity}
           locale={appLanguage}
-          onEditMode={() => setModal('edit')}
+          onEditMode={draft.preview_suggested ? undefined : () => setModal('edit')}
+          readOnly={Boolean(draft.preview_suggested)}
+          onShare={social.active ? () => social.open({ kind: 'share', book: draft }) : undefined}
           viewerProfile={{ username, avatarId: profileAvatarId, avatarUrl: profileImage }}
           onCancelEdit={() => { revokeLocalObjectUrl(draft.coverPreviewUrl); setDraft({ ...draftBaseline }); setModal('view'); setSuggestionsOpen(false); }}
           mode={modal}
@@ -3383,6 +3394,9 @@ export default function BookshelfApp({ discoveryDemo = false }) {
           t={t}
         />
       )}
+
+      {social.active && social.state.panel && createPortal(<PreviewSocialPanel key={social.state.panel.kind + (social.state.panel.friendId || '')} social={social} books={displayBooks} renderAvatar={person => <Avatar username={person.username} avatarId={person.avatarId} />} />, document.body)}
+      {social.active && social.state.notice && !social.state.panel && <div className="social-toast" role="status">{social.state.notice}</div>}
 
       {modal === 'profile' && (
         <ProfileModal
@@ -3752,6 +3766,8 @@ function OAuthButtons({ onProvider, t }) {
 }
 
 function AccountMenu({
+  onOpenSocial,
+  socialCount,
   onClearCachedLibrary,
   onOpenFeedback,
   isFeedbackAdmin,
@@ -3859,6 +3875,7 @@ function AccountMenu({
         )}
       </div>
       <div className="account-menu-section"><span className="menu-section-label">Cached data</span><button type="button" className="account-menu-row" role="menuitem" onClick={onClearCachedLibrary}><span><Eraser size={16}/> Clear cached library data</span></button></div>
+      {onOpenSocial && <SocialMenuEntries count={socialCount} onOpen={onOpenSocial} />}
       <FeedbackMenu isAdmin={isFeedbackAdmin} onOpenFeedback={onOpenFeedback} />
       <div className="account-menu-section danger-section">
         <button type="button" className="account-menu-row danger" onClick={onSignOut} role="menuitem">
@@ -3870,6 +3887,8 @@ function AccountMenu({
 }
 
 export function BookModal({
+  readOnly = false,
+  onShare,
   mode,
   communityEntity,
   locale,
@@ -4014,11 +4033,11 @@ export function BookModal({
     <section className="book-modal glass book-detail" onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
       <div className="modal-header"><div><span>On your shelf</span><h2>Book details</h2></div><button type="button" className="icon-button soft" onClick={onClose} aria-label={t('close')}><X size={18} /></button></div>
       <div className="modal-layout book-experience-layout"><div className="book-detail-metadata">
-        <div className="book-detail-cover"><Cover book={coverPreviewBook} large priority /><button type="button" className="detail-edit" onClick={onEditMode}><Pencil size={16} /> Edit</button></div>
+        <div className="book-detail-cover"><Cover book={coverPreviewBook} large priority /><div className="detail-actions">{!readOnly && <button type="button" className="detail-edit" onClick={onEditMode}><Pencil size={16} /> Edit</button>}{onShare && <button type="button" className="soft-button detail-share" onClick={onShare}><Share2 size={16} /> Share</button>}</div></div>
         <h2>{draft.title}</h2><p className="detail-author">{draft.author}</p>
         <Badges detail book={{ ...draft, tags: draft.tags.map(name => ({ id: name, name })) }} t={t} />
         <dl className="detail-values">{[[t('publisher'), draft.publisher || '—'], [t('language'), draft.language ? localizeBookLanguageLabel(draft.language, t) : '—'], ['Year', draft.publication_year || '—'], [t('isbn'), draft.isbn], [t('mediaType'), draft.media_type], ['Lent to', draft.status === 'lent' ? draft.lent_to : ''], ['Series', draft.series], ['Issue', draft.issue_number], ['Barcode', draft.barcode]].filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-      </div><BookCommunity entity={communityEntity} viewerProfile={viewerProfile} renderAvatar={profile => <Avatar username={profile.username} avatarId={profile.avatarId} src={profile.avatarUrl} />} /></div>
+      </div>{readOnly ? <aside className="preview-recommendation-note"><h3>A suggestion for your next read</h3><p>This book is on your shelf for this Preview session. It is unread and suggested, with no ownership assigned.</p><p>Editing and ownership conversion will come later. Reloading removes this demo recommendation.</p></aside> : <BookCommunity entity={communityEntity} viewerProfile={viewerProfile} renderAvatar={profile => <Avatar username={profile.username} avatarId={profile.avatarId} src={profile.avatarUrl} />} />}</div>
     </section>
   </div>;
 
@@ -4214,6 +4233,7 @@ export function BookModal({
 }
 
 export function BookCard({
+  readOnly = false,
   index = 0,
   book,
   viewMode,
@@ -4234,6 +4254,7 @@ export function BookCard({
   const longPressRef = useRef(false);
 
   function startPress() {
+    if (readOnly) return;
     longPressRef.current = false;
     window.clearTimeout(pressTimer.current);
     pressTimer.current = window.setTimeout(() => {
@@ -4286,7 +4307,7 @@ export function BookCard({
           {selected ? <CheckSquare size={19} /> : <Square size={19} />}
         </button>
       )}
-      <BookMenu
+      {!readOnly && <BookMenu
         book={book}
         open={menuOpen}
         onToggle={onToggleMenu}
@@ -4296,7 +4317,7 @@ export function BookCard({
         onFindCover={onFindCover}
         disabled={selectionMode}
         t={t}
-      />
+      />}
       {viewMode !== 'list' && (
         <div className="book-cover-wrap">
           <Cover book={book} large priority={index < 6} />
@@ -4432,6 +4453,7 @@ function Badges({ book, compact = false, detail = false, t }) {
         {book.is_read ? <CheckCircle2 size={11} /> : <Circle size={11} />}
         {book.is_read ? t('read').toUpperCase() : t('unread').toUpperCase()}
       </span>
+      {book.preview_suggested && <span className="badge suggested">SUGGESTED</span>}
       {book.status === 'borrowed' && (
         <span className="badge borrowed">
           <BookOpen size={11} /> {t('borrowed').toUpperCase()}
@@ -5428,7 +5450,7 @@ export function Cover({ book, large = false, priority = false }) {
   const version=coverVersion(book);
   const image=bookImageIdentity(book);
   const imageBucket=image?.bucket,path=image?.path;
-  const privateImage=Boolean(context && image && (book.cover_path || book.id));
+  const privateImage=Boolean(context && !book.preview_suggested && image && (book.cover_path || book.id));
   const imageKey=`${imageBucket}:${path}:${version}`;
   const coverUrl = privateImage ? (localImage?.key===imageKey?localImage.url:'') : book.cover_display_url || book.cover_url || '';
   useEffect(()=>{

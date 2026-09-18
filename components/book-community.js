@@ -23,7 +23,7 @@ export default function BookCommunity({ entity, renderAvatar, viewerProfile }) {
     if (lock.current) return;
     if (data?.demo) {
       if (action === 'rating') { setRating(value.rating); setData(current => ({ ...current, summary: demoRatingSummary(baseline.current, value.rating) })); }
-      else if (value.body.trim()) { setData(current => ({ ...current, comments: [...current.comments, { id: `local-${current.comments.length}`, body: value.body.trim(), created_at: new Date().toISOString(), profile: viewerProfile || { username: 'You' } }] })); setBody(''); }
+      else if (value.body.trim()) { setData(current => ({ ...current, comments: [...current.comments, { id: `local-${current.comments.length}`, isOwn: true, body: value.body.trim(), created_at: new Date().toISOString(), profile: viewerProfile || { username: 'You' } }] })); setBody(''); }
       setMessage(''); return;
     }
     if (!data?.available) return;
@@ -34,7 +34,7 @@ export default function BookCommunity({ entity, renderAvatar, viewerProfile }) {
       const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Could not save. Try again.');
       if (currentKey.current !== writingKey) return;
       if (action === 'rating') { setRating(result.rating); setData(current => ({ ...current, summary: result.summary || current.summary })); }
-      else { const comment = { ...result.comment, profile: { ...result.comment.profile, avatarUrl: viewerProfile?.avatarUrl || '' } }; setData(current => ({ ...current, comments: [...current.comments, comment] })); setBody(''); }
+      else { const comment = { ...result.comment, isOwn: true, profile: { ...result.comment.profile, avatarUrl: viewerProfile?.avatarUrl || '' } }; setData(current => ({ ...current, comments: [...current.comments, comment] })); setBody(''); }
     } catch (error) { if (currentKey.current === writingKey) setMessage(action === 'rating' ? "Couldn't save your rating. Please try again." : "Couldn't send your comment. Please try again."); } finally { if (currentKey.current === writingKey) { lock.current = false; setBusy(false); } }
   }
   async function older() {
@@ -73,9 +73,8 @@ export default function BookCommunity({ entity, renderAvatar, viewerProfile }) {
       <hr /><h3>Comments</h3><p className="muted">Comments are public to signed-in readers.</p>
       <div className="community-conversation" ref={list}>
         {data?.hasOlder && <button type="button" className="soft-button" disabled={busy} onClick={older}>Load older</button>}
-        {data?.comments?.map(comment => <article className="community-message" key={comment.id}>
-          {renderAvatar?.(comment.profile) || <span className="avatar fallback">{comment.profile.username[0]}</span>}
-          <div><div className="message-byline"><strong>{comment.profile.username}</strong><time dateTime={comment.created_at}>{new Date(comment.created_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time></div><p>{comment.body}</p></div>
+        {data?.comments?.map(comment => <article className={comment.isOwn ? 'community-message is-own' : 'community-message'} key={comment.id}>
+          <header className="message-byline"><span className="message-identity">{renderAvatar?.(comment.profile) || <span className="avatar fallback">{comment.profile.username[0]}</span>}<strong>{comment.profile.username}</strong></span><time dateTime={comment.created_at}>{new Date(comment.created_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time></header><p>{comment.body}</p>
         </article>)}
         {data && !data.comments.length && <p className="community-empty">Start the conversation.</p>}
       </div>

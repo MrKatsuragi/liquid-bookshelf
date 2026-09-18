@@ -1,6 +1,7 @@
 import './globals.css';
 import './feedback.css';
 import './book-experience.css';
+import './social-preview.css';
 
 export const metadata = {
   title: 'Liquid Bookshelf',

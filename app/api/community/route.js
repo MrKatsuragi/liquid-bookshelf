@@ -34,7 +34,7 @@ export async function GET(request) {
     const avatars = await communityAvatars(rows.map(row => row.user_id));
     return json({ available: true, demo: false, myRating: mine.data ? Number(mine.data.rating) : null,
       summary: { count: Number(summary.data?.[0]?.count || 0), average: summary.data?.[0]?.average == null ? null : Number(summary.data[0].average) }, hasOlder: comments.data.length > 30,
-      comments: rows.map(({ user_id, ...row }) => ({ ...row, profile: { ...(identities.get(user_id) || safePublicProfile()), avatarUrl: avatars.get(user_id) || '' } })) });
+      comments: rows.map(({ user_id, ...row }) => ({ ...row, isOwn: user_id === user.id, profile: { ...(identities.get(user_id) || safePublicProfile()), avatarUrl: avatars.get(user_id) || '' } })) });
   } catch { return json({ error: 'Community is awaiting database setup.' }, 503); }
 }
 export async function POST(request) {
@@ -67,7 +67,7 @@ export async function POST(request) {
     const saved = await client.from('public_book_comments').insert({ public_book_id: found.data.id, user_id: user.id, body: input.body.trim() }).select('id,body,created_at').single();
     if (saved.error) throw saved.error;
     const profile = await client.rpc('community_profiles', { user_ids: [user.id] });
-    return json({ comment: { ...saved.data, profile: safePublicProfile(profile.data?.[0]) } });
+    return json({ comment: { ...saved.data, isOwn: true, profile: safePublicProfile(profile.data?.[0]) } });
   } catch (error) {
     if (error instanceof CommunityInputError) return json({ error: error.message }, error.status);
     return json({ error: error?.code === 'P0001' ? 'Please wait a few seconds before posting again.' : 'Could not save community content. Try again.' }, error?.code === 'P0001' ? 429 : 503);

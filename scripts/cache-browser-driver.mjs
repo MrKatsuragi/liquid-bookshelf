@@ -41,7 +41,7 @@ export async function cacheBrowserDriver(session,profile) {
     if(command==='set'&&args[0]==='viewport'){await page.setViewportSize({width:Number(args[1]),height:Number(args[2])});await page.waitForTimeout(40);await page.evaluate(() => Array.from(document.querySelectorAll('.discovery-card'),element=>getComputedStyle(element).transform));return 'viewport';}
     if(command==='reload'){await page.reload();return 'reloaded';}
     if(command==='snapshot')return await page.locator('body').innerText();
-    if(command==='screenshot'){const path=profile+'/failure.png';await page.screenshot({path,fullPage:true});return path;}
+    if(command==='screenshot'){const path=args[0]||profile+'/failure.png';await page.screenshot({path,fullPage:true});return path;}
     if(command==='close'){await context?.close();context=null;page=null;return 'closed';}
     throw new Error('Unsupported browser test command '+command);
   };
