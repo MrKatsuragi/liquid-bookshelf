@@ -19,6 +19,8 @@ const stored=await evaluate(`new Promise(resolve=>{const r=indexedDB.open('liqui
 
 await evaluate(`const style=document.createElement('style');style.textContent='nextjs-portal{display:none!important}';document.head.append(style);true`);
 const originalPath=await evaluate('location.pathname');
+assert.equal(await evaluate('document.querySelectorAll(".social-shelf-entry button").length'),2);checks++;
+await click('.social-shelf-entry button');assert.ok(await evaluate('Boolean(document.querySelector(".social-panel"))'));checks++;await click('[aria-label="Close social panel"]');
 const layouts=[];
 for(const width of [375,390,393,430,768,820,1180,1440]) {
   await browser('set','viewport',String(width),'1000');
@@ -39,8 +41,9 @@ await browser('screenshot',profile+'/mobile-grid.png');
 await evaluate(`window.__socialTraffic=[];const base=window.fetch;window.fetch=(...args)=>{window.__socialTraffic.push({url:String(args[0]),method:args[1]?.method||'GET'});return base(...args)};const from=window.__fakeSupabase.from;window.__fakeSupabase.from=(...args)=>{window.__socialTraffic.push({table:args[0]});return from(...args)};window.__resetCounts();true`);
 const menu=async(kind)=>{await click('[data-interaction-debug="account-trigger"]');await evaluate(`[...document.querySelectorAll('.social-menu-entries button')].find(b=>b.textContent.includes(${JSON.stringify(kind)})).id='open-social-test';true`);await click('#open-social-test');};
 const closePanel=()=>click('[aria-label="Close social panel"]');
+const finishShare=async()=>{await browser('screenshot',profile+'/share-friend.png');await click('.social-picker');assert.equal(await evaluate('document.querySelectorAll(".social-toast").length'),0);checks++;await click('.social-continue');assert.ok(await evaluate('Boolean(document.querySelector(".social-send-review"))'));checks++;await browser('screenshot',profile+'/share-review.png');await click('.social-send');};
 await menu('Friends');
-await browser('screenshot',profile+'/friends.png');
+for(const width of [375,390,393,430,820]) for(const theme of ['light','dark']) {await browser('set','viewport',String(width),'844');await evaluate(`document.documentElement.dataset.resolvedTheme='${theme}';true`);assert.ok(await evaluate(`(()=>{const panel=document.querySelector('.social-panel'),r=panel.getBoundingClientRect();return panel.scrollWidth<=panel.clientWidth&&r.left>=0&&r.right<=innerWidth&&[...panel.querySelectorAll('button,input')].every(e=>{const b=e.getBoundingClientRect();return b.left>=r.left&&b.right<=r.right})})()`));checks++;}await browser('set','viewport','390','844');await browser('screenshot',profile+'/friends.png');
 assert.equal(await evaluate('location.pathname'),originalPath);checks++;
 await browser('fill','.social-search input','Bookworm');
 assert.equal(await evaluate(`document.querySelectorAll('.social-friend').length`),1);checks++;
@@ -67,12 +70,12 @@ assert.equal(await evaluate(`document.querySelectorAll('.library-view .book-card
 const accepted=await evaluate(`(()=>{const badge=document.querySelector('.library-view .suggested'),card=badge.closest('.book-card');card.id='suggested-card-test';return{badges:[...card.querySelectorAll('.badge')].map(b=>b.textContent.trim()),menus:card.querySelectorAll('.book-menu').length}})()`);
 assert.deepEqual(accepted,{badges:['UNREAD','SUGGESTED'],menus:0});checks+=2;
 await click('#suggested-card-test');assert.equal(await evaluate(`document.querySelectorAll('.detail-edit').length`),0);assert.ok(await evaluate(`document.querySelector('.preview-recommendation-note').textContent.includes('no ownership assigned')`));checks+=2;
-await click('.detail-share');assert.equal(await evaluate('location.pathname'),originalPath);await click('.social-picker');assert.ok(await evaluate(`document.querySelector('.social-toast').textContent.includes('Sent to Bookworm 📚')`));checks+=2;
+await browser('screenshot',profile+'/featured-book.png');assert.ok(await evaluate('parseFloat(getComputedStyle(document.querySelector(".detail-featured-header")).borderRadius)>=16'));assert.ok(await evaluate('document.querySelector(".book-detail-cover").getBoundingClientRect().width<=88'));checks+=2;await click('.detail-share');assert.equal(await evaluate('location.pathname'),originalPath);await finishShare();assert.ok(await evaluate(`document.querySelector('.social-toast').textContent.includes('Sent to Bookworm 📚')`));checks+=2;
 await click('.book-detail .modal-header button');
 // Menu count updates and focus remains within the modal; no route or backend traffic.
 await click('[data-interaction-debug="account-trigger"]');assert.equal(await evaluate(`document.querySelector('.social-count').textContent`),'1');checks++;
 await evaluate(`[...document.querySelectorAll('.social-menu-entries button')].find(b=>b.textContent.includes('Friends')).id='open-social-test';true`);await click('#open-social-test');
-await click('.social-friend .soft-button:last-child');assert.ok(await evaluate(`document.querySelector('.social-panel').textContent.includes('Choose a book from your shelf')`));await click('.social-book-choice');assert.ok(await evaluate(`document.querySelector('.social-toast').textContent.includes('Sent to Bookworm')`));checks+=2;
+await click('.social-friend .soft-button:last-child');assert.ok(await evaluate(`document.querySelector('.social-panel').textContent.includes('Choose a book')`));await browser('screenshot',profile+'/share-book.png');await click('.social-book-choice');assert.equal(await evaluate('document.querySelectorAll(".social-toast").length'),0);assert.equal(await evaluate('document.querySelector(".social-book-choice").getAttribute("aria-pressed")'),'true');assert.ok(await evaluate('Boolean(document.querySelector(".social-book-choice .book-cover img"))'));checks+=3;await click('.social-continue');await finishShare();assert.ok(await evaluate(`document.querySelector('.social-toast').textContent.includes('Sent to Bookworm')`));checks+=2;
 assert.deepEqual(await evaluate('window.__socialTraffic'),[]);assert.deepEqual(await evaluate('window.__counts'),{rows:0,signs:0,downloads:0,manifest:0});checks+=2;
 const cached=await evaluate(`new Promise(resolve=>{const r=indexedDB.open('liquid-bookshelf-cache',1);r.onsuccess=()=>{const db=r.result,tx=db.transaction('books');tx.objectStore('books').index('user').getAll('test-user-a').onsuccess=e=>{resolve(e.target.result.map(row=>row.value.id));db.close()}}})`);
 assert.equal(cached.length,2);assert.ok(!cached.some(id=>id.startsWith('preview-')));assert.equal(await evaluate('window.__fixtureBooks.length'),2);checks+=3;
@@ -87,7 +90,7 @@ for(const width of [375,390,393,430,820,1024,1440]) for(const theme of ['light',
 await browser('set','viewport','390','844');await evaluate(`document.querySelector('.community-message.is-own').scrollIntoView({block:'center'});true`);await browser('screenshot',profile+'/own-comments.png');
 assert.equal((await evaluate('window.__socialTraffic')).filter(entry=>entry.method&&entry.method!=='GET').length,0);checks++;
 const beforeRealShare=await evaluate('window.__socialTraffic.length');
-await click('.detail-share');await click('.social-picker');
+await click('.detail-share');await finishShare();
 assert.ok(await evaluate(`document.querySelector('.social-toast').textContent.includes('Sent to Bookworm')`));
 assert.equal(await evaluate('window.__socialTraffic.length'),beforeRealShare);assert.equal(await evaluate('location.pathname'),originalPath);checks+=3;
 await click('.book-detail .modal-header button');

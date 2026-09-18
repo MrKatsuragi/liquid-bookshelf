@@ -30,8 +30,11 @@ export function SocialMenuEntries({ count, onOpen }) {
   </div>;
 }
 
-export function PreviewSocialPanel({ social, books, renderAvatar }) {
+export function PreviewSocialPanel({ social, books, renderAvatar, renderCover }) {
   const [query, setQuery] = useState('');
+  const [selectedBook, setSelectedBook] = useState(social.state.panel.book || null);
+  const [selectedFriend, setSelectedFriend] = useState(social.state.panel.friendId || '');
+  const [shareStep, setShareStep] = useState(social.state.panel.book ? 2 : 1);
   const dialog = useRef(null);
   const close = useRef(social.close);
   close.current = social.close;
@@ -55,7 +58,7 @@ export function PreviewSocialPanel({ social, books, renderAvatar }) {
   const panel = state.panel;
   const friend = demoUsers.find(user => user.id === panel.friendId);
   const friends = demoUsers.filter(user => state.friends.includes(user.id));
-  const title = panel.kind === 'friends' ? 'Friends' : panel.kind === 'inbox' ? 'Your reading inbox' : panel.kind === 'library' ? `${friend.username}’s library` : panel.kind === 'pick-book' ? `Share with ${friend.username}` : `Share “${panel.book.title}”`;
+  const title = panel.kind === 'friends' ? 'Friends' : panel.kind === 'inbox' ? 'Your reading inbox' : panel.kind === 'library' ? `${friend.username}’s library` : 'Share a little inspiration';
   const identity = user => <span className="social-person">{renderAvatar(user)}<strong>{user.username}</strong></span>;
   const friendRow = user => <article className="social-friend" key={user.id}>
     {identity(user)}<div className="social-row-actions">
@@ -67,7 +70,7 @@ export function PreviewSocialPanel({ social, books, renderAvatar }) {
   return <div className="modal-backdrop social-backdrop" onClick={event => { event.stopPropagation(); if (event.target === event.currentTarget) social.close(); }} onPointerDown={event => event.stopPropagation()}>
     <section ref={dialog} className="social-panel glass" role="dialog" aria-modal="true" aria-labelledby="social-panel-title">
       <header className="social-heading"><div><span className="community-eyebrow">THE READING ROOM</span><h2 id="social-panel-title">{title}</h2></div><button type="button" className="icon-button soft" aria-label="Close social panel" onClick={social.close}><X size={19} /></button></header>
-      <p className="social-demo-note">Interactive Preview · fictional readers · nothing is sent or saved. Reloading resets this demo.</p>
+      <p className="social-demo-note">Preview reading room · fictional readers, just for this session.</p>
       {!['friends', 'inbox', 'share'].includes(panel.kind) && <button type="button" className="social-back soft-button" onClick={() => social.open({ kind: 'friends' })}><ArrowLeft size={15} /> Friends</button>}
       {panel.kind === 'friends' && <>
         <label className="social-search"><span>Search users</span><span><Search size={17} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search by username..." autoComplete="off" /></span></label>
@@ -86,9 +89,19 @@ export function PreviewSocialPanel({ social, books, renderAvatar }) {
         </article>)}
         {!state.inbox.length && <div className="social-empty"><Inbox size={32} /><h3>You’re all caught up</h3><p>Your next reading recommendation will appear here.</p></div>}
       </section>}
-      {panel.kind === 'share' && <section className="social-section"><p>Choose a friend for this demo recommendation.</p>{friends.map(user => <button type="button" className="social-friend social-picker" key={user.id} onClick={() => act({ type: 'share', friendId: user.id })}>{identity(user)}<Send size={18} /></button>)}</section>}
-      {panel.kind === 'pick-book' && <section className="social-section"><p>Choose a book from your shelf.</p>{books.map(book => <button type="button" className="social-book-choice" key={book.id} onClick={() => act({ type: 'share', friendId: friend.id })}><BookOpen size={22} /><span><strong>{book.title}</strong><small>{book.author}</small></span><Send size={17} /></button>)}{!books.length && <p>Your shelf is empty. Try accepting a recommendation from Inbox first.</p>}</section>}
+      {['share', 'pick-book'].includes(panel.kind) && <section className="social-section social-share-flow">
+        <ol className="social-steps" aria-label="Sharing steps">{['Book', 'Friend', 'Send'].map((label, index) => <li key={label} className={shareStep === index + 1 ? 'current' : shareStep > index + 1 ? 'complete' : ''} aria-current={shareStep === index + 1 ? 'step' : undefined}><span>{shareStep > index + 1 ? <Check size={12} /> : index + 1}</span>{label}</li>)}</ol>
+        {shareStep > 1 && <button type="button" className="soft-button social-back" onClick={() => setShareStep(shareStep - 1)}><ArrowLeft size={15} /> {shareStep === 2 ? 'Choose another book' : 'Choose another friend'}</button>}
+        {shareStep === 1 && <><h3>Choose a book</h3><p className="muted">A good read is even better shared.</p><div className="social-book-list">{books.map(book => <button type="button" aria-pressed={selectedBook?.id === book.id} className={'social-book-choice' + (selectedBook?.id === book.id ? ' is-selected' : '')} key={book.id} onClick={() => setSelectedBook(book)}>{renderCover(book)}<span><strong>{book.title}</strong><small>{book.author}</small><small className="social-reading-state">{book.is_read ? 'Read' : 'Unread'}{book.preview_suggested ? ' · Suggested' : ''}</small></span>{selectedBook?.id === book.id && <Check size={18} />}</button>)}</div>{!books.length && <p>Your shelf is empty. Try accepting a recommendation from Inbox first.</p>}<button type="button" className="primary-button social-continue" disabled={!selectedBook} onClick={() => setShareStep(2)}>Choose a friend <Users size={16} /></button></>}
+        {shareStep >= 2 && selectedBook && <div className="social-book-summary social-selected-book">{renderCover(selectedBook)}<div><span className="community-eyebrow">YOUR RECOMMENDATION</span><h3>{selectedBook.title}</h3><p>{selectedBook.author}</p></div></div>}
+        {shareStep === 2 && <><h3>Choose a friend</h3><p className="muted">Whose next favourite might this be?</p>{friends.map(user => <button type="button" aria-pressed={selectedFriend === user.id} className={'social-friend social-picker' + (selectedFriend === user.id ? ' is-selected' : '')} key={user.id} onClick={() => setSelectedFriend(user.id)}>{identity(user)}<span className="social-friend-caption">Reading together</span>{selectedFriend === user.id && <Check size={18} />}</button>)}{!friends.length && <p>Accept a demo friend request to start sharing.</p>}<button type="button" className="primary-button social-continue" disabled={!selectedFriend || !friends.some(user => user.id === selectedFriend)} onClick={() => setShareStep(3)}>Review recommendation <Send size={16} /></button></>}
+        {shareStep === 3 && <div className="social-send-review"><p>A little inspiration for</p>{identity(demoUsers.find(user => user.id === selectedFriend))}<p className="muted">This Preview shows the flow. No real notification is sent.</p><button type="button" className="primary-button social-send" onClick={() => act({ type: 'share', friendId: selectedFriend, book: selectedBook })}><Send size={16} /> Send to {demoUsers.find(user => user.id === selectedFriend)?.username}</button></div>}
+      </section>}
       {state.notice && <p className="social-status" role="status">{state.notice}</p>}
     </section>
   </div>;
+}
+
+export function SocialShelfEntry({ count, onOpen }) {
+  return <nav className="social-shelf-entry" aria-label="Reading together"><span><Users size={16} /> Reading together</span><div><button type="button" className="soft-button" onClick={() => onOpen('friends')}><Users size={16} /> Friends</button><button type="button" className="soft-button" onClick={() => onOpen('inbox')}><Inbox size={16} /> Inbox{count > 0 && <span className="social-count">{count}</span>}</button></div></nav>;
 }

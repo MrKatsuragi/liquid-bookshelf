@@ -53,7 +53,7 @@ import FeedbackForm from '@/components/feedback-form';
 import ConfirmDialog from '@/components/confirm-dialog';
 import LibraryHighlights from '@/components/library-highlights';
 import BookCommunity from '@/components/book-community';
-import { PreviewSocialPanel, SocialMenuEntries, usePreviewSocial } from '@/components/preview-social';
+import { PreviewSocialPanel, SocialMenuEntries, SocialShelfEntry, usePreviewSocial } from '@/components/preview-social';
 import BookFieldSearch from '@/components/book-field-search';
 import { selectedBookMetadata } from '@/lib/book-search/field-adapters';
 import { canonicalBook } from '@/lib/community/model';
@@ -3012,6 +3012,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
 
       {configured && session && hydrationState === 'ready' && (
         <>
+          {social.active && <SocialShelfEntry count={social.count} onOpen={kind => { setAccountMenuOpen(false); social.open({ kind }); }} />}
           <section className="toolbar glass" data-tour="controls">
             <div className="filter-popover-root" data-tour="filters">
               <button
@@ -3395,7 +3396,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
         />
       )}
 
-      {social.active && social.state.panel && createPortal(<PreviewSocialPanel key={social.state.panel.kind + (social.state.panel.friendId || '')} social={social} books={displayBooks} renderAvatar={person => <Avatar username={person.username} avatarId={person.avatarId} />} />, document.body)}
+      {social.active && social.state.panel && createPortal(<PreviewSocialPanel key={social.state.panel.kind + (social.state.panel.friendId || '')} social={social} books={displayBooks} renderCover={book => <Cover book={book} large />} renderAvatar={person => <Avatar username={person.username} avatarId={person.avatarId} />} />, document.body)}
       {social.active && social.state.notice && !social.state.panel && <div className="social-toast" role="status">{social.state.notice}</div>}
 
       {modal === 'profile' && (
@@ -4031,7 +4032,7 @@ export function BookModal({
   if (mode === 'view') return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={draft.title}
     onPointerDown={handleBackdropInteraction} onPointerUp={event => { if (event.target === event.currentTarget) event.stopPropagation(); }} onPointerCancel={clearBackdropInteraction} onClick={handleBackdropInteraction}>
     <section className="book-modal glass book-detail" onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
-      <div className="modal-header"><div><span>On your shelf</span><h2>Book details</h2></div><button type="button" className="icon-button soft" onClick={onClose} aria-label={t('close')}><X size={18} /></button></div>
+      <div className="modal-header detail-featured-header"><div><span>{draft.preview_suggested ? "A reader’s suggestion" : "On your shelf"}</span><h2>{draft.title}</h2><p className="detail-header-author">{draft.author}</p></div><button type="button" className="icon-button soft" onClick={onClose} aria-label={t('close')}><X size={18} /></button></div>
       <div className="modal-layout book-experience-layout"><div className="book-detail-metadata">
         <div className="book-detail-cover"><Cover book={coverPreviewBook} large priority /><div className="detail-actions">{!readOnly && <button type="button" className="detail-edit" onClick={onEditMode}><Pencil size={16} /> Edit</button>}{onShare && <button type="button" className="soft-button detail-share" onClick={onShare}><Share2 size={16} /> Share</button>}</div></div>
         <h2>{draft.title}</h2><p className="detail-author">{draft.author}</p>
