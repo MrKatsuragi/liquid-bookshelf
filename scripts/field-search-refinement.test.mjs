@@ -35,5 +35,5 @@ test('author autofill accepts edition identity, display identity and arrays, ski
 });
 test('the shared selection transformation autofills all edition metadata from either field', () => {
   const book = { editionTitle: 'Crime', editionAuthor: 'Fyodor', editionPublisher: 'Publisher', editionISBN: '9780140328721', editionLanguage: 'tr', editionYear: '2020', displayCover: '/cover.jpg', editionSeries: 'Classics', editionIssueNumber: '2', metadataTags: ['classic'] };
-  assert.deepEqual(selectedBookMetadata(book), { title: 'Crime', author: 'Fyodor', publisher: 'Publisher', isbn: '9780140328721', language: 'tr', publication_year: '2020', cover_url: '/cover.jpg', series: 'Classics', issue_number: '2', metadataTags: ['classic'] });
+  assert.deepEqual(selectedBookMetadata(book), { title: 'Crime', author: 'Fyodor', publisher: 'Publisher', isbn: '9780140328721', language: 'tr', publication_year: '2020', cover_url: '/cover.jpg', series: 'Classics', issue_number: '2', metadataTags: ['classic'], media_type: 'book', barcode: '', sourceIds: {} });
 });

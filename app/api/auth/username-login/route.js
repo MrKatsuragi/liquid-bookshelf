@@ -19,7 +19,9 @@ export async function POST(request) {
     return NextResponse.json({ error: genericAuthError }, { status: 401 });
   }
 
-  const session = await authenticateUsername(username, password);
+  let session;
+  try { session = await authenticateUsername(username, password); }
+  catch { return NextResponse.json({ error: "Couldn't sign you in right now. Please try again." }, { status: 503 }); }
   if (!session) {
     return NextResponse.json({ error: genericAuthError }, { status: 401 });
   }

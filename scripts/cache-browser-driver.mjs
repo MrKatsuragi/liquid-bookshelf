@@ -8,6 +8,11 @@ export async function cacheBrowserDriver(session,profile) {
     const cli=process.env.FEEDBACK_BROWSER_CLI;
     if(!cli)throw new Error('Set FEEDBACK_BROWSER_CLI or WEBKIT_MODULE');
     return async(...args)=>{
+      if(args[0]==='click'&&args[1].startsWith('.discovery-demo-')) {
+        const point=JSON.parse((await run(cli,['--session',session,...(profile?['--profile',profile]:[]),'eval',peekPoint(args[1])],{timeout:30000})).stdout.trim());
+        for(const action of [['move',String(Math.round(point.x)),String(Math.round(point.y))],['down'],['up']])await run(cli,['--session',session,...(profile?['--profile',profile]:[]),'mouse',...action],{timeout:30000});
+        return 'clicked visible peek';
+      }
       for(let attempt=0;;attempt++) {
         try {const output=(await run(cli,['--session',session,...(profile?['--profile',profile]:[]),...args],{timeout:30000})).stdout;
           if(args[0]==='close')await new Promise(resolve=>setTimeout(resolve,1500));return output;
@@ -31,13 +36,17 @@ export async function cacheBrowserDriver(session,profile) {
       if(args[0]==='--load')await page.waitForLoadState(args[1]);
       else await page.waitForTimeout(Number(args[0]));return 'waited';
     }
-    if(command==='click'){await page.locator(args[0]).first().click();return 'clicked';}
+    if(command==='click'){if(args[0].startsWith('.discovery-demo-')){const point=await page.evaluate(peekPoint(args[0]));await page.mouse.move(point.x,point.y);await page.waitForTimeout(100);await page.mouse.click(point.x,point.y);}else await page.locator(args[0]).first().click();await page.waitForTimeout(40);await page.evaluate(() => Array.from(document.querySelectorAll('.discovery-card'),element=>getComputedStyle(element).transform));return 'clicked';}
     if(command==='fill'){await page.locator(args[0]).first().fill(args[1]);return 'filled';}
-    if(command==='set'&&args[0]==='viewport'){await page.setViewportSize({width:Number(args[1]),height:Number(args[2])});return 'viewport';}
+    if(command==='set'&&args[0]==='viewport'){await page.setViewportSize({width:Number(args[1]),height:Number(args[2])});await page.waitForTimeout(40);await page.evaluate(() => Array.from(document.querySelectorAll('.discovery-card'),element=>getComputedStyle(element).transform));return 'viewport';}
     if(command==='reload'){await page.reload();return 'reloaded';}
     if(command==='snapshot')return await page.locator('body').innerText();
     if(command==='screenshot'){const path=profile+'/failure.png';await page.screenshot({path,fullPage:true});return path;}
     if(command==='close'){await context?.close();context=null;page=null;return 'closed';}
     throw new Error('Unsupported browser test command '+command);
   };
+}
+
+function peekPoint(selector) {
+ return `(()=>{const side=document.querySelector(${JSON.stringify(selector)}),r=side.getBoundingClientRect(),a=document.querySelector('.discovery-active').getBoundingClientRect(),s=document.querySelector('.discovery-stack').getBoundingClientRect();const left=${JSON.stringify(selector)}.includes('-left');const x=left?(Math.max(s.left,r.left)+Math.min(a.left,r.right))/2:(Math.max(a.right,r.left)+Math.min(s.right,r.right))/2;const y=(r.top+r.bottom)/2;if(!side.contains(document.elementFromPoint(x,y)))throw new Error('Visible peek is not tappable '+JSON.stringify({width:innerWidth,mobile:matchMedia('(max-width:800px)').matches,css:getComputedStyle(side.parentElement.parentElement).cssText,transform:getComputedStyle(side.parentElement.parentElement).transform,left:getComputedStyle(side.parentElement.parentElement).left,right:getComputedStyle(side.parentElement.parentElement).right,card:side.parentElement.parentElement.getBoundingClientRect().toJSON(),side:r.toJSON(),active:a.toJSON(),stage:s.toJSON(),x,y,hit:document.elementFromPoint(x,y)?.className}));return{x,y};})()`;
 }

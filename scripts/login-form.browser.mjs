@@ -21,14 +21,16 @@ try {
   await browser('open','http://localhost:3011');
   await browser('wait','--load','networkidle');
   await browser('click','.auth-footer-action');
-  await evaluate(`window.__loginCalls=0;const original=window.fetch;window.fetch=async(...args)=>{if(String(args[0])==='/api/auth/username-login'){window.__loginCalls++;await new Promise(resolve=>setTimeout(resolve,120));return Response.json({error:'Invalid username/email or password.'},{status:401});}return original(...args)};true`);
+  await evaluate(`window.__loginCalls=0;const original=window.fetch;window.fetch=async(...args)=>{if(String(args[0])==='/api/auth/username-login'){window.__loginCalls++;if(window.__network)throw new Error('offline');await new Promise(resolve=>setTimeout(resolve,120));return Response.json({error:'Username/email or password is incorrect.'},{status:401});}return original(...args)};true`);
 
   await browser('fill','#signin-identifier','AdaExample');
   await browser('click','#signin-identifier');
   await browser('press','Enter');
   assert.equal(await evaluate('window.__loginCalls'),0);
   assert.equal(await evaluate('document.activeElement.id'),'signin-password');
-  checks += 2;
+  assert.equal(await evaluate('document.querySelector("form.auth-stack").noValidate'),true);
+  assert.ok(await evaluate('document.querySelector(".login-error").textContent.includes("Enter your password.")'));
+  checks += 4;
 
   await browser('fill','#signin-password','correct horse battery staple');
   await browser('click','#signin-identifier');
@@ -46,8 +48,10 @@ try {
   await evaluate(`const form=document.querySelector('form.auth-stack');form.requestSubmit();form.requestSubmit();true`);
   await new Promise((resolve)=>setTimeout(resolve,180));
   assert.equal(await evaluate('window.__loginCalls'),3);
-  assert.ok(await evaluate(`document.body.textContent.includes('Invalid username/email or password')`));
+  assert.ok(await evaluate(`document.body.textContent.includes('Username/email or password is incorrect')`));
   checks += 2;
+  await browser('click','#signin-identifier');await evaluate('document.querySelector('+JSON.stringify('#signin-identifier')+').select();true');await browser('press','Backspace');assert.equal(await evaluate('document.querySelector('+JSON.stringify('#signin-identifier')+').value'),'');await browser('press','Enter');assert.ok(await evaluate(`document.querySelector('.login-error').textContent.includes('Enter your username or email.')`));assert.equal(await evaluate('window.__loginCalls'),3);checks+=2;
+  await browser('fill','#signin-identifier','AdaExample');await evaluate('window.__network=true;true');await browser('press','Enter');assert.ok(await evaluate(`document.querySelector('.login-error').textContent.includes("Couldn't sign you in right now")`));assert.equal(await evaluate(`document.querySelector('#signin-password').value`),'correct horse battery staple');checks+=2;
   console.log(`Login form browser checks passed: ${checks}; required fields, Enter from both controls, submit parity and double-submit lock.`);
 } finally {
   try { await browser('close'); } catch {}

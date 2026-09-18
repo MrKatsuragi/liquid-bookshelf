@@ -206,6 +206,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
   const [draftBaseline, setDraftBaseline] = useState(emptyDraft);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -1117,10 +1118,12 @@ export default function BookshelfApp({ discoveryDemo = false }) {
     const identifier = String(form.get('signin_identifier') || email).trim();
     const submittedPassword = String(form.get('password') || password);
     if (!identifier || !submittedPassword) {
-      showNotice(t('enterIdentifierAndPassword'), 'warning');
+      setLoginError(!identifier ? 'Enter your username or email.' : 'Enter your password.');
+      event.currentTarget.querySelector(!identifier ? '#signin-identifier' : '#signin-password')?.focus();
       return;
     }
 
+    setLoginError('');
     signInPendingRef.current = true;
     try {
       let data;
@@ -1137,17 +1140,18 @@ export default function BookshelfApp({ discoveryDemo = false }) {
         if (response.ok && result.session) {
           ({ data, error } = await supabase.auth.setSession(result.session));
         } else {
-          error = new Error(t('invalidCredentials'));
+          error = new Error(response.status === 401 ? 'Username/email or password is incorrect.' : "Couldn't sign you in right now. Please try again.");
+          error.status = response.status === 401 ? 401 : 503;
         }
       }
       if (error) {
-        showNotice(t('invalidCredentials'), 'error');
+        setLoginError(error.status >= 500 || error.status === 429 || error.name === 'AuthRetryableFetchError' || error.status === 0 ? "Couldn't sign you in right now. Please try again." : 'Username/email or password is incorrect.');
         return;
       }
       await sanitizeAuthMetadata(data.user);
       showNotice('Signed in.', 'success');
     } catch {
-      showNotice(t('invalidCredentials'), 'error');
+      setLoginError("Couldn't sign you in right now. Please try again.");
     } finally {
       signInPendingRef.current = false;
     }
@@ -2042,8 +2046,8 @@ export default function BookshelfApp({ discoveryDemo = false }) {
       coverPreviewUrl: '',
       removeCover: false,
       language: selectedLanguage,
-      barcode: book.editionBarcode || book.barcode || current.barcode || '',
-      media_type: normalizeBookMediaType(book.editionMediaType || book.media_type || book.mediaType || current.media_type),
+      barcode: metadata.barcode,
+      media_type: normalizeBookMediaType(metadata.media_type),
     }));
     setBookLookup(selectedTitle);
     setSuggestionsOpen(false);
@@ -2950,7 +2954,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
               <>
                 <OAuthButtons onProvider={continueWithProvider} t={t} />
                 <div className="oauth-divider"><span>{t('or')}</span></div>
-                <form onSubmit={signIn} className="auth-stack">
+                <form onSubmit={signIn} noValidate className="auth-stack">
                 <label className="auth-field" htmlFor="signin-identifier">
                   {t('usernameOrEmail')}
                   <input id="signin-identifier" name="signin_identifier" autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t('usernameOrEmail')} type="text" required />
@@ -2970,7 +2974,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
                     required
                   />
                 </label>
-                <button type="submit" className="primary-button">{t('signIn')}</button>
+                <p className="login-error" role="alert">{loginError}</p><button type="submit" className="primary-button">{t('signIn')}</button>
                 </form>
               </>
             )}
@@ -3237,9 +3241,12 @@ export default function BookshelfApp({ discoveryDemo = false }) {
           <LibraryHighlights
             discoveryDemo={discoveryDemo}
             dailyBook={dailyBook}
+            books={books}
+            renderCover={book => <Cover book={book} large priority />}
+            renderBadges={book => <Badges book={book} compact t={t} />}
             cover={dailyBook ? <Cover book={dailyBook} large priority /> : null}
             badges={dailyBook ? <Badges book={dailyBook} compact t={t} /> : null}
-            onOpen={() => dailyBook && openEditBook(dailyBook)}
+            onOpen={book => openEditBook(book || dailyBook)}
             t={t}
           />
 
@@ -4195,7 +4202,7 @@ export function BookModal({
               />
             </label>
 
-            <div className="editor-actions">{mode === 'edit' && <button type="button" className="soft-button" onClick={onCancelEdit} disabled={saving}>Cancel</button>}<button className="primary-button" disabled={saving}>
+            <div className="editor-actions"><button type="button" className="soft-button" onClick={mode === 'edit' ? onCancelEdit : onClose} disabled={saving}>Cancel</button><button className="primary-button" disabled={saving}>
               <Check size={18} />
               {mode === 'add' ? t('saveBook') : t('saveChanges')}
             </button></div>
@@ -4206,7 +4213,7 @@ export function BookModal({
   );
 }
 
-function BookCard({
+export function BookCard({
   index = 0,
   book,
   viewMode,

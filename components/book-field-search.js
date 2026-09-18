@@ -1,4 +1,6 @@
 'use client';
+import { BookOpen } from 'lucide-react';
+import { selectedBookMetadata } from '@/lib/book-search/field-adapters';
 import { useEffect, useRef, useState } from 'react';
 import { authorSuggestions, titleSuggestions } from '@/lib/book-search/field-adapters';
 import { normalizeSearchText } from '@/lib/book-search/text';
@@ -47,8 +49,13 @@ export default function BookFieldSearch({ field, value, onChange, onSelect, loca
       {loading ? <p>Searching…</p> : error ? <p role="status">{error}</p> : rows.length === 0 ? <p>No matching books. Keep typing manually.</p> : rows.map((row, index) => <button type="button" key={row.id || index}
         onPointerDown={event => event.preventDefault()}
         onClick={() => { onSelect(row); setOpen(false); }}>
-        <strong>{row.displayTitle || row.title}</strong><small>{[row.editionAuthor || row.displayAuthor || row.author || row.authors?.join(', '), row.publisher, row.language, row.year, row.isbn].filter(Boolean).join(' · ')}</small>
+        <ResultCover key={selectedBookMetadata(row).cover_url} url={selectedBookMetadata(row).cover_url} /><span className="search-result-copy"><strong>{row.displayTitle || row.title}</strong><small>{[row.editionAuthor || row.displayAuthor || row.author || row.authors?.join(', '), row.publisher, row.language, row.year, row.isbn].filter(Boolean).join(' · ')}</small></span>
       </button>)}
     </div>}
   </div>;
+}
+
+function ResultCover({ url }) {
+  const [failed, setFailed] = useState(false);
+  return <span className="search-result-cover book-cover placeholder">{url && !failed ? <img src={url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} /> : <BookOpen size={20} aria-label="No cover available" />}</span>;
 }

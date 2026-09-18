@@ -1,4 +1,5 @@
 'use client';
+import { demoCommunity, demoRatingSummary } from '@/lib/community/demo';
 import { memo, useEffect, useRef, useState } from 'react';
 import { BookOpen, Star, Send } from 'lucide-react';
 export default function BookCommunity({ entity, renderAvatar, viewerProfile }) {
@@ -6,6 +7,7 @@ export default function BookCommunity({ entity, renderAvatar, viewerProfile }) {
   const [data, setData] = useState(null); const [rating, setRating] = useState(null);
   const [body, setBody] = useState(''); const [busy, setBusy] = useState(false); const [message, setMessage] = useState('');
   const lock = useRef(false); const list = useRef(null); const composer = useRef(null);
+  const baseline = useRef(null);
   const currentKey = useRef(key);
   currentKey.current = key;
   useEffect(() => {
@@ -13,12 +15,18 @@ export default function BookCommunity({ entity, renderAvatar, viewerProfile }) {
     if (!key) return;
     fetch(`/api/community?key=${encodeURIComponent(key)}`, { signal: controller.signal }).then(async response => {
       const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Community is unavailable.');
-      if (!controller.signal.aborted) { setData(result); setRating(result.myRating || null); }
+      if (!controller.signal.aborted) { const loaded = result.demo ? demoCommunity(key) : result; baseline.current = loaded.summary; setData(loaded); setRating(result.myRating || null); }
     }).catch(error => { if (error.name !== 'AbortError') setMessage(error.message); });
     return () => controller.abort();
   }, [key]);
   async function write(action, value) {
-    if (lock.current || !data?.available || data.demo) return;
+    if (lock.current) return;
+    if (data?.demo) {
+      if (action === 'rating') { setRating(value.rating); setData(current => ({ ...current, summary: demoRatingSummary(baseline.current, value.rating) })); }
+      else if (value.body.trim()) { setData(current => ({ ...current, comments: [...current.comments, { id: `local-${current.comments.length}`, body: value.body.trim(), created_at: new Date().toISOString(), profile: viewerProfile || { username: 'You' } }] })); setBody(''); }
+      setMessage(''); return;
+    }
+    if (!data?.available) return;
     const writingKey = key;
     lock.current = true; setBusy(true); setMessage('');
     try {
@@ -27,7 +35,7 @@ export default function BookCommunity({ entity, renderAvatar, viewerProfile }) {
       if (currentKey.current !== writingKey) return;
       if (action === 'rating') { setRating(result.rating); setData(current => ({ ...current, summary: result.summary || current.summary })); }
       else { const comment = { ...result.comment, profile: { ...result.comment.profile, avatarUrl: viewerProfile?.avatarUrl || '' } }; setData(current => ({ ...current, comments: [...current.comments, comment] })); setBody(''); }
-    } catch (error) { if (currentKey.current === writingKey) setMessage(error.message); } finally { if (currentKey.current === writingKey) { lock.current = false; setBusy(false); } }
+    } catch (error) { if (currentKey.current === writingKey) setMessage(action === 'rating' ? "Couldn't save your rating. Please try again." : "Couldn't send your comment. Please try again."); } finally { if (currentKey.current === writingKey) { lock.current = false; setBusy(false); } }
   }
   async function older() {
     if (lock.current || !data?.hasOlder || !data.comments[0]) return;
@@ -51,8 +59,7 @@ export default function BookCommunity({ entity, renderAvatar, viewerProfile }) {
     input.style.overflowY = input.scrollHeight > 172 ? 'auto' : 'hidden';
   }, [body, data?.available, data?.demo]);
   const selectRating = value => {
-    if (data?.demo) { setRating(value); setMessage('Demo rating preview only — not saved.'); }
-    else write('rating', { rating: value });
+    write('rating', { rating: value });
   };
   return <aside className="book-community">
     <span className="community-eyebrow">Community</span>
@@ -74,9 +81,9 @@ export default function BookCommunity({ entity, renderAvatar, viewerProfile }) {
       </div>
       <div className="community-composer">
         {renderAvatar?.(viewerProfile || { username: 'You' })}
-        <textarea ref={composer} aria-label="Write a public comment" placeholder={data?.demo ? 'Preview composer — sending is disabled' : 'Write a comment…'} value={body} maxLength={1000} rows={1} onChange={event => setBody(event.target.value)}
+        <textarea ref={composer} aria-label="Write a public comment" placeholder={data?.demo ? 'Try a demo comment…' : 'Write a comment…'} value={body} maxLength={1000} rows={1} onChange={event => setBody(event.target.value)}
           onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && window.matchMedia('(pointer: fine)').matches) { event.preventDefault(); if (body.trim()) write('comment', { body }); } }} />
-        <button type="button" className="icon-button soft" aria-label="Send comment" disabled={busy || !body.trim() || !data?.available || data?.demo} onClick={() => write('comment', { body })}><Send size={18} /></button>
+        <button type="button" className="icon-button soft" aria-label="Send comment" disabled={busy || !body.trim() || !data?.available && !data?.demo} onClick={() => write('comment', { body })}><Send size={18} /></button>
       </div><small className="muted">{body.length}/1000</small>
       {data && !data.available && !data.demo && <p>Community is awaiting database setup.</p>}
     </>}

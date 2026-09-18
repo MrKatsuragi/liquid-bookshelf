@@ -1,3 +1,4 @@
+import { demoCommunity } from '@/lib/community/demo';
 import { feedbackSession } from '@/lib/server/feedback-session';
 import { canonicalBook, previewDemoAllowed, safePublicProfile, validRating } from '@/lib/community/model';
 import { communityAvatars } from '@/lib/server/community-avatars';
@@ -5,11 +6,6 @@ import { CommunityInputError, readCommunityBody, sameCommunityOrigin } from '@/l
 export const runtime = 'nodejs';
 function enabled() { return process.env.LIQUID_BOOKSHELF_COMMUNITY_ENABLED === 'true' && process.env.VERCEL_ENV !== 'production'; }
 function json(value, status = 200) { return Response.json(value, { status, headers: { 'Cache-Control': 'private, no-store' } }); }
-const demoComments = [
-  ['Bookworm', 'Synthetic demo: this conversation is here to preview the layout.'],
-  ['Reader42', 'Demo reader checking how longer messages wrap on a phone. No real review is being posted.'],
-  ['ShelfExplorer', 'Preview example only — looking forward to seeing your own shelf here.'],
-];
 export async function GET(request) {
   const { client, user } = await feedbackSession();
   if (!user) return json({ error: 'Sign in to view community.' }, 401);
@@ -17,8 +13,7 @@ export async function GET(request) {
   if (!/^(isbn13:|provider:|metadata:)/.test(key) || key.length > 1200) return json({ error: 'Invalid book identity.' }, 400);
   if (!enabled()) {
     const demo = previewDemoAllowed({ vercelEnv: process.env.VERCEL_ENV, nodeEnv: process.env.NODE_ENV, hostname: url.hostname });
-    return json({ demo, available: false, myRating: null, summary: demo ? { average: 4, count: 3 } : { average: null, count: 0 }, hasOlder: false,
-      comments: demo ? demoComments.map(([username, body], index) => ({ id: `demo-${index}`, body, profile: { username, avatarId: ['male-1','female-2','male-3'][index] }, created_at: `2026-09-17T12:0${index}:00Z` })) : [] });
+    return json(demo ? demoCommunity(key) : { demo: false, available: false, myRating: null, summary: { average: null, count: 0 }, hasOlder: false, comments: [] });
   }
   try {
     const { data: entity, error } = await client.from('public_book_entities').select('id').eq('canonical_key', key).maybeSingle();

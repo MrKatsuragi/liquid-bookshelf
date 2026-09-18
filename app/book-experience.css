@@ -79,7 +79,7 @@
  .community-composer > .avatar { display:none; }
 }
 
-/* Compact front face and connected, clipped side faces share one cover source. */
+/* Compact front face and connected, clipped side faces reuse the cover cache. */
 .discovery-stack { width:min(760px,100%); margin-inline:auto; padding:22px 54px; perspective:900px; background:#dce7e3; border-radius:24px; }
 .discovery-active { background:linear-gradient(125deg,#e9dfca,#c6dcd7); }
 .discovery-active .daily-book-panel { min-height:220px; padding:26px 20px; }
@@ -135,3 +135,38 @@
  .discovery-demo { width:160px; top:34px; bottom:34px; }
  .discovery-demo-left { left:calc(50% - min(326px, calc(50% - 36px)) - 60px); }.discovery-demo-right { right:calc(50% - min(326px, calc(50% - 36px)) - 60px); }
 }
+
+/* Preview carousel: stable book elements reuse cached cover blobs as faces move. */
+.discovery-stack { min-height:290px; perspective:none; }
+.discovery-card { position:absolute; top:26px; bottom:26px; left:50%; margin:0; width:min(652px,calc(100% - 72px)); transition:none; /* Keep face changes atomic: WebKit can retain a stale transition after resizing. */ }
+.discovery-active { transform:translateX(-50%); z-index:3; }
+.discovery-demo { width:320px; top:40px; bottom:40px; pointer-events:auto; padding:0; opacity:.45; }
+.discovery-demo .daily-book-feature { width:100%; height:100%; flex-direction:column; padding:16px; }
+.discovery-demo .daily-book-panel { width:100%; height:100%; }
+.discovery-demo .daily-book-copy { display:none; }
+.discovery-demo-left { left:50%; right:auto; transform:translateX(-516px) perspective(2200px) rotateY(-28deg); }
+.discovery-demo-right { left:50%; right:auto; transform:translateX(196px) perspective(2200px) rotateY(28deg); }
+.discovery-demo-hidden { transform:translateX(-50%) scale(.7); opacity:0; pointer-events:none; z-index:0; }
+.discovery-demo::after { pointer-events:none; }
+.field-suggestions button { grid-template-columns:36px minmax(0,1fr); gap:10px; align-items:center; }
+.search-result-cover.book-cover { width:36px; box-shadow:none; }
+.search-result-copy { display:grid; gap:5px; min-width:0; }
+.soft-button { background:#eef3f0; border:1px solid #b7c9c8; border-radius:10px; padding:11px 18px; color:#244452; font:inherit; font-weight:700; cursor:pointer; }
+.soft-button:hover { background:#dfeae5; }.soft-button:focus-visible { outline:2px solid #4c9293; outline-offset:3px; }.soft-button:active { transform:translateY(1px); }
+[data-resolved-theme='dark'] .soft-button { background:#30434c; border-color:#52686e; color:#e3eeee; }
+[data-resolved-theme='dark'] .soft-button:hover { background:#3d555d; }
+.login-error { color:#a33a35; font-size:14px; line-height:1.5; margin:0; }[data-resolved-theme='dark'] .login-error { color:#ffb3aa; }
+.book-card.list .badge { font-size:12px; min-height:25px; padding:5px 8px; display:inline-flex; align-items:center; border-radius:6px; }
+.book-card.list .badge svg { width:12px; height:12px; }
+.book-card.medium { min-height:0; grid-template-columns:100px minmax(0,1fr); gap:12px; }
+.book-card.medium .book-cover.large { width:100px; }.book-card.medium .book-info { min-height:0; padding-right:48px; }.book-card.medium h2 { line-height:1.3; overflow-wrap:anywhere; }
+.book-card.cover { padding:8px 8px 12px; grid-template-rows:auto auto; gap:10px; }.book-card.cover .book-info { min-height:0; }.book-card.cover .book-menu { top:12px; right:12px; z-index:5; }.book-card.cover .menu-trigger { background:rgba(238,246,242,.88); backdrop-filter:blur(6px); border-radius:9px; }
+[data-resolved-theme='dark'] .book-card.cover .menu-trigger { background:rgba(32,51,59,.88); color:#eaf2ee; }
+@media(max-width:800px) {
+ .discovery-stack { min-height:278px; }
+ .discovery-card { top:22px; bottom:22px; }
+ .discovery-demo { width:160px; top:34px; bottom:34px; }
+ .discovery-demo-left { left:calc(50% - min(326px,calc(50% - 36px)) - 60px); transform:translateX(0px) perspective(2200px) rotateY(-28deg); }
+ .discovery-demo-right { left:auto; right:calc(50% - min(326px,calc(50% - 36px)) - 60px); transform:translateX(0px) perspective(2200px) rotateY(28deg); }
+}
+@media(prefers-reduced-motion:reduce) { .discovery-card { transition:none; } }
