@@ -1,6 +1,6 @@
 'use client';
 import { memo, useEffect, useRef, useState } from 'react';
-import { Star, Send } from 'lucide-react';
+import { BookOpen, Star, Send } from 'lucide-react';
 export default function BookCommunity({ entity, renderAvatar, viewerProfile }) {
   const key = entity?.canonical_key || '';
   const [data, setData] = useState(null); const [rating, setRating] = useState(null);
@@ -56,7 +56,7 @@ export default function BookCommunity({ entity, renderAvatar, viewerProfile }) {
   };
   return <aside className="book-community">
     <span className="community-eyebrow">Community</span>
-    {!key ? <p className="community-empty">Choose a book to see community ratings and comments.</p> : <>
+    {!key ? <div className="community-unmatched"><BookOpen size={32} aria-hidden="true" /><h3>Community ratings aren’t available for this book yet.</h3><p>This book was added manually or doesn’t have a recognized ISBN, so Liquid Bookshelf can’t match it to a public book page yet.</p></div> : <>
       {data?.demo && <p className="community-demo">Preview demo · synthetic examples · nothing is saved</p>}
       {entity.approximate && <small className="muted">Matched by edition metadata; identifiers are more reliable.</small>}
       <h3>Rating</h3>

@@ -120,3 +120,18 @@
 .isbn-control { display:flex; gap:6px; min-width:0; }.isbn-control > input { min-width:0; flex:1; }.isbn-control .isbn-actions { flex:0 0 44px; }
 
 @media(max-width:800px) { .book-card.list { padding-right:40px; } }
+
+/* The stage spans the library; the front card keeps a focused footprint. */
+.discovery-stack { width:100%; margin-inline:0; padding:26px clamp(24px,5vw,72px); perspective:2200px; }
+.discovery-active { width:min(652px,100%); margin-inline:auto; }
+.discovery-demo { width:240px; top:40px; bottom:40px; }
+.discovery-demo-left { left:calc(50% - 326px - 86px); transform:rotateY(-28deg); transform-origin:right center; }
+.discovery-demo-right { right:calc(50% - 326px - 86px); transform:rotateY(28deg); transform-origin:left center; }
+.community-unmatched { min-height:240px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:14px; padding:24px 12px; }
+.community-unmatched > svg { color:#6a9294; }.community-unmatched h3 { margin:0; font-size:1.25rem; line-height:1.5; }.community-unmatched p { margin:0; max-width:380px; font-size:14px; line-height:1.7; color:#63777d; }
+[data-resolved-theme='dark'] .community-unmatched p { color:#b2c5c8; }
+@media(max-width:800px) {
+ .discovery-stack { padding:22px 36px; }
+ .discovery-demo { width:160px; top:34px; bottom:34px; }
+ .discovery-demo-left { left:calc(50% - min(326px, calc(50% - 36px)) - 60px); }.discovery-demo-right { right:calc(50% - min(326px, calc(50% - 36px)) - 60px); }
+}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowDownAZ,
@@ -55,8 +55,9 @@ import BookCommunity from '@/components/book-community';
 import BookFieldSearch from '@/components/book-field-search';
 import { selectedBookMetadata } from '@/lib/book-search/field-adapters';
 import { canonicalBook } from '@/lib/community/model';
+import { changedBookIds, coverVersion, createPrivateLibraryCache, bookImageIdentity, mergeLibraryManifest } from '@/lib/cache/private-library';
 import { createSignedUrlCache } from '@/lib/ui/signed-url-cache';
-import { localDateKey, previousLocalDateKey, selectDailyBook } from '@/lib/daily-book';
+import { localDateKey, previousLocalDateKey, lockDailyBook } from '@/lib/daily-book';
 import BarcodeScanner from '@/components/barcode-scanner';
 import { coverCandidateKey } from '@/lib/book-search/candidates';
 import { detectIdentifier, identifierStatusKey, isExactIdentifier } from '@/lib/book-search/identifier';
@@ -185,6 +186,8 @@ function interactionDebugTarget(target) {
   return interactionDebugElement(target)?.dataset.interactionDebug || null;
 }
 
+export const PrivateCoverCacheContext = createContext(null);
+
 export default function BookshelfApp({ discoveryDemo = false }) {
   const [session, setSession] = useState(null);
   const [books, setBooks] = useState([]);
@@ -221,6 +224,15 @@ export default function BookshelfApp({ discoveryDemo = false }) {
   const [modal, setModal] = useState(null);
   const [feedbackModal, setFeedbackModal] = useState(null);
   const [dailyDate, setDailyDate] = useState(() => localDateKey());
+  const [dailyLock, setDailyLock] = useState(null);
+  const dailyLockRef = useRef(null);
+  const [libraryCache, setLibraryCache] = useState(null);
+  const [librarySynced, setLibrarySynced] = useState(false);
+  const localCacheRef = useRef(null);
+  const localCachePendingRef = useRef(null);
+  const cacheSaveChainRef = useRef(Promise.resolve());
+  const cacheClearBaselineRef = useRef(null);
+  const cachePruneStateRef = useRef(null);
   const storageUrlCacheRef = useRef(null);
   storageUrlCacheRef.current ||= createSignedUrlCache();
   const isFeedbackAdmin = useFeedbackAdmin(session?.user?.id);
@@ -896,89 +908,101 @@ export default function BookshelfApp({ discoveryDemo = false }) {
     return result;
   }
 
+  async function ensureLocalCache() {
+    const userId = currentUserIdRef.current;
+    const generation = authGenerationRef.current;
+    if (!userId || !supabase || !authReady) return null;
+    if (localCacheRef.current?.userId === userId) return localCacheRef.current;
+    if (localCachePendingRef.current?.userId === userId && localCachePendingRef.current.generation === generation) return localCachePendingRef.current.promise;
+    const promise = (async () => {
+      const { data, error } = await supabase.auth.getUser();
+      if (error || data?.user?.id !== userId || currentUserIdRef.current !== userId || authGenerationRef.current !== generation) return null;
+      const cache = createPrivateLibraryCache(userId, () => currentUserIdRef.current === userId && authGenerationRef.current === generation);
+      localCacheRef.current = cache;
+      setLibraryCache(cache);
+      if (process.env.NODE_ENV === 'development') window.__liquidBookshelfCacheMetrics = cache.metrics;
+      return cache;
+    })();
+    localCachePendingRef.current = { userId, generation, promise };
+    try { return await promise; } finally { if (localCachePendingRef.current?.promise === promise) localCachePendingRef.current = null; }
+  }
+
   async function refreshLibrary() {
-    if (!supabase || !session?.user) return;
-    const loadId = libraryLoadRef.current + 1;
-    libraryLoadRef.current = loadId;
+    if (!supabase || !session?.user || !authReady) return;
+    const loadId = ++libraryLoadRef.current;
     const userId = session.user.id;
     const sessionGeneration = authGenerationRef.current;
-    const initialLoad = !booksLoaded && books.length === 0;
-    const previousScrollX = typeof window !== 'undefined' ? window.scrollX : 0;
-    const previousScrollY = typeof window !== 'undefined' ? window.scrollY : 0;
-    setLibraryLoadError('');
-    if (initialLoad) {
-      setLoading(true);
-      setBooksLoaded(false);
-    }
-
-    const [booksResult, tagsResult, categoriesResult] = await Promise.all([
-      protectedRequest(
-        () => supabase
-          .from('books')
-          .select('*, book_tags(tags(*)), book_categories(categories(*))')
-          .order('created_at', { ascending: false }),
-        'books-load',
-      ),
-      protectedRequest(() => supabase.from('tags').select('*').order('name'), 'tags-load'),
-      protectedRequest(
-        () => supabase.from('categories').select('*').order('sort_order').order('name'),
-        'categories-load',
-      ),
-    ]);
-
-    const isCurrentLoad = () => (
-      loadId === libraryLoadRef.current
-      && sessionGeneration === authGenerationRef.current
-      && session?.user?.id === userId
-    );
-
+    const isCurrentLoad = () => loadId === libraryLoadRef.current && sessionGeneration === authGenerationRef.current && currentUserIdRef.current === userId;
+    setLibraryLoadError('');setLibrarySynced(false);setLoading(true);
+    const cache = await ensureLocalCache();
+    const cached = await cache?.readLibrary();
     if (!isCurrentLoad()) return;
-    if (initialLoad) setLoading(false);
-    const error = booksResult.error || tagsResult.error || categoriesResult.error;
-    if (error) {
-      setLibraryLoadError(isAuthSessionError(error) ? t('sessionExpired') : (error.message || t('sessionExpired')));
-      if (!isAuthSessionError(error)) showNotice(error.message, 'error');
-      setBooksLoaded(true);
-      return;
-    }
-
-    const hydratedBooks = await hydrateBookCoverUrls(
-      booksResult.data.map((book) => ({
-        ...book,
-        tags: book.book_tags.map((row) => row.tags).filter(Boolean),
-        categories: book.book_categories.map((row) => row.categories).filter(Boolean),
-      })),
-      isCurrentLoad,
-    );
-    if (!isCurrentLoad()) return;
-    setBooks(hydratedBooks);
-    setTags(tagsResult.data);
-    setCategories(categoriesResult.data);
-    setLibraryLoadError('');
-    setBooksLoaded(true);
-    if (!initialLoad) {
-      window.requestAnimationFrame(() => {
-        window.scrollTo({ left: previousScrollX, top: previousScrollY, behavior: 'instant' });
-      });
+    if (cached) {setBooks(cached.books);setTags(cached.tags);setCategories(cached.categories);setBooksLoaded(true);setLoading(false);}
+    const unwrap = result => { if(result.error) throw result.error; return result.data || []; };
+    try {
+      // Page the small manifest so libraries larger than the API's row cap remain complete.
+      const manifestPromise = (async () => {
+        const manifest = [];
+        for(let offset=0;;offset+=500) {
+          const page = unwrap(await protectedRequest(() => supabase.from('books')
+            .select('id,updated_at,cover_path,cover_url,book_tags(tag_id),book_categories(category_id)')
+            .eq('user_id',userId).order('id').range(offset,offset+499), 'books-manifest'));
+          if(!isCurrentLoad()) return [];
+          manifest.push(...page);if(page.length<500) break;
+        }
+        return [...new Map(manifest.map(row=>[row.id,row])).values()];
+      })();
+      const loadDictionary = async table => {
+        const records=[];
+        for(let offset=0;;offset+=500) {
+          const page=unwrap(await protectedRequest(()=>{
+            let query=supabase.from(table).select('*').eq('user_id',userId);
+            if(table==='categories')query=query.order('sort_order');
+            return query.order('name').order('id').range(offset,offset+499);
+          },`${table}-load`));
+          if(!isCurrentLoad())return [];
+          records.push(...page);if(page.length<500)break;
+        }
+        return [...new Map(records.map(row=>[row.id,row])).values()];
+      };
+      const [manifest,nextTags,nextCategories] = await Promise.all([
+        manifestPromise,loadDictionary('tags'),loadDictionary('categories'),
+      ]);
+      if(!isCurrentLoad()) return;
+      if(cache) cache.metrics.manifestRows += manifest.length;
+      const ids = changedBookIds(cached?.books || [], manifest);
+      const fetched=[];
+      for(let offset=0;offset<ids.length;offset+=100) {
+        const rows=unwrap(await protectedRequest(()=>supabase.from('books').select('*').eq('user_id',userId).in('id',ids.slice(offset,offset+100)),'books-delta'));
+        if(!isCurrentLoad()) return;
+        fetched.push(...rows);if(cache)cache.metrics.fullRowsFetched+=rows.length;
+      }
+      const nextBooks=mergeLibraryManifest(cached?.books || [],fetched,manifest,nextTags,nextCategories);
+      setBooks(nextBooks);setTags(nextTags);setCategories(nextCategories);setBooksLoaded(true);setLibrarySynced(true);setLoading(false);
+    } catch(error) {
+      if(!isCurrentLoad()) return;
+      setLoading(false);setBooksLoaded(true);setLibrarySynced(true);
+      if(cached && !isAuthSessionError(error)) showNotice('Showing cached library. Sync will retry when you sign in again.','warning');
+      else setLibraryLoadError(isAuthSessionError(error)?t('sessionExpired'):(error.message||t('sessionExpired')));
     }
   }
 
-  async function hydrateBookCoverUrls(rawBooks, isCurrentLoad = () => true) {
-    if (!supabase) return rawBooks;
-    const paths = [...new Set(rawBooks.map((book) => book.cover_path).filter(Boolean))];
-    if (paths.length === 0) return rawBooks;
-    const signedUrls = new Map();
-    await Promise.all(
-      paths.map(async (path) => {
-        const url = await getBookCoverSignedUrl(path);
-        if (url) signedUrls.set(path, url);
-      }),
-    );
-    if (!isCurrentLoad()) return rawBooks;
-    return rawBooks.map((book) => ({
-      ...book,
-      cover_display_url: book.cover_path ? (signedUrls.get(book.cover_path) || '') : '',
-    }));
+  cachePruneStateRef.current={books,avatarPath:profileReady?profileAvatarPath:undefined};
+  useEffect(() => {
+    if(!libraryCache || !authReady || !booksLoaded || !librarySynced || libraryCache.userId !== session?.user?.id) return;
+    const baseline=cacheClearBaselineRef.current;
+    if(baseline && baseline.books===books && baseline.tags===tags && baseline.categories===categories) return;
+    cacheClearBaselineRef.current=null;
+    cacheSaveChainRef.current=cacheSaveChainRef.current.then(()=>libraryCache.saveLibrary(books,tags,categories)).then(()=>libraryCache.pruneImages(cachePruneStateRef.current.books,cachePruneStateRef.current.avatarPath)).catch(()=>{});
+  }, [books,tags,categories,booksLoaded,librarySynced,libraryCache,authReady,session?.user?.id,profileReady,profileAvatarPath]);
+
+  async function clearCachedLibrary() {
+    const cache=await ensureLocalCache();
+    if(!cache) {showNotice('Browser cache is unavailable on this device.','warning');return;}
+    cacheClearBaselineRef.current={books,tags,categories};
+    await cacheSaveChainRef.current;
+    const cleared=await cache.clearLibrary();
+    showNotice(cleared?'Cached library data cleared. Your library is still safe on the server.':'Browser cache could not be cleared.','info');
   }
 
   async function getBookCoverSignedUrl(path) {
@@ -1293,6 +1317,12 @@ export default function BookshelfApp({ discoveryDemo = false }) {
   }
 
   function resetSignedOutState() {
+    setBooks([]);setTags([]);setCategories([]);
+    localCacheRef.current?.dispose();
+    localCacheRef.current = null;
+    localCachePendingRef.current = null;
+    setLibraryCache(null);setLibrarySynced(false);setDailyLock(null);dailyLockRef.current=null;
+
     storageUrlCacheRef.current.clear();
     setModal(null);
     setOpenMenuId(null);
@@ -1335,6 +1365,11 @@ export default function BookshelfApp({ discoveryDemo = false }) {
   }
 
   function resetAuthenticatedDataForUserChange() {
+    localCacheRef.current?.dispose();
+    localCacheRef.current = null;
+    localCachePendingRef.current = null;
+    setLibraryCache(null);setLibrarySynced(false);setDailyLock(null);dailyLockRef.current=null;
+
     setModal(null);
     setDraft(emptyDraft);
     setDraftBaseline(emptyDraft);
@@ -1637,6 +1672,12 @@ export default function BookshelfApp({ discoveryDemo = false }) {
 
   async function getAvatarSignedUrl(path) {
     if (!supabase || !path) return '';
+    const cache = await ensureLocalCache();
+    if(cache) return cache.resolveImage('avatars',path,'path-v1',()=>resolveAvatarUrl(path));
+    return resolveAvatarUrl(path);
+  }
+
+  async function resolveAvatarUrl(path) {
     return storageUrlCacheRef.current.resolve(currentUserIdRef.current, 'avatars', path, async () => {
       const { data, error } = await protectedRequest(
         () => supabase.storage.from('avatars').createSignedUrl(path, 60 * 60),
@@ -1948,17 +1989,17 @@ export default function BookshelfApp({ discoveryDemo = false }) {
   function requestCloseBookModal() {
     if (modal !== 'view' && isBookDraftDirty(draft, draftBaseline)) {
       setConfirmRequest({
-        title: t('discardChanges'),
-        message: t('discardChangesMessage'),
-        confirmLabel: t('save'),
-        secondaryLabel: t('discard'),
-        onConfirm: async () => {
+        title: 'Discard unsaved changes?',
+        message: 'Your unsaved changes will be lost.',
+        confirmLabel: t('discard'),
+        danger: true,
+        onConfirm: () => {
           setConfirmRequest(null);
-          await saveBook();
-        },
-        onSecondary: () => {
-          setConfirmRequest(null);
-          closeBookModal(true);
+          if(modal==='edit') {
+            revokeLocalObjectUrl(draft.coverPreviewUrl);
+            const original=books.find(book=>book.id===draft.id);
+            if(original) openEditBook(original);else closeBookModal(true);
+          } else closeBookModal(true);
         },
       });
       return;
@@ -2302,11 +2343,11 @@ export default function BookshelfApp({ discoveryDemo = false }) {
       return;
     }
 
-    const { error } = await protectedRequest(
+    const { data: versions, error } = await protectedRequest(
       () => supabase
         .from('books')
         .update({ status, lent_to: null })
-        .eq('id', book.id),
+        .eq('id', book.id).select('id,updated_at'),
       'book-status-update',
     );
     if (error) {
@@ -2315,12 +2356,12 @@ export default function BookshelfApp({ discoveryDemo = false }) {
     }
     setOpenMenuId(null);
     showNotice(status === 'lent' ? 'Book marked as lent.' : 'Book status updated.', 'success');
-    updateBookInState(book.id, { status, lent_to: null });
+    updateBookInState(book.id, { status, lent_to: null, updated_at: versions?.[0]?.updated_at || book.updated_at });
   }
 
   async function updateReadStatus(book, isRead) {
-    const { error } = await protectedRequest(
-      () => supabase.from('books').update({ is_read: isRead }).eq('id', book.id),
+    const { data: versions, error } = await protectedRequest(
+      () => supabase.from('books').update({ is_read: isRead }).eq('id', book.id).select('id,updated_at'),
       'book-read-status-update',
     );
     if (error) {
@@ -2329,7 +2370,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
     }
     setOpenMenuId(null);
     showNotice(isRead ? 'Marked as read.' : 'Marked as unread.', 'success');
-    updateBookInState(book.id, { is_read: isRead });
+    updateBookInState(book.id, { is_read: isRead, updated_at: versions?.[0]?.updated_at || book.updated_at });
   }
 
   async function findCoverCandidate(book) {
@@ -2351,12 +2392,12 @@ export default function BookshelfApp({ discoveryDemo = false }) {
     const cover = await findCoverCandidate(book);
     if (!cover) return { status: 'not-found' };
 
-    const { error } = await protectedRequest(
-      () => supabase.from('books').update({ cover_url: cover }).eq('id', book.id),
+    const { data: versions, error } = await protectedRequest(
+      () => supabase.from('books').update({ cover_url: cover }).eq('id', book.id).select('id,updated_at'),
       'book-cover-update',
     );
     if (error) return { status: 'failed', error };
-    return { status: 'found', cover };
+    return { status: 'found', cover, updated_at: versions?.[0]?.updated_at || book.updated_at };
   }
 
   async function findSingleCover(book) {
@@ -2366,7 +2407,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
       const result = await findAndSaveCover(book);
       if (result.status === 'found') {
         showNotice('Cover found.', 'success');
-        updateBookInState(book.id, { cover_url: result.cover });
+        updateBookInState(book.id, { cover_url: result.cover, updated_at: result.updated_at });
       } else if (result.status === 'not-found') {
         showNotice('No cover found for this book.', 'warning');
       }
@@ -2381,8 +2422,8 @@ export default function BookshelfApp({ discoveryDemo = false }) {
     const ids = selectedVisibleBooks.map((book) => book.id);
     if (ids.length === 0) return;
 
-    const { error } = await protectedRequest(
-      () => supabase.from('books').update({ is_read: isRead }).in('id', ids),
+    const { data: versions, error } = await protectedRequest(
+      () => supabase.from('books').update({ is_read: isRead }).in('id', ids).select('id,updated_at'),
       'books-read-status-bulk-update',
     );
     if (error) {
@@ -2390,7 +2431,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
       return;
     }
     showNotice(isRead ? 'Selected books marked read.' : 'Selected books marked unread.', 'success');
-    setBooks((currentBooks) => currentBooks.map((book) => (ids.includes(book.id) ? { ...book, is_read: isRead } : book)));
+    setBooks((currentBooks) => currentBooks.map((book) => (ids.includes(book.id) ? { ...book, is_read: isRead, updated_at: versions?.find(row=>row.id===book.id)?.updated_at || book.updated_at } : book)));
     clearSelection();
   }
 
@@ -2406,11 +2447,11 @@ export default function BookshelfApp({ discoveryDemo = false }) {
   async function confirmLending(lentTo) {
     const name = lentTo.trim();
     if (!name || !lendingRequest?.books?.length) return;
-    const { error } = await protectedRequest(
+    const { data: versions, error } = await protectedRequest(
       () => supabase
         .from('books')
         .update({ status: 'lent', lent_to: name })
-        .in('id', lendingRequest.books.map((book) => book.id)),
+        .in('id', lendingRequest.books.map((book) => book.id)).select('id,updated_at'),
       'books-lending-update',
     );
     if (error) {
@@ -2427,7 +2468,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
     setBooks((currentBooks) =>
       currentBooks.map((book) =>
         lendingRequest.books.some((lentBook) => lentBook.id === book.id)
-          ? { ...book, status: 'lent', lent_to: name }
+          ? { ...book, status: 'lent', lent_to: name, updated_at: versions?.find(row=>row.id===book.id)?.updated_at || book.updated_at }
           : book,
       ),
     );
@@ -2451,7 +2492,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
         const result = await findAndSaveCover(book);
         if (result.status === 'found') {
           found += 1;
-          coverUpdates.set(book.id, result.cover);
+          coverUpdates.set(book.id, {cover_url: result.cover, updated_at: result.updated_at});
         }
         else if (result.status === 'not-found') notFound += 1;
         else if (result.status === 'failed') failed += 1;
@@ -2464,7 +2505,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
     showNotice(t('coverSearchFinished', { found, missing: notFound + failed }), found ? 'success' : 'warning');
     if (coverUpdates.size > 0) {
       setBooks((currentBooks) =>
-        currentBooks.map((book) => (coverUpdates.has(book.id) ? { ...book, cover_url: coverUpdates.get(book.id) } : book)),
+        currentBooks.map((book) => (coverUpdates.has(book.id) ? { ...book, ...coverUpdates.get(book.id) } : book)),
       );
     }
     clearSelection();
@@ -2680,10 +2721,28 @@ export default function BookshelfApp({ discoveryDemo = false }) {
     });
   }, [activeTab, books, searchText, sortBy]);
 
-  const dailyBook = useMemo(
-    () => selectDailyBook(books, session?.user?.id, dailyDate, previousLocalDateKey()),
-    [books, dailyDate, session?.user?.id],
-  );
+  const dailyBook = useMemo(() => dailyLock && dailyLock.user_id === session?.user?.id && dailyLock.local_date === dailyDate
+    ? books.find(book=>book.id===dailyLock.selected_book_id) || null : null,[books,dailyLock,dailyDate,session?.user?.id]);
+  useEffect(() => {
+    if(!authReady || !booksLoaded || !session?.user?.id) return;
+    let cancelled=false;
+    const userId=session.user.id;
+    const previousDate=previousLocalDateKey(new Date(`${dailyDate}T12:00:00`));
+    (async()=>{
+      const cache=await ensureLocalCache();
+      const [storedToday,storedYesterday]=await Promise.all([cache?.getDaily(dailyDate),cache?.getDaily(previousDate)]);
+      if(cancelled || currentUserIdRef.current !== userId) return;
+      const runtime=dailyLockRef.current;
+      const today=storedToday || (runtime?.local_date===dailyDate?runtime:null);
+      const yesterday=storedYesterday || (runtime?.local_date===previousDate?runtime:null);
+      if(!librarySynced && !today) return;
+      const next=lockDailyBook(books,userId,dailyDate,today,yesterday);
+      dailyLockRef.current=next;setDailyLock(next);
+      if(next && next.selected_book_id !== storedToday?.selected_book_id) await cache?.saveDaily(next);
+    })();
+    return()=>{cancelled=true;};
+  },[books,booksLoaded,librarySynced,dailyDate,authReady,session?.user?.id]);
+  const coverCacheContext=useMemo(()=>libraryCache?{cache:libraryCache,resolveCover:getBookCoverSignedUrl}:null,[libraryCache]);
 
   useEffect(() => {
     const now = new Date();
@@ -2797,7 +2856,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
   }
 
   return (
-    <main className="app-shell">
+    <PrivateCoverCacheContext.Provider value={coverCacheContext}><main className="app-shell">
       {!configured && (
         <section className="setup-banner">{t('supabaseSetup')}</section>
       )}
@@ -3110,6 +3169,10 @@ export default function BookshelfApp({ discoveryDemo = false }) {
                   setAccountMenuView('main');
                   setFeedbackModal({ kind, userId: session.user.id });
                 }}
+                onClearCachedLibrary={() => {
+                  setAccountMenuOpen(false);
+                  setConfirmRequest({title:'Clear cached library data?',message:'Removes book information and cached images for your account from this device. Your server library is unchanged.',confirmLabel:'Clear cache',danger:true,onConfirm:async()=>{setConfirmRequest(null);await clearCachedLibrary();}});
+                }}
                 isFeedbackAdmin={isFeedbackAdmin}
                 refObject={accountMenuRef}
                 style={{
@@ -3399,7 +3462,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
           onClear={() => setInteractionEvents([])}
         />
       )}
-    </main>
+    </main></PrivateCoverCacheContext.Provider>
   );
 }
 
@@ -3682,6 +3745,7 @@ function OAuthButtons({ onProvider, t }) {
 }
 
 function AccountMenu({
+  onClearCachedLibrary,
   onOpenFeedback,
   isFeedbackAdmin,
   refObject,
@@ -3787,6 +3851,7 @@ function AccountMenu({
           </button>
         )}
       </div>
+      <div className="account-menu-section"><span className="menu-section-label">Cached data</span><button type="button" className="account-menu-row" role="menuitem" onClick={onClearCachedLibrary}><span><Eraser size={16}/> Clear cached library data</span></button></div>
       <FeedbackMenu isAdmin={isFeedbackAdmin} onOpenFeedback={onOpenFeedback} />
       <div className="account-menu-section danger-section">
         <button type="button" className="account-menu-row danger" onClick={onSignOut} role="menuitem">
@@ -5348,9 +5413,26 @@ function PasswordChangePanel({ onBack, onSubmit, t }) {
   );
 }
 
-function Cover({ book, large = false, priority = false }) {
+export function Cover({ book, large = false, priority = false }) {
   const [failedUrl, setFailedUrl] = useState('');
-  const coverUrl = book.cover_display_url || book.cover_url || '';
+  const context=useContext(PrivateCoverCacheContext);
+  const element=useRef(null);
+  const [localImage,setLocalImage]=useState(null);
+  const version=coverVersion(book);
+  const image=bookImageIdentity(book);
+  const imageBucket=image?.bucket,path=image?.path;
+  const privateImage=Boolean(context && image && (book.cover_path || book.id));
+  const imageKey=`${imageBucket}:${path}:${version}`;
+  const coverUrl = privateImage ? (localImage?.key===imageKey?localImage.url:'') : book.cover_display_url || book.cover_url || '';
+  useEffect(()=>{
+    if(!privateImage) return;
+    let cancelled=false;
+    const resolve=async()=>{const url=await context.cache.resolveImage(imageBucket,path,version,()=>imageBucket==='book-covers'?context.resolveCover(path):Promise.resolve(path));if(!cancelled)setLocalImage({key:imageKey,url});};
+    if(priority || typeof IntersectionObserver==='undefined'){resolve();return()=>{cancelled=true;};}
+    const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();resolve();}},{rootMargin:'200px'});
+    if(element.current)observer.observe(element.current);
+    return()=>{cancelled=true;observer.disconnect();};
+  },[privateImage,context,imageBucket,path,version,imageKey,priority]);
 
   useEffect(() => {
     setFailedUrl('');
@@ -5358,7 +5440,7 @@ function Cover({ book, large = false, priority = false }) {
 
   if (coverUrl && failedUrl !== coverUrl) {
     return (
-      <span className={large ? 'book-cover large' : 'book-cover'}>
+      <span ref={element} className={large ? 'book-cover large' : 'book-cover'}>
         <img
           src={coverUrl}
           alt={`${book.title || 'Book'} cover`}
@@ -5372,7 +5454,7 @@ function Cover({ book, large = false, priority = false }) {
   }
 
   return (
-    <span className={large ? 'book-cover large placeholder' : 'book-cover placeholder'}>
+    <span ref={element} className={large ? 'book-cover large placeholder' : 'book-cover placeholder'}>
       <BookOpen size={large ? 34 : 22} />
     </span>
   );

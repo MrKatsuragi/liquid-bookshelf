@@ -85,7 +85,7 @@ test('Today’s Pick performs no query, write, or navigation', () => {
   const app = readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
   const highlight = readFileSync(new URL('../components/library-highlights.js', import.meta.url), 'utf8');
   assert.ok(app.includes('<Cover book={dailyBook} large priority />'));
-  assert.ok(app.includes('selectDailyBook(books'));
+  assert.ok(app.includes('lockDailyBook(books'));
   assert.ok(!highlight.includes('supabase'));
   assert.ok(!highlight.includes('fetch('));
   assert.ok(!highlight.includes('href='));
