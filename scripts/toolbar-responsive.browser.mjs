@@ -18,14 +18,17 @@ let checks = 0;
 try {
   await writeFile(page, `"use client";
 import { Menu, Search, ArrowDownAZ, Grid2X2, Rows3, CheckSquare, BookPlus, Ellipsis } from 'lucide-react';
-export default function Harness(){return <main className="app-shell"><section className="toolbar glass">
+export default function Harness(){return <main className="app-shell"><section className="toolbar glass"><div className="toolbar-group toolbar-left">
  <div className="filter-popover-root"><button className="filter-menu-button" aria-label="Library filters"><Menu size={18}/></button></div>
  <div className="search-filter"><Search size={18}/><input placeholder="Search library"/></div>
+ </div><div className="toolbar-group toolbar-center">
  <div className="toolbar-sort-wrapper"><div className="sort-control"><ArrowDownAZ size={16}/><span>Recently Added</span></div></div>
  <div className="view-switcher"><button><Rows3 size={17}/></button><button><Grid2X2 size={17}/></button></div>
  <button className="select-mode-button"><CheckSquare size={18}/><span>Select</span></button>
+ </div><div className="toolbar-group toolbar-right">
  <button className="add-button toolbar-add-button"><BookPlus size={18}/><span>Add Book</span></button>
  <div className="account-popover-root"><button className="profile-button"><span className="avatar fallback">A</span></button></div>
+ </div>
  </section><section style={{height:400}}><article className="book-card glass medium"><div className="book-menu"><button className="menu-trigger" aria-label="Book actions"><Ellipsis size={18}/></button></div><div className="book-cover-wrap" style={{width:80,height:120}}/><div className="book-info"><h2>A very long book title that needs all the available horizontal room on a phone</h2><p>Example Author</p></div></article></section></main>}`);
   server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'dev', '--hostname', 'localhost', '--port', '3009'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
   server.stdout.on('data', (chunk) => process.stdout.write(chunk));

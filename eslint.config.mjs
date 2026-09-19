@@ -2,7 +2,7 @@ import globals from 'globals';
 
 export default [
   {
-    ignores: ['.next/**', 'dist/**', 'node_modules/**'],
+    ignores: ['.next/**', '.vercel/**', 'dist/**', 'node_modules/**'],
   },
   {
     files: ['**/*.{js,jsx,mjs}'],

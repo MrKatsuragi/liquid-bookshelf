@@ -16,24 +16,6 @@
   .book-card.medium .menu-popover { left:0; right:auto; }
   .book-card.medium:nth-child(even) .menu-popover { left:auto; right:-100px; }
   .book-card.medium .select-book-button { top:auto; bottom:8px; left:7px; right:auto; }
-  .discovery-stack { min-height:210px; padding:12px 36px; }
-  .discovery-card { top:12px; bottom:12px; }
-  .discovery-active .daily-book-panel { width:100%; height:100%; min-height:0; padding:12px 10px; }
-  .discovery-active .daily-book-feature { display:grid; grid-template-columns:60px minmax(0,1fr); gap:10px; width:100%; padding:0; }
-  .discovery-active .daily-book-feature .book-cover.large { width:60px; }
-  .discovery-active .daily-book-copy { gap:4px; }
-  .discovery-active .daily-book-label { font-size:9px; line-height:1.3; letter-spacing:.065em; }
-  .discovery-active .daily-book-label svg { width:11px; height:11px; flex-shrink:0; }
-  .discovery-active .daily-book-copy > strong { font-size:18px; line-height:1.16; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
-  .discovery-active .daily-book-author { font-size:12px; line-height:1.3; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:1; overflow:hidden; }
-  .discovery-active .daily-book-nudge { font-size:11px; line-height:1.3; }
-  .discovery-active .badges { margin:0; gap:3px; }
-  .discovery-active .badge { font-size:9px; padding:3px 5px; min-height:19px; }
-  .discovery-demo { top:26px; bottom:26px; }
-  .discovery-demo .daily-book-feature { display:flex; align-items:center; justify-content:center; padding:8px; }
-  .discovery-demo .daily-book-feature .book-cover.large { width:56px; }
-  .discovery-demo-right .daily-book-feature { align-items:flex-end; padding-right:18px; }
-  .discovery-demo-left .daily-book-feature { align-items:flex-start; padding-left:18px; }
 }
 
 .community-message { display:flex; flex-direction:column; gap:6px; min-width:0; width:100%; align-items:flex-start; }
@@ -175,21 +157,36 @@
 
 [data-resolved-theme='dark'] .social-demo-note { background:none; color:var(--room-muted); }
 
-/* Consolidated social toolbar, comment identities and connected discovery stage */
-.social-toolbar{display:flex;align-items:center;gap:6px}.social-toolbar button{display:flex;align-items:center;gap:6px;min-height:42px;padding:8px 10px;border-radius:12px}.social-toolbar-compact{display:none!important}.social-hub{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.social-hub-card{display:grid;justify-items:start;gap:8px;padding:18px;text-align:left;border:1px solid var(--room-edge);border-radius:17px;background:var(--room-surface);color:inherit}.social-hub-card span{font-size:12px;line-height:1.4;color:var(--room-muted)}.social-privacy{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px;border:1px solid var(--room-edge);border-radius:16px;background:var(--room-surface)}.social-privacy>span{display:flex;align-items:center;gap:10px}.social-privacy>span span{display:grid;gap:3px}.social-privacy small{color:var(--room-muted)}.social-confirm{flex:1 0 100%;display:flex;align-items:center;justify-content:flex-end;gap:8px}.social-private{text-align:center;padding:46px 12px;color:var(--room-muted)}.friend-badge{font-size:9px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;padding:3px 6px;border-radius:10px;background:#e4ddd0;color:#765c3d}.community-message.is-friend p{background:#e9e2d7;color:#493f32}.community-message.is-friend .message-byline{color:#6c5740}[data-resolved-theme='dark'] .community-message.is-friend p{background:#4a443b;color:#f1e7d6}[data-resolved-theme='dark'] .friend-badge{background:#554b3e;color:#eadcc6}.shelf-status-field{border:0;padding:0;margin:0}.shelf-status-field legend{font-size:12px;font-weight:800;margin-bottom:7px;color:#5f7475}.menu-delete{margin-top:6px;border-top:1px solid rgba(120,90,90,.18)!important}.discovery-stack{position:relative;min-height:300px;perspective:1100px;overflow:hidden;padding:18px 0}.discovery-card{position:absolute;top:18px;bottom:18px;transition:transform .38s ease,opacity .3s ease;transform-style:preserve-3d}.discovery-active{left:23%;right:23%;z-index:3}.discovery-demo{z-index:1;width:35%;overflow:hidden;border-radius:18px;background:rgba(231,239,235,.92);border:1px solid rgba(92,125,120,.24)}.discovery-demo-left{left:-2%;transform:rotateY(28deg);transform-origin:right center}.discovery-demo-right{right:-2%;transform:rotateY(-28deg);transform-origin:left center}.discovery-demo-hidden{opacity:0;pointer-events:none}.discovery-demo .daily-book-copy{display:grid}.discovery-arrow{position:absolute;z-index:5;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:38px;height:38px;border:1px solid rgba(70,104,104,.25);border-radius:50%;background:rgba(246,247,240,.9);color:#31565a}.discovery-previous{left:9px}.discovery-next{right:9px}
-@media(max-width:900px){.social-toolbar-friends span,.social-toolbar-inbox>span:not(.social-count){display:none}.discovery-active{left:17%;right:17%}.discovery-demo{width:37%}}
-@media(max-width:600px){.social-toolbar-friends,.social-toolbar-inbox{display:none!important}.social-toolbar-compact{display:flex!important;position:relative}.social-toolbar-compact .social-count{position:absolute;top:-5px;right:-5px}.social-hub{grid-template-columns:1fr}.discovery-stack{min-height:210px;padding:12px 0}.discovery-card{top:12px;bottom:12px}.discovery-active{left:12%;right:12%}.discovery-demo{width:42%}.discovery-demo-left{left:-17%}.discovery-demo-right{right:-17%}.discovery-arrow{width:34px;height:34px}.community-message.is-friend p{max-width:calc(100% - 30px)}}
-
-/* Override the older centered-face geometry regardless of stylesheet load order. */
-.discovery-card.discovery-active{left:23%!important;right:23%!important;width:auto!important;transform:none!important;margin:0!important}
-.discovery-card.discovery-demo-left{left:-2%!important;right:auto!important;width:35%!important;transform:rotateY(28deg)!important}
-.discovery-card.discovery-demo-right{right:-2%!important;left:auto!important;width:35%!important;transform:rotateY(-28deg)!important}
-@media(max-width:900px){.discovery-card.discovery-active{left:17%!important;right:17%!important}.discovery-card.discovery-demo{width:37%!important}}
-@media(max-width:600px){.discovery-card.discovery-active{left:12%!important;right:12%!important}.discovery-card.discovery-demo{width:42%!important}.discovery-card.discovery-demo-left{left:-17%!important}.discovery-card.discovery-demo-right{right:-17%!important}}
-
-@media(max-width:600px){.discovery-arrow{display:none}}
+/* Consolidated social toolbar and comment identities */
+.social-toolbar{display:flex;align-items:center;gap:6px}.social-toolbar button{display:flex;align-items:center;gap:6px;min-height:42px;padding:8px 10px;border-radius:12px}.social-toolbar-compact{display:none!important}.social-hub{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.social-hub-card{display:grid;justify-items:start;gap:8px;padding:18px;text-align:left;border:1px solid var(--room-edge);border-radius:17px;background:var(--room-surface);color:inherit}.social-hub-card span{font-size:12px;line-height:1.4;color:var(--room-muted)}.social-privacy{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px;border:1px solid var(--room-edge);border-radius:16px;background:var(--room-surface)}.social-privacy>span{display:flex;align-items:center;gap:10px}.social-privacy>span span{display:grid;gap:3px}.social-privacy small{color:var(--room-muted)}.social-confirm{flex:1 0 100%;display:flex;align-items:center;justify-content:flex-end;gap:8px}.social-private{text-align:center;padding:46px 12px;color:var(--room-muted)}.friend-badge{font-size:9px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;padding:3px 6px;border-radius:10px;background:#e4ddd0;color:#765c3d}.community-message.is-friend p{background:#e9e2d7;color:#493f32}.community-message.is-friend .message-byline{color:#6c5740}[data-resolved-theme='dark'] .community-message.is-friend p{background:#4a443b;color:#f1e7d6}[data-resolved-theme='dark'] .friend-badge{background:#554b3e;color:#eadcc6}.shelf-status-field{border:0;padding:0;margin:0}.shelf-status-field legend{font-size:12px;font-weight:800;margin-bottom:7px;color:#5f7475}.menu-delete{margin-top:6px;border-top:1px solid rgba(120,90,90,.18)!important}
+@media(max-width:900px){.social-toolbar-friends span,.social-toolbar-inbox>span:not(.social-count){display:none}}
+@media(max-width:600px){.social-toolbar-friends,.social-toolbar-inbox{display:none!important}.social-toolbar-compact{display:flex!important;position:relative}.social-toolbar-compact .social-count{position:absolute;top:-5px;right:-5px}.social-hub{grid-template-columns:1fr}.community-message.is-friend p{max-width:calc(100% - 30px)}}
 
 /* Contain transformed faces and long modal content in the viewport scroll area. */
 .library-highlights,.modal-backdrop,.book-detail,.book-community{max-width:100%;overflow-x:hidden}.community-message p{overflow-wrap:anywhere;word-break:break-word}
 
 html,body{overflow-x:clip}
+
+/* Correction pass: confirmations float above stable friend rows. */
+.social-friend{min-width:0}.social-friend>.social-person{flex:1 1 auto}.social-person strong{overflow-wrap:normal;word-break:normal;white-space:nowrap}.social-friend>.social-row-actions{flex:0 0 auto;flex-wrap:nowrap}.social-friend>.social-row-actions button{white-space:nowrap}
+.social-confirm-backdrop{position:fixed;inset:0;z-index:1710;display:grid;place-items:center;padding:18px;background:rgba(17,35,43,.48);backdrop-filter:blur(4px)}
+.social-confirm-dialog{width:min(420px,100%);padding:24px;border:1px solid var(--room-edge);border-radius:20px;background:#f6f7f0;box-shadow:0 24px 70px #10273555}.social-confirm-dialog h3{margin:0;font:700 24px/1.25 Georgia,serif}.social-confirm-dialog p{margin:12px 0 22px;color:var(--room-muted);line-height:1.55}.social-confirm-dialog>div{display:flex;align-items:center;gap:10px}.social-confirm-dialog button{min-height:42px;padding:9px 14px;border-radius:12px}.social-confirm-dialog .danger-button{order:0}.social-confirm-dialog .soft-button{order:1}
+[data-resolved-theme='dark'] .social-confirm-dialog{background:#22343b;color:#e5edec}
+
+/* Single authoritative three-plane stage: inner side edges are near; outer edges recede. */
+.discovery-stack{position:relative;min-height:300px;padding:18px 0;perspective:1200px;overflow:hidden}
+.discovery-card{position:absolute;top:18px;bottom:18px;transition:none;transform-style:preserve-3d;backface-visibility:hidden;will-change:transform,opacity}
+.discovery-card.discovery-active{left:24%;right:24%;width:auto;margin:0;transform:none;z-index:3;border:1px solid rgba(119,87,63,.18);border-radius:20px;background:linear-gradient(125deg,#e9dfca,#c6dcd7);box-shadow:0 12px 32px rgba(24,51,65,.08)}
+.discovery-card.discovery-demo{top:30px;bottom:30px;width:39%;z-index:1;opacity:.48;overflow:hidden;pointer-events:auto;border-radius:18px;background:rgba(231,239,235,.92);border:1px solid rgba(92,125,120,.24)}
+.discovery-card.discovery-demo::after{pointer-events:none}
+.discovery-card.discovery-demo-left{left:-1%;right:auto;transform:rotateY(-30deg);transform-origin:right center}
+.discovery-card.discovery-demo-right{right:-1%;left:auto;transform:rotateY(30deg);transform-origin:left center}
+.discovery-card.discovery-demo-hidden{opacity:0;pointer-events:none;z-index:0}.discovery-active .daily-book-panel{min-height:220px;padding:26px 20px}
+.discovery-demo .daily-book-panel{width:100%;height:100%}.discovery-demo .daily-book-feature{display:grid;width:100%;height:100%;grid-template-columns:56px minmax(0,1fr);align-items:center;gap:12px;padding:16px;text-align:left}.discovery-demo .daily-book-feature .book-cover.large{width:56px}.discovery-demo .daily-book-copy{display:grid;gap:4px;min-width:0}.discovery-demo .daily-book-copy>strong{font-size:16px;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.discovery-demo .daily-book-author{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.discovery-demo .daily-book-nudge{display:none}.discovery-arrow{display:none}
+[data-resolved-theme='dark'] .discovery-card.discovery-active{background:linear-gradient(125deg,#344e52,#293f49);border-color:#435357}[data-resolved-theme='dark'] .discovery-card.discovery-demo{background:#3d5658}
+@media(max-width:900px){.discovery-card.discovery-active{left:18%;right:18%}.discovery-card.discovery-demo{width:39%}.discovery-card.discovery-demo-left{left:-8%}.discovery-card.discovery-demo-right{right:-8%}}
+@media(max-width:600px){.social-friend{align-items:flex-start}.social-friend>.social-person{width:100%}.social-friend>.social-row-actions{width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.social-friend>.social-row-actions button{min-width:0}.social-confirm-dialog{padding:20px}.discovery-stack{min-height:210px;padding-block:12px}.discovery-card{top:12px;bottom:12px}.discovery-card.discovery-active{left:12%;right:12%}.discovery-card.discovery-demo{top:25px;bottom:25px;width:40%}.discovery-card.discovery-demo-left{left:-22%}.discovery-card.discovery-demo-right{right:-22%}.discovery-demo .daily-book-copy{display:none}.discovery-demo .daily-book-feature{display:flex;justify-content:center;padding:8px}}
+@media(prefers-reduced-motion:reduce){.discovery-card{transition:none}}
+
+
+@media(max-width:600px){.discovery-active .daily-book-panel{width:100%;height:100%;min-height:0;padding:12px 10px}.discovery-active .daily-book-feature{display:grid;grid-template-columns:60px minmax(0,1fr);gap:10px;width:100%;padding:0}.discovery-active .daily-book-feature .book-cover.large{width:60px}.discovery-active .daily-book-copy{gap:4px}.discovery-active .daily-book-label{font-size:9px;line-height:1.3;letter-spacing:.065em}.discovery-active .daily-book-label svg{width:11px;height:11px;flex-shrink:0}.discovery-active .daily-book-copy>strong{font-size:18px;line-height:1.16;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.discovery-active .daily-book-author{font-size:12px;line-height:1.3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}.discovery-active .daily-book-nudge{font-size:11px;line-height:1.3}.discovery-active .badges{margin:0;gap:3px}.discovery-active .badge{font-size:9px;padding:3px 5px;min-height:19px}}

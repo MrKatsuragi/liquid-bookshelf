@@ -3014,6 +3014,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
       {configured && session && hydrationState === 'ready' && (
         <>
           <section className="toolbar glass" data-tour="controls">
+            <div className="toolbar-group toolbar-left">
             <div className="filter-popover-root" data-tour="filters">
               <button
                 ref={filterMenuButtonRef}
@@ -3108,6 +3109,8 @@ export default function BookshelfApp({ discoveryDemo = false }) {
               <Search size={18} />
               <input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder={t('searchBooks')} />
             </div>
+            </div>
+            <div className="toolbar-group toolbar-center">
             <div className="toolbar-sort-wrapper" data-tour="sort">
               <Dropdown
                 className="sort-control"
@@ -3141,6 +3144,8 @@ export default function BookshelfApp({ discoveryDemo = false }) {
               {selectionMode ? <X size={17} /> : <CheckSquare size={18} />}
               <span>{selectionMode ? t('cancel') : t('select')}</span>
             </button>
+            </div>
+            <div className="toolbar-group toolbar-right">
             {social.active && <SocialToolbar count={social.count} onOpen={kind => { setAccountMenuOpen(false); social.open({ kind }); }} />}
             <button className="add-button toolbar-add-button" onClick={openAddBook} data-tour="add-book" data-interaction-debug="add-book">
               <BookPlus size={18} /> <span>{t('addBook')}</span>
@@ -3161,6 +3166,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
               >
                 <Avatar email={session.user.email} src={profileImage} avatarId={profileAvatarId} username={username} />
               </button>
+            </div>
             </div>
           </section>
 
@@ -3294,7 +3300,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
                   menuOpen={openMenuId === book.id}
                   onToggleMenu={() => setOpenMenuId(openMenuId === book.id ? null : book.id)}
                   onEdit={() => openEditBook(book)}
-                  onDelete={book.preview_suggested ? undefined : () => deleteBook(book.id)}
+                  onDelete={book.preview_suggested ? () => {setOpenMenuId(null);setConfirmRequest({title:t('confirmDelete'),message:t('confirmDeleteMessage'),confirmLabel:t('delete'),danger:true,onConfirm:()=>{setConfirmRequest(null);social.act({type:'delete-suggested',id:book.id});}});} : () => deleteBook(book.id)}
                   onStatus={(status) => book.preview_suggested ? social.act({ type: 'mark-owned', id: book.id }) : updateBookStatus(book, status)}
                   onReadStatus={(isRead) => book.preview_suggested ? social.act({ type: 'mark-read', id: book.id, value: isRead }) : updateReadStatus(book, isRead)}
                   onShare={social.active ? () => social.open({ kind: 'share', book }) : undefined}
@@ -3857,6 +3863,7 @@ function AccountMenu({
         </div>
       </div>
       <div className="account-menu-section">
+        <span className="menu-section-label">Settings</span>
         <button type="button" className="account-menu-row" onClick={() => setView('appearance')} role="menuitem">
           <span><Palette size={16} /> {t('appearance')}</span>
           <small>{themeLabel}</small>
@@ -3867,6 +3874,9 @@ function AccountMenu({
           <small>{currentLanguage}</small>
           <ChevronRight size={15} />
         </button>
+      </div>
+      <div className="account-menu-section">
+        <span className="menu-section-label">Library</span>
         <button type="button" className="account-menu-row" onClick={onExport} role="menuitem">
           <span><Download size={16} /> {t('exportLibrary')}</span>
         </button>
@@ -3879,6 +3889,7 @@ function AccountMenu({
       <div className="account-menu-section"><span className="menu-section-label">Cached data</span><button type="button" className="account-menu-row" role="menuitem" onClick={onClearCachedLibrary}><span><Eraser size={16}/> Clear cached library data</span></button></div>
       <FeedbackMenu isAdmin={isFeedbackAdmin} onOpenFeedback={onOpenFeedback} />
       <div className="account-menu-section danger-section">
+        <span className="menu-section-label">Account</span>
         <button type="button" className="account-menu-row danger" onClick={onSignOut} role="menuitem">
           <span><LogOut size={16} /> {t('signOut')}</span>
         </button>
@@ -4247,6 +4258,7 @@ export function BookCard({
   onDelete,
   onStatus,
   onReadStatus,
+  onShare,
   onFindCover,
   selectionMode,
   selected,
@@ -4318,6 +4330,8 @@ export function BookCard({
         onDelete={onDelete}
         onStatus={onStatus}
         onReadStatus={onReadStatus}
+        onShare={onShare}
+        onEdit={onEdit}
         onFindCover={onFindCover}
         disabled={selectionMode}
         t={t}
@@ -4348,7 +4362,7 @@ export function BookCard({
   );
 }
 
-function BookMenu({ book, open, onToggle, onDelete, onStatus, onReadStatus, onShare, disabled, t }) {
+function BookMenu({ book, open, onToggle, onDelete, onStatus, onReadStatus, onShare, onEdit, disabled, t }) {
   function runMenuAction(event, action) {
     event.preventDefault();
     event.stopPropagation();
@@ -4378,6 +4392,7 @@ function BookMenu({ book, open, onToggle, onDelete, onStatus, onReadStatus, onSh
           {onShare && <button onClick={(event) => runMenuAction(event, onShare)} type="button"><Share2 size={15} /> Share</button>}
           <button onClick={(event) => runMenuAction(event, () => onReadStatus(!book.is_read))} type="button">{book.is_read ? <Circle size={15} /> : <CheckCircle2 size={15} />}{book.is_read ? t('markUnread') : t('markRead')}</button>
           {(book.status === 'suggested' || book.preview_suggested) && <button onClick={(event) => runMenuAction(event, () => onStatus('owned'))} type="button"><Library size={15} /> Mark as Owned</button>}
+          <button onClick={(event) => runMenuAction(event, onEdit)} type="button"><Pencil size={15} /> Edit</button>
           {onDelete && <button onClick={(event) => runMenuAction(event, onDelete)} className="danger menu-delete" type="button"><Trash2 size={15} /> {t('delete')}</button>}
         </div>
       )}
