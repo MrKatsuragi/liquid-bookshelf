@@ -1978,9 +1978,9 @@ export default function BookshelfApp({ discoveryDemo = false }) {
       status: book.status,
       is_read: Boolean(book.is_read),
       lent_to: book.lent_to || '',
-      tags: book.tags.filter((tag) => !isMetadataTag(tag.name)).map((tag) => tag.name),
+      tags: (Array.isArray(book.tags) ? book.tags : []).map(tag => typeof tag === 'string' ? { name: tag } : tag).filter((tag) => tag?.name && !isMetadataTag(tag.name)).map((tag) => tag.name),
       tagInput: '',
-      metadataTags: book.tags.filter((tag) => isMetadataTag(tag.name)).map((tag) => tag.name.replace(/^meta:/i, '')),
+      metadataTags: (Array.isArray(book.tags) ? book.tags : []).map(tag => typeof tag === 'string' ? { name: tag } : tag).filter((tag) => tag?.name && isMetadataTag(tag.name)).map((tag) => tag.name.replace(/^meta:/i, '')),
     };
     setModal(mode);
     setDraft(nextDraft);
@@ -2779,7 +2779,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
   }, [dailyDate]);
 
   const selectedVisibleBooks = useMemo(
-    () => visibleBooks.filter((book) => !book.preview_suggested && selectedIds.has(book.id)),
+    () => visibleBooks.filter((book) => selectedIds.has(book.id)),
     [selectedIds, visibleBooks],
   );
 
@@ -2825,7 +2825,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
 
   function selectAllVisible() {
     setSelectionMode(true);
-    setSelectedIds(new Set(visibleBooks.filter(book => !book.preview_suggested).map((book) => book.id)));
+    setSelectedIds(new Set(visibleBooks.map((book) => book.id)));
   }
 
   async function persistOnboardingState(kind) {
@@ -3106,14 +3106,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
                         </button>
                       ))}
                     </div>
-                    <button
-                      type="button"
-                      className={selectionMode ? 'mobile-menu-select active' : 'mobile-menu-select'}
-                      onClick={() => (selectionMode ? clearSelection() : setSelectionMode(true))}
-                    >
-                      {selectionMode ? <X size={16} /> : <CheckSquare size={16} />}
-                      {selectionMode ? t('cancelSelection') : t('selectBooks')}
-                    </button>
+
                   </div>
                 </nav>
               )}
@@ -3147,16 +3140,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
                 </button>
               ))}
             </div>
-            <button
-              className={selectionMode ? 'select-mode-button active' : 'select-mode-button'}
-              onClick={() => (selectionMode ? clearSelection() : setSelectionMode(true))}
-              type="button"
-              aria-label={selectionMode ? t('cancelSelection') : t('selectBooks')}
-              title={selectionMode ? t('cancel') : t('select')}
-            >
-              {selectionMode ? <X size={17} /> : <CheckSquare size={18} />}
-              <span>{selectionMode ? t('cancel') : t('select')}</span>
-            </button>
+
             </div>
             <div className="toolbar-group toolbar-right">
             {social.active && <SocialToolbar count={social.count} onOpen={kind => { setAccountMenuOpen(false); social.open({ kind }); }} />}
@@ -3265,6 +3249,23 @@ export default function BookshelfApp({ discoveryDemo = false }) {
             document.body,
           )}
 
+          {selectionMode && (
+            <BulkActionBar
+              selectedCount={selectedVisibleBooks.length}
+              totalVisible={visibleBooks.length}
+              progress={bulkProgress}
+              onSelectAll={selectAllVisible}
+              onClear={clearSelection}
+              onMarkRead={() => bulkUpdateReadStatus(true)}
+              onMarkUnread={() => bulkUpdateReadStatus(false)}
+              onShare={() => social.open({ kind: 'share', books: selectedVisibleBooks })}
+              onFindCovers={bulkFindCovers}
+              onMarkLent={bulkMarkLent}
+              onDelete={bulkDeleteBooks}
+              t={t}
+            />
+          )}
+
           <LibraryHighlights
             discoveryDemo={discoveryDemo}
             dailyBook={dailyBook}
@@ -3276,22 +3277,6 @@ export default function BookshelfApp({ discoveryDemo = false }) {
             onOpen={book => openBookDetail(book || dailyBook)}
             t={t}
           />
-
-          {selectionMode && (
-            <BulkActionBar
-              selectedCount={selectedVisibleBooks.length}
-              totalVisible={visibleBooks.length}
-              progress={bulkProgress}
-              onSelectAll={selectAllVisible}
-              onClear={clearSelection}
-              onMarkRead={() => bulkUpdateReadStatus(true)}
-              onMarkUnread={() => bulkUpdateReadStatus(false)}
-              onFindCovers={bulkFindCovers}
-              onMarkLent={bulkMarkLent}
-              onDelete={bulkDeleteBooks}
-              t={t}
-            />
-          )}
 
           <section className={`library-view ${viewMode}`}>
               {loading && <div className="empty-state">{t('loadingLibrary')}</div>}
@@ -3319,7 +3304,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
                   onReadStatus={(isRead) => book.preview_suggested ? social.act({ type: 'mark-read', id: book.id, value: isRead }) : updateReadStatus(book, isRead)}
                   onShare={social.active ? () => social.open({ kind: 'share', book }) : undefined}
                   onFindCover={() => findSingleCover(book)}
-                  selectionMode={selectionMode && !book.preview_suggested}
+                  selectionMode={selectionMode}
                   selected={selectedIds.has(book.id)}
                   onSelect={() => toggleSelection(book.id)}
                   onEnterSelection={() => {
@@ -3579,6 +3564,7 @@ function BulkActionBar({
   onClear,
   onMarkRead,
   onMarkUnread,
+  onShare,
   onFindCovers,
   onMarkLent,
   onDelete,
@@ -3602,6 +3588,9 @@ function BulkActionBar({
         </button>
         <button type="button" onClick={onMarkUnread} disabled={disabled}>
           <Circle size={15} /> {t('markUnread')}
+        </button>
+        <button type="button" onClick={onShare} disabled={disabled}>
+          <Share2 size={15} /> Share
         </button>
         <button type="button" onClick={onFindCovers} disabled={disabled}>
           <WandSparkles size={15} /> {t('autoFindCovers')}
@@ -4351,6 +4340,7 @@ export function BookCard({
         onShare={onShare}
         onEdit={onEdit}
         onFindCover={onFindCover}
+        onSelect={onEnterSelection}
         disabled={selectionMode}
         t={t}
       />}
@@ -4380,7 +4370,7 @@ export function BookCard({
   );
 }
 
-function BookMenu({ book, open, onToggle, onDelete, onStatus, onReadStatus, onShare, onEdit, disabled, t }) {
+function BookMenu({ book, open, onToggle, onDelete, onStatus, onReadStatus, onShare, onEdit, onSelect, disabled, t }) {
   function runMenuAction(event, action) {
     event.preventDefault();
     event.stopPropagation();
@@ -4411,6 +4401,7 @@ function BookMenu({ book, open, onToggle, onDelete, onStatus, onReadStatus, onSh
           <button onClick={(event) => runMenuAction(event, () => onReadStatus(!book.is_read))} type="button">{book.is_read ? <Circle size={15} /> : <CheckCircle2 size={15} />}{book.is_read ? t('markUnread') : t('markRead')}</button>
           {(book.status === 'suggested' || book.preview_suggested) && <button onClick={(event) => runMenuAction(event, () => onStatus('owned'))} type="button"><Library size={15} /> Mark as Owned</button>}
           <button onClick={(event) => runMenuAction(event, onEdit)} type="button"><Pencil size={15} /> Edit</button>
+          <button onClick={(event) => runMenuAction(event, onSelect)} type="button"><CheckSquare size={15} /> Select</button>
           {onDelete && <button onClick={(event) => runMenuAction(event, onDelete)} className="danger menu-delete" type="button"><Trash2 size={15} /> {t('delete')}</button>}
         </div>
       )}
@@ -4419,7 +4410,7 @@ function BookMenu({ book, open, onToggle, onDelete, onStatus, onReadStatus, onSh
 }
 
 function Badges({ book, compact = false, detail = false, t }) {
-  const visibleTags = book.tags.filter((tag) => !isMetadataTag(tag.name));
+  const visibleTags = (Array.isArray(book.tags) ? book.tags : []).map(tag => typeof tag === 'string' ? { name: tag } : tag).filter((tag) => tag?.name && !isMetadataTag(tag.name));
   const shownTags = compact ? [] : visibleTags.slice(0, 3);
   const extraTagCount = compact ? 0 : visibleTags.length - shownTags.length;
   return (

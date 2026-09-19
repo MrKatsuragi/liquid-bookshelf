@@ -1,21 +1,52 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Sparkles } from 'lucide-react';
-export default function LibraryHighlights(props) { return props.dailyBook ? <Discovery key={props.dailyBook.id} {...props}/> : null; }
-function Discovery({ dailyBook, books=[], cover, badges, renderCover, renderBadges, onOpen, t, discoveryDemo=false }) {
-  const cards=useMemo(()=>{ if(!discoveryDemo||!books.length)return[dailyBook]; const unique=[dailyBook,...books.filter(book=>book.id!==dailyBook.id&&!book.deleted_at&&!book.archived)]; return unique.slice(0,4); },[dailyBook,books,discoveryDemo]);
-  const [active,setActive]=useState(0);
-  const [motion,setMotion]=useState(null),motionTimer=useRef(null);
-  useEffect(()=>()=>window.clearTimeout(motionTimer.current),[]);
-  function showCard(index,face){
-    if(motion||index===active)return;
-    const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    setMotion({from:active,to:index,direction:face==='right'?'next':'previous'});
-    setActive(index);
-    window.clearTimeout(motionTimer.current);
-    motionTimer.current=window.setTimeout(()=>setMotion(null),reduced?30:360);
+import { BookOpen, Sparkles } from 'lucide-react';
+
+const modules = [
+  ['Today’s Pick', 'Your shelf picked this one for today.'],
+  ['Read Again', 'One you’ve already finished, ready for another visit.'],
+  ['From Your Shelf', 'A little nudge from somewhere in your library.'],
+  ['Another Pick', 'One more possibility from the books you already keep.'],
+];
+
+export default function LibraryHighlights(props) {
+  return props.dailyBook ? <Discovery key={props.dailyBook.id} {...props} /> : null;
+}
+
+function Discovery({ dailyBook, books = [], cover, badges, renderCover, renderBadges, onOpen, t, discoveryDemo = false }) {
+  const spreads = useMemo(() => {
+    const candidates = [dailyBook, ...books.filter(book => book?.id !== dailyBook.id && !book?.deleted_at && !book?.archived)];
+    const unique = [...new Map(candidates.filter(Boolean).map(book => [book.id, book])).values()];
+    const chosen = discoveryDemo ? unique.slice(0, 4) : unique.slice(0, 1);
+    return chosen.map((book, index) => ({ book, label: modules[index]?.[0] || 'From Your Shelf', copy: modules[index]?.[1] || modules[2][1] }));
+  }, [books, dailyBook, discoveryDemo]);
+  const [active, setActive] = useState(0);
+  const [motion, setMotion] = useState('');
+  const timer = useRef(null);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const current = spreads[active] || spreads[0];
+  function turn(next, direction) {
+    if (!spreads.length || motion || next === active) return;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    setMotion(direction);
+    setActive((next + spreads.length) % spreads.length);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setMotion(''), reduced ? 20 : 330);
   }
-  return <section className="library-highlights" aria-label={t('libraryHighlights')}><div className="discovery-stack" data-active-book={cards[active].id} data-direction={motion?.direction||''} data-transitioning={motion?'true':'false'} aria-busy={motion?'true':undefined}>
-    {cards.map((book,index)=>{ const offset=(index-active+cards.length)%cards.length; const face=offset===0?'active':offset===1?'right':offset===cards.length-1?'left':'hidden'; const current=face==='active'; const movement=motion?(index===motion.to?` discovery-enter-${motion.direction}`:index===motion.from?` discovery-exit-${motion.direction}`:''):''; return <article key={book.id} className={`discovery-card ${current?'daily-book-highlight glass discovery-active':`discovery-demo discovery-demo-${face}`}${movement}`} data-book-id={book.id} aria-hidden={face==='hidden'} inert={face==='hidden'?true:undefined}><div className="daily-book-panel"><button type="button" className="daily-book-feature" aria-label={current?`Open ${book.title}`:`Show ${book.title}`} disabled={Boolean(motion)} onClick={()=>current?onOpen(book):showCard(index,face)}><span className="daily-book-cover">{renderCover?renderCover(book):cover}</span><span className="daily-book-copy"><span className="daily-book-label"><Sparkles size={14}/>{book.id===dailyBook.id?t('todaysPick'):book.is_read?'Read Again':'Another Pick'}</span><strong>{book.title}</strong><span className="daily-book-author">{book.author}</span>{renderBadges?renderBadges(book):badges}<span className="daily-book-nudge">{t('shelfNominatedThisOne')}</span></span></button></div></article>;})}
-  </div></section>;
+  function open(event) { event.preventDefault(); event.stopPropagation(); onOpen(current.book); }
+  return <section className="library-highlights discovery-book" aria-label={t('libraryHighlights')}>
+    <article className={`open-book-spread${motion ? ` is-turning-${motion}` : ''}`} data-active-book={current.book.id} data-spread-index={active} aria-busy={motion ? 'true' : undefined}>
+      <div className="open-book-page open-book-left" role="button" tabIndex="0" aria-label="Previous discovery spread" aria-disabled={Boolean(motion)} onClick={() => turn(active - 1, 'previous')} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') turn(active - 1, 'previous'); }}>
+        <button type="button" className="open-book-book-content" aria-label={`Open ${current.book.title}`} onClick={open} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') open(event); }}>
+          <span className="open-book-cover">{renderCover ? renderCover(current.book) : cover}</span>
+          <span className="open-book-details"><span className="open-book-kicker"><BookOpen size={13}/>{current.label}</span><strong>{current.book.title}</strong><span>{current.book.author}</span>{renderBadges ? renderBadges(current.book) : badges}</span>
+        </button>
+      </div>
+      <button type="button" className="open-book-page open-book-right" aria-label="Next discovery spread" onClick={() => turn(active + 1, 'next')} disabled={Boolean(motion)}>
+        <span className="open-book-editorial"><span className="open-book-kicker"><Sparkles size={13}/>{current.label}</span><strong>{current.label}</strong><span>{current.copy}</span><small>{active + 1} of {spreads.length}</small></span>
+      </button>
+      <span className="open-book-gutter" aria-hidden="true" />
+    </article>
+    <nav className="open-book-dots" aria-label="Discovery spreads">{spreads.map((spread, index) => <button key={spread.book.id} type="button" className={index === active ? 'active' : ''} aria-label={`Show ${spread.label}`} aria-current={index === active ? 'true' : undefined} onClick={() => turn(index, index > active ? 'next' : 'previous')} disabled={Boolean(motion)} />)}</nav>
+  </section>;
 }

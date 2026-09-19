@@ -24,13 +24,14 @@ test('unread books are preferred and an all-read library falls back to every eli
   assert.ok(allRead.some((book) => book.id === selectDailyBook(allRead, 'user-one', '2026-09-17', '2026-09-16').id));
 });
 
-test('the featured panel is always rendered and has no collapse or redundant open controls', () => {
+test('the featured panel is an open-book spread with separate book and page targets', () => {
   const source = readFileSync(new URL('../components/library-highlights.js', import.meta.url), 'utf8');
-  assert.ok(source.includes('daily-book-panel'));
-  assert.ok(source.includes('daily-book-feature'));
-  assert.ok(!source.includes('expanded'));
-  assert.ok(!source.includes('daily-book-toggle'));
-  assert.ok(!source.includes('daily-book-open'));
+  assert.ok(source.includes('open-book-spread'));
+  assert.ok(source.includes('open-book-book-content'));
+  assert.ok(source.includes('open-book-left'));
+  assert.ok(source.includes('open-book-right'));
+  assert.ok(source.includes('event.stopPropagation()'));
+  assert.ok(!source.includes('discovery-demo-left'));
 });
 
 test('selection ignores source order and presentation state', () => {

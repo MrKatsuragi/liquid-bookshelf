@@ -15,11 +15,12 @@ test('accepted recommendations are unread, suggested and have no ownership', () 
   const next = reduce(initial, { type: 'accept', id: 'share-0', books: [], createdAt: '2026-09-18T12:00:00Z' });
   assert.equal(initial.suggested.length, 0);
   assert.equal(next.inbox.length, 2);
-  assert.equal(next.suggested.length, 1);
+  assert.equal(next.suggested.length, 3);
   assert.equal(next.suggested[0].is_read, false);
   assert.equal(next.suggested[0].status, 'suggested');
   assert.equal(next.suggested[0].recommendation_source, 'friend');
   assert.equal(next.suggested[0].preview_suggested, true);
+  assert.ok(next.suggested.every(book => book.is_read === false && book.status === 'suggested'));
   assert.deepEqual(reduce(next, { type: 'accept', id: 'share-0' }), next);
 });
 test('canonical duplicates including ISBN10/13 and repeated inbox editions never add copies', () => {
@@ -28,8 +29,8 @@ test('canonical duplicates including ISBN10/13 and repeated inbox editions never
   const next = reduce(initial, { type: 'accept', id: 'share-1', books: [existing] });
   assert.equal(next.suggested.length, 0);
   assert.equal(next.notice, 'Already on your shelf.');
-  const accepted = reduce(initial, { type: 'accept', id: 'share-0', books: [] });
-  const duplicate = { ...accepted, inbox: [{ id: 'repeat', book: demoBooks[0] }] };
+  const accepted = reduce(initial, { type: 'accept-books', id: 'share-0', bookIds: [demoBooks[0].id], books: [] });
+  const duplicate = { ...accepted, inbox: [{ id: 'repeat', book: demoBooks[0], books: [demoBooks[0]] }] };
   assert.equal(reduce(duplicate, { type: 'accept', id: 'repeat' }).suggested.length, 1);
 });
 test('ignore, friend requests and demo sharing only change local social state', () => {
@@ -44,7 +45,7 @@ test('ignore, friend requests and demo sharing only change local social state', 
   state = reduce(state, { type: 'cancel-request', id: 'demo-novelneighbor' });
   assert.deepEqual(state.sentRequests, []);
   state = reduce(state, { type: 'share', friendId: 'demo-bookworm', book: demoBooks[0], message: 'Thought you would like this.' });
-  assert.match(state.notice, /Sent to Bookworm 📚/);
+  assert.match(state.notice, /Sent a book to Bookworm 📚/);
   assert.equal(state.sentShares.length, 1);
   assert.equal(state.sentShares[0].message, 'Thought you would like this.');
   assert.deepEqual(reduce(state, { type: 'share', friendId: 'not-a-friend', book: demoBooks[0] }), state);
@@ -64,16 +65,16 @@ test('social modules contain no network or persistent storage operations', () =>
   }
 });
 
-test('discovery motion is transform-only, time-bounded and disabled for reduced motion', () => {
+test('open-book motion is transform-only, time-bounded and reduced-motion safe', () => {
   const css = readFileSync(new URL('../app/social-preview.css', import.meta.url), 'utf8');
   const component = readFileSync(new URL('../components/library-highlights.js', import.meta.url), 'utf8');
-  assert.match(css, /340ms cubic-bezier\(\.22,\.8,\.24,1\)/);
-  assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\.discovery-card\{animation:none!important;transition:none!important\}\}/);
-  assert.doesNotMatch(css.match(/\.discovery-enter-next\{[^}]+\}/)?.[0] || '', /\b(?:width|height|left|right|top|bottom):/);
+  assert.match(css, /330ms cubic-bezier\(\.22,\.8,\.24,1\)/);
+  assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\.open-book-spread\{animation:none!important;transition:none!important\}\}/);
+  assert.doesNotMatch(css.match(/@keyframes book-spread-next\{[^}]+\}/)?.[0] || '', /\b(?:width|height|left|right|top|bottom):/);
+  assert.match(component, /event\.stopPropagation\(\)/);
   assert.match(component, /disabled=\{Boolean\(motion\)\}/);
-  assert.match(component, /key=\{book\.id\}/);
+  assert.doesNotMatch(component, /discovery-demo-(?:left|right)/);
 });
-
 test('friend removal, privacy, local read state and Suggested to Owned are fully interactive', () => {
   let state = createSocialDemo('alice');
   assert.equal(state.friends.length, 4);
