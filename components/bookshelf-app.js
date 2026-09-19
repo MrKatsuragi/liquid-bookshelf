@@ -1954,7 +1954,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
     setAccountMenuOpen(false);
   }
 
-  function openEditBook(book) {
+  function initializeBookModal(book, mode = 'view') {
     const nextDraft = {
       id: book.id,
       preview_suggested: Boolean(book.preview_suggested),
@@ -1982,7 +1982,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
       tagInput: '',
       metadataTags: book.tags.filter((tag) => isMetadataTag(tag.name)).map((tag) => tag.name.replace(/^meta:/i, '')),
     };
-    setModal('view');
+    setModal(mode);
     setDraft(nextDraft);
     setCommunityEntity(canonicalBook(book));
     setDraftBaseline(nextDraft);
@@ -1994,6 +1994,14 @@ export default function BookshelfApp({ discoveryDemo = false }) {
     setSuggestionsOpen(false);
     setOpenMenuId(null);
     setAccountMenuOpen(false);
+  }
+
+  function openBookDetail(book) {
+    initializeBookModal(book, 'view');
+  }
+
+  function openBookEditor(book) {
+    initializeBookModal(book, 'edit');
   }
 
   function requestCloseBookModal() {
@@ -2008,7 +2016,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
           if(modal==='edit') {
             revokeLocalObjectUrl(draft.coverPreviewUrl);
             const original=books.find(book=>book.id===draft.id);
-            if(original) openEditBook(original);else closeBookModal(true);
+            if(original) openBookDetail(original);else closeBookModal(true);
           } else closeBookModal(true);
         },
       });
@@ -2299,7 +2307,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
         ? currentBooks.map((item) => (item.id === book.id ? hydratedBook : item))
         : [hydratedBook, ...currentBooks],
     );
-    if (draft.id) openEditBook(hydratedBook);
+    if (draft.id) openBookDetail(hydratedBook);
     return true;
   }
 
@@ -3265,7 +3273,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
             renderBadges={book => <Badges book={book} compact t={t} />}
             cover={dailyBook ? <Cover book={dailyBook} large priority /> : null}
             badges={dailyBook ? <Badges book={dailyBook} compact t={t} /> : null}
-            onOpen={book => openEditBook(book || dailyBook)}
+            onOpen={book => openBookDetail(book || dailyBook)}
             t={t}
           />
 
@@ -3304,7 +3312,8 @@ export default function BookshelfApp({ discoveryDemo = false }) {
                   viewMode={viewMode}
                   menuOpen={openMenuId === book.id}
                   onToggleMenu={() => setOpenMenuId(openMenuId === book.id ? null : book.id)}
-                  onEdit={() => openEditBook(book)}
+                  onOpen={() => openBookDetail(book)}
+                  onEdit={() => openBookEditor(book)}
                   onDelete={book.preview_suggested ? () => {setOpenMenuId(null);setConfirmRequest({title:t('confirmDelete'),message:t('confirmDeleteMessage'),confirmLabel:t('delete'),danger:true,onConfirm:()=>{setConfirmRequest(null);social.act({type:'delete-suggested',id:book.id});}});} : () => deleteBook(book.id)}
                   onStatus={(status) => book.preview_suggested ? social.act({ type: 'mark-owned', id: book.id }) : updateBookStatus(book, status)}
                   onReadStatus={(isRead) => book.preview_suggested ? social.act({ type: 'mark-read', id: book.id, value: isRead }) : updateReadStatus(book, isRead)}
@@ -3375,7 +3384,10 @@ export default function BookshelfApp({ discoveryDemo = false }) {
         <BookModal
           communityEntity={communityEntity}
           locale={appLanguage}
-          onEditMode={draft.preview_suggested ? undefined : () => setModal('edit')}
+          onEditMode={draft.preview_suggested ? undefined : () => {
+            const original = books.find(book => book.id === draft.id);
+            if (original) openBookEditor(original);
+          }}
           readOnly={Boolean(draft.preview_suggested)}
           communityMode={social.active ? 'demo' : 'live'}
           onShare={social.active ? () => social.open({ kind: 'share', book: draft }) : undefined}
@@ -4259,6 +4271,7 @@ export function BookCard({
   viewMode,
   menuOpen,
   onToggleMenu,
+  onOpen,
   onEdit,
   onDelete,
   onStatus,
@@ -4301,13 +4314,13 @@ export function BookCard({
           return;
         }
         if (longPressRef.current) return;
-        onEdit();
+        onOpen?.();
       }}
       onKeyDown={(event) => {
         if (selectionMode) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
-          onEdit();
+          onOpen?.();
         }
       }}
       onPointerDown={selectionMode ? undefined : startPress}

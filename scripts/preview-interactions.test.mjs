@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { authenticateUsername, AuthUnavailableError } from '../lib/server/username-auth.js';
+import { authenticateUsername, authenticateUsernameRequest, AuthUnavailableError, genericAuthError } from '../lib/server/username-auth.js';
 import { normalizeOpenLibraryEdition } from '../lib/book-search/providers/open-library.js';
 import { toClientCandidate } from '../lib/book-search/candidates.js';
 import { selectedBookMetadata } from '../lib/book-search/field-adapters.js';
@@ -30,6 +30,10 @@ test('real Supabase JS username path performs normalized RPC â†’ auth identity â
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  try {process.env.NEXT_PUBLIC_SUPABASE_URL=`http://127.0.0.1:${server.address().port}`;process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY='isolated-public';process.env.SUPABASE_SERVICE_ROLE_KEY='isolated-secret';delete process.env.SUPABASE_SECRET_KEY;
  const session=await authenticateUsername('  ReAdEr  ','correct');assert.equal(session.access_token,'isolated-token');assert.deepEqual(calls.map(c=>c.path),['/rest/v1/rpc/resolve_username_user_id',`/auth/v1/admin/users/${id}`,'/auth/v1/token?grant_type=password']);assert.equal(calls[0].input.input_username,'reader');assert.equal(await authenticateUsername('reader','wrong'),null);assert.equal(await authenticateUsername('missing','correct'),null);assert.equal(await authenticateUsername('reader',''),null);
+ const valid=await authenticateUsernameRequest({username:' ReAdEr ',password:'correct'});assert.equal(valid.status,200);assert.equal(valid.body.session.access_token,'isolated-token');
+ const wrong=await authenticateUsernameRequest({username:'reader',password:'wrong'});assert.deepEqual(wrong,{status:401,body:{error:genericAuthError}});
+ const unknown=await authenticateUsernameRequest({username:'unknown',password:'correct'});assert.deepEqual(unknown,{status:401,body:{error:genericAuthError}});
  delete process.env.SUPABASE_SERVICE_ROLE_KEY;await assert.rejects(authenticateUsername('reader','correct'),AuthUnavailableError);
+ const unavailable=await authenticateUsernameRequest({username:'reader',password:'correct'});assert.equal(unavailable.status,503);assert.equal(unavailable.body.error,"Couldn't sign you in right now. Please try again.");
  } finally {for(const[key,value]of Object.entries(originals)){if(value===undefined)delete process.env[key];else process.env[key]=value;}await new Promise(resolve=>server.close(resolve));}
 });

@@ -43,9 +43,11 @@ test('ignore, friend requests and demo sharing only change local social state', 
   assert.deepEqual(state.sentRequests, ['demo-novelneighbor']);
   state = reduce(state, { type: 'cancel-request', id: 'demo-novelneighbor' });
   assert.deepEqual(state.sentRequests, []);
-  state = reduce(state, { type: 'share', friendId: 'demo-bookworm' });
+  state = reduce(state, { type: 'share', friendId: 'demo-bookworm', book: demoBooks[0], message: 'Thought you would like this.' });
   assert.match(state.notice, /Sent to Bookworm 📚/);
-  assert.deepEqual(reduce(state, { type: 'share', friendId: 'not-a-friend' }), state);
+  assert.equal(state.sentShares.length, 1);
+  assert.equal(state.sentShares[0].message, 'Thought you would like this.');
+  assert.deepEqual(reduce(state, { type: 'share', friendId: 'not-a-friend', book: demoBooks[0] }), state);
 });
 test('account reset and stale account actions cannot expose a previous demo shelf', () => {
   const initial = createSocialDemo('alice');
@@ -60,6 +62,16 @@ test('social modules contain no network or persistent storage operations', () =>
     const source = readFileSync(new URL(path, import.meta.url), 'utf8');
     assert.doesNotMatch(source, /\bfetch\s*\(|supabase\.|localStorage\.|indexedDB\.|navigator\.share/);
   }
+});
+
+test('discovery motion is transform-only, time-bounded and disabled for reduced motion', () => {
+  const css = readFileSync(new URL('../app/social-preview.css', import.meta.url), 'utf8');
+  const component = readFileSync(new URL('../components/library-highlights.js', import.meta.url), 'utf8');
+  assert.match(css, /340ms cubic-bezier\(\.22,\.8,\.24,1\)/);
+  assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\.discovery-card\{animation:none!important;transition:none!important\}\}/);
+  assert.doesNotMatch(css.match(/\.discovery-enter-next\{[^}]+\}/)?.[0] || '', /\b(?:width|height|left|right|top|bottom):/);
+  assert.match(component, /disabled=\{Boolean\(motion\)\}/);
+  assert.match(component, /key=\{book\.id\}/);
 });
 
 test('friend removal, privacy, local read state and Suggested to Owned are fully interactive', () => {
