@@ -1737,8 +1737,10 @@ select {
   z-index: var(--z-modal);
   display: grid;
   place-items: center;
-  overflow: auto;
+  overflow: hidden;
   overflow-x: hidden;
+  overscroll-behavior: none;
+  touch-action: pan-y;
   background: rgba(17, 33, 43, 0.32);
   padding: 18px;
 }
@@ -1749,6 +1751,9 @@ select {
   max-height: min(760px, calc(100vh - 36px));
   overflow: auto;
   overflow-x: hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
   border-radius: 8px;
   padding: 16px;
 }

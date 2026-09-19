@@ -71,6 +71,7 @@ import { getHydrationState, isCurrentUserRequest, shouldCreateProfile } from '@/
 import { isPassiveSameAccountAuthEvent } from '@/lib/auth/session-events';
 import { isAuthSessionError, withAuthRetry } from '@/lib/supabase/session-recovery';
 import { createDismissInteractionGuard } from '@/lib/ui/dismiss-interaction-guard';
+import { lockBodyScroll } from '@/lib/ui/body-scroll-lock';
 import { APP_DISPLAY_VERSION, CURRENT_RELEASE_ID, RELEASE_NOTES_URL } from '@/lib/release';
 
 const supabase = createSupabaseBrowserClient();
@@ -2694,6 +2695,10 @@ export default function BookshelfApp({ discoveryDemo = false }) {
 
   const allTabs = localizedTabs;
   const social = usePreviewSocial({ enabled: discoveryDemo && authReady && hydrationState === 'ready', userId: session?.user?.id, books });
+  useEffect(() => {
+    if (!modal && !feedbackModal && !updateSplashOpen && !tourActive && !lendingRequest && !confirmRequest) return undefined;
+    return lockBodyScroll();
+  }, [modal, feedbackModal, updateSplashOpen, tourActive, lendingRequest, confirmRequest]);
   const displayBooks = useMemo(() => [...books, ...social.suggested], [books, social.suggested]);
 
   const visibleBooks = useMemo(() => {
@@ -3403,7 +3408,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
         />
       )}
 
-      {social.active && social.state.panel && createPortal(<PreviewSocialPanel key={social.state.panel.kind + (social.state.panel.friendId || '')} social={social} books={displayBooks} renderCover={book => <Cover book={book} large />} renderAvatar={person => <Avatar username={person.username} avatarId={person.avatarId} />} />, document.body)}
+      {social.active && social.state.panel && createPortal(<PreviewSocialPanel social={social} books={displayBooks} renderCover={book => <Cover book={book} large />} renderAvatar={person => <Avatar username={person.username} avatarId={person.avatarId} />} />, document.body)}
       {social.active && social.state.notice && !social.state.panel && <div className="social-toast" role="status">{social.state.notice}</div>}
 
       {modal === 'profile' && (

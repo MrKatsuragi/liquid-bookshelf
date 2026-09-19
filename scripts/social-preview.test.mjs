@@ -73,3 +73,16 @@ test('friend removal, privacy, local read state and Suggested to Owned are fully
   state = reduce(state, { type: 'mark-read', id, value: true }); assert.equal(state.suggested[0].is_read, true);
   state = reduce(state, { type: 'mark-owned', id }); assert.equal(state.suggested[0].status, 'owned'); assert.equal(state.suggested[0].preview_suggested, false);
 });
+
+test('social panels preserve an internal navigation stack without changing routes', () => {
+  let state = createSocialDemo('alice');
+  state = reduce(state, { type: 'open', panel: { kind: 'friends' } });
+  state = reduce(state, { type: 'open', panel: { kind: 'library', friendId: 'demo-shelfexplorer' } });
+  assert.equal(state.panel.kind, 'library');
+  assert.deepEqual(state.panelStack, [{ kind: 'friends' }]);
+  state = reduce(state, { type: 'back' });
+  assert.equal(state.panel.kind, 'friends');
+  assert.deepEqual(state.panelStack, []);
+  state = reduce(state, { type: 'back' });
+  assert.equal(state.panel, null);
+});
