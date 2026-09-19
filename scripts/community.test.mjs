@@ -60,3 +60,11 @@ test('only detail/editor load community; identity is pinned across private edits
   assert.match(route, /user_id: user.id/); assert.doesNotMatch(route, /input.user_id/);
   assert.match(route, /limit\(31\)/); assert.match(route, /if \(!enabled\(\)\)/);
 });
+
+test('Preview community mode short-circuits before fetch and sanitizes live errors', () => {
+  const source = readFileSync(new URL('../components/book-community.js', import.meta.url), 'utf8');
+  const demoBranch = source.indexOf("if (communityMode === 'demo')");
+  assert.ok(demoBranch > 0); assert.ok(source.indexOf('demoCommunity(key)', demoBranch) < source.indexOf('fetch(`/api/community', demoBranch));
+  assert.match(source, /Couldn't load community activity/);
+  assert.doesNotMatch(source, /Unexpected token|response.text()|innerHTML/);
+});

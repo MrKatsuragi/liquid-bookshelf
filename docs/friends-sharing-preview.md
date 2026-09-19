@@ -8,13 +8,13 @@ Accepted recommendations are a separate display layer over the authoritative lib
 
 ## Reading room flow
 
-Friends and Inbox are directly accessible above the library toolbar as well as from the account menu. Rounded warm-paper surfaces, muted accents and serif book headings follow the existing shelf and Book Detail themes. Sharing uses three explicit steps: choose a book with its cached cover, choose a friend, then review and press Send. Book Detail preselects the current book; a friend row preselects the recipient while still allowing a different friend. Selecting either item alone never sends. Shelf book covers reuse the existing Cover component and private image cache; synthetic inbox artwork stays local.
+Friends and Inbox are integrated into the main library toolbar. Mobile uses one compact social control with the inbox count; the account menu contains only profile and settings actions. Rounded warm-paper surfaces, muted accents and serif book headings follow the existing shelf and Book Detail themes. Sharing uses three explicit steps: choose a book with its cached cover, choose a friend, then review and press Send. Book Detail preselects the current book; a friend row preselects the recipient while still allowing a different friend. Selecting either item alone never sends. Shelf book covers reuse the existing Cover component and private image cache; synthetic inbox artwork stays local.
 
 ## Suggested and ownership
 
-Suggested means someone recommended the book. It does not mean the recipient owns, borrowed, or lent it. The demo stores `recommendation_source: 'friend'`, `preview_suggested: true`, `status: null`, and `is_read: false`, rendering **UNREAD + SUGGESTED**. Owned means the user owns a copy; Borrowed means a copy borrowed from someone; Lent means an owned copy is being lent out. These are separate concepts.
+Suggested means someone recommended the book. It does not mean the recipient owns, borrowed, or lent it. The demo stores `recommendation_source: 'friend'`, `preview_suggested: true`, `status: 'suggested'`, and `is_read: false`, rendering **UNREAD + SUGGESTED**. Owned means the user owns a copy; Borrowed means a copy borrowed from someone; Lent means an owned copy is being lent out. These are separate concepts.
 
-A future implementation may let the user acquire a suggested book and set Owned or Borrowed while retaining its recommendation provenance. Suggested books may become eligible for Today's Pick. Neither conversion nor changes to real daily-pick/database behavior are part of this demo.
+A future implementation may let the user acquire a suggested book and set Owned or Borrowed while retaining its recommendation provenance. Suggested books may become eligible for Today's Pick. The Preview supports local Suggested → Owned conversion while preserving read status. Changes to real daily-pick/database behavior are part of this demo.
 
 ## Future backend proposal — notes only, no migrations
 

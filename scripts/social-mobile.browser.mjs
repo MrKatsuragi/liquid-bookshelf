@@ -19,8 +19,8 @@ const stored=await evaluate(`new Promise(resolve=>{const r=indexedDB.open('liqui
 
 await evaluate(`const style=document.createElement('style');style.textContent='nextjs-portal{display:none!important}';document.head.append(style);true`);
 const originalPath=await evaluate('location.pathname');
-assert.equal(await evaluate('document.querySelectorAll(".social-shelf-entry button").length'),2);checks++;
-await click('.social-shelf-entry button');assert.ok(await evaluate('Boolean(document.querySelector(".social-panel"))'));checks++;await click('[aria-label="Close social panel"]');
+assert.equal(await evaluate('document.querySelectorAll(".social-toolbar-friends,.social-toolbar-inbox").length'),2);checks++;
+await click('.social-toolbar-friends');assert.ok(await evaluate('Boolean(document.querySelector(".social-panel"))'));checks++;await click('[aria-label="Close social panel"]');
 const layouts=[];
 for(const width of [375,390,393,430,768,820,1180,1440]) {
   await browser('set','viewport',String(width),'1000');
@@ -28,7 +28,7 @@ for(const width of [375,390,393,430,768,820,1180,1440]) {
   const layout=await evaluate(`(()=>{const card=document.querySelector('.library-view.medium .book-card'),cover=card.querySelector('.book-cover').getBoundingClientRect(),title=card.querySelector('h2').getBoundingClientRect(),author=card.querySelector('.book-info>p').getBoundingClientRect(),menu=card.querySelector('.menu-trigger').getBoundingClientRect(),stage=document.querySelector('.discovery-stack').getBoundingClientRect(),active=document.querySelector('.discovery-active').getBoundingClientRect(),panel=document.querySelector('.discovery-active .daily-book-feature').getBoundingClientRect();return{width:innerWidth,columns:getComputedStyle(document.querySelector('.library-view.medium')).gridTemplateColumns.split(' ').length,cover:cover.width,text:title.width,titleFont:parseFloat(getComputedStyle(card.querySelector('h2')).fontSize),titleLines:getComputedStyle(card.querySelector('h2')).webkitLineClamp,authorFont:parseFloat(getComputedStyle(card.querySelector('.book-info>p')).fontSize),authorWidth:author.width,menuClear:title.left>=menu.right||title.right<=menu.left||title.bottom<=menu.top||title.top>=menu.bottom,badges:[...card.querySelectorAll('.badge')].every(b=>{const r=b.getBoundingClientRect(),c=card.getBoundingClientRect();return r.left>=c.left&&r.right<=c.right&&r.bottom<=c.bottom}),height:stage.height,activeHeight:active.height,contentFits:panel.top>=active.top&&panel.bottom<=active.bottom,overflow:document.documentElement.scrollWidth>innerWidth}})()`);
   assert.ok(!layout.overflow&&layout.badges&&layout.menuClear,JSON.stringify(layout));checks+=3;
   if(width<=430){assert.equal(layout.columns,2);assert.ok(layout.cover<=44&&layout.text>=86&&layout.authorWidth>=86,JSON.stringify(layout));assert.ok(layout.titleFont>=14&&layout.authorFont>=12&&layout.titleLines==='3');assert.equal(layout.height,210);assert.ok(layout.contentFits,JSON.stringify(layout));checks+=5;}
-  else {assert.equal(layout.height,width<=800?278:290);checks++;}
+  else {assert.equal(layout.height,300);checks++;}
   const before=await evaluate(`document.querySelector('.discovery-stack').dataset.activeBook`);
   await browser('click','.discovery-demo-right button');
   assert.notEqual(await evaluate(`document.querySelector('.discovery-stack').dataset.activeBook`),before);checks++;
@@ -39,7 +39,7 @@ for(const width of [375,390,393,430,768,820,1180,1440]) {
 await browser('set','viewport','390','844');
 await browser('screenshot',profile+'/mobile-grid.png');
 await evaluate(`window.__socialTraffic=[];const base=window.fetch;window.fetch=(...args)=>{window.__socialTraffic.push({url:String(args[0]),method:args[1]?.method||'GET'});return base(...args)};const from=window.__fakeSupabase.from;window.__fakeSupabase.from=(...args)=>{window.__socialTraffic.push({table:args[0]});return from(...args)};window.__resetCounts();true`);
-const menu=async(kind)=>{await click('[data-interaction-debug="account-trigger"]');await evaluate(`[...document.querySelectorAll('.social-menu-entries button')].find(b=>b.textContent.includes(${JSON.stringify(kind)})).id='open-social-test';true`);await click('#open-social-test');};
+const menu=async(kind)=>{if(await evaluate('innerWidth<=600')){await click('.social-toolbar-compact');await evaluate(`[...document.querySelectorAll('.social-hub-card')].find(b=>b.textContent.includes(${JSON.stringify(kind)})).id='open-social-test';true`);await click('#open-social-test');}else await click(kind==='Friends'?'.social-toolbar-friends':'.social-toolbar-inbox');};
 const closePanel=()=>click('[aria-label="Close social panel"]');
 const finishShare=async()=>{await browser('screenshot',profile+'/share-friend.png');await click('.social-picker');assert.equal(await evaluate('document.querySelectorAll(".social-toast").length'),0);checks++;await click('.social-continue');assert.ok(await evaluate('Boolean(document.querySelector(".social-send-review"))'));checks++;await browser('screenshot',profile+'/share-review.png');await click('.social-send');};
 await menu('Friends');
@@ -47,35 +47,34 @@ for(const width of [375,390,393,430,820]) for(const theme of ['light','dark']) {
 assert.equal(await evaluate('location.pathname'),originalPath);checks++;
 await browser('fill','.social-search input','Bookworm');
 assert.equal(await evaluate(`document.querySelectorAll('.social-friend').length`),1);checks++;
-await click('.social-friend .soft-button');
+await closePanel();await menu('Friends');await click('.social-friend .soft-button');
 assert.ok(await evaluate(`document.querySelector('.social-readonly-library').textContent.includes('Read-only demo library')`));
 assert.equal(await evaluate(`document.querySelectorAll('.social-readonly-library button,.social-readonly-library input,.social-readonly-library select').length`),0);checks+=2;
 await closePanel();
-await menu('Friends');await browser('fill','.social-search input','ShelfExplorer');await click('.social-friend button');
-assert.equal(await evaluate(`document.querySelector('.social-friend button').disabled`),true);checks++;
+await menu('Friends');await browser('fill','.social-search input','NovelNeighbor');await click('.social-friend button');
+assert.ok(await evaluate(`document.querySelector('.social-friend button').textContent.includes('Cancel Request')`));checks++;await click('.social-friend button');
 await closePanel();await menu('Friends');
 await evaluate(`[...document.querySelectorAll('.social-section button')].find(b=>b.textContent.trim()==='Accept').id='accept-friend-test';true`);await click('#accept-friend-test');
-assert.equal(await evaluate(`document.querySelectorAll('.social-section:first-of-type .social-friend').length`),3);checks++;
+assert.equal(await evaluate(`document.querySelectorAll('.social-section:first-of-type .social-friend').length`),5);checks++;
 await closePanel();
 await menu('Inbox');
 await browser('screenshot',profile+'/inbox.png');
 assert.equal(await evaluate(`document.querySelectorAll('.social-recommendation').length`),3);checks++;
 assert.equal(await evaluate('location.pathname'),originalPath);checks++;
-await click('[data-share-id="share-1"] .primary-button');
-assert.ok(await evaluate(`document.querySelector('.social-status').textContent.includes('Already on your shelf.')`));assert.equal(await evaluate(`document.querySelectorAll('.library-view .book-card').length`),2);checks+=2;
+assert.ok(await evaluate(`document.querySelector('[data-share-id="share-1"] .primary-button').disabled&&document.querySelector('[data-share-id="share-1"] .primary-button').textContent.includes('Already on your shelf')`));assert.equal(await evaluate(`document.querySelectorAll('.library-view .book-card').length`),2);checks+=2;
 await click('[data-share-id="share-2"] .soft-button');assert.equal(await evaluate(`document.querySelectorAll('.social-recommendation').length`),2);checks++;
 await click('[data-share-id="share-0"] .primary-button');assert.equal(await evaluate(`document.querySelectorAll('.social-recommendation').length`),1);checks++;
 await closePanel();
 assert.equal(await evaluate(`document.querySelectorAll('.library-view .book-card').length`),3);checks++;
 const accepted=await evaluate(`(()=>{const badge=document.querySelector('.library-view .suggested'),card=badge.closest('.book-card');card.id='suggested-card-test';return{badges:[...card.querySelectorAll('.badge')].map(b=>b.textContent.trim()),menus:card.querySelectorAll('.book-menu').length}})()`);
-assert.deepEqual(accepted,{badges:['UNREAD','SUGGESTED'],menus:0});checks+=2;
+assert.deepEqual(accepted,{badges:['UNREAD','SUGGESTED'],menus:1});checks+=2;
 await click('#suggested-card-test');assert.equal(await evaluate(`document.querySelectorAll('.detail-edit').length`),0);assert.ok(await evaluate(`document.querySelector('.preview-recommendation-note').textContent.includes('no ownership assigned')`));checks+=2;
 await browser('screenshot',profile+'/featured-book.png');assert.ok(await evaluate('parseFloat(getComputedStyle(document.querySelector(".detail-featured-header")).borderRadius)>=16'));assert.ok(await evaluate('document.querySelector(".book-detail-cover").getBoundingClientRect().width<=88'));checks+=2;await click('.detail-share');assert.equal(await evaluate('location.pathname'),originalPath);await finishShare();assert.ok(await evaluate(`document.querySelector('.social-toast').textContent.includes('Sent to Bookworm 📚')`));checks+=2;
 await click('.book-detail .modal-header button');
 // Menu count updates and focus remains within the modal; no route or backend traffic.
-await click('[data-interaction-debug="account-trigger"]');assert.equal(await evaluate(`document.querySelector('.social-count').textContent`),'1');checks++;
-await evaluate(`[...document.querySelectorAll('.social-menu-entries button')].find(b=>b.textContent.includes('Friends')).id='open-social-test';true`);await click('#open-social-test');
-await click('.social-friend .soft-button:last-child');assert.ok(await evaluate(`document.querySelector('.social-panel').textContent.includes('Choose a book')`));await browser('screenshot',profile+'/share-book.png');await click('.social-book-choice');assert.equal(await evaluate('document.querySelectorAll(".social-toast").length'),0);assert.equal(await evaluate('document.querySelector(".social-book-choice").getAttribute("aria-pressed")'),'true');assert.ok(await evaluate('Boolean(document.querySelector(".social-book-choice .book-cover img"))'));checks+=3;await click('.social-continue');await finishShare();assert.ok(await evaluate(`document.querySelector('.social-toast').textContent.includes('Sent to Bookworm')`));checks+=2;
+assert.equal(await evaluate(`document.querySelector('.social-toolbar-inbox .social-count').textContent`),'1');checks++;
+await menu('Friends');
+await click('.social-friend .social-row-actions .soft-button:nth-child(2)');assert.ok(await evaluate(`document.querySelector('.social-panel').textContent.includes('Choose a book')`));await browser('screenshot',profile+'/share-book.png');await click('.social-book-choice');assert.equal(await evaluate('document.querySelectorAll(".social-toast").length'),0);assert.equal(await evaluate('document.querySelector(".social-book-choice").getAttribute("aria-pressed")'),'true');assert.ok(await evaluate('Boolean(document.querySelector(".social-book-choice .book-cover img"))'));checks+=3;await click('.social-continue');await finishShare();assert.ok(await evaluate(`document.querySelector('.social-toast').textContent.includes('Sent to Bookworm')`));checks+=2;
 assert.deepEqual(await evaluate('window.__socialTraffic'),[]);assert.deepEqual(await evaluate('window.__counts'),{rows:0,signs:0,downloads:0,manifest:0});checks+=2;
 const cached=await evaluate(`new Promise(resolve=>{const r=indexedDB.open('liquid-bookshelf-cache',1);r.onsuccess=()=>{const db=r.result,tx=db.transaction('books');tx.objectStore('books').index('user').getAll('test-user-a').onsuccess=e=>{resolve(e.target.result.map(row=>row.value.id));db.close()}}})`);
 assert.equal(cached.length,2);assert.ok(!cached.some(id=>id.startsWith('preview-')));assert.equal(await evaluate('window.__fixtureBooks.length'),2);checks+=3;

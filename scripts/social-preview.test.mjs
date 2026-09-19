@@ -17,7 +17,7 @@ test('accepted recommendations are unread, suggested and have no ownership', () 
   assert.equal(next.inbox.length, 2);
   assert.equal(next.suggested.length, 1);
   assert.equal(next.suggested[0].is_read, false);
-  assert.equal(next.suggested[0].status, null);
+  assert.equal(next.suggested[0].status, 'suggested');
   assert.equal(next.suggested[0].recommendation_source, 'friend');
   assert.equal(next.suggested[0].preview_suggested, true);
   assert.deepEqual(reduce(next, { type: 'accept', id: 'share-0' }), next);
@@ -39,8 +39,10 @@ test('ignore, friend requests and demo sharing only change local social state', 
   state = reduce(state, { type: 'accept-request', id: 'demo-pageturner' });
   assert.ok(state.friends.includes('demo-pageturner'));
   assert.equal(state.requests.length, 0);
-  state = reduce(state, { type: 'request', id: 'demo-shelfexplorer' });
-  assert.deepEqual(state.sentRequests, ['demo-shelfexplorer']);
+  state = reduce(state, { type: 'request', id: 'demo-novelneighbor' });
+  assert.deepEqual(state.sentRequests, ['demo-novelneighbor']);
+  state = reduce(state, { type: 'cancel-request', id: 'demo-novelneighbor' });
+  assert.deepEqual(state.sentRequests, []);
   state = reduce(state, { type: 'share', friendId: 'demo-bookworm' });
   assert.match(state.notice, /Sent to Bookworm 📚/);
   assert.deepEqual(reduce(state, { type: 'share', friendId: 'not-a-friend' }), state);
@@ -58,4 +60,16 @@ test('social modules contain no network or persistent storage operations', () =>
     const source = readFileSync(new URL(path, import.meta.url), 'utf8');
     assert.doesNotMatch(source, /\bfetch\s*\(|supabase\.|localStorage\.|indexedDB\.|navigator\.share/);
   }
+});
+
+test('friend removal, privacy, local read state and Suggested to Owned are fully interactive', () => {
+  let state = createSocialDemo('alice');
+  assert.equal(state.friends.length, 4);
+  state = reduce(state, { type: 'privacy', value: false }); assert.equal(state.libraryVisible, false);
+  state = reduce(state, { type: 'confirm-remove', id: 'demo-bookworm' }); assert.equal(state.confirmRemove, 'demo-bookworm');
+  state = reduce(state, { type: 'remove-friend', id: 'demo-bookworm' }); assert.equal(state.friends.includes('demo-bookworm'), false);
+  state = reduce(createSocialDemo('alice'), { type: 'accept', id: 'share-0', books: [] });
+  const id = state.suggested[0].id;
+  state = reduce(state, { type: 'mark-read', id, value: true }); assert.equal(state.suggested[0].is_read, true);
+  state = reduce(state, { type: 'mark-owned', id }); assert.equal(state.suggested[0].status, 'owned'); assert.equal(state.suggested[0].preview_suggested, false);
 });

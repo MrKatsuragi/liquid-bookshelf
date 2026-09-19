@@ -37,6 +37,7 @@ import {
   Rows3,
   Search,
   Share2,
+  Sparkles,
   Square,
   Sun,
   Tag,
@@ -53,7 +54,7 @@ import FeedbackForm from '@/components/feedback-form';
 import ConfirmDialog from '@/components/confirm-dialog';
 import LibraryHighlights from '@/components/library-highlights';
 import BookCommunity from '@/components/book-community';
-import { PreviewSocialPanel, SocialMenuEntries, SocialShelfEntry, usePreviewSocial } from '@/components/preview-social';
+import { PreviewSocialPanel, SocialToolbar, usePreviewSocial } from '@/components/preview-social';
 import BookFieldSearch from '@/components/book-field-search';
 import { selectedBookMetadata } from '@/lib/book-search/field-adapters';
 import { canonicalBook } from '@/lib/community/model';
@@ -3012,7 +3013,6 @@ export default function BookshelfApp({ discoveryDemo = false }) {
 
       {configured && session && hydrationState === 'ready' && (
         <>
-          {social.active && <SocialShelfEntry count={social.count} onOpen={kind => { setAccountMenuOpen(false); social.open({ kind }); }} />}
           <section className="toolbar glass" data-tour="controls">
             <div className="filter-popover-root" data-tour="filters">
               <button
@@ -3141,6 +3141,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
               {selectionMode ? <X size={17} /> : <CheckSquare size={18} />}
               <span>{selectionMode ? t('cancel') : t('select')}</span>
             </button>
+            {social.active && <SocialToolbar count={social.count} onOpen={kind => { setAccountMenuOpen(false); social.open({ kind }); }} />}
             <button className="add-button toolbar-add-button" onClick={openAddBook} data-tour="add-book" data-interaction-debug="add-book">
               <BookPlus size={18} /> <span>{t('addBook')}</span>
             </button>
@@ -3180,8 +3181,6 @@ export default function BookshelfApp({ discoveryDemo = false }) {
                   setAccountMenuView('main');
                   setFeedbackModal({ kind, userId: session.user.id });
                 }}
-                socialCount={social.count}
-                onOpenSocial={social.active ? kind => { setAccountMenuOpen(false); setAccountMenuView('main'); social.open({ kind }); } : undefined}
                 onClearCachedLibrary={() => {
                   setAccountMenuOpen(false);
                   setConfirmRequest({title:'Clear cached library data?',message:'Removes book information and cached images for your account from this device. Your server library is unchanged.',confirmLabel:'Clear cache',danger:true,onConfirm:async()=>{setConfirmRequest(null);await clearCachedLibrary();}});
@@ -3290,14 +3289,15 @@ export default function BookshelfApp({ discoveryDemo = false }) {
                   key={book.id}
                   index={index}
                   book={book}
-                  readOnly={Boolean(book.preview_suggested)}
+                  readOnly={false}
                   viewMode={viewMode}
                   menuOpen={openMenuId === book.id}
                   onToggleMenu={() => setOpenMenuId(openMenuId === book.id ? null : book.id)}
                   onEdit={() => openEditBook(book)}
-                  onDelete={() => deleteBook(book.id)}
-                  onStatus={(status) => updateBookStatus(book, status)}
-                  onReadStatus={(isRead) => updateReadStatus(book, isRead)}
+                  onDelete={book.preview_suggested ? undefined : () => deleteBook(book.id)}
+                  onStatus={(status) => book.preview_suggested ? social.act({ type: 'mark-owned', id: book.id }) : updateBookStatus(book, status)}
+                  onReadStatus={(isRead) => book.preview_suggested ? social.act({ type: 'mark-read', id: book.id, value: isRead }) : updateReadStatus(book, isRead)}
+                  onShare={social.active ? () => social.open({ kind: 'share', book }) : undefined}
                   onFindCover={() => findSingleCover(book)}
                   selectionMode={selectionMode && !book.preview_suggested}
                   selected={selectedIds.has(book.id)}
@@ -3366,6 +3366,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
           locale={appLanguage}
           onEditMode={draft.preview_suggested ? undefined : () => setModal('edit')}
           readOnly={Boolean(draft.preview_suggested)}
+          communityMode={social.active ? 'demo' : 'live'}
           onShare={social.active ? () => social.open({ kind: 'share', book: draft }) : undefined}
           viewerProfile={{ username, avatarId: profileAvatarId, avatarUrl: profileImage }}
           onCancelEdit={() => { revokeLocalObjectUrl(draft.coverPreviewUrl); setDraft({ ...draftBaseline }); setModal('view'); setSuggestionsOpen(false); }}
@@ -3876,7 +3877,6 @@ function AccountMenu({
         )}
       </div>
       <div className="account-menu-section"><span className="menu-section-label">Cached data</span><button type="button" className="account-menu-row" role="menuitem" onClick={onClearCachedLibrary}><span><Eraser size={16}/> Clear cached library data</span></button></div>
-      {onOpenSocial && <SocialMenuEntries count={socialCount} onOpen={onOpenSocial} />}
       <FeedbackMenu isAdmin={isFeedbackAdmin} onOpenFeedback={onOpenFeedback} />
       <div className="account-menu-section danger-section">
         <button type="button" className="account-menu-row danger" onClick={onSignOut} role="menuitem">
@@ -3892,6 +3892,7 @@ export function BookModal({
   onShare,
   mode,
   communityEntity,
+  communityMode = 'live',
   locale,
   viewerProfile,
   onEditMode,
@@ -4037,8 +4038,8 @@ export function BookModal({
         <div className="book-detail-cover"><Cover book={coverPreviewBook} large priority /><div className="detail-actions">{!readOnly && <button type="button" className="detail-edit" onClick={onEditMode}><Pencil size={16} /> Edit</button>}{onShare && <button type="button" className="soft-button detail-share" onClick={onShare}><Share2 size={16} /> Share</button>}</div></div>
         <h2>{draft.title}</h2><p className="detail-author">{draft.author}</p>
         <Badges detail book={{ ...draft, tags: draft.tags.map(name => ({ id: name, name })) }} t={t} />
-        <dl className="detail-values">{[[t('publisher'), draft.publisher || '—'], [t('language'), draft.language ? localizeBookLanguageLabel(draft.language, t) : '—'], ['Year', draft.publication_year || '—'], [t('isbn'), draft.isbn], [t('mediaType'), draft.media_type], ['Lent to', draft.status === 'lent' ? draft.lent_to : ''], ['Series', draft.series], ['Issue', draft.issue_number], ['Barcode', draft.barcode]].filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-      </div>{readOnly ? <aside className="preview-recommendation-note"><h3>A suggestion for your next read</h3><p>This book is on your shelf for this Preview session. It is unread and suggested, with no ownership assigned.</p><p>Editing and ownership conversion will come later. Reloading removes this demo recommendation.</p></aside> : <BookCommunity entity={communityEntity} viewerProfile={viewerProfile} renderAvatar={profile => <Avatar username={profile.username} avatarId={profile.avatarId} src={profile.avatarUrl} />} />}</div>
+        <dl className="detail-values">{[[t('publisher'), draft.publisher || '—'], [t('language'), draft.language ? localizeBookLanguageLabel(draft.language, t) : '—'], ['Year', draft.publication_year || '—']].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      </div>{readOnly ? <aside className="preview-recommendation-note"><h3>A suggestion for your next read</h3><p>This book is on your shelf for this Preview session. It is unread and suggested, with no ownership assigned.</p><p>Use the quick menu to mark it Owned when it joins your collection. Reloading removes this demo recommendation.</p></aside> : <BookCommunity communityMode={communityMode} entity={communityEntity} viewerProfile={viewerProfile} renderAvatar={profile => <Avatar username={profile.username} avatarId={profile.avatarId} src={profile.avatarUrl} />} />}</div>
     </section>
   </div>;
 
@@ -4083,6 +4084,7 @@ export function BookModal({
               <div className="editable-cover">
                 <Cover book={coverPreviewBook} large priority />
                 <div className="cover-overlay-actions">
+                  <button type="button" className="cover-overlay-button" title={t('findCover')} aria-label={t('findCover')} onClick={() => { setBookLookup(draft.isbn || draft.title); setSuggestionsOpen(true); }}><WandSparkles size={16} /></button>
                   <label className="cover-overlay-button" title={t('uploadCover')} aria-label={t('uploadCover')}>
                     <Upload size={16} />
                     <input type="file" accept="image/*" onChange={(event) => selectCoverFile(event.target.files?.[0])} />
@@ -4174,11 +4176,12 @@ export function BookModal({
 
             {coverUploadError && <p className="profile-error">{coverUploadError}</p>}
 
-            <div className="status-row" aria-label="Ownership status">
+            <fieldset className="shelf-status-field"><legend>Shelf status</legend><div className="status-row" aria-label="Shelf status">
               <StatusChoice draft={draft} setDraft={setDraft} value="owned" icon={<Library size={17} />} label={t('owned')} />
               <StatusChoice draft={draft} setDraft={setDraft} value="borrowed" icon={<BookOpen size={17} />} label={t('borrowed')} />
               <StatusChoice draft={draft} setDraft={setDraft} value="lent" icon={<UserRound size={17} />} label={t('lent')} />
-            </div>
+              <StatusChoice draft={draft} setDraft={setDraft} value="suggested" icon={<Sparkles size={17} />} label="Suggested" />
+            </div></fieldset>
 
             <div className="read-row" aria-label="Reading status">
               <button
@@ -4345,7 +4348,7 @@ export function BookCard({
   );
 }
 
-function BookMenu({ book, open, onToggle, onDelete, onStatus, onReadStatus, onFindCover, disabled, t }) {
+function BookMenu({ book, open, onToggle, onDelete, onStatus, onReadStatus, onShare, disabled, t }) {
   function runMenuAction(event, action) {
     event.preventDefault();
     event.stopPropagation();
@@ -4372,72 +4375,10 @@ function BookMenu({ book, open, onToggle, onDelete, onStatus, onReadStatus, onFi
 
       {open && (
         <div className="menu-popover" data-interaction-debug="menu">
-          {!book.cover_url && (
-            <button
-              onClick={(event) => runMenuAction(event, onFindCover)}
-              type="button"
-            >
-              <WandSparkles size={15} /> {t('findCover')}
-            </button>
-          )}
-
-          <button
-            onClick={(event) =>
-              runMenuAction(event, () => onReadStatus(!book.is_read))
-            }
-            type="button"
-          >
-            {book.is_read ? <Circle size={15} /> : <CheckCircle2 size={15} />}
-            {book.is_read ? t('markUnread') : t('markRead')}
-          </button>
-
-          {book.status === 'lent' ? (
-            <button
-              onClick={(event) =>
-                runMenuAction(event, () => onStatus('owned'))
-              }
-              type="button"
-            >
-              <Undo2 size={15} /> {t('markReturned')}
-            </button>
-          ) : book.status === 'borrowed' ? (
-            <button
-              onClick={(event) =>
-                runMenuAction(event, () => onStatus('owned'))
-              }
-              type="button"
-            >
-              <Library size={15} /> {t('markOwned')}
-            </button>
-          ) : (
-            <>
-              <button
-                onClick={(event) =>
-                  runMenuAction(event, () => onStatus('lent'))
-                }
-                type="button"
-              >
-                <UserRound size={15} /> {t('markLent')}
-              </button>
-
-              <button
-                onClick={(event) =>
-                  runMenuAction(event, () => onStatus('borrowed'))
-                }
-                type="button"
-              >
-                <BookOpen size={15} /> {t('markBorrowed')}
-              </button>
-            </>
-          )}
-
-          <button
-            onClick={(event) => runMenuAction(event, onDelete)}
-            className="danger"
-            type="button"
-          >
-            <Trash2 size={15} /> {t('delete')}
-          </button>
+          {onShare && <button onClick={(event) => runMenuAction(event, onShare)} type="button"><Share2 size={15} /> Share</button>}
+          <button onClick={(event) => runMenuAction(event, () => onReadStatus(!book.is_read))} type="button">{book.is_read ? <Circle size={15} /> : <CheckCircle2 size={15} />}{book.is_read ? t('markUnread') : t('markRead')}</button>
+          {(book.status === 'suggested' || book.preview_suggested) && <button onClick={(event) => runMenuAction(event, () => onStatus('owned'))} type="button"><Library size={15} /> Mark as Owned</button>}
+          {onDelete && <button onClick={(event) => runMenuAction(event, onDelete)} className="danger menu-delete" type="button"><Trash2 size={15} /> {t('delete')}</button>}
         </div>
       )}
     </div>
@@ -4454,7 +4395,7 @@ function Badges({ book, compact = false, detail = false, t }) {
         {book.is_read ? <CheckCircle2 size={11} /> : <Circle size={11} />}
         {book.is_read ? t('read').toUpperCase() : t('unread').toUpperCase()}
       </span>
-      {book.preview_suggested && <span className="badge suggested">SUGGESTED</span>}
+      {(book.preview_suggested || book.status === 'suggested') && <span className="badge suggested">SUGGESTED</span>}
       {book.status === 'borrowed' && (
         <span className="badge borrowed">
           <BookOpen size={11} /> {t('borrowed').toUpperCase()}
