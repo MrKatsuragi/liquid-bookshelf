@@ -23,7 +23,8 @@ function Discovery({ dailyBook, books = [], cover, badges, renderCover, renderBa
   const [active, setActive] = useState(0);
   const [moving, setMoving] = useState(false);
   const timer = useRef(null);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const frame = useRef(null);
+  useEffect(() => () => { window.clearTimeout(timer.current); window.cancelAnimationFrame(frame.current); }, []);
 
   function positionFor(index) {
     if (index === active) return 'center';
@@ -34,10 +35,15 @@ function Discovery({ dailyBook, books = [], cover, badges, renderCover, renderBa
   function move(next) {
     if (moving || cards.length < 2 || next === active) return;
     setMoving(true);
-    setActive((next + cards.length) % cards.length);
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setMoving(false), reduced ? 40 : 370);
+    window.cancelAnimationFrame(frame.current);
+    frame.current = window.requestAnimationFrame(() => {
+      frame.current = window.requestAnimationFrame(() => {
+        setActive((next + cards.length) % cards.length);
+        timer.current = window.setTimeout(() => setMoving(false), reduced ? 40 : 670);
+      });
+    });
   }
   function open(event, book) { event.preventDefault(); event.stopPropagation(); onOpen(book); }
 
@@ -47,7 +53,7 @@ function Discovery({ dailyBook, books = [], cover, badges, renderCover, renderBa
         const position = positionFor(index);
         const center = position === 'center';
         const side = position === 'previous' || position === 'next';
-        return <article key={card.key} className={`discovery-card discovery-card-${position}`} data-position={position} data-book-id={card.book.id} aria-hidden={position === 'parked' ? 'true' : undefined}>
+        return <article key={card.key} className={`discovery-card discovery-card-${position}`} data-position={position} data-book-id={card.book.id} aria-hidden={position === 'parked' ? 'true' : undefined} onTransitionEnd={event => { if (event.target === event.currentTarget && moving) setMoving(false); }}>
           <button type="button" className="discovery-card-hit" disabled={!side || moving} aria-label={position === 'previous' ? `Show previous: ${card.book.title}` : position === 'next' ? `Show next: ${card.book.title}` : undefined} onClick={() => move(index)} />
           <button type="button" className="discovery-cover" tabIndex={center ? 0 : -1} aria-label={`Open ${card.book.title}`} onClick={event => open(event, card.book)}>{renderCover ? renderCover(card.book) : cover}</button>
           <div className="discovery-card-copy">

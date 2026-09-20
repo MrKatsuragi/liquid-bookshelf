@@ -1103,13 +1103,13 @@ select {
 
 .bulk-bar {
   position: sticky;
-  top: calc(env(safe-area-inset-top) + 76px);
+  top: calc(env(safe-area-inset-top) + 81px);
   z-index: 16;
   display: grid;
   gap: 9px;
   border-radius: 8px;
-  margin: 0 0 12px;
-  padding: 10px;
+  margin: 18px 0 12px;
+  padding: 13px;
 }
 
 .bulk-bar strong {
@@ -1124,7 +1124,7 @@ select {
 
 .bulk-actions {
   display: grid;
-  grid-template-columns: auto auto minmax(280px, 1fr) auto;
+  grid-template-columns: minmax(310px, 1.25fr) minmax(220px, auto) minmax(330px, 1.35fr) minmax(112px, auto);
   align-items: stretch;
   gap: 0;
 }
@@ -1132,28 +1132,28 @@ select {
 .bulk-action-group {
   display: grid;
   align-content: start;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
-  padding: 0 12px;
+  padding: 0 14px;
   border-left: 1px solid rgba(19, 40, 56, 0.12);
 }
 .bulk-action-group:first-child { padding-left: 0; border-left: 0; }
 .bulk-action-group:last-child { padding-right: 0; }
-.bulk-action-group > div { display: flex; flex-wrap: wrap; gap: 7px; }
+.bulk-action-group > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .bulk-section-label { color:#60737b; font-size:10px; font-weight:950; letter-spacing:.1em; text-transform:uppercase; }
-.bulk-selection-group strong { font-size:13px; line-height:1; }
+.bulk-selection-group strong { font-size:17px; line-height:1.15; font-weight:900; }
 .bulk-actions button {
   display: inline-flex;
-  min-height: 38px;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   border: 0;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.68);
   color: #243d49;
-  padding: 0 10px;
-  font-size: 0.84rem;
+  padding: 0 14px;
+  font-size: 0.88rem;
   font-weight: 900;
 }
 
@@ -1167,9 +1167,14 @@ select {
   color: #8f2630;
 }
 
+.bulk-danger-group { align-content:end; }
+.bulk-danger-group > div { height:44px; }
+.bulk-danger-group .danger { width:100%; min-width:96px; }
+
 @media (max-width: 1180px) and (min-width: 541px) {
   .bulk-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap:12px; }
   .bulk-action-group:nth-child(odd) { padding-left:0; border-left:0; }
+  .bulk-danger-group { align-content:end; }
 }
 
 .tabs {
@@ -3529,7 +3534,7 @@ select {
   }
 
   .bulk-bar {
-    top: calc(env(safe-area-inset-top) + 74px);
+    top: calc(env(safe-area-inset-top) + 79px);
   }
 
   .category-tools {
@@ -3862,7 +3867,8 @@ select {
 
   .bulk-bar {
     position: sticky;
-    top: calc(env(safe-area-inset-top) + 70px);
+    top: calc(env(safe-area-inset-top) + 75px);
+    margin-top: 18px;
     margin-bottom: 10px;
     padding: 9px;
   }
@@ -3875,11 +3881,12 @@ select {
   .bulk-action-group { padding:10px 0 0; border-left:0; border-top:1px solid rgba(19,40,56,.12); }
   .bulk-action-group:first-child { padding-top:0; border-top:0; }
   .bulk-action-group > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .bulk-danger-group > div { grid-template-columns:1fr; }
 
   .bulk-actions button {
     min-height: 42px;
-    padding: 0 8px;
-    font-size: 0.78rem;
+    padding: 0 10px;
+    font-size: 0.82rem;
   }
 
   .select-book-button {
