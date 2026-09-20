@@ -24,12 +24,12 @@ test('unread books are preferred and an all-read library falls back to every eli
   assert.ok(allRead.some((book) => book.id === selectDailyBook(allRead, 'user-one', '2026-09-17', '2026-09-16').id));
 });
 
-test('the featured panel is an open-book spread with separate book and page targets', () => {
+test('the featured panel is a flat three-card carousel with separate navigation and detail targets', () => {
   const source = readFileSync(new URL('../components/library-highlights.js', import.meta.url), 'utf8');
-  assert.ok(source.includes('open-book-spread'));
-  assert.ok(source.includes('open-book-book-content'));
-  assert.ok(source.includes('open-book-left'));
-  assert.ok(source.includes('open-book-right'));
+  assert.ok(source.includes("return 'center'"));
+  assert.ok(source.includes('discovery-card-hit'));
+  assert.ok(source.includes('discovery-cover'));
+  assert.ok(source.includes('discovery-title'));
   assert.ok(source.includes('event.stopPropagation()'));
   assert.ok(!source.includes('discovery-demo-left'));
 });

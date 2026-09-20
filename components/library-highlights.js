@@ -14,48 +14,52 @@ export default function LibraryHighlights(props) {
 }
 
 function Discovery({ dailyBook, books = [], cover, badges, renderCover, renderBadges, onOpen, t, discoveryDemo = false }) {
-  const spreads = useMemo(() => {
+  const cards = useMemo(() => {
     const candidates = [dailyBook, ...books.filter(book => book?.id !== dailyBook.id && !book?.deleted_at && !book?.archived)];
     const unique = [...new Map(candidates.filter(Boolean).map(book => [book.id, book])).values()];
-    const chosen = discoveryDemo && unique.length
-      ? Array.from({ length: 4 }, (_, index) => unique[index % unique.length])
-      : unique.slice(0, 1);
-    return chosen.map((book, index) => ({ book, label: modules[index]?.[0] || 'From Your Shelf', copy: modules[index]?.[1] || modules[2][1] }));
+    const chosen = discoveryDemo && unique.length ? Array.from({ length: 4 }, (_, index) => unique[index % unique.length]) : unique.slice(0, 1);
+    return chosen.map((book, index) => ({ book, label: modules[index][0], copy: modules[index][1], key: `${book.id}-${index}` }));
   }, [books, dailyBook, discoveryDemo]);
   const [active, setActive] = useState(0);
-  const [motion, setMotion] = useState('');
-  const timers = useRef([]);
-  useEffect(() => () => timers.current.forEach(window.clearTimeout), []);
-  const current = spreads[active] || spreads[0];
-  function turn(next, direction) {
-    if (!spreads.length || motion || next === active) return;
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const target = (next + spreads.length) % spreads.length;
-    setMotion(`${direction}-out`);
-    timers.current.forEach(window.clearTimeout);
-    if (reduced) {
-      setActive(target);
-      timers.current = [window.setTimeout(() => setMotion(''), 20)];
-      return;
-    }
-    timers.current = [
-      window.setTimeout(() => { setActive(target); setMotion(`${direction}-in`); }, 155),
-      window.setTimeout(() => setMotion(''), 340),
-    ];
+  const [moving, setMoving] = useState(false);
+  const timer = useRef(null);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  function positionFor(index) {
+    if (index === active) return 'center';
+    if (index === (active - 1 + cards.length) % cards.length) return 'previous';
+    if (index === (active + 1) % cards.length) return 'next';
+    return 'parked';
   }
-  function open(event) { event.preventDefault(); event.stopPropagation(); onOpen(current.book); }
-  return <section className="library-highlights discovery-book" aria-label={t('libraryHighlights')}>
-    <article className={`open-book-spread${motion ? ` is-turning-${motion}` : ''}`} data-active-book={current.book.id} data-spread-index={active} aria-busy={motion ? 'true' : undefined}>
-      <div className="open-book-page open-book-left" role="button" tabIndex="0" aria-label="Previous discovery spread" aria-disabled={Boolean(motion)} onClick={() => turn(active - 1, 'previous')} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') turn(active - 1, 'previous'); }}>
-        <button type="button" className="open-book-book-content" aria-label={`Open ${current.book.title}`} onClick={open} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') open(event); }}>
-          <span className="open-book-cover">{renderCover ? renderCover(current.book) : cover}</span>
-        </button>
-      </div>
-      <div className="open-book-page open-book-right" role="button" tabIndex="0" aria-label="Next discovery spread" aria-disabled={Boolean(motion)} onClick={() => turn(active + 1, 'next')} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') turn(active + 1, 'next'); }}>
-        <span className="open-book-editorial"><span className="open-book-kicker"><BookOpen size={14}/>{current.label}</span><button type="button" className="open-book-title" onClick={open}>{current.book.title}</button><span className="open-book-author">{current.book.author}</span><span className="open-book-copy">{current.copy}</span>{renderBadges ? renderBadges(current.book) : badges}<small>{active + 1} of {spreads.length}</small></span>
-      </div>
-      <span className="open-book-gutter" aria-hidden="true" />
-    </article>
-    <nav className="open-book-dots" aria-label="Discovery spreads">{spreads.map((spread, index) => <button key={`${spread.book.id}-${index}`} type="button" className={index === active ? 'active' : ''} aria-label={`Show ${spread.label}`} aria-current={index === active ? 'true' : undefined} onClick={() => turn(index, index > active ? 'next' : 'previous')} disabled={Boolean(motion)}><span /></button>)}</nav>
+  function move(next) {
+    if (moving || cards.length < 2 || next === active) return;
+    setMoving(true);
+    setActive((next + cards.length) % cards.length);
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setMoving(false), reduced ? 40 : 370);
+  }
+  function open(event, book) { event.preventDefault(); event.stopPropagation(); onOpen(book); }
+
+  return <section className="library-highlights discovery-carousel" aria-label={t('libraryHighlights')}>
+    <div className="discovery-stage" aria-live="polite">
+      {cards.map((card, index) => {
+        const position = positionFor(index);
+        const center = position === 'center';
+        const side = position === 'previous' || position === 'next';
+        return <article key={card.key} className={`discovery-card discovery-card-${position}`} data-position={position} data-book-id={card.book.id} aria-hidden={position === 'parked' ? 'true' : undefined}>
+          <button type="button" className="discovery-card-hit" disabled={!side || moving} aria-label={position === 'previous' ? `Show previous: ${card.book.title}` : position === 'next' ? `Show next: ${card.book.title}` : undefined} onClick={() => move(index)} />
+          <button type="button" className="discovery-cover" tabIndex={center ? 0 : -1} aria-label={`Open ${card.book.title}`} onClick={event => open(event, card.book)}>{renderCover ? renderCover(card.book) : cover}</button>
+          <div className="discovery-card-copy">
+            <span className="discovery-kicker"><BookOpen size={14}/>{card.label}</span>
+            <button type="button" className="discovery-title" tabIndex={center ? 0 : -1} onClick={event => open(event, card.book)}>{card.book.title}</button>
+            <span className="discovery-author">{card.book.author}</span>
+            <span className="discovery-status">{renderBadges ? renderBadges(card.book) : badges}</span>
+            <p>{card.copy}</p>
+          </div>
+        </article>;
+      })}
+    </div>
+    <nav className="discovery-dots" aria-label="Discovery cards">{cards.map((card, index) => <button key={card.key} type="button" className={index === active ? 'active' : ''} aria-label={`Show ${card.label}`} aria-current={index === active ? 'true' : undefined} disabled={moving} onClick={() => move(index)}><span /></button>)}</nav>
   </section>;
 }

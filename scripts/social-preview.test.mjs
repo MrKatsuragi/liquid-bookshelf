@@ -14,7 +14,7 @@ test('accepted recommendations are unread, suggested and have no ownership', () 
   const initial = createSocialDemo('alice');
   const next = reduce(initial, { type: 'accept', id: 'share-0', books: [], createdAt: '2026-09-18T12:00:00Z' });
   assert.equal(initial.suggested.length, 0);
-  assert.equal(next.inbox.length, 2);
+  assert.equal(next.inbox.length, 3);
   assert.equal(next.suggested.length, 3);
   assert.equal(next.suggested[0].is_read, false);
   assert.equal(next.suggested[0].status, 'suggested');
@@ -36,7 +36,7 @@ test('canonical duplicates including ISBN10/13 and repeated inbox editions never
 test('ignore, friend requests and demo sharing only change local social state', () => {
   let state = createSocialDemo('alice');
   state = reduce(state, { type: 'ignore', id: 'share-2' });
-  assert.equal(state.inbox.length, 2);
+  assert.equal(state.inbox.length, 3);
   state = reduce(state, { type: 'accept-request', id: 'demo-pageturner' });
   assert.ok(state.friends.includes('demo-pageturner'));
   assert.equal(state.requests.length, 0);
@@ -56,7 +56,7 @@ test('account reset and stale account actions cannot expose a previous demo shel
   const next = reduce(reduce(initial, { type: 'accept', id: 'share-0' }), { type: 'reset', ownerId: 'bob' });
   assert.equal(next.ownerId, 'bob');
   assert.equal(next.suggested.length, 0);
-  assert.equal(next.inbox.length, 3);
+  assert.equal(next.inbox.length, 4);
 });
 test('social modules contain no network or persistent storage operations', () => {
   for (const path of ['../lib/social/preview.js', '../components/preview-social.js']) {
@@ -65,16 +65,17 @@ test('social modules contain no network or persistent storage operations', () =>
   }
 });
 
-test('open-book motion is transform-only, time-bounded and reduced-motion safe', () => {
+test('flat discovery cards animate physical positions and remain reduced-motion safe', () => {
   const css = readFileSync(new URL('../app/social-preview.css', import.meta.url), 'utf8');
   const component = readFileSync(new URL('../components/library-highlights.js', import.meta.url), 'utf8');
-  assert.match(css, /book-out-next 155ms/);
-  assert.match(css, /book-in-next 185ms/);
-  assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\.open-book-spread\{animation:none!important;transition:none!important\}\}/);
-  assert.doesNotMatch(css.match(/@keyframes book-(?:out|in)-next\{[^}]+\}/)?.[0] || '', /\b(?:width|height|left|right|top|bottom):/);
+  assert.match(css, /transform 360ms cubic-bezier\(\.22,\.75,\.25,1\)/);
+  assert.match(css, /filter 360ms ease/);
+  assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\.discovery-card\{transition-duration:40ms!important;filter:none!important\}\}/);
+  assert.match(css, /discovery-card-previous\{transform:translateX\(-73%\) scale\(\.84\)/);
+  assert.match(css, /discovery-card-next\{transform:translateX\(73%\) scale\(\.84\)/);
   assert.match(component, /event\.stopPropagation\(\)/);
-  assert.match(component, /aria-disabled=\{Boolean\(motion\)\}/);
-  assert.doesNotMatch(component, /discovery-demo-(?:left|right)/);
+  assert.match(component, /if \(moving/);
+  assert.doesNotMatch(component, /open-book-spread/);
 });
 test('friend removal, privacy, local read state and Suggested to Owned are fully interactive', () => {
   let state = createSocialDemo('alice');
