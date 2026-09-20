@@ -68,11 +68,12 @@ test('social modules contain no network or persistent storage operations', () =>
 test('open-book motion is transform-only, time-bounded and reduced-motion safe', () => {
   const css = readFileSync(new URL('../app/social-preview.css', import.meta.url), 'utf8');
   const component = readFileSync(new URL('../components/library-highlights.js', import.meta.url), 'utf8');
-  assert.match(css, /330ms cubic-bezier\(\.22,\.8,\.24,1\)/);
+  assert.match(css, /book-out-next 155ms/);
+  assert.match(css, /book-in-next 185ms/);
   assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\.open-book-spread\{animation:none!important;transition:none!important\}\}/);
-  assert.doesNotMatch(css.match(/@keyframes book-spread-next\{[^}]+\}/)?.[0] || '', /\b(?:width|height|left|right|top|bottom):/);
+  assert.doesNotMatch(css.match(/@keyframes book-(?:out|in)-next\{[^}]+\}/)?.[0] || '', /\b(?:width|height|left|right|top|bottom):/);
   assert.match(component, /event\.stopPropagation\(\)/);
-  assert.match(component, /disabled=\{Boolean\(motion\)\}/);
+  assert.match(component, /aria-disabled=\{Boolean\(motion\)\}/);
   assert.doesNotMatch(component, /discovery-demo-(?:left|right)/);
 });
 test('friend removal, privacy, local read state and Suggested to Owned are fully interactive', () => {

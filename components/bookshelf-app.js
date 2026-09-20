@@ -3308,6 +3308,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
                   selected={selectedIds.has(book.id)}
                   onSelect={() => toggleSelection(book.id)}
                   onEnterSelection={() => {
+                    setOpenMenuId(null);
                     setSelectionMode(true);
                     setSelectedIds(new Set([book.id]));
                   }}
