@@ -14,6 +14,8 @@ export default function FeedbackForm({ kind, onClose, onSuccess, dismissGuard })
   const [fieldErrors, setFieldErrors] = useState({});
   const dialog = useRef(null);
   const dirty = useRef(false);
+  const closing = useRef(false);
+  const closeTimer = useRef(null);
   const closeButton = useRef(null);
   const [discarding, setDiscarding] = useState(false);
   useEffect(() => {
@@ -23,15 +25,19 @@ export default function FeedbackForm({ kind, onClose, onSuccess, dismissGuard })
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      element.close();
+      window.clearTimeout(closeTimer.current);
+      if (element?.open) element.close();
       document.body.style.overflow = previousOverflow;
       if (previouslyFocused?.isConnected) previouslyFocused.focus();
     };
   }, []);
   function requestClose() {
-    if (busy.current) return;
-    if (dirty.current) setDiscarding(true);
-    else onClose();
+    if (busy.current || closing.current) return;
+    closing.current = true;
+    if (dirty.current) {
+      setDiscarding(true);
+      closeTimer.current = window.setTimeout(() => { closing.current = false; }, 250);
+    } else onClose();
   }
   function outside(event) {
     if (event.target !== event.currentTarget) return;

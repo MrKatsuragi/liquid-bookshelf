@@ -3911,6 +3911,8 @@ export function BookModal({
   const [coverUploadError, setCoverUploadError] = useState('');
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const dismissingRef = useRef(false);
+  const dismissTimerRef = useRef(null);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [identifierLookupLoading, setIdentifierLookupLoading] = useState(false);
   const [identifierMessage, setIdentifierMessage] = useState('');
@@ -3928,17 +3930,25 @@ export function BookModal({
   useEffect(() => {
     suggestions.slice(0, 5).forEach((book) => preloadCoverUrl(book.displayCover || book.cover_url));
   }, [suggestions]);
-  useEffect(() => () => identifierLookupAbortRef.current?.abort(), []);
+  useEffect(() => () => { identifierLookupAbortRef.current?.abort(); window.clearTimeout(dismissTimerRef.current); }, []);
   const coverPreviewBook = {
     ...draft,
     cover_url: draft.coverPreviewUrl || (draft.removeCover ? '' : (draft.cover_display_url || draft.cover_url)),
   };
 
+  function dismissOnce() {
+    if (dismissingRef.current) return;
+    dismissingRef.current = true;
+    onClose();
+    window.clearTimeout(dismissTimerRef.current);
+    dismissTimerRef.current = window.setTimeout(() => { dismissingRef.current = false; }, 250);
+  }
+
   function handleBackdropInteraction(event) {
     if (event.target !== event.currentTarget) return;
     const dismiss = () => {
       onOutsideDismiss?.();
-      onClose();
+      dismissOnce();
     };
     if (event.type === 'pointerdown') dismissGuard?.mark(event, dismiss);
     event.stopPropagation();
@@ -4030,7 +4040,7 @@ export function BookModal({
   if (mode === 'view') return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={draft.title}
     onPointerDown={handleBackdropInteraction} onPointerUp={event => { if (event.target === event.currentTarget) event.stopPropagation(); }} onPointerCancel={clearBackdropInteraction} onClick={handleBackdropInteraction}>
     <section className="book-modal glass book-detail" onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
-      <div className="modal-header detail-featured-header"><div><span>{draft.preview_suggested ? "A reader’s suggestion" : "On your shelf"}</span><h2>{draft.title}</h2><p className="detail-header-author">{draft.author}</p></div><button type="button" className="icon-button soft" onClick={onClose} aria-label={t('close')}><X size={18} /></button></div>
+      <div className="modal-header detail-featured-header"><div><span>{draft.preview_suggested ? "A reader’s suggestion" : "On your shelf"}</span><h2>{draft.title}</h2><p className="detail-header-author">{draft.author}</p></div><button type="button" className="icon-button soft" onClick={dismissOnce} aria-label={t('close')}><X size={18} /></button></div>
       <div className="modal-layout book-experience-layout"><div className="book-detail-metadata">
         <div className="book-detail-cover"><Cover book={coverPreviewBook} large priority /><div className="detail-actions">{!readOnly && <button type="button" className="detail-edit" onClick={onEditMode}><Pencil size={16} /> Edit</button>}{onShare && <button type="button" className="soft-button detail-share" onClick={onShare}><Share2 size={16} /> Share</button>}</div></div>
         <h2>{draft.title}</h2><p className="detail-author">{draft.author}</p>
@@ -4070,7 +4080,7 @@ export function BookModal({
             <span>{mode === 'add' ? t('addBook') : t('editBook')}</span>
             <h2>{mode === 'add' ? t('findBook') : t('updateBook')}</h2>
           </div>
-          <button type="button" className="icon-button soft" onClick={onClose} title={t('close')}>
+          <button type="button" className="icon-button soft" onClick={dismissOnce} title={t('close')}>
             <X size={18} />
           </button>
         </div>
@@ -4222,7 +4232,7 @@ export function BookModal({
               />
             </label>
 
-            <div className="editor-actions"><button type="button" className="soft-button" onClick={mode === 'edit' ? onCancelEdit : onClose} disabled={saving}>Cancel</button><button className="primary-button" disabled={saving}>
+            <div className="editor-actions"><button type="button" className="soft-button" onClick={mode === 'edit' ? onCancelEdit : dismissOnce} disabled={saving}>Cancel</button><button className="primary-button" disabled={saving}>
               <Check size={18} />
               {mode === 'add' ? t('saveBook') : t('saveChanges')}
             </button></div>

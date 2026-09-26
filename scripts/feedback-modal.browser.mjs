@@ -65,6 +65,13 @@ export default function Harness() {
     await browser('click','button[aria-label="Close feedback form"]');
     await assertPath(); checks+=4;
   }
+  for(let cycle=0;cycle<20;cycle++) {
+    await browser('click','button[role=menuitem]:nth-of-type(1)');
+    await evaluate(`(()=>{const button=document.querySelector('button[aria-label="Close feedback form"]');button.click();button.click();button.click();return true})()`);
+    await new Promise(resolve=>setTimeout(resolve,25));
+    assert.equal(await evaluate('document.querySelectorAll("dialog").length'),0);
+  }
+  assert.deepEqual(await evaluate('window.__feedbackErrors'),[]); checks+=21;
   await browser('set','viewport','393','844');
   await evaluate(`document.documentElement.dataset.resolvedTheme='dark'; true`);
   await browser('click','button[role=menuitem]:nth-of-type(1)');
