@@ -125,7 +125,7 @@ select {
 }
 
 .menu-dismiss-backdrop {
-  z-index: calc(var(--z-popover) - 1);
+  z-index: calc(var(--z-toolbar) - 1);
 }
 
 .filter-dismiss-backdrop,
@@ -454,6 +454,9 @@ select {
   text-align: left;
   font-weight: 850;
 }
+
+.dropdown-option-label { display:inline-flex; align-items:center; gap:8px; }
+.dropdown-option-label svg { flex:0 0 auto; }
 
 .dropdown-popover button:hover,
 .dropdown-popover button.active {
@@ -1083,9 +1086,9 @@ select {
   color: white;
 }
 
-.sort-control .dropdown-trigger {
-  background: transparent;
-}
+.sort-control .dropdown-trigger,
+.view-control .dropdown-trigger { min-height:44px; background:transparent; }
+.view-control,.toolbar-view-wrapper { min-width:122px; }
 
 .export-button {
   display: inline-flex;
@@ -1107,12 +1110,12 @@ select {
 
 .bulk-bar {
   position: sticky;
-  top: calc(env(safe-area-inset-top) + 81px);
+  top: calc(env(safe-area-inset-top) + 92px);
   z-index: 16;
   display: grid;
   gap: 9px;
   border-radius: 8px;
-  margin: 18px 0 12px;
+  margin: 27px 0 12px;
   padding: 13px;
 }
 
@@ -1626,13 +1629,16 @@ select {
   font-size: 0.98rem;
   font-weight: 900;
   line-height: 1.18;
-  white-space: nowrap;
+  white-space: normal;
   text-overflow: ellipsis;
 }
 
-.cover-title-marquee > span { display:inline-block; min-width:max-content; }
+.cover-title-marquee > span { display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+.cover-title-marquee.is-overflowing > span { display:inline-block; min-width:max-content; white-space:nowrap; overflow:visible; }
 .cover-title-marquee.is-overflowing { text-overflow:clip; mask-image:linear-gradient(90deg,transparent 0,#000 8px,#000 calc(100% - 8px),transparent 100%); }
-.cover-title-marquee.is-overflowing > span { animation:cover-title-marquee var(--title-duration) ease-in-out infinite; }
+.cover-title-marquee.is-overflowing > span { animation:cover-title-marquee var(--title-duration) ease-in-out infinite; animation-play-state:paused; }
+.book-card.cover:hover .cover-title-marquee.is-overflowing > span,.book-card.cover:focus-within .cover-title-marquee.is-overflowing > span{animation-play-state:running}
+@media(hover:none){.cover-title-marquee.is-overflowing>span{animation-play-state:running}.is-page-scrolling .cover-title-marquee.is-overflowing>span{animation-play-state:paused}}
 @keyframes cover-title-marquee { 0%,20% { transform:translateX(0); } 65%,82% { transform:translateX(calc(-1 * var(--title-travel))); } 100% { transform:translateX(0); } }
 
 .book-card.cover .book-info p {
@@ -3884,8 +3890,8 @@ select {
 
   .bulk-bar {
     position: sticky;
-    top: calc(env(safe-area-inset-top) + 75px);
-    margin-top: 18px;
+    top: calc(env(safe-area-inset-top) + 86px);
+    margin-top: 27px;
     margin-bottom: 10px;
     padding: 9px;
   }

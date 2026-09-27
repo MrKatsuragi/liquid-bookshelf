@@ -73,7 +73,7 @@ function Discovery({ dailyBook, books = [], cover, badges, renderCover, renderBa
         const center = position === 'center';
         const side = position === 'previous' || position === 'next';
         return <article key={card.key} className={`discovery-card discovery-card-${position}`} data-position={position} data-book-id={card.book.id} aria-hidden={position === 'parked' ? 'true' : undefined} onTransitionEnd={event => { if (event.target === event.currentTarget && moving) setMoving(false); }}>
-          <button type="button" className="discovery-card-hit" disabled={!side || moving} aria-label={position === 'previous' ? `Show previous: ${card.book.title}` : position === 'next' ? `Show next: ${card.book.title}` : undefined} onClick={() => { if (!suppressOpen.current) move(index); }} />
+          <button type="button" className="discovery-card-hit" disabled={position === 'parked' || moving} aria-label={center ? `Open ${card.book.title}` : position === 'previous' ? `Show previous: ${card.book.title}` : `Show next: ${card.book.title}`} onClick={() => { if (suppressOpen.current) return; if (center) onOpen(card.book); else move(index); }} />
           <span className="discovery-kicker"><BookOpen size={14}/>{card.label}</span>
           <button type="button" className="discovery-cover" tabIndex={center ? 0 : -1} aria-label={`Open ${card.book.title}`} onClick={event => open(event, card.book)}>{renderCover ? renderCover(card.book) : cover}</button>
           <div className="discovery-card-copy">

@@ -20,7 +20,10 @@ try {
   assert.ok(ready);
   await browser('open','http://localhost:3011');
   await browser('wait','--load','networkidle');
-  await browser('click','.auth-footer-action');
+  let signInReady=false;for(let index=0;index<40;index+=1){signInReady=await evaluate(`document.querySelector("#signin-identifier")!==null`);if(signInReady)break;await new Promise(resolve=>setTimeout(resolve,100));}
+  assert.ok(signInReady);assert.equal(await evaluate(`document.querySelector("#signup-username")===null`),true);checks++;
+  await browser('set','viewport','390','844');
+  await browser('screenshot','.git/login-mobile.png');
   await evaluate(`window.__loginCalls=0;const original=window.fetch;window.fetch=async(...args)=>{if(String(args[0])==='/api/auth/username-login'){window.__loginCalls++;if(window.__network)throw new Error('offline');await new Promise(resolve=>setTimeout(resolve,120));return Response.json({error:'Username/email or password is incorrect.'},{status:401});}return original(...args)};true`);
 
   await browser('fill','#signin-identifier','AdaExample');
@@ -33,6 +36,8 @@ try {
   assert.deepEqual(await evaluate(`({identifier:document.querySelector('#signin-identifier').enterKeyHint,password:document.querySelector('#signin-password').enterKeyHint})`),{identifier:'next',password:'go'});
   checks += 5;
 
+  await browser('set','viewport','1280','900');
+  await browser('screenshot','.git/login-desktop.png');
   await browser('fill','#signin-password','correct horse battery staple');
   await browser('click','#signin-identifier');
   await browser('press','Enter');

@@ -215,7 +215,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [showSigninPassword, setShowSigninPassword] = useState(false);
-  const [authMode, setAuthMode] = useState('signup');
+  const [authMode, setAuthMode] = useState('signin');
   const [signupStep, setSignupStep] = useState(1);
   const [usernameAvailability, setUsernameAvailability] = useState('idle');
   const [username, setUsername] = useState('');
@@ -351,6 +351,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
       ]),
     [t],
   );
+  const ActiveViewIcon = localizedViewOptions.find(([value]) => value === viewMode)?.[2] || Grid2X2;
 
   useEffect(() => {
     const savedTheme = normalizeTheme(localStorage.getItem(themeStorageKey) || document.documentElement.dataset.theme);
@@ -808,6 +809,17 @@ export default function BookshelfApp({ discoveryDemo = false }) {
       document.removeEventListener('keydown', closeOnEscape);
     };
   }, [modal, draft, draftBaseline]);
+
+  useEffect(() => {
+    let scrollTimer;
+    const markScrolling = () => {
+      document.documentElement.classList.add('is-page-scrolling');
+      window.clearTimeout(scrollTimer);
+      scrollTimer = window.setTimeout(() => document.documentElement.classList.remove('is-page-scrolling'), 180);
+    };
+    window.addEventListener('scroll', markScrolling, true);
+    return () => { window.clearTimeout(scrollTimer); window.removeEventListener('scroll', markScrolling, true); document.documentElement.classList.remove('is-page-scrolling'); };
+  }, []);
 
   useEffect(() => {
     if (!accountMenuOpen) return undefined;
@@ -1357,7 +1369,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
     setEmail('');
     setPassword('');
     setConfirmPassword('');
-    setAuthMode('signup');
+    setAuthMode('signin');
     setBookLookup('');
     setSuggestions([]);
     setCoverCandidates([]);
@@ -1953,6 +1965,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
     setSuggestionsOpen(false);
     setOpenMenuId(null);
     setAccountMenuOpen(false);
+    setFilterMenuOpen(false);
   }
 
   function initializeBookModal(book, mode = 'view') {
@@ -1995,6 +2008,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
     setSuggestionsOpen(false);
     setOpenMenuId(null);
     setAccountMenuOpen(false);
+    setFilterMenuOpen(false);
   }
 
   function openBookDetail(book) {
@@ -3036,7 +3050,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
                 ref={filterMenuButtonRef}
                 type="button"
                 className={filterMenuOpen ? 'filter-menu-button active' : 'filter-menu-button'}
-                onClick={() => setFilterMenuOpen((current) => !current)}
+                onClick={() => { setAccountMenuOpen(false); setOpenMenuId(null); setFilterMenuOpen((current) => !current); }}
                 aria-expanded={filterMenuOpen}
                 aria-controls="library-filter-tabs"
                 aria-label={t('libraryFilters')}
@@ -3095,19 +3109,8 @@ export default function BookshelfApp({ discoveryDemo = false }) {
                       />
                     </div>
                     <div className="mobile-menu-label">{t('libraryViewMode')}</div>
-                    <div className="mobile-menu-view-buttons mobile-tour-target" aria-label={t('libraryViewMode')} data-tour="mobile-view-switcher">
-                      {localizedViewOptions.map(([value, label, Icon]) => (
-                        <button
-                          type="button"
-                          key={value}
-                          className={viewMode === value ? 'active' : ''}
-                          onClick={() => setViewMode(value)}
-                          title={label}
-                        >
-                          <Icon size={16} />
-                          {label}
-                        </button>
-                      ))}
+                    <div className="mobile-tour-target mobile-view-dropdown" data-tour="mobile-view-switcher">
+                      <Dropdown className="mobile-menu-dropdown" value={viewMode} options={localizedViewOptions.map(([value, label, Icon]) => ({ value, label, icon:<Icon size={16}/> }))} onChange={setViewMode} label={t('libraryViewMode')} leadingIcon={<ActiveViewIcon size={16}/>} dismissGuard={dismissInteractionGuardRef.current} onOpen={() => { setFilterMenuOpen(false); setAccountMenuOpen(false); setOpenMenuId(null); }} />
                     </div>
 
                   </div>
@@ -3129,24 +3132,16 @@ export default function BookshelfApp({ discoveryDemo = false }) {
                 label={t('sort')}
                 leadingIcon={<ArrowDownAZ size={16} />}
                 dismissGuard={dismissInteractionGuardRef.current}
+                onOpen={() => { setFilterMenuOpen(false); setAccountMenuOpen(false); setOpenMenuId(null); }}
               />
             </div>
-            <div className="view-switcher" aria-label={t('libraryViewMode')} data-tour="view-switcher">
-              {localizedViewOptions.map(([value, label, Icon]) => (
-                <button
-                  key={value}
-                  className={viewMode === value ? 'active' : ''}
-                  onClick={() => setViewMode(value)}
-                  title={label}
-                >
-                  <Icon size={17} />
-                </button>
-              ))}
+            <div className="toolbar-view-wrapper" data-tour="view-switcher">
+              <Dropdown className="view-control" value={viewMode} options={localizedViewOptions.map(([value, label, Icon]) => ({ value, label, icon:<Icon size={16}/> }))} onChange={setViewMode} label={t('libraryViewMode')} leadingIcon={<ActiveViewIcon size={16}/>} dismissGuard={dismissInteractionGuardRef.current} onOpen={() => { setFilterMenuOpen(false); setAccountMenuOpen(false); setOpenMenuId(null); }} />
             </div>
 
             </div>
             <div className="toolbar-group toolbar-right">
-            {social.active && <SocialToolbar count={social.count} onOpen={kind => { setAccountMenuOpen(false); social.open({ kind }); }} />}
+            {social.active && <SocialToolbar count={social.count} onOpen={kind => { setFilterMenuOpen(false); setOpenMenuId(null); setAccountMenuOpen(false); social.open({ kind }); }} />}
             <button className="add-button toolbar-add-button" onClick={openAddBook} data-tour="add-book" data-interaction-debug="add-book">
               <BookPlus size={18} /> <span>{t('addBook')}</span>
             </button>
@@ -3155,6 +3150,8 @@ export default function BookshelfApp({ discoveryDemo = false }) {
                 ref={accountButtonRef}
                 className="profile-button"
                 onClick={() => {
+                  setFilterMenuOpen(false);
+                  setOpenMenuId(null);
                   setAccountMenuOpen((current) => !current);
                   setAccountMenuView('main');
                 }}
@@ -3299,7 +3296,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
                   readOnly={false}
                   viewMode={viewMode}
                   menuOpen={openMenuId === book.id}
-                  onToggleMenu={() => setOpenMenuId(openMenuId === book.id ? null : book.id)}
+                  onToggleMenu={() => { setFilterMenuOpen(false); setAccountMenuOpen(false); setOpenMenuId(openMenuId === book.id ? null : book.id); }}
                   onOpen={() => openBookDetail(book)}
                   onEdit={() => openBookEditor(book)}
                   onDelete={book.preview_suggested ? () => {setOpenMenuId(null);setConfirmRequest({title:t('confirmDelete'),message:t('confirmDeleteMessage'),confirmLabel:t('delete'),danger:true,onConfirm:()=>{setConfirmRequest(null);social.act({type:'delete-suggested',id:book.id});}});} : () => deleteBook(book.id)}
@@ -3597,7 +3594,7 @@ function AppLogo() {
   );
 }
 
-function Dropdown({ value, options, onChange, label, leadingIcon, compact = false, className = '', dismissGuard }) {
+function Dropdown({ value, options, onChange, label, leadingIcon, compact = false, className = '', dismissGuard, onOpen }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   const selected = options.find((option) => option.value === value) || options[0];
@@ -3652,10 +3649,11 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
         aria-label={label}
         title={label}
         data-interaction-debug="dropdown-trigger"
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => setOpen((current) => { if (!current) onOpen?.(); return !current; })}
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
+            onOpen?.();
             setOpen(true);
           }
         }}
@@ -3692,7 +3690,7 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
                   choose(option.value);
                 }}
               >
-                <span>{option.label}</span>
+                <span className="dropdown-option-label">{option.icon}{option.label}</span>
                 {option.value === value && <Check size={14} />}
               </button>
             ))}
@@ -4256,10 +4254,19 @@ function MarqueeBookTitle({ title }) {
     const text = textRef.current;
     if (!frame || !text) return undefined;
     const measure = () => {
-      const overflow = Math.ceil(text.scrollWidth - frame.clientWidth);
-      frame.classList.toggle('is-overflowing', overflow > 2);
+      const computed = getComputedStyle(text);
+      const probe = document.createElement('span');
+      probe.textContent = title;
+      Object.assign(probe.style, { position:'fixed', visibility:'hidden', pointerEvents:'none', left:'-10000px', top:'0', width:`${frame.clientWidth}px`, height:'auto', whiteSpace:'normal', display:'block', font:computed.font, lineHeight:computed.lineHeight });
+      document.body.append(probe);
+      const lineHeight = Number.parseFloat(computed.lineHeight) || 18;
+      const exceedsTwoLines = probe.getBoundingClientRect().height > lineHeight * 2 + 1;
+      Object.assign(probe.style, { width:'max-content', whiteSpace:'nowrap' });
+      const overflow = Math.ceil(probe.getBoundingClientRect().width - frame.clientWidth);
+      probe.remove();
+      frame.classList.toggle('is-overflowing', exceedsTwoLines && overflow > 2);
       frame.style.setProperty('--title-travel', `${Math.max(0, overflow)}px`);
-      frame.style.setProperty('--title-duration', `${Math.max(6, overflow / 40 + 4)}s`);
+      frame.style.setProperty('--title-duration', `${Math.max(7, overflow / 40 + 3)}s`);
     };
     measure();
     const observer = new ResizeObserver(measure);

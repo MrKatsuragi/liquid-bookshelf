@@ -68,8 +68,8 @@ test('social modules contain no network or persistent storage operations', () =>
 test('flat discovery cards animate physical positions and remain reduced-motion safe', () => {
   const css = readFileSync(new URL('../app/social-preview.css', import.meta.url), 'utf8');
   const component = readFileSync(new URL('../components/library-highlights.js', import.meta.url), 'utf8');
-  assert.match(css, /transform 650ms cubic-bezier\(\.22,\.75,\.25,1\)/);
-  assert.match(css, /filter 650ms cubic-bezier\(\.22,\.75,\.25,1\)/);
+  assert.match(css, /transform 650ms cubic-bezier\(\.22,1,\.36,1\)/);
+  assert.match(css, /filter 650ms cubic-bezier\(\.22,1,\.36,1\)/);
   assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\.discovery-card,\.discovery-cover\{transition-duration:40ms!important\}\.discovery-card\{filter:none!important\}\}/);
   assert.match(css, /discovery-card-previous\{transform:translateX\(-38\.5%\) scale\(\.95\);opacity:\.52;filter:blur\(2px\)/);
   assert.match(css, /discovery-card-next\{transform:translateX\(38\.5%\) scale\(\.95\);opacity:\.52;filter:blur\(2px\)/);
