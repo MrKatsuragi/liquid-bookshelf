@@ -8,6 +8,12 @@ export async function cacheBrowserDriver(session,profile) {
     const cli=process.env.FEEDBACK_BROWSER_CLI;
     if(!cli)throw new Error('Set FEEDBACK_BROWSER_CLI or WEBKIT_MODULE');
     return async(...args)=>{
+      if(args[0]==='swipe') {
+        const box=JSON.parse((await run(cli,['--session',session,...(profile?['--profile',profile]:[]),'eval',`document.querySelector('.discovery-stage').getBoundingClientRect().toJSON()`],{timeout:30000})).stdout.trim());
+        const left=args[1]==='left',center=box.x+box.width/2,from=center+(left?110:-110),to=center+(left?-110:110),y=box.y+Math.min(110,box.height/2);
+        for(const action of [['move',String(Math.round(from)),String(Math.round(y))],['down'],['move',String(Math.round(to)),String(Math.round(y))],['up']])await run(cli,['--session',session,...(profile?['--profile',profile]:[]),'mouse',...action],{timeout:30000});
+        return 'swiped';
+      }
       if(args[0]==='click'&&args[1].startsWith('.discovery-demo-')) {
         const point=JSON.parse((await run(cli,['--session',session,...(profile?['--profile',profile]:[]),'eval',peekPoint(args[1])],{timeout:30000})).stdout.trim());
         for(const action of [['move',String(Math.round(point.x)),String(Math.round(point.y))],['down'],['up']])await run(cli,['--session',session,...(profile?['--profile',profile]:[]),'mouse',...action],{timeout:30000});
@@ -39,6 +45,7 @@ export async function cacheBrowserDriver(session,profile) {
     if(command==='click'){if(args[0].startsWith('.discovery-demo-')){const point=await page.evaluate(peekPoint(args[0]));await page.mouse.move(point.x,point.y);await page.waitForTimeout(100);await page.mouse.click(point.x,point.y);}else await page.locator(args[0]).first().click();await page.waitForTimeout(40);await page.evaluate(() => Array.from(document.querySelectorAll('.discovery-card'),element=>getComputedStyle(element).transform));return 'clicked';}
     if(command==='fill'){await page.locator(args[0]).first().fill(args[1]);return 'filled';}
     if(command==='set'&&args[0]==='viewport'){await page.setViewportSize({width:Number(args[1]),height:Number(args[2])});await page.waitForTimeout(40);await page.evaluate(() => Array.from(document.querySelectorAll('.discovery-card'),element=>getComputedStyle(element).transform));return 'viewport';}
+    if(command==='swipe'){const box=await page.locator('.discovery-stage').boundingBox();const left=args[0]==='left',center=box.x+box.width/2,from=center+(left?110:-110),to=center+(left?-110:110),y=box.y+Math.min(110,box.height/2);await page.mouse.move(from,y);await page.mouse.down();await page.mouse.move(to,y,{steps:8});await page.mouse.up();await page.waitForTimeout(40);return 'swiped';}
     if(command==='reload'){await page.reload();return 'reloaded';}
     if(command==='snapshot')return await page.locator('body').innerText();
     if(command==='screenshot'){const path=args[0]||profile+'/failure.png';await page.screenshot({path,fullPage:true});return path;}

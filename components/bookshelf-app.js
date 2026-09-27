@@ -294,6 +294,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
   const authGenerationRef = useRef(0);
   const authRecoveryNoticeRef = useRef(false);
   const signInPendingRef = useRef(false);
+  const signInPasswordRef = useRef(null);
   const pendingThemePreferenceRef = useRef(null);
   const pendingAuthLanguageRef = useRef(null);
   const dismissInteractionGuardRef = useRef(null);
@@ -2977,7 +2978,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
                 <form onSubmit={signIn} noValidate className="auth-stack">
                 <label className="auth-field" htmlFor="signin-identifier">
                   {t('usernameOrEmail')}
-                  <input id="signin-identifier" name="signin_identifier" autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t('usernameOrEmail')} type="text" required />
+                  <input id="signin-identifier" name="signin_identifier" autoComplete="username" autoCapitalize="none" spellCheck={false} enterKeyHint="next" value={email} onChange={(event) => setEmail(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !(signInPasswordRef.current?.value || password)) { event.preventDefault(); setLoginError(''); signInPasswordRef.current?.focus(); } }} placeholder={t('usernameOrEmail')} type="text" required />
                 </label>
                 <label className="auth-field" htmlFor="signin-password">
                   {t('password')}
@@ -2992,6 +2993,8 @@ export default function BookshelfApp({ discoveryDemo = false }) {
                     onToggle={() => setShowSigninPassword((current) => !current)}
                     t={t}
                     required
+                    inputRef={signInPasswordRef}
+                    enterKeyHint="go"
                   />
                 </label>
                 <p className="login-error" role="alert">{loginError}</p><button type="submit" className="primary-button">{t('signIn')}</button>
@@ -3700,8 +3703,9 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
   );
 }
 
-function PasswordField({ id, name, autoComplete, value, onValueChange, placeholder, visible, onToggle, t, required = false }) {
-  const inputRef = useRef(null);
+function PasswordField({ id, name, autoComplete, value, onValueChange, placeholder, visible, onToggle, t, required = false, inputRef: providedInputRef, enterKeyHint }) {
+  const localInputRef = useRef(null);
+  const inputRef = providedInputRef || localInputRef;
 
   function toggleVisibility() {
     const input = inputRef.current;
@@ -3732,6 +3736,7 @@ function PasswordField({ id, name, autoComplete, value, onValueChange, placehold
         placeholder={placeholder}
         type={visible ? 'text' : 'password'}
         required={required}
+        enterKeyHint={enterKeyHint}
       />
       <button
         type="button"
@@ -4243,6 +4248,28 @@ export function BookModal({
   );
 }
 
+function MarqueeBookTitle({ title }) {
+  const frameRef = useRef(null);
+  const textRef = useRef(null);
+  useLayoutEffect(() => {
+    const frame = frameRef.current;
+    const text = textRef.current;
+    if (!frame || !text) return undefined;
+    const measure = () => {
+      const overflow = Math.ceil(text.scrollWidth - frame.clientWidth);
+      frame.classList.toggle('is-overflowing', overflow > 2);
+      frame.style.setProperty('--title-travel', `${Math.max(0, overflow)}px`);
+      frame.style.setProperty('--title-duration', `${Math.max(6, overflow / 40 + 4)}s`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(frame);
+    observer.observe(text);
+    return () => observer.disconnect();
+  }, [title]);
+  return <h2 ref={frameRef} className="cover-title-marquee"><span ref={textRef}>{title}</span></h2>;
+}
+
 export function BookCard({
   readOnly = false,
   index = 0,
@@ -4350,7 +4377,7 @@ export function BookCard({
           </>
         ) : (
           <>
-            <h2>{book.title}</h2>
+            {viewMode === 'cover' ? <MarqueeBookTitle title={book.title} /> : <h2>{book.title}</h2>}
             <p>{book.author}</p>
             <Badges book={book} t={t} />
           </>

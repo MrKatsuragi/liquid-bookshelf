@@ -78,7 +78,9 @@ test('login uses one semantic form and actual autofilled form values', () => {
   assert.match(form, /button type="submit"/);
   assert.match(appSource, /new FormData\(event\.currentTarget\)/);
   assert.match(appSource, /signInPendingRef\.current/);
-  assert.doesNotMatch(form, /onKeyDown=/);
+  assert.match(form, /onKeyDown=.*event\.key === 'Enter'.*event\.preventDefault\(\).*signInPasswordRef\.current\?\.focus\(\)/);
+  assert.match(form, /enterKeyHint="next"/);
+  assert.match(form, /enterKeyHint="go"/);
 });
 
 test('email login keeps the direct Supabase password flow', () => {

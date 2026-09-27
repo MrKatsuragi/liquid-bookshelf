@@ -29,8 +29,9 @@ try {
   assert.equal(await evaluate('window.__loginCalls'),0);
   assert.equal(await evaluate('document.activeElement.id'),'signin-password');
   assert.equal(await evaluate('document.querySelector("form.auth-stack").noValidate'),true);
-  assert.ok(await evaluate('document.querySelector(".login-error").textContent.includes("Enter your password.")'));
-  checks += 4;
+  assert.equal(await evaluate('document.querySelector(".login-error").textContent'),'');
+  assert.deepEqual(await evaluate(`({identifier:document.querySelector('#signin-identifier').enterKeyHint,password:document.querySelector('#signin-password').enterKeyHint})`),{identifier:'next',password:'go'});
+  checks += 5;
 
   await browser('fill','#signin-password','correct horse battery staple');
   await browser('click','#signin-identifier');
