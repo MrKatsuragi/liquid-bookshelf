@@ -64,9 +64,9 @@ create trigger comments_guard before insert or update on public.public_book_comm
 -- Definer is needed because the private profiles RLS only exposes one's own profile.
 create function community_private.profiles(user_ids uuid[]) returns table(user_id uuid,username text,profile_avatar_id text)
 language sql stable security definer set search_path='' as $$
- select p.id,p.username,p.profile_avatar_id from public.profiles p
- where auth.uid() is not null and p.id=any(user_ids) and cardinality(user_ids)<=50
- and exists(select 1 from public.public_book_comments c where c.user_id=p.id)
+ select p.user_id,p.username,p.profile_avatar_id from public.profiles p
+ where auth.uid() is not null and p.user_id=any(user_ids) and cardinality(user_ids)<=50
+ and exists(select 1 from public.public_book_comments c where c.user_id=p.user_id)
 $$;
 revoke all on function community_private.profiles(uuid[]) from public,anon,authenticated;
 grant usage on schema community_private to authenticated;

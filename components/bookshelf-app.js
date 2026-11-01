@@ -72,6 +72,10 @@ import BarcodeScanner from '@/components/barcode-scanner';
 import { coverCandidateKey } from '@/lib/book-search/candidates';
 import { detectIdentifier, identifierStatusKey, isExactIdentifier } from '@/lib/book-search/identifier';
 import { buildBookSearchRequest } from '@/lib/book-search/request';
+import { countryDefaultLanguage, countryNames, filterCountryOptions, normalizeCountryCode, shouldAutoDetectCountry } from '@/lib/book-search/country';
+import { enrichSuggestionCovers, fetchSuggestionCover, withEnrichedCover } from '@/lib/book-search/cover-enrichment';
+import { normalizeSearchLanguage } from '@/lib/book-search/session-language';
+import { isMissingCountryColumnError, mergeProfileData, PROFILE_COUNTRY_SELECT } from '@/lib/profile-persistence';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/browser';
 import { appLanguages, createTranslator, normalizeAppLanguage } from '@/lib/i18n';
 import { getHydrationState, isCurrentUserRequest, shouldCreateProfile } from '@/lib/auth/hydration';
@@ -156,6 +160,7 @@ const themeOptions = [
 const bookCoverBucket = 'book-covers';
 const themeStorageKey = 'liquid-bookshelf:theme';
 const preAuthLanguageKey = 'liquid_bookshelf_language';
+const searchLanguageStorageKey = 'liquid-bookshelf:book-search-language';
 const currentReleaseId = CURRENT_RELEASE_ID;
 const releaseProfileCutoff = '2026-08-11T00:00:00.000Z';
 const releaseNotesUrl = RELEASE_NOTES_URL;
@@ -171,6 +176,22 @@ const defaultAvatarOptions = [
   { id: 'female-3', label: 'Dark-skinned woman avatar', bg: '#e7f7ff', hair: '#18151d', shirt: '#357a96', skin: '#6a402c', variant: 'afro' },
   { id: 'female-4', label: 'Short-haired woman avatar', bg: '#edf7ee', hair: '#2b3a2f', shirt: '#668f5b', skin: '#b98261', variant: 'bob' },
 ];
+
+function readSearchLanguageSession() {
+  try {
+    return normalizeSearchLanguage(window.sessionStorage.getItem(searchLanguageStorageKey));
+  } catch {
+    return 'all';
+  }
+}
+
+function writeSearchLanguageSession(value) {
+  try {
+    window.sessionStorage.setItem(searchLanguageStorageKey, normalizeSearchLanguage(value));
+  } catch {
+    // Session storage can be unavailable in privacy-restricted browsers.
+  }
+}
 
 function normalizeUsernameValue(value) {
   return String(value || '').trim().toLowerCase();
@@ -201,7 +222,7 @@ function interactionDebugTarget(target) {
 
 export const PrivateCoverCacheContext = createContext(null);
 
-export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled = false }) {
+export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled = false, hostedSocial = false }) {
   const [session, setSession] = useState(null);
   const [books, setBooks] = useState([]);
   const [tags, setTags] = useState([]);
@@ -253,6 +274,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const isFeedbackAdmin = useFeedbackAdmin(session?.user?.id, accountMenuOpen);
   const [accountMenuView, setAccountMenuView] = useState('main');
+  const [countryCode, setCountryCode] = useState('');
+  const [countryInitializedAt, setCountryInitializedAt] = useState('');
+  const [languageInitializedAt, setLanguageInitializedAt] = useState('');
   const [accountMenuPosition, setAccountMenuPosition] = useState({});
   const [openMenuId, setOpenMenuId] = useState(null);
   const [viewMode, setViewMode] = useState('medium');
@@ -288,6 +312,10 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const lookupTimer = useRef(null);
   const lookupAbort = useRef(null);
   const lookupCache = useRef(new Map());
+  const coverSearchGenerationRef = useRef(0);
+  // null = unknown, false = hosted profiles table has no country columns yet (keep choices in memory only).
+  const profileCountryColumnsAvailableRef = useRef(null);
+  const countryDetectionAttemptRef = useRef('');
   const noticeTimer = useRef(null);
   const selectedBookNoticeTimer = useRef(null);
   const filterMenuButtonRef = useRef(null);
@@ -370,6 +398,10 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     if (savedTheme) setThemePreference(savedTheme);
     const savedLanguage = readPreAuthLanguage() || 'en';
     setAppLanguage(savedLanguage);
+  }, []);
+
+  useEffect(() => {
+    setSearchLanguage(readSearchLanguageSession());
   }, []);
 
   function handlePreAuthLanguageChange(nextLanguage) {
@@ -660,6 +692,33 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   }, [authReady, authVersion, preferenceKey, session?.user?.id]);
 
   useEffect(() => {
+    const userId = session?.user?.id;
+    if (!authReady || !shouldAutoDetectCountry({
+      userId,
+      profileReady,
+      countryCode,
+      countryInitializedAt,
+      attemptedUserId: countryDetectionAttemptRef.current,
+    })) return;
+    countryDetectionAttemptRef.current = userId;
+
+    async function initializeCountry() {
+      try {
+        const response = await fetch('/api/country', { cache: 'no-store' });
+        if (!response.ok) return;
+        const data = await response.json();
+        const detected = normalizeCountryCode(data.country);
+        if (!detected || currentUserIdRef.current !== userId) return;
+        await saveCountryPreference(detected, { detected: true, initializeLanguage: !languageInitializedAt });
+      } catch {
+        // Country detection is optional. Manual selection stays available in the account menu.
+      }
+    }
+
+    initializeCountry();
+  }, [authReady, countryCode, countryInitializedAt, languageInitializedAt, profileReady, session?.user?.id]);
+
+  useEffect(() => {
     const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
     localStorage.setItem(preferenceKey, JSON.stringify({ ...saved, viewMode }));
   }, [preferenceKey, viewMode]);
@@ -795,9 +854,10 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       return;
     }
 
+    const generation = ++coverSearchGenerationRef.current;
     lookupTimer.current = window.setTimeout(async () => {
       const query = detected.value;
-      const cacheKey = `${detected.type}:${normalizeSearchText(query)}|${searchLanguage}|${appLanguage}|fast`;
+      const cacheKey = `${detected.type}:${normalizeSearchText(query)}|${searchLanguage}|${countryCode || 'none'}|${appLanguage}|fast`;
       const cached = lookupCache.current.get(cacheKey);
       if (cached) {
         setSuggestions(cached.results);
@@ -805,6 +865,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         setLookupDiagnostics(cached.diagnostics || null);
         setDeepLookupAvailable(true);
         setLookupLoading(false);
+        enrichVisibleSuggestionCovers(cached.results, generation);
         return;
       }
 
@@ -820,6 +881,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         setCoverCandidates(data.coverCandidates || []);
         setLookupDiagnostics(data.diagnostics || null);
         setDeepLookupAvailable(true);
+        enrichVisibleSuggestionCovers(data.results, generation);
       } catch (error) {
         if (error.name === 'AbortError') return;
         setSuggestions([]);
@@ -831,7 +893,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         if (!controller.signal.aborted) setLookupLoading(false);
       }
     }, 280);
-  }, [appLanguage, bookLookup, modal, searchLanguage, suggestionsOpen]);
+  }, [appLanguage, bookLookup, countryCode, modal, searchLanguage, suggestionsOpen]);
 
   useEffect(() => {
     function closeMenus(event) {
@@ -1114,6 +1176,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       mode,
       language: searchLanguage,
       locale: appLanguage,
+      country: countryCode,
     });
     const response = await fetch(`/api/book-search?${params}`, { signal });
     const data = await response.json();
@@ -1125,6 +1188,18 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     };
   }
 
+  // Fills in covers for the top suggestions that came back without one; stale searches are dropped.
+  function enrichVisibleSuggestionCovers(results, generation = ++coverSearchGenerationRef.current) {
+    return enrichSuggestionCovers(results, {
+      isCurrent: () => generation === coverSearchGenerationRef.current,
+      onCover: (book, cover) => {
+        const enriched = withEnrichedCover(book, cover);
+        setSuggestions((current) => current.map((candidate) => candidate.id === book.id ? enriched : candidate));
+        setCoverCandidates((current) => [...current.filter((candidate) => candidate.id !== book.id), enriched]);
+      },
+    });
+  }
+
   async function showMoreEditions() {
     const query = bookLookup.trim();
     const detected = detectIdentifier(query);
@@ -1133,13 +1208,14 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     lookupAbort.current?.abort();
     const controller = new AbortController();
     lookupAbort.current = controller;
-    const cacheKey = `${detected.type}:${normalizeSearchText(detected.value)}|${searchLanguage}|${appLanguage}|deep`;
+    const cacheKey = `${detected.type}:${normalizeSearchText(detected.value)}|${searchLanguage}|${countryCode || 'none'}|${appLanguage}|deep`;
     const cached = lookupCache.current.get(cacheKey);
     if (cached) {
       setSuggestions(cached.results);
       setCoverCandidates(cached.coverCandidates || []);
       setLookupDiagnostics(cached.diagnostics || null);
       setDeepLookupAvailable(false);
+      enrichVisibleSuggestionCovers(cached.results);
       return;
     }
 
@@ -1151,6 +1227,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       setCoverCandidates(data.coverCandidates || []);
       setLookupDiagnostics(data.diagnostics || null);
       setDeepLookupAvailable(false);
+      enrichVisibleSuggestionCovers(data.results);
     } catch (error) {
       if (error.name !== 'AbortError') showNotice(`${error.message}. Fast results are still available.`, 'warning');
     } finally {
@@ -1408,6 +1485,10 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     setProfileImage('');
     setProfileAvatarId('');
     setProfileAvatarPath('');
+    setCountryCode('');
+    setCountryInitializedAt('');
+    setLanguageInitializedAt('');
+    countryDetectionAttemptRef.current = '';
     setAuthIdentities([]);
     setOnboardingCompleted(false);
     setOnboardingCompletedAt('');
@@ -1510,13 +1591,14 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   async function lookupBookIdentifier(value, signal) {
     const detected = typeof value === 'object' ? value : detectIdentifier(value);
     if (!isBookLookupReady(detected) || detected.type === 'text') throw new Error(t('invalidIdentifier'));
-    const cacheKey = `${detected.type}:${detected.value}|all|${appLanguage}|deep`;
+    const cacheKey = `${detected.type}:${detected.value}|all|${countryCode || 'none'}|${appLanguage}|deep`;
     const cached = lookupCache.current.get(cacheKey);
     const data = cached || await (async () => {
       const { params } = buildBookSearchRequest(detected.value, {
         mode: 'deep',
         language: 'all',
         locale: appLanguage,
+        country: countryCode,
       });
       const response = await fetch(`/api/book-search?${params}`, { signal });
       const payload = await response.json();
@@ -1534,6 +1616,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     setCoverCandidates(data.coverCandidates);
     setLookupDiagnostics(data.diagnostics);
     setDeepLookupAvailable(false);
+    enrichVisibleSuggestionCovers(data.results);
     if (data.results[0]) {
       useSuggestion(data.results[0]);
       return { found: true, detected, result: data.results[0] };
@@ -1604,7 +1687,66 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       showNotice(t('appLanguageNeedsMigration'), 'warning');
       return;
     }
-    if (error) showNotice(error.message, 'warning');
+    if (error) {
+      showNotice(error.message, 'warning');
+      return;
+    }
+    await markLanguageInitialized();
+  }
+
+  // Records that the user chose a language so country detection never overrides it. Best effort:
+  // a missing column only disables this marker and never affects the language save above.
+  async function markLanguageInitialized() {
+    if (languageInitializedAt) return;
+    const initializedAt = new Date().toISOString();
+    setLanguageInitializedAt(initializedAt);
+    if (!supabase || !session?.user || profileCountryColumnsAvailableRef.current === false) return;
+    const { error } = await protectedRequest(
+      () => supabase.from('profiles').upsert({ user_id: session.user.id, language_initialized_at: initializedAt }),
+      'profile-language-initialized',
+    );
+    if (isMissingCountryColumnError(error)) profileCountryColumnsAvailableRef.current = false;
+  }
+
+  function handleSearchLanguageChange(nextLanguage) {
+    const normalizedLanguage = normalizeSearchLanguage(nextLanguage);
+    setSearchLanguage(normalizedLanguage);
+    writeSearchLanguageSession(normalizedLanguage);
+  }
+
+  async function saveCountryPreference(nextCountry, { detected = false, initializeLanguage = false } = {}) {
+    const normalizedCountry = normalizeCountryCode(nextCountry);
+    const initializedAt = detected || !countryInitializedAt ? new Date().toISOString() : countryInitializedAt;
+    setCountryCode(normalizedCountry);
+    setCountryInitializedAt(initializedAt);
+    // Without a signed-in user, or while the hosted profiles table lacks the country columns,
+    // the choice lives in memory only and nothing is shown to the user.
+    if (!supabase || !session?.user || profileCountryColumnsAvailableRef.current === false) return true;
+    const nextLanguage = initializeLanguage && !languageInitializedAt ? countryDefaultLanguage(normalizedCountry) : '';
+    const { error } = await protectedRequest(
+      () => supabase.from('profiles').upsert({
+        user_id: session.user.id,
+        country_code: normalizedCountry || null,
+        country_initialized_at: initializedAt,
+        ...(nextLanguage ? { app_language: nextLanguage, language_initialized_at: initializedAt } : {}),
+      }),
+      'country-preference-save',
+    );
+    if (isMissingCountryColumnError(error)) {
+      profileCountryColumnsAvailableRef.current = false;
+      return true;
+    }
+    if (error) {
+      if (!detected) showNotice(t('countrySaveFailed'), 'warning');
+      return false;
+    }
+    profileCountryColumnsAvailableRef.current = true;
+    if (nextLanguage) {
+      setAppLanguage(nextLanguage);
+      setLanguageInitializedAt(initializedAt);
+    }
+    if (!detected) showNotice(t('countryUpdated'), 'success');
+    return true;
   }
 
   async function loadUserProfile(user = session?.user) {
@@ -1711,6 +1853,28 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         return;
       }
       profile = inserted;
+    }
+
+    if (profile && profileCountryColumnsAvailableRef.current !== false) {
+      // Country fields are optional and loaded separately so a missing column never blocks the profile.
+      const countryResult = await protectedRequest(
+        () => supabase.from('profiles').select(PROFILE_COUNTRY_SELECT).eq('user_id', userId).maybeSingle(),
+        'profile-country-load',
+      );
+      if (!isCurrentProfileLoad()) return;
+      if (isMissingCountryColumnError(countryResult.error)) {
+        profileCountryColumnsAvailableRef.current = false;
+      } else if (countryResult.error) {
+        // Unknown state: do not let auto-detection overwrite a country that may already be saved.
+        countryDetectionAttemptRef.current = userId;
+        console.warn('[Bookshelf profile] Country fields could not load', { code: countryResult.error?.code || 'unknown' });
+      } else {
+        profileCountryColumnsAvailableRef.current = true;
+        profile = mergeProfileData(profile, countryResult.data);
+        setCountryCode(normalizeCountryCode(profile.country_code || ''));
+        setCountryInitializedAt(profile.country_initialized_at || '');
+        setLanguageInitializedAt(profile.language_initialized_at || '');
+      }
     }
 
     if (!profile || !isCurrentProfileLoad()) return;
@@ -2020,7 +2184,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     setDraft(nextDraft);
     setDraftBaseline(nextDraft);
     setBookLookup('');
-    setSearchLanguage('all');
     setSuggestions([]);
     setCoverCandidates([]);
     setSelectedBookNotice(false);
@@ -2063,7 +2226,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     setCommunityEntity(canonicalBook(book));
     setDraftBaseline(nextDraft);
     setBookLookup(book.title);
-    setSearchLanguage('all');
     setSuggestions([]);
     setCoverCandidates([]);
     setSelectedBookNotice(false);
@@ -2146,6 +2308,14 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     setSelectedBookNotice(true);
     window.clearTimeout(selectedBookNoticeTimer.current);
     selectedBookNoticeTimer.current = window.setTimeout(() => setSelectedBookNotice(false), 1500);
+    if (!metadata.cover_url) {
+      fetchSuggestionCover(book).then((cover) => {
+        if (!cover) return;
+        setDraft((current) => current.title === selectedTitle && !current.cover_url && !current.coverFile && !current.cover_path && !current.removeCover
+          ? { ...current, cover_url: cover.url }
+          : current);
+      });
+    }
   }
 
   async function signOut() {
@@ -2780,7 +2950,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   }
 
   const allTabs = localizedTabs;
-  const localSocialEnabled = liveSocialEnabled && typeof window !== 'undefined' && ['localhost','127.0.0.1','[::1]'].includes(window.location.hostname);
+  // The server gate already excludes Production; hosted Preview needs no local hostname.
+  const localSocialEnabled = liveSocialEnabled && typeof window !== 'undefined' && (hostedSocial || ['localhost','127.0.0.1','[::1]'].includes(window.location.hostname));
   const demoSocial = usePreviewSocial({ enabled: !localSocialEnabled && discoveryDemo && authReady && hydrationState === 'ready', userId: session?.user?.id, books });
   const liveSocial = useLiveSocial({ enabled: localSocialEnabled && authReady && hydrationState === 'ready', userId: session?.user?.id, onBooksAdded: (added, ownerId) => {
     if(currentUserIdRef.current !== ownerId)return;
@@ -3272,6 +3443,10 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                 onThemeChange={handleThemePreferenceChange}
                 appLanguage={appLanguage}
                 onLanguageChange={handleAppLanguageQuickChange}
+                countryCode={countryCode}
+                onCountryChange={async (nextCountry) => {
+                  if (await saveCountryPreference(nextCountry)) setAccountMenuView('main');
+                }}
                 onEditProfile={() => {
                   setAccountMenuOpen(false);
                   setAccountMenuView('main');
@@ -3404,7 +3579,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
           bookLookup={bookLookup}
           setBookLookup={setBookLookup}
           searchLanguage={searchLanguage}
-          setSearchLanguage={setSearchLanguage}
+          countryCode={countryCode}
+          onSearchLanguageChange={handleSearchLanguageChange}
           setSuggestionsOpen={setSuggestionsOpen}
           suggestionsOpen={suggestionsOpen}
           suggestions={suggestions}
@@ -3453,7 +3629,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
           bookLookup={bookLookup}
           setBookLookup={setBookLookup}
           searchLanguage={searchLanguage}
-          setSearchLanguage={setSearchLanguage}
+          countryCode={countryCode}
+          onSearchLanguageChange={handleSearchLanguageChange}
           setSuggestionsOpen={setSuggestionsOpen}
           suggestionsOpen={suggestionsOpen}
           suggestions={suggestions}
@@ -3862,6 +4039,44 @@ function OAuthButtons({ onProvider, t }) {
   );
 }
 
+function CountryPicker({ value, locale, onChange, t }) {
+  const [query, setQuery] = useState('');
+  const countries = useMemo(() => countryNames(locale), [locale]);
+  const options = useMemo(() => filterCountryOptions(countries, query), [countries, query]);
+  const selected = countries.find((option) => option.code === value);
+  return (
+    <div className="country-picker">
+      <div className="country-picker-current" aria-live="polite">
+        <span>{t('currentCountry')}</span>
+        <strong>{selected?.name || t('countryUnset')}</strong>
+      </div>
+      <input
+        type="search"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder={t('countrySearchPlaceholder')}
+        aria-label={t('countrySearchPlaceholder')}
+      />
+      <div className="country-options" role="listbox" aria-label={t('countryRegion')}>
+        {options.map((option) => (
+          <button
+            type="button"
+            key={option.code}
+            role="option"
+            aria-selected={option.code === value}
+            className={option.code === value ? 'selected' : ''}
+            onClick={() => onChange(option.code)}
+          >
+            <span>{option.name}</span>
+            <small>{option.code}</small>
+            {option.code === value && <Check size={14} />}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function AccountMenu({
   onOpenSocial,
   socialCount,
@@ -3880,6 +4095,8 @@ function AccountMenu({
   onThemeChange,
   appLanguage,
   onLanguageChange,
+  countryCode,
+  onCountryChange,
   onEditProfile,
   onExport,
   onReplayTutorial,
@@ -3887,6 +4104,7 @@ function AccountMenu({
   t,
 }) {
   const currentLanguage = appLanguages.find(([value]) => value === appLanguage)?.[1] || 'English';
+  const currentCountry = countryNames(appLanguage).find((option) => option.code === countryCode)?.name || t('countryUnset');
   const themeLabel = t(themePreference || 'system');
 
   if (view === 'appearance') {
@@ -3941,6 +4159,20 @@ function AccountMenu({
     );
   }
 
+  if (view === 'country') {
+    return (
+      <div className="account-menu glass" ref={refObject} role="menu" style={style} data-interaction-debug="account-menu">
+        <button type="button" className="account-back-row" onClick={() => setView('main')}>
+          <ChevronRight size={15} />
+          {t('countryRegion')}
+        </button>
+        <div className="account-menu-section">
+          <CountryPicker value={countryCode} locale={appLanguage} onChange={onCountryChange} t={t} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="account-menu glass" ref={refObject} role="menu" style={style} data-interaction-debug="account-menu">
       <div className="account-menu-profile">
@@ -3961,6 +4193,11 @@ function AccountMenu({
         <button type="button" className="account-menu-row" onClick={() => setView('language')} role="menuitem">
           <span><Globe2 size={16} /> {t('language')}</span>
           <small>{currentLanguage}</small>
+          <ChevronRight size={15} />
+        </button>
+        <button type="button" className="account-menu-row" onClick={() => setView('country')} role="menuitem">
+          <span><Globe2 size={16} /> {t('countryRegion')}</span>
+          <small>{currentCountry}</small>
           <ChevronRight size={15} />
         </button>
       </div>
@@ -4000,6 +4237,9 @@ export function BookModal({
   draft,
   setDraft,
   setBookLookup,
+  searchLanguage,
+  countryCode,
+  onSearchLanguageChange,
   setSuggestionsOpen,
   suggestions,
   coverCandidates,
@@ -4020,6 +4260,11 @@ export function BookModal({
   const identifierLookupAbortRef = useRef(null);
   const lastScannedIdentifierRef = useRef('');
   const orderedCoverCandidates = useMemo(() => coverPickerCandidates(coverCandidates), [coverCandidates]);
+  const searchLanguageDropdownOptions = searchLanguageOptions.map(([value, label, shortLabel]) => ({
+    value,
+    label: value === 'all' ? t('allEditions') : localizeBookLanguageLabel(value, t) || label,
+    shortLabel,
+  }));
   const bookLanguageDropdownOptions = bookLanguageOptions.map(([value]) => ({
     value,
     label: value ? localizeBookLanguageLabel(value, t) : t('languageUnknown'),
@@ -4213,9 +4458,20 @@ export function BookModal({
                 </div>
               </div>
               <div className="selected-book-fields">
-                <BookFieldSearch field="title" label={t('title')} value={draft.title} locale={locale}
+                {onSearchLanguageChange && (
+                  <Dropdown
+                    className="search-language-control"
+                    value={searchLanguage}
+                    options={searchLanguageDropdownOptions}
+                    onChange={onSearchLanguageChange}
+                    label={t('bookSearchLanguage')}
+                    dismissGuard={dismissGuard}
+                    compact
+                  />
+                )}
+                <BookFieldSearch field="title" label={t('title')} value={draft.title} locale={locale} language={searchLanguage} country={countryCode}
                   onChange={title => { setSuggestionsOpen(false); setDraft(current => ({ ...current, title })); }} onSelect={onSelectSuggestion} />
-                <BookFieldSearch field="author" label={t('author')} value={draft.author} locale={locale}
+                <BookFieldSearch field="author" label={t('author')} value={draft.author} locale={locale} language={searchLanguage} country={countryCode}
                   onChange={author => setDraft(current => ({ ...current, author }))} onSelect={onSelectSuggestion} />
 
             <div className="metadata-grid">

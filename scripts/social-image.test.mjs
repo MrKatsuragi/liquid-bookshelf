@@ -5,8 +5,9 @@ const reader='11111111-1111-4111-8111-111111111111',owner='22222222-2222-4222-82
 const environment={NODE_ENV:'development',LIQUID_BOOKSHELF_SOCIAL_ENABLED:'true',NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:54321'};
 const request=extra=>new Request(`http://localhost/api/social/image?kind=avatar&target=${owner}${extra||''}`);
 const descriptor={ownerId:owner,bucket:'avatars',path:owner+'/avatar.webp',revision:'not-an-auth-token'};
-test('social images are disabled on hosted configurations before session or admin work',async()=>{
- let calls=0;for(const env of [{...environment,VERCEL_ENV:'preview'},{...environment,NODE_ENV:'production'},{...environment,NEXT_PUBLIC_SUPABASE_URL:'https://project.supabase.co'}]){const result=await handleSocialImage(request(),{environment:env,session:async()=>{calls++},admin:async()=>{calls++}});assert.equal(result.status,503);}assert.equal(calls,0);
+// Hosted Preview is an explicit opt-in (see social-gate.test.mjs); Production never is.
+test('social images are disabled on Production and unconfigured hosts before session or admin work',async()=>{
+ let calls=0;for(const env of [{...environment,VERCEL_ENV:'production'},{...environment,NODE_ENV:'production'},{...environment,NEXT_PUBLIC_SUPABASE_URL:'https://project.supabase.co'}]){const result=await handleSocialImage(request(),{environment:env,session:async()=>{calls++},admin:async()=>{calls++}});assert.equal(result.status,503);}assert.equal(calls,0);
  const result=await handleSocialImage(request(),{environment,session:async()=>({user:null}),admin:async()=>{calls++}});assert.equal(result.status,401);assert.equal(calls,0);
 });
 test('image proxy binds access to the validated session and returns only private raster bytes',async()=>{

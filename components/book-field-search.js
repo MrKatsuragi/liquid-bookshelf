@@ -4,15 +4,16 @@ import { selectedBookMetadata } from '@/lib/book-search/field-adapters';
 import { useEffect, useRef, useState } from 'react';
 import { authorSuggestions, titleSuggestions } from '@/lib/book-search/field-adapters';
 import { normalizeSearchText } from '@/lib/book-search/text';
+import { enrichSuggestionCovers, withEnrichedCover } from '@/lib/book-search/cover-enrichment';
 const cache = new Map();
 const pending = new Map();
-async function searchField(field, query, locale) {
-  const key = `${field}:${normalizeSearchText(query)}:${locale}`;
+async function searchField(field, query, locale, language, country) {
+  const key = `${field}:${normalizeSearchText(query)}:${locale}:${language}:${country || 'none'}`;
   const cached = cache.get(key);
   if (cached && Date.now() - cached.at < 20 * 60 * 1000) return cached.rows;
   if (pending.has(key)) return pending.get(key);
   const promise = (async () => {
-    const params = new URLSearchParams({ q: query, locale, mode: 'fast', field });
+    const params = new URLSearchParams({ q: query, locale, mode: 'fast', field, language, country });
     const response = await fetch(`/api/book-search?${params}`);
     if (!response.ok) throw new Error('Search is unavailable. You can still type manually.');
     const data = await response.json();
@@ -23,7 +24,7 @@ async function searchField(field, query, locale) {
   pending.set(key, promise);
   try { return await promise; } finally { pending.delete(key); }
 }
-export default function BookFieldSearch({ field, value, onChange, onSelect, locale = 'en', label }) {
+export default function BookFieldSearch({ field, value, onChange, onSelect, locale = 'en', language = 'all', country = '', label }) {
   const [query, setQuery] = useState(''); const [open, setOpen] = useState(false);
   const [rows, setRows] = useState([]); const [loading, setLoading] = useState(false); const [error, setError] = useState('');
   const generation = useRef(0);
@@ -32,12 +33,19 @@ export default function BookFieldSearch({ field, value, onChange, onSelect, loca
     if (!open || query.trim().length < 3) { setRows([]); setLoading(false); return; }
     setRows([]); setLoading(true); setError('');
     const timer = setTimeout(async () => {
-      try { const next = await searchField(field, query.trim(), locale); if (generation.current === version) setRows(next); }
+      try { const next = await searchField(field, query.trim(), locale, language, country);
+        if (generation.current !== version) return;
+        setRows(next);
+        enrichSuggestionCovers(next, {
+          isCurrent: () => generation.current === version,
+          onCover: (book, cover) => setRows(current => current.map(row => row === book ? withEnrichedCover(row, cover) : row)),
+        });
+      }
       catch (failure) { if (generation.current === version) setError(failure.message); }
       finally { if (generation.current === version) setLoading(false); }
     }, 350);
     return () => { clearTimeout(timer); generation.current++; };
-  }, [query, field, locale, open]);
+  }, [query, field, locale, language, country, open]);
   return <div className="book-field-search">
     <div className="editor-field"><span>{label}</span><input aria-label={label} value={value} autoComplete="off" placeholder={`Start typing a ${field === 'title' ? 'book title' : 'author'}…`}
       aria-expanded={open} aria-controls={`book-${field}-suggestions`}

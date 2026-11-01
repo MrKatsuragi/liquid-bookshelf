@@ -9,9 +9,9 @@ test('community migration enforces ownership, half stars, unique votes, cooldown
   await db.exec(`create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key);
    create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
    grant usage on schema auth,public to anon,authenticated;grant execute on function auth.uid() to anon,authenticated;
-   create table public.profiles(id uuid primary key,username text,profile_avatar_id text,email text,private_notes text);
+   create table public.profiles(user_id uuid primary key,username text,profile_avatar_id text,email text,private_notes text);
    alter table public.profiles enable row level security;grant select on public.profiles to authenticated;
-   create policy private_profiles on public.profiles to authenticated using(id=auth.uid());
+   create policy private_profiles on public.profiles to authenticated using(user_id=auth.uid());
    insert into auth.users values('${alice}'),('${bob}');insert into profiles values('${alice}','Alice','male-1','secret@example.test','private'),('${bob}','Bob','male-2','other@example.test','private');`);
   await db.exec(readFileSync(new URL('../supabase/migrations/20260917213952_public_book_community.sql',import.meta.url),'utf8'));
   await db.exec(`insert into public_book_entities(id,canonical_key,title,author) values('${book}','isbn13:9780140328721','Matilda','Roald Dahl');`);
@@ -37,7 +37,7 @@ test('community migration enforces ownership, half stars, unique votes, cooldown
   assert.deepEqual((await db.query(`select * from community_rating_summary('${book}')`)).rows[0],{average:'4.0000000000000000',count:2});
   const projected=(await db.query(`select * from community_profiles(array['${alice}'::uuid])`)).rows[0];
   assert.deepEqual(Object.keys(projected).sort(),['profile_avatar_id','user_id','username']);assert.equal(projected.username,'Alice');
-  assert.equal((await db.query(`select * from profiles where id='${alice}'`)).rows.length,0);
+  assert.equal((await db.query(`select * from profiles where user_id='${alice}'`)).rows.length,0);
   await assert.rejects(db.exec('select * from community_private.cooldowns'),/permission denied/);
   await assert.rejects(db.exec(`update public_book_comments set user_id='${bob}'`),/permission denied/);
   await user(alice);assert.equal((await db.query('select body from public_book_comments')).rows[0].body,'A public comment');

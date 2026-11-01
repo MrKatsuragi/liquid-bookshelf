@@ -1,0 +1,50 @@
+import { NextResponse } from 'next/server';
+import { findGoogleBooksCover } from '@/lib/book-search/google-cover';
+import { isbnParts } from '@/lib/book-search/isbn';
+import { normalizeSearchText } from '@/lib/book-search/text';
+
+export const runtime = 'nodejs';
+
+const successCache = new Map();
+const inFlight = new Map();
+const successTtl = 7 * 24 * 60 * 60 * 1000;
+
+export async function GET(request) {
+  const { searchParams } = new URL(request.url);
+  const title = searchParams.get('title')?.trim() || '';
+  const author = searchParams.get('author')?.trim() || '';
+  const isbn13 = isbnParts(searchParams.get('isbn13') || '').isbn13;
+  const isbn10 = isbnParts(searchParams.get('isbn10') || '').isbn10;
+  const cacheKey = buildCacheKey({ title, author, isbn13, isbn10 });
+
+  if (!cacheKey) return jsonCover({ cover: null, status: 'not-enough-data' });
+  const cached = successCache.get(cacheKey);
+  if (cached && Date.now() - cached.createdAt < successTtl) {
+    return jsonCover({ cover: cached.cover, cached: true });
+  }
+
+  if (!inFlight.has(cacheKey)) {
+    inFlight.set(cacheKey, findGoogleBooksCover({ title, author, isbn13, isbn10 })
+      .then((cover) => {
+        if (cover?.url) successCache.set(cacheKey, { cover, createdAt: Date.now() });
+        return cover;
+      })
+      .finally(() => inFlight.delete(cacheKey)));
+  }
+
+  const cover = await inFlight.get(cacheKey);
+  return jsonCover({ cover: cover || null, cached: false });
+}
+
+function jsonCover(payload) {
+  const response = NextResponse.json(payload);
+  response.headers.set('cache-control', 'no-store');
+  return response;
+}
+
+function buildCacheKey({ title, author, isbn13, isbn10 }) {
+  if (isbn13 || isbn10) return `cover:v1:isbn:${isbn13 || isbn10}`;
+  const normalizedTitle = normalizeSearchText(title);
+  if (!normalizedTitle) return '';
+  return `cover:v1:title:${normalizedTitle}|author:${normalizeSearchText(author)}`;
+}

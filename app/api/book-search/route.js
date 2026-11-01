@@ -3,10 +3,12 @@ import {
   buildCoverCandidates,
   countLanguages,
   filterByEditionLanguage,
+  normalizeCandidate,
   rankCandidates,
   toClientCandidate,
 } from '@/lib/book-search/candidates';
 import { isValidIsbn, normalizeIsbn } from '@/lib/book-search/isbn';
+import { countryDefaultLanguage, normalizeCountryCode } from '@/lib/book-search/country';
 import { detectIdentifier } from '@/lib/book-search/identifier';
 import { providerLabels } from '@/lib/book-search/provider-registry';
 import { buildSearchContext } from '@/lib/book-search/query';
@@ -18,7 +20,7 @@ import { readBookMetadataCache, writeBookMetadataCache } from '@/lib/server/book
 export const runtime = 'nodejs';
 
 const memoryCache = new Map();
-const cacheVersion = 'provider-editions-v16-work-author-contract';
+const cacheVersion = 'search-v3-country-language-v17-field-cover-model';
 const memoryCacheTtl = 20 * 60 * 1000;
 const resultLimits = { fast: 18, deep: 40 };
 
@@ -41,6 +43,7 @@ export async function GET(request) {
   const providerGroup = normalizeProviderGroup(searchParams.get('resultType'));
   const mode = searchParams.get('mode') === 'deep' ? 'deep' : 'fast';
   const languageFilter = normalizeLanguageFilter(searchParams.get('language'));
+  const countryCode = normalizeCountryCode(searchParams.get('country'));
   const uiLocale = normalizeUiLocale(searchParams.get('locale'));
   const coverOnly = searchParams.get('coverOnly') === '1';
   const debug = searchParams.get('debug') === '1';
@@ -68,18 +71,27 @@ export async function GET(request) {
     providerGroup,
     mode,
     languageFilter,
+    countryCode,
     uiLocale,
     coverOnly,
   });
-  const discoveryCacheKey = buildDiscoveryCacheKey(context);
-  context.field = field;
-  if (field) { context.intent = null; context.variants = [searchInput]; context.providerVariants = [searchInput]; }
+  const discoveryContext = {
+    ...context,
+    languageFilter: 'all',
+    preferredSearchLanguage: countryDefaultLanguage(countryCode) || context.uiLocale,
+    field,
+  };
+  if (field) { discoveryContext.intent = null; discoveryContext.variants = [searchInput]; discoveryContext.providerVariants = [searchInput]; }
+  const discoveryCacheKey = buildDiscoveryCacheKey(discoveryContext);
 
   try {
-    const discovery = await discoverWithCache(field ? `${discoveryCacheKey}|field:${field}` : discoveryCacheKey, context);
+    const discovery = await discoverWithCache(field ? `${discoveryCacheKey}|field:${field}` : discoveryCacheKey, discoveryContext);
     if (field && fieldSearchUnavailable(discovery)) throw new Error('Field providers unavailable');
-    const ranked = rankCandidates(discovery.candidates, context);
-    const languageCounts = countLanguages(discovery.candidates);
+    // Cached rows may predate the client-facing cover aliases. Normalize both
+    // cache hits and live provider results through the same canonical model.
+    const normalizedCandidates = discovery.candidates.map(normalizeCandidate).filter(Boolean);
+    const ranked = rankCandidates(normalizedCandidates, context);
+    const languageCounts = countLanguages(normalizedCandidates);
     const languageResults = filterByEditionLanguage(ranked, context.languageFilter);
     const fieldResults = field === 'title' ? titleSuggestions(languageResults, searchInput) : field === 'author' ? authorSuggestions(languageResults, searchInput) : languageResults;
     const filtered = fieldResults
@@ -129,8 +141,9 @@ async function discoverWithCache(cacheKey, context) {
   }
 
   const discovery = await discoverBooks(context);
+  const cacheable = canCacheDiscovery(discovery);
   if (!context.field || !fieldSearchUnavailable(discovery)) memoryCache.set(cacheKey, { createdAt: Date.now(), discovery });
-  if (canCacheDiscovery(discovery)) {
+  if (cacheable) {
     await writeBookMetadataCache({
       cacheKey,
       lookupType: context.isbn ? 'isbn' : 'query',
@@ -153,6 +166,7 @@ function buildDiscoveryCacheKey(context) {
     context.coverOnly ? 'cover' : 'book',
     context.isbn || context.identifier || context.query,
     context.author,
+    context.countryCode,
   ].filter(Boolean).join('|'));
 }
 
@@ -163,6 +177,8 @@ function buildDiagnostics({ context, discovery, ranked, languageCounts, startedA
     query: context.query,
     uiLocale: context.uiLocale,
     languageFilter: context.languageFilter,
+    countryCode: context.countryCode,
+    preferredSearchLanguage: context.preferredSearchLanguage,
     intent: context.intent?.id || '',
     identifierType: context.identifierType || '',
     rawRecords: discovery.rawRecordCount,
@@ -178,6 +194,9 @@ function buildDiagnostics({ context, discovery, ranked, languageCounts, startedA
       year: candidate.publicationYear,
       isbn: candidate.isbn,
       source: candidate.sources.join(', '),
+      relevanceBucket: candidate.relevanceBucket,
+      popularityScore: candidate.popularityScore,
+      popularitySignals: candidate.popularitySignals,
       score: Math.round(candidate.score * 100) / 100,
     })),
   };
@@ -222,7 +241,7 @@ function timedJson(payload, startedAt) {
 }
 
 function normalizeLanguageFilter(value) {
-  return ['tr', 'en', 'de'].includes(value) ? value : 'all';
+  return ['all', 'tr', 'en', 'de'].includes(value) ? value : 'all';
 }
 
 function normalizeUiLocale(value) {

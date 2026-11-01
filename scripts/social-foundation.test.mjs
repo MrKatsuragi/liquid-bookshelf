@@ -53,8 +53,9 @@ test('real PostgreSQL friendship transactions enforce ownership, uniqueness and 
  await db.exec('reset role;set role anon;');await assert.rejects(db.exec('select * from friendships'),/permission denied/);await assert.rejects(db.query(`select social_search_users('Book')`),/permission denied/);
  }finally{await db.close();}
 });
-test('live social endpoint is disabled before authentication/database work in hosted environments',async()=>{
- let calls=0;for(const env of [{NODE_ENV:'production',VERCEL_ENV:'production'},{NODE_ENV:'production',VERCEL_ENV:'preview'},{NODE_ENV:'development'}]){
+// Hosted Preview is an explicit opt-in (see social-gate.test.mjs); Production never is.
+test('live social endpoint is disabled before authentication/database work on Production and unconfigured environments',async()=>{
+ let calls=0;for(const env of [{NODE_ENV:'production',VERCEL_ENV:'production'},{NODE_ENV:'production'},{NODE_ENV:'development'}]){
  const result=await handleSocialRequest(new Request('https://liquidbookshelf.com/api/social'),{environment:{...env,LIQUID_BOOKSHELF_SOCIAL_ENABLED:'true'},session:async()=>{calls++;}});assert.equal(result.status,503);
  }assert.equal(calls,0);
 });
