@@ -2,10 +2,11 @@
 import { useEffect, useState } from "react";
 import { Bug, Lightbulb, Shield, ChevronRight } from "lucide-react";
 
-export function useFeedbackAdmin(userId) {
+export function useFeedbackAdmin(userId, enabled = true) {
   const [verified, setVerified] = useState(null);
   useEffect(() => {
     if (!userId) return;
+    if (!enabled || verified === userId) return;
     const controller = new AbortController();
     fetch("/api/admin/me", { cache: "no-store", signal: controller.signal })
       .then((response) => (response.ok ? response.json() : { isAdmin: false }))
@@ -15,7 +16,7 @@ export function useFeedbackAdmin(userId) {
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [userId]);
+  }, [userId, enabled, verified]);
   // Bind the boolean to the current identity to prevent a flash on account switch.
   return Boolean(userId && verified === userId);
 }

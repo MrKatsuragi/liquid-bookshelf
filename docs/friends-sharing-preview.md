@@ -26,4 +26,4 @@ Inbox should initially derive from pending book shares and friend requests. A la
 
 Real search must use **username only**, with a bounded public identity projection of username and profile picture. Never search or expose account email, private profile fields, private admin information, signed private asset paths, or unrestricted library records. Define explicit friendship visibility, blocking, revocation, rate limits and RLS tests before enabling any real access. Real cover/avatar sharing needs an intentional authorization/cache policy; the demo cannot be used as that policy.
 
-No social migrations have been created or applied. Production Supabase and notifications are untouched.
+The original Preview demo remains ephemeral. A later unpublished local implementation now has nine UNAPPLIED social migrations and an account-scoped API/UI adapter; see local-optimization-social-progress.md for current verification and remaining work. No migration has been applied and hosted Supabase/notifications remain untouched.

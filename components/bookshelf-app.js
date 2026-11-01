@@ -1,9 +1,13 @@
 'use client';
 
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { observeTitleVisibility } from '@/lib/ui/viewport-observer';
+import { createLocalObjectUrl, revokeLocalObjectUrl } from '@/lib/ui/local-object-urls';
+import { useFloatingMenu } from './use-floating-menu';
 import {
   ArrowDownAZ,
+  LoaderCircle,
   BookMarked,
   BookPlus,
   BookOpen,
@@ -54,11 +58,14 @@ import FeedbackForm from '@/components/feedback-form';
 import ConfirmDialog from '@/components/confirm-dialog';
 import LibraryHighlights from '@/components/library-highlights';
 import BookCommunity from '@/components/book-community';
+import { socialNoticeText } from '@/lib/social/messages';
+import { useLiveSocial } from '@/components/live-social';
 import { PreviewSocialPanel, SocialToolbar, usePreviewSocial } from '@/components/preview-social';
 import BookFieldSearch from '@/components/book-field-search';
 import { selectedBookMetadata } from '@/lib/book-search/field-adapters';
 import { canonicalBook } from '@/lib/community/model';
 import { changedBookIds, coverVersion, createPrivateLibraryCache, bookImageIdentity, mergeLibraryManifest } from '@/lib/cache/private-library';
+import { fetchLibraryDelta } from '@/lib/cache/library-sync';
 import { createSignedUrlCache } from '@/lib/ui/signed-url-cache';
 import { localDateKey, previousLocalDateKey, lockDailyBook } from '@/lib/daily-book';
 import BarcodeScanner from '@/components/barcode-scanner';
@@ -69,9 +76,11 @@ import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabas
 import { appLanguages, createTranslator, normalizeAppLanguage } from '@/lib/i18n';
 import { getHydrationState, isCurrentUserRequest, shouldCreateProfile } from '@/lib/auth/hydration';
 import { isPassiveSameAccountAuthEvent } from '@/lib/auth/session-events';
+import { matchesCredentialSession } from '@/lib/auth/credential-session';
 import { isAuthSessionError, withAuthRetry } from '@/lib/supabase/session-recovery';
 import { createDismissInteractionGuard } from '@/lib/ui/dismiss-interaction-guard';
 import { lockBodyScroll } from '@/lib/ui/body-scroll-lock';
+import { startDismissDebug, recordDismissDebug } from '@/lib/ui/dismiss-debug';
 import { APP_DISPLAY_VERSION, CURRENT_RELEASE_ID, RELEASE_NOTES_URL } from '@/lib/release';
 
 const supabase = createSupabaseBrowserClient();
@@ -151,7 +160,7 @@ const currentReleaseId = CURRENT_RELEASE_ID;
 const releaseProfileCutoff = '2026-08-11T00:00:00.000Z';
 const releaseNotesUrl = RELEASE_NOTES_URL;
 const largeMetadataKeyPattern = /(profile_?image|image|avatar|photo|picture|pfp)/i;
-const mobileTourMenuSteps = new Set([4, 5]);
+const mobileTourMenuSteps = new Set([2, 3]);
 const defaultAvatarOptions = [
   { id: 'male-1', label: 'Blonde man avatar', bg: '#dceeff', hair: '#d6a63a', shirt: '#315a7c', skin: '#f1c9a7', variant: 'short' },
   { id: 'male-2', label: 'Dark-haired man avatar', bg: '#edf2f7', hair: '#1f2933', shirt: '#52606d', skin: '#c88f65', variant: 'beard' },
@@ -192,7 +201,7 @@ function interactionDebugTarget(target) {
 
 export const PrivateCoverCacheContext = createContext(null);
 
-export default function BookshelfApp({ discoveryDemo = false }) {
+export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled = false }) {
   const [session, setSession] = useState(null);
   const [books, setBooks] = useState([]);
   const [tags, setTags] = useState([]);
@@ -211,6 +220,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
+  const [signInLoading, setSignInLoading] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -240,10 +250,10 @@ export default function BookshelfApp({ discoveryDemo = false }) {
   const cachePruneStateRef = useRef(null);
   const storageUrlCacheRef = useRef(null);
   storageUrlCacheRef.current ||= createSignedUrlCache();
-  const isFeedbackAdmin = useFeedbackAdmin(session?.user?.id);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const isFeedbackAdmin = useFeedbackAdmin(session?.user?.id, accountMenuOpen);
   const [accountMenuView, setAccountMenuView] = useState('main');
-  const [accountMenuPosition, setAccountMenuPosition] = useState({ top: '64px', left: '12px' });
+  const [accountMenuPosition, setAccountMenuPosition] = useState({});
   const [openMenuId, setOpenMenuId] = useState(null);
   const [viewMode, setViewMode] = useState('medium');
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
@@ -292,8 +302,10 @@ export default function BookshelfApp({ discoveryDemo = false }) {
   const currentUserIdRef = useRef(null);
   const bookIdentifierColumnsAvailableRef = useRef(null);
   const authGenerationRef = useRef(0);
+  const validatedAuthRef = useRef(null);
   const authRecoveryNoticeRef = useRef(false);
   const signInPendingRef = useRef(false);
+  const credentialSessionRef = useRef(null);
   const signInPasswordRef = useRef(null);
   const pendingThemePreferenceRef = useRef(null);
   const pendingAuthLanguageRef = useRef(null);
@@ -450,6 +462,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
     }
 
     let cancelled = false;
+    const pendingSettles = new Set();
     const initializationGeneration = authGenerationRef.current;
     async function settleIncomingSession(incomingSession, event, eventGeneration) {
       const incomingUserId = incomingSession?.user?.id || null;
@@ -460,7 +473,13 @@ export default function BookshelfApp({ discoveryDemo = false }) {
 
       let resolvedSession = incomingSession;
       let resolvedUser = incomingSession?.user || null;
-      if (event === 'SIGNED_IN') {
+      let validated = false;
+      if (event === 'SIGNED_IN' && matchesCredentialSession(credentialSessionRef.current, incomingSession)) {
+        resolvedUser = credentialSessionRef.current.user;
+        credentialSessionRef.current = null;
+        resolvedSession = { ...incomingSession, user: resolvedUser };
+        validated = true;
+      } else if (event === 'SIGNED_IN') {
         setAuthReady(false);
         const userResult = await withAuthRetry(
           supabase,
@@ -469,15 +488,16 @@ export default function BookshelfApp({ discoveryDemo = false }) {
         );
         if (cancelled || eventGeneration !== authGenerationRef.current) return;
         if (!userResult?.data?.user) {
-          if (userResult?.authRecovery?.failed) {
-            resetSignedOutState();
-            currentUserIdRef.current = null;
-            setSession(null);
-            setAuthReady(true);
-          }
+          resetSignedOutState();
+          currentUserIdRef.current = null;
+          setSession(null);
+          setAuthReady(true);
+          setSignInLoading(false);
+          setLoginError(userResult?.authRecovery?.failed ? 'Username/email or password is incorrect.' : "Couldn't sign you in right now. Please try again.");
           return;
         }
         resolvedUser = userResult.data.user;
+        validated = true;
         const { data: latestSessionData } = await supabase.auth.getSession();
         resolvedSession = latestSessionData?.session
           ? { ...latestSessionData.session, user: resolvedUser }
@@ -492,8 +512,10 @@ export default function BookshelfApp({ discoveryDemo = false }) {
       pendingAuthLanguageRef.current = readPreAuthLanguage();
       applySavedThemePreference(resolvedUser);
       sanitizeAuthMetadata(resolvedUser);
+      if (validated) validatedAuthRef.current = { userId: resolvedUser.id, generation: eventGeneration };
       setSession(resolvedSession);
       setAuthReady(true);
+      setSignInLoading(false);
     }
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, incomingSession) => {
@@ -501,7 +523,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
         if (!incomingSession) {
           authRecoveryNoticeRef.current = false;
           currentUserIdRef.current = null;
-          resetSignedOutState();
+          resetSignedOutState({ preserveCredentials: true });
           setSession(null);
           setAuthReady(true);
         } else {
@@ -525,6 +547,8 @@ export default function BookshelfApp({ discoveryDemo = false }) {
       authGenerationRef.current = eventGeneration;
 
       if (event === 'SIGNED_OUT' || !incomingSession) {
+        credentialSessionRef.current = null;
+        setSignInLoading(false);
         authRecoveryNoticeRef.current = false;
         currentUserIdRef.current = null;
         resetSignedOutState();
@@ -538,15 +562,20 @@ export default function BookshelfApp({ discoveryDemo = false }) {
         setAuthVersion((current) => current + 1);
       }
 
-      void settleIncomingSession(incomingSession, event, eventGeneration);
+      // Leave the SDK notification before calling its auth APIs or consuming the credential response.
+      const timer = window.setTimeout(() => {
+        pendingSettles.delete(timer);
+        if (!cancelled && eventGeneration === authGenerationRef.current) void settleIncomingSession(incomingSession, event, eventGeneration);
+      }, 0);
+      pendingSettles.add(timer);
     });
 
-    resolveInitialAuthSession().then(({ session: resolvedSession, user: freshUser, expired, recovery }) => {
+    resolveInitialAuthSession().then(({ session: resolvedSession, user: freshUser, expired, recovery, validated }) => {
       if (cancelled || authGenerationRef.current !== initializationGeneration) return;
 
       if (expired || !resolvedSession) {
         currentUserIdRef.current = null;
-        resetSignedOutState();
+        resetSignedOutState({ preserveCredentials: !expired });
         setSession(null);
         setAuthReady(true);
         if (expired) {
@@ -557,6 +586,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
 
       authGenerationRef.current += 1;
       currentUserIdRef.current = freshUser?.id || resolvedSession.user.id;
+      if (validated) validatedAuthRef.current = { userId: currentUserIdRef.current, generation: authGenerationRef.current };
       setAuthVersion((current) => current + 1);
       pendingAuthLanguageRef.current = readPreAuthLanguage();
       applySavedThemePreference(freshUser || resolvedSession.user);
@@ -568,6 +598,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
     return () => {
       cancelled = true;
       listener.subscription.unsubscribe();
+      pendingSettles.forEach(timer => window.clearTimeout(timer));
     };
   }, []);
 
@@ -700,16 +731,26 @@ export default function BookshelfApp({ discoveryDemo = false }) {
   useEffect(() => {
     const guard = dismissInteractionGuardRef.current;
 
+    function blockRepeatedDismissal(event) {
+      if (!guard.blockRepeatedEvent(event)) return false;
+      recordDismissDebug('dismiss-repeat-blocked', { type: event.type, pointerType: event.pointerType || '' });
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return true;
+    }
+
     function beginInteraction(event) {
+      if (blockRepeatedDismissal(event)) return;
       guard.start(event);
     }
 
     function consumeDismissedClick(event) {
+      if (blockRepeatedDismissal(event)) return;
       const dismissal = guard.consume(event);
       if (!dismissal) return;
       event.preventDefault();
       event.stopPropagation();
-      dismissal.onDismiss?.();
+      dismissal.onDismiss?.(event);
     }
 
     function clearDismissedInteraction() {
@@ -718,10 +759,14 @@ export default function BookshelfApp({ discoveryDemo = false }) {
 
     document.addEventListener('pointerdown', beginInteraction, true);
     document.addEventListener('click', consumeDismissedClick, true);
+    document.addEventListener('pointerup', blockRepeatedDismissal, true);
+    document.addEventListener('keydown', blockRepeatedDismissal, true);
     document.addEventListener('pointercancel', clearDismissedInteraction, true);
     return () => {
       document.removeEventListener('pointerdown', beginInteraction, true);
       document.removeEventListener('click', consumeDismissedClick, true);
+      document.removeEventListener('pointerup', blockRepeatedDismissal, true);
+      document.removeEventListener('keydown', blockRepeatedDismissal, true);
       document.removeEventListener('pointercancel', clearDismissedInteraction, true);
     };
   }, []);
@@ -790,15 +835,16 @@ export default function BookshelfApp({ discoveryDemo = false }) {
 
   useEffect(() => {
     function closeMenus(event) {
-      if (!event.target.closest?.('.book-menu')) setOpenMenuId(null);
+      if (!event.target.closest?.('.book-menu, .menu-popover')) setOpenMenuId(null);
     }
     function closeOnEscape(event) {
       if (event.key === 'Escape') {
-        if (document.querySelector('.confirm-dialog')) return;
+        if (document.querySelector('.confirm-dialog, .dropdown-popover')) return;
         setOpenMenuId(null);
         setAccountMenuOpen(false);
-        if (modal === 'add' || modal === 'edit') requestCloseBookModal();
-        else if (modal === 'profile') return;
+        if (modal === 'add' || modal === 'edit' || modal === 'view') {
+          dismissInteractionGuardRef.current.request(event, requestCloseBookModal);
+        } else if (modal === 'profile') return;
         else if (modal) setModal(null);
       }
     }
@@ -821,22 +867,23 @@ export default function BookshelfApp({ discoveryDemo = false }) {
     return () => { window.clearTimeout(scrollTimer); window.removeEventListener('scroll', markScrolling, true); document.documentElement.classList.remove('is-page-scrolling'); };
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!accountMenuOpen) return undefined;
 
     function positionAccountMenu() {
       const rect = accountButtonRef.current?.getBoundingClientRect();
       if (!rect) return;
 
-      const menuWidth = Math.min(360, window.innerWidth - 20);
+      const viewportWidth = Math.min(window.innerWidth, document.documentElement.clientWidth);
+      const edge = Math.max(12, Math.min(viewportWidth * .02, 32));
+      const menuWidth = accountMenuRef.current?.offsetWidth || Math.min(viewportWidth * .24, 368);
       const left = Math.min(
-        window.innerWidth - menuWidth - 10,
-        Math.max(10, rect.right - menuWidth),
+        viewportWidth - menuWidth - edge,
+        Math.max(edge, rect.right - menuWidth),
       );
-      setAccountMenuPosition({
-        top: `${Math.max(10, rect.bottom + 10)}px`,
-        left: `${left}px`,
-      });
+      const menuHeight = accountMenuRef.current?.offsetHeight || 0;
+      const top = Math.max(edge, Math.min(rect.bottom + 10, window.innerHeight - menuHeight - edge));
+      setAccountMenuPosition(current => current['--app-menu-top'] === `${top}px` && current['--app-menu-left'] === `${left}px` && current['--app-menu-height'] === `${menuHeight}px` ? current : { '--app-menu-top': `${top}px`, '--app-menu-left': `${left}px`, '--app-menu-height': `${menuHeight}px` });
     }
 
     positionAccountMenu();
@@ -856,7 +903,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
       window.removeEventListener('scroll', positionAccountMenu, true);
       document.removeEventListener('keydown', closeAccountMenuOnEscape);
     };
-  }, [accountMenuOpen]);
+  }, [accountMenuOpen, accountMenuView]);
 
   function consumeDismissClick(event, onDismiss) {
     if (event.type === 'pointerdown') dismissInteractionGuardRef.current.mark(event, onDismiss);
@@ -933,8 +980,14 @@ export default function BookshelfApp({ discoveryDemo = false }) {
     if (localCacheRef.current?.userId === userId) return localCacheRef.current;
     if (localCachePendingRef.current?.userId === userId && localCachePendingRef.current.generation === generation) return localCachePendingRef.current.promise;
     const promise = (async () => {
-      const { data, error } = await supabase.auth.getUser();
-      if (error || data?.user?.id !== userId || currentUserIdRef.current !== userId || authGenerationRef.current !== generation) return null;
+      // Startup/sign-in already validated this exact account and auth generation.
+      // A cached session alone never grants access to private browser data.
+      if (validatedAuthRef.current?.userId !== userId || validatedAuthRef.current.generation !== generation) {
+        const { data, error } = await supabase.auth.getUser();
+        if (error || data?.user?.id !== userId || currentUserIdRef.current !== userId || authGenerationRef.current !== generation) return null;
+        validatedAuthRef.current = { userId, generation };
+      }
+      if (currentUserIdRef.current !== userId || authGenerationRef.current !== generation) return null;
       const cache = createPrivateLibraryCache(userId, () => currentUserIdRef.current === userId && authGenerationRef.current === generation);
       localCacheRef.current = cache;
       setLibraryCache(cache);
@@ -989,12 +1042,11 @@ export default function BookshelfApp({ discoveryDemo = false }) {
       if(!isCurrentLoad()) return;
       if(cache) cache.metrics.manifestRows += manifest.length;
       const ids = changedBookIds(cached?.books || [], manifest);
-      const fetched=[];
-      for(let offset=0;offset<ids.length;offset+=100) {
-        const rows=unwrap(await protectedRequest(()=>supabase.from('books').select('*').eq('user_id',userId).in('id',ids.slice(offset,offset+100)),'books-delta'));
-        if(!isCurrentLoad()) return;
-        fetched.push(...rows);if(cache)cache.metrics.fullRowsFetched+=rows.length;
-      }
+      const fetched = await fetchLibraryDelta(ids, async batch => unwrap(await protectedRequest(
+        () => supabase.from('books').select('*').eq('user_id',userId).in('id',batch), 'books-delta'
+      )), isCurrentLoad);
+      if (!isCurrentLoad()) return;
+      if (cache) cache.metrics.fullRowsFetched += fetched.length;
       const nextBooks=mergeLibraryManifest(cached?.books || [],fetched,manifest,nextTags,nextCategories);
       setBooks(nextBooks);setTags(nextTags);setCategories(nextCategories);setBooksLoaded(true);setLibrarySynced(true);setLoading(false);
     } catch(error) {
@@ -1130,7 +1182,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
 
   async function signIn(event) {
     event.preventDefault();
-    if (!supabase || signInPendingRef.current) return;
+    if (!supabase || !authReady || signInPendingRef.current) return;
     const form = new FormData(event.currentTarget);
     const identifier = String(form.get('signin_identifier') || email).trim();
     const submittedPassword = String(form.get('password') || password);
@@ -1141,7 +1193,9 @@ export default function BookshelfApp({ discoveryDemo = false }) {
     }
 
     setLoginError('');
+    credentialSessionRef.current = null;
     signInPendingRef.current = true;
+    setSignInLoading(true);
     try {
       let data;
       let error;
@@ -1152,6 +1206,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ username: identifier, password: submittedPassword }),
+          signal: AbortSignal.timeout(20000),
         });
         const result = await response.json().catch(() => ({}));
         if (response.ok && result.session) {
@@ -1165,12 +1220,14 @@ export default function BookshelfApp({ discoveryDemo = false }) {
         setLoginError(error.status >= 500 || error.status === 429 || error.name === 'AuthRetryableFetchError' || error.status === 0 ? "Couldn't sign you in right now. Please try again." : 'Username/email or password is incorrect.');
         return;
       }
-      await sanitizeAuthMetadata(data.user);
+      credentialSessionRef.current = { user: data.user, accessToken: data.session?.access_token, receivedAt: Date.now() };
+      // Metadata cleanup already runs after the authenticated session settles.
       showNotice('Signed in.', 'success');
     } catch {
       setLoginError("Couldn't sign you in right now. Please try again.");
     } finally {
       signInPendingRef.current = false;
+      setSignInLoading(false);
     }
   }
 
@@ -1337,11 +1394,12 @@ export default function BookshelfApp({ discoveryDemo = false }) {
     setSignupStep(2);
   }
 
-  function resetSignedOutState() {
+  function resetSignedOutState({ preserveCredentials = false } = {}) {
     setBooks([]);setTags([]);setCategories([]);
     localCacheRef.current?.dispose();
     localCacheRef.current = null;
     localCachePendingRef.current = null;
+    validatedAuthRef.current = null;
     setLibraryCache(null);setLibrarySynced(false);setDailyLock(null);dailyLockRef.current=null;
 
     storageUrlCacheRef.current.clear();
@@ -1365,11 +1423,13 @@ export default function BookshelfApp({ discoveryDemo = false }) {
     setBooksLoaded(false);
     setLibraryLoadError('');
     setAppLanguage(readPreAuthLanguage() || 'en');
-    setUsername('');
-    setEmail('');
-    setPassword('');
-    setConfirmPassword('');
-    setAuthMode('signin');
+    if (!preserveCredentials) {
+      setUsername('');
+      setEmail('');
+      setPassword('');
+      setConfirmPassword('');
+      setAuthMode('signin');
+    }
     setBookLookup('');
     setSuggestions([]);
     setCoverCandidates([]);
@@ -1389,6 +1449,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
     localCacheRef.current?.dispose();
     localCacheRef.current = null;
     localCachePendingRef.current = null;
+    validatedAuthRef.current = null;
     setLibraryCache(null);setLibrarySynced(false);setDailyLock(null);dailyLockRef.current=null;
 
     setModal(null);
@@ -1434,6 +1495,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
       return {
         session: { ...latestSession, user: userResult.data.user },
         user: userResult.data.user,
+        validated: true,
         expired: false,
       };
     }
@@ -1938,7 +2000,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
         reject(new Error('That image could not be opened.'));
       };
       if (canUseObjectUrls()) {
-        objectUrl = window.URL.createObjectURL(file);
+        objectUrl = createLocalObjectUrl(file);
         image.src = objectUrl;
       } else {
         const reader = new FileReader();
@@ -2041,6 +2103,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
   }
 
   function closeBookModal(force = false) {
+    recordDismissDebug('book-close-request', { mode:modal, bookSelected:Boolean(draft.id), force });
     if (!force && isBookDraftDirty(draft, draftBaseline)) {
       requestCloseBookModal();
       return;
@@ -2700,7 +2763,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
       const timestamp = formatExportTimestamp(new Date());
       const filenameUser = sanitizeFilenamePart(username) || 'LiquidBookshelf';
       if (!canUseObjectUrls()) throw new Error(t('excelExportFailed'));
-      const url = window.URL.createObjectURL(blob);
+      const url = createLocalObjectUrl(blob);
       const link = document.createElement('a');
       link.href = url;
       link.download = `${filenameUser}-liquidBookshelf-${timestamp}.xlsx`;
@@ -2717,7 +2780,15 @@ export default function BookshelfApp({ discoveryDemo = false }) {
   }
 
   const allTabs = localizedTabs;
-  const social = usePreviewSocial({ enabled: discoveryDemo && authReady && hydrationState === 'ready', userId: session?.user?.id, books });
+  const localSocialEnabled = liveSocialEnabled && typeof window !== 'undefined' && ['localhost','127.0.0.1','[::1]'].includes(window.location.hostname);
+  const demoSocial = usePreviewSocial({ enabled: !localSocialEnabled && discoveryDemo && authReady && hydrationState === 'ready', userId: session?.user?.id, books });
+  const liveSocial = useLiveSocial({ enabled: localSocialEnabled && authReady && hydrationState === 'ready', userId: session?.user?.id, onBooksAdded: (added, ownerId) => {
+    if(currentUserIdRef.current !== ownerId)return;
+    setBooks(current => [...new Map([...added, ...current].map(book=>[book.id,book])).values()]);
+  }});
+  const social = localSocialEnabled ? liveSocial : demoSocial;
+  useEffect(() => startDismissDebug(discoveryDemo), [discoveryDemo]);
+  useEffect(() => { recordDismissDebug('app-state', { modal, socialKind:social.state.panel?.kind || null, depth:social.state.panelStack.length, bookSelected:Boolean(draft.id), accountMenuOpen, filterMenuOpen, quickMenuOpen:Boolean(openMenuId), feedbackOpen:Boolean(feedbackModal) }); }, [modal, social.state.panel?.kind, social.state.panelStack.length, draft.id, accountMenuOpen, filterMenuOpen, openMenuId, feedbackModal]);
   useEffect(() => {
     if (!modal && !feedbackModal && !updateSplashOpen && !tourActive && !lendingRequest && !confirmRequest) return undefined;
     return lockBodyScroll();
@@ -2989,7 +3060,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
               <>
                 <OAuthButtons onProvider={continueWithProvider} t={t} />
                 <div className="oauth-divider"><span>{t('or')}</span></div>
-                <form onSubmit={signIn} noValidate className="auth-stack">
+                <form onSubmit={signIn} noValidate className="auth-stack" aria-busy={signInLoading || !authReady} data-auth-ready={authReady}>
                 <label className="auth-field" htmlFor="signin-identifier">
                   {t('usernameOrEmail')}
                   <input id="signin-identifier" name="signin_identifier" autoComplete="username" autoCapitalize="none" spellCheck={false} enterKeyHint="next" value={email} onChange={(event) => setEmail(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !(signInPasswordRef.current?.value || password)) { event.preventDefault(); setLoginError(''); signInPasswordRef.current?.focus(); } }} placeholder={t('usernameOrEmail')} type="text" required />
@@ -3011,7 +3082,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
                     enterKeyHint="go"
                   />
                 </label>
-                <p className="login-error" role="alert">{loginError}</p><button type="submit" className="primary-button">{t('signIn')}</button>
+                <p className="login-error" role="alert">{loginError}</p><button type="submit" className="primary-button signin-submit" disabled={signInLoading || !authReady}>{(signInLoading || !authReady) && <LoaderCircle size={18} className="auth-spinner" aria-hidden="true" />}<span role={signInLoading || !authReady ? 'status' : undefined}>{t(!authReady ? 'preparingSignIn' : signInLoading ? 'signingIn' : 'signIn')}</span></button>
                 </form>
               </>
             )}
@@ -3043,7 +3114,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
 
       {configured && session && hydrationState === 'ready' && (
         <>
-          <section className="toolbar glass" data-tour="controls">
+          <PinnedToolbar><section className="toolbar glass" data-tour="controls">
             <div className="toolbar-group toolbar-left">
             <div className="filter-popover-root" data-tour="filters">
               <button
@@ -3110,7 +3181,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
                     </div>
                     <div className="mobile-menu-label">{t('libraryViewMode')}</div>
                     <div className="mobile-tour-target mobile-view-dropdown" data-tour="mobile-view-switcher">
-                      <Dropdown className="mobile-menu-dropdown" value={viewMode} options={localizedViewOptions.map(([value, label, Icon]) => ({ value, label, icon:<Icon size={16}/> }))} onChange={setViewMode} label={t('libraryViewMode')} leadingIcon={<ActiveViewIcon size={16}/>} dismissGuard={dismissInteractionGuardRef.current} onOpen={() => { setFilterMenuOpen(false); setAccountMenuOpen(false); setOpenMenuId(null); }} />
+                      <Dropdown menuSize="view" className="mobile-menu-dropdown" value={viewMode} options={localizedViewOptions.map(([value, label, Icon]) => ({ value, label, icon:<Icon size={16}/> }))} onChange={value => { setViewMode(value); setFilterMenuOpen(false); }} label={t('libraryViewMode')} leadingIcon={<ActiveViewIcon size={16}/>} dismissGuard={dismissInteractionGuardRef.current} onOpen={() => { setAccountMenuOpen(false); setOpenMenuId(null); }} />
                     </div>
 
                   </div>
@@ -3136,12 +3207,12 @@ export default function BookshelfApp({ discoveryDemo = false }) {
               />
             </div>
             <div className="toolbar-view-wrapper" data-tour="view-switcher">
-              <Dropdown className="view-control" value={viewMode} options={localizedViewOptions.map(([value, label, Icon]) => ({ value, label, icon:<Icon size={16}/> }))} onChange={setViewMode} label={t('libraryViewMode')} leadingIcon={<ActiveViewIcon size={16}/>} dismissGuard={dismissInteractionGuardRef.current} onOpen={() => { setFilterMenuOpen(false); setAccountMenuOpen(false); setOpenMenuId(null); }} />
+              <Dropdown menuSize="view" className="view-control" value={viewMode} options={localizedViewOptions.map(([value, label, Icon]) => ({ value, label, icon:<Icon size={16}/> }))} onChange={setViewMode} label={t('libraryViewMode')} leadingIcon={<ActiveViewIcon size={16}/>} dismissGuard={dismissInteractionGuardRef.current} onOpen={() => { setFilterMenuOpen(false); setAccountMenuOpen(false); setOpenMenuId(null); }} />
             </div>
 
             </div>
             <div className="toolbar-group toolbar-right">
-            {social.active && <SocialToolbar count={social.count} onOpen={kind => { setFilterMenuOpen(false); setOpenMenuId(null); setAccountMenuOpen(false); social.open({ kind }); }} />}
+            {social.active && <SocialToolbar t={t} count={social.count} onOpen={kind => { setFilterMenuOpen(false); setOpenMenuId(null); setAccountMenuOpen(false); social.open({ kind }); }} />}
             <button className="add-button toolbar-add-button" onClick={openAddBook} data-tour="add-book" data-interaction-debug="add-book">
               <BookPlus size={18} /> <span>{t('addBook')}</span>
             </button>
@@ -3165,7 +3236,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
               </button>
             </div>
             </div>
-          </section>
+          </section></PinnedToolbar>
 
           {accountMenuOpen && createPortal(
             <>
@@ -3190,10 +3261,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
                 }}
                 isFeedbackAdmin={isFeedbackAdmin}
                 refObject={accountMenuRef}
-                style={{
-                  '--account-menu-top': accountMenuPosition.top,
-                  '--account-menu-left': accountMenuPosition.left,
-                }}
+                style={accountMenuPosition}
                 view={accountMenuView}
                 setView={setAccountMenuView}
                 email={session.user.email}
@@ -3375,7 +3443,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
             if (original) openBookEditor(original);
           }}
           readOnly={Boolean(draft.preview_suggested)}
-          communityMode={social.active ? 'demo' : 'live'}
+          communityMode={social.active && !social.live ? 'demo' : 'live'}
           onShare={social.active ? () => social.open({ kind: 'share', book: draft }) : undefined}
           viewerProfile={{ username, avatarId: profileAvatarId, avatarUrl: profileImage }}
           onCancelEdit={() => { revokeLocalObjectUrl(draft.coverPreviewUrl); setDraft({ ...draftBaseline }); setModal('view'); setSuggestionsOpen(false); }}
@@ -3406,8 +3474,8 @@ export default function BookshelfApp({ discoveryDemo = false }) {
         />
       )}
 
-      {social.active && social.state.panel && createPortal(<PreviewSocialPanel social={social} books={displayBooks} renderCover={book => <Cover book={book} large />} renderAvatar={person => <Avatar username={person.username} avatarId={person.avatarId} />} />, document.body)}
-      {social.active && social.state.notice && !social.state.panel && <div className="social-toast" role="status">{social.state.notice}</div>}
+      {social.active && social.state.panel && createPortal(<PreviewSocialPanel t={t} dismissGuard={dismissInteractionGuardRef.current} social={social} books={displayBooks} renderCover={book => <Cover book={book} large />} renderAvatar={person => <SocialAvatar person={person} />} />, document.body)}
+      {social.active && social.state.notice && !social.state.panel && <div className="social-toast" role="status">{socialNoticeText(social.state,t)}</div>}
 
       {modal === 'profile' && (
         <ProfileModal
@@ -3476,6 +3544,7 @@ export default function BookshelfApp({ discoveryDemo = false }) {
           onFinish={() => finishOnboarding('completed')}
           mobileTargets={mobileTourLayout}
           hasBooks={books.length > 0}
+          socialEnabled={social.active}
           t={t}
         />
       )}
@@ -3579,7 +3648,7 @@ function BulkActionBar({
       <div className="bulk-actions">
         <div className="bulk-action-group bulk-selection-group"><span className="bulk-section-label">Selection</span><strong>{selectedCount} {t('selected')}</strong><div><button type="button" onClick={onSelectAll} disabled={totalVisible === 0}><ListChecks size={15} /> {t('selectAllVisible')}</button><button type="button" className="clear-selection" onClick={onClear}><Eraser size={15} /> {t('clearSelection')}</button></div></div>
         <div className="bulk-action-group"><span className="bulk-section-label">Reading status</span><div><button type="button" onClick={onMarkRead} disabled={disabled}><CheckCircle2 size={15} /> {t('markRead')}</button><button type="button" onClick={onMarkUnread} disabled={disabled}><Circle size={15} /> {t('markUnread')}</button></div></div>
-        <div className="bulk-action-group"><span className="bulk-section-label">Actions</span><div><button type="button" onClick={onShare} disabled={disabled}><Share2 size={15} /> Share</button><button type="button" onClick={onFindCovers} disabled={disabled}><WandSparkles size={15} /> {t('autoFindCovers')}</button><button type="button" onClick={onMarkLent} disabled={disabled}><UserRound size={15} /> {t('markLent')}</button></div></div>
+        <div className="bulk-action-group"><span className="bulk-section-label">Actions</span><div><button type="button" onClick={onShare} disabled={disabled}><Share2 size={15} /> {t('socialShare')}</button><button type="button" onClick={onFindCovers} disabled={disabled}><WandSparkles size={15} /> {t('autoFindCovers')}</button><button type="button" onClick={onMarkLent} disabled={disabled}><UserRound size={15} /> {t('markLent')}</button></div></div>
         <div className="bulk-action-group bulk-danger-group"><div><button type="button" className="danger" onClick={onDelete} disabled={disabled}><Trash2 size={16} /> {t('delete')}</button></div></div>
       </div>
     </section>
@@ -3594,16 +3663,34 @@ function AppLogo() {
   );
 }
 
-function Dropdown({ value, options, onChange, label, leadingIcon, compact = false, className = '', dismissGuard, onOpen }) {
+function PinnedToolbar({ children }) {
+  const dock = useRef(null);
+  useLayoutEffect(() => {
+    const node = dock.current;
+    const toolbar = node?.firstElementChild;
+    if (!toolbar) return undefined;
+    const measure = () => node.style.setProperty('--toolbar-height', `${toolbar.offsetHeight}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(toolbar);
+    return () => observer.disconnect();
+  }, []);
+  return <div ref={dock} className="toolbar-dock">{children}</div>;
+}
+
+function Dropdown({ value, options, onChange, label, leadingIcon, compact = false, className = '', menuSize = 'sort', dismissGuard, onOpen }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
+  const triggerRef = useRef(null);
+  const popupRef = useRef(null);
+  useFloatingMenu(open, triggerRef, popupRef);
   const selected = options.find((option) => option.value === value) || options[0];
 
   useEffect(() => {
     if (!open) return undefined;
 
     function close(event) {
-      if (!rootRef.current?.contains(event.target)) {
+      if (!rootRef.current?.contains(event.target) && !popupRef.current?.contains(event.target)) {
         setOpen(false);
         blurActiveFormControl(rootRef.current);
       }
@@ -3642,6 +3729,7 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
   return (
     <div className={`bookshelf-dropdown ${compact ? 'compact' : ''} ${className}`} ref={rootRef}>
       <button
+        ref={triggerRef}
         type="button"
         className="dropdown-trigger"
         aria-haspopup="listbox"
@@ -3662,7 +3750,7 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
         <span>{compact ? (selected?.shortLabel || selected?.label) : selected?.label}</span>
         <ChevronDown size={14} />
       </button>
-      {open && (
+      {open && createPortal(
         <>
           <div
             className="dropdown-dismiss-backdrop"
@@ -3676,7 +3764,7 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
             }}
             onClick={closeFromBackdrop}
           />
-          <div className="dropdown-popover" role="listbox" aria-label={label} data-interaction-debug="dropdown-menu">
+          <div ref={popupRef} className={`dropdown-popover app-floating-menu dropdown-${menuSize}-menu`} role="listbox" aria-label={label} data-interaction-debug="dropdown-menu">
             {options.map((option) => (
               <button
                 key={option.value}
@@ -3695,13 +3783,17 @@ function Dropdown({ value, options, onChange, label, leadingIcon, compact = fals
               </button>
             ))}
           </div>
-        </>
+        </>, document.body
       )}
     </div>
   );
 }
 
 function PasswordField({ id, name, autoComplete, value, onValueChange, placeholder, visible, onToggle, t, required = false, inputRef: providedInputRef, enterKeyHint }) {
+  const [capsLock, setCapsLock] = useState(false);
+  const generatedId = useId();
+  const warningId = `${id || generatedId}-caps-lock`;
+  const updateCapsLock = event => setCapsLock(Boolean(event.getModifierState?.('CapsLock')));
   const localInputRef = useRef(null);
   const inputRef = providedInputRef || localInputRef;
 
@@ -3726,7 +3818,7 @@ function PasswordField({ id, name, autoComplete, value, onValueChange, placehold
     <span className="password-field">
       <input
         ref={inputRef}
-        id={id}
+        id={id || generatedId}
         name={name}
         autoComplete={autoComplete}
         value={value}
@@ -3735,6 +3827,13 @@ function PasswordField({ id, name, autoComplete, value, onValueChange, placehold
         type={visible ? 'text' : 'password'}
         required={required}
         enterKeyHint={enterKeyHint}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        onKeyDown={updateCapsLock}
+        onKeyUp={updateCapsLock}
+        onBlur={() => setCapsLock(false)}
+        aria-describedby={capsLock ? warningId : undefined}
       />
       <button
         type="button"
@@ -3747,6 +3846,7 @@ function PasswordField({ id, name, autoComplete, value, onValueChange, placehold
       >
         {visible ? <EyeOff size={17} /> : <Eye size={17} />}
       </button>
+      {capsLock && <span id={warningId} className="caps-lock-warning" role="status">{t('capsLockOn')}</span>}
     </span>
   );
 }
@@ -3852,7 +3952,7 @@ function AccountMenu({
         </div>
       </div>
       <div className="account-menu-section">
-        <span className="menu-section-label">Settings</span>
+        <span className="menu-section-label">{t('menuSettings')}</span>
         <button type="button" className="account-menu-row" onClick={() => setView('appearance')} role="menuitem">
           <span><Palette size={16} /> {t('appearance')}</span>
           <small>{themeLabel}</small>
@@ -3865,7 +3965,7 @@ function AccountMenu({
         </button>
       </div>
       <div className="account-menu-section">
-        <span className="menu-section-label">Library</span>
+        <span className="menu-section-label">{t('menuLibrary')}</span>
         <button type="button" className="account-menu-row" onClick={onExport} role="menuitem">
           <span><Download size={16} /> {t('exportLibrary')}</span>
         </button>
@@ -3875,10 +3975,10 @@ function AccountMenu({
           </button>
         )}
       </div>
-      <div className="account-menu-section"><span className="menu-section-label">Cached data</span><button type="button" className="account-menu-row" role="menuitem" onClick={onClearCachedLibrary}><span><Eraser size={16}/> Clear cached library data</span></button></div>
+      <div className="account-menu-section"><span className="menu-section-label">{t('menuCached')}</span><button type="button" className="account-menu-row" role="menuitem" onClick={onClearCachedLibrary}><span><Eraser size={16}/> {t('menuClearCache')}</span></button></div>
       <FeedbackMenu isAdmin={isFeedbackAdmin} onOpenFeedback={onOpenFeedback} />
       <div className="account-menu-section danger-section">
-        <span className="menu-section-label">Account</span>
+        <span className="menu-section-label">{t('menuAccount')}</span>
         <button type="button" className="account-menu-row danger" onClick={onSignOut} role="menuitem">
           <span><LogOut size={16} /> {t('signOut')}</span>
         </button>
@@ -3914,8 +4014,6 @@ export function BookModal({
   const [coverUploadError, setCoverUploadError] = useState('');
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
-  const dismissingRef = useRef(false);
-  const dismissTimerRef = useRef(null);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [identifierLookupLoading, setIdentifierLookupLoading] = useState(false);
   const [identifierMessage, setIdentifierMessage] = useState('');
@@ -3933,25 +4031,22 @@ export function BookModal({
   useEffect(() => {
     suggestions.slice(0, 5).forEach((book) => preloadCoverUrl(book.displayCover || book.cover_url));
   }, [suggestions]);
-  useEffect(() => () => { identifierLookupAbortRef.current?.abort(); window.clearTimeout(dismissTimerRef.current); }, []);
+  useEffect(() => { recordDismissDebug('book-mount'); return () => { recordDismissDebug('book-cleanup'); identifierLookupAbortRef.current?.abort(); }; }, []);
   const coverPreviewBook = {
     ...draft,
     cover_url: draft.coverPreviewUrl || (draft.removeCover ? '' : (draft.cover_display_url || draft.cover_url)),
   };
 
-  function dismissOnce() {
-    if (dismissingRef.current) return;
-    dismissingRef.current = true;
-    onClose();
-    window.clearTimeout(dismissTimerRef.current);
-    dismissTimerRef.current = window.setTimeout(() => { dismissingRef.current = false; }, 250);
+  function dismissOnce(event) {
+    recordDismissDebug('book-dismiss-request', { mode, inFlight:dismissGuard.isDismissing(), bookSelected:Boolean(draft.id) });
+    dismissGuard.request(event, onClose);
   }
 
   function handleBackdropInteraction(event) {
     if (event.target !== event.currentTarget) return;
-    const dismiss = () => {
+    const dismiss = (clickEvent) => {
       onOutsideDismiss?.();
-      dismissOnce();
+      dismissOnce(clickEvent || event);
     };
     if (event.type === 'pointerdown') dismissGuard?.mark(event, dismiss);
     event.stopPropagation();
@@ -4040,16 +4135,18 @@ export function BookModal({
 
   const hasVisibleCover = Boolean(coverPreviewBook.cover_url || draft.cover_path) && !draft.removeCover;
 
+  const detailMetadata = <div className="book-detail-metadata">
+        <div className="book-detail-cover"><Cover book={coverPreviewBook} large priority /><div className="detail-actions">{!readOnly && <button type="button" className="detail-edit" onClick={onEditMode}><Pencil size={16} /> {t('edit')}</button>}{onShare && <button type="button" className="soft-button detail-share" onClick={onShare}><Share2 size={16} /> {t('socialShare')}</button>}</div></div>
+        <h2>{draft.title}</h2><p className="detail-author">{draft.author}</p>
+        <Badges detail book={{ ...draft, tags: draft.tags.map(name => ({ id: name, name })) }} t={t} />
+        <dl className="detail-values">{[[t('publisher'), draft.publisher || '—'], [t('language'), draft.language ? localizeBookLanguageLabel(draft.language, t) : '—'], [t('year'), draft.publication_year || '—']].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      </div>;
+
   if (mode === 'view') return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={draft.title}
     onPointerDown={handleBackdropInteraction} onPointerUp={event => { if (event.target === event.currentTarget) event.stopPropagation(); }} onPointerCancel={clearBackdropInteraction} onClick={handleBackdropInteraction}>
     <section className="book-modal glass book-detail" onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
-      <div className="modal-header detail-featured-header"><div><span>{draft.preview_suggested ? "A reader’s suggestion" : "On your shelf"}</span><h2>{draft.title}</h2><p className="detail-header-author">{draft.author}</p></div><button type="button" className="icon-button soft" onClick={dismissOnce} aria-label={t('close')}><X size={18} /></button></div>
-      <div className="modal-layout book-experience-layout"><div className="book-detail-metadata">
-        <div className="book-detail-cover"><Cover book={coverPreviewBook} large priority /><div className="detail-actions">{!readOnly && <button type="button" className="detail-edit" onClick={onEditMode}><Pencil size={16} /> Edit</button>}{onShare && <button type="button" className="soft-button detail-share" onClick={onShare}><Share2 size={16} /> Share</button>}</div></div>
-        <h2>{draft.title}</h2><p className="detail-author">{draft.author}</p>
-        <Badges detail book={{ ...draft, tags: draft.tags.map(name => ({ id: name, name })) }} t={t} />
-        <dl className="detail-values">{[[t('publisher'), draft.publisher || '—'], [t('language'), draft.language ? localizeBookLanguageLabel(draft.language, t) : '—'], ['Year', draft.publication_year || '—']].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-      </div>{readOnly ? <aside className="preview-recommendation-note"><h3>A suggestion for your next read</h3><p>This book is on your shelf for this Preview session. It is unread and suggested, with no ownership assigned.</p><p>Use the quick menu to mark it Owned when it joins your collection. Reloading removes this demo recommendation.</p></aside> : <BookCommunity communityMode={communityMode} entity={communityEntity} viewerProfile={viewerProfile} renderAvatar={profile => <Avatar username={profile.username} avatarId={profile.avatarId} src={profile.avatarUrl} />} />}</div>
+      <div className="modal-header detail-featured-header"><div><span>{t(draft.preview_suggested ? 'socialReaderSuggestion' : 'socialOnShelf')}</span><h2>{draft.title}</h2><p className="detail-header-author">{draft.author}</p></div><button type="button" className="icon-button soft" onClick={dismissOnce} aria-label={t('close')}><X size={18} /></button></div>
+      <div className="modal-layout book-experience-layout">{readOnly ? <><div className="book-details-column">{detailMetadata}</div><aside className="preview-recommendation-note"><h3>{t('socialSuggestionTitle')}</h3><p>{t('socialSuggestionBody')}</p><p>{t('socialSuggestionFooter')}</p></aside></> : <BookCommunity metadata={detailMetadata} t={t} communityMode={communityMode} entity={communityEntity} viewerProfile={viewerProfile} renderAvatar={profile => <Avatar username={profile.username} avatarId={profile.avatarId} src={profile.avatarUrl} />} />}</div>
     </section>
   </div>;
 
@@ -4067,7 +4164,7 @@ export function BookModal({
       onClick={handleBackdropInteraction}
     >
       <form
-        className="book-modal glass"
+        className="book-modal glass book-editor"
         data-interaction-debug={mode === 'edit' ? 'edit-dialog' : 'add-dialog'}
         onClick={(event) => event.stopPropagation()}
         onSubmit={async event => {
@@ -4120,19 +4217,17 @@ export function BookModal({
                   onChange={title => { setSuggestionsOpen(false); setDraft(current => ({ ...current, title })); }} onSelect={onSelectSuggestion} />
                 <BookFieldSearch field="author" label={t('author')} value={draft.author} locale={locale}
                   onChange={author => setDraft(current => ({ ...current, author }))} onSelect={onSelectSuggestion} />
-              </div>
-            </div>
 
             <div className="metadata-grid">
-              <label>
+              <div className="editor-field">
                 {t('publisher')}
-                <input value={draft.publisher || ''} onChange={(event) => setDraft({ ...draft, publisher: event.target.value })} />
-              </label>
-              <label>
+                <input aria-label={t('publisher')} value={draft.publisher || ''} onChange={(event) => setDraft({ ...draft, publisher: event.target.value })} />
+              </div>
+              <div className="editor-field">
                 {t('isbn')}
-                <div className="isbn-control"><input value={draft.isbn || ''} onChange={(event) => setDraft({ ...draft, isbn: event.target.value })} inputMode="numeric" /><div className="isbn-actions"><button type="button" className="icon-button soft" aria-label={t('scanBarcode')} onClick={() => { lastScannedIdentifierRef.current = ''; setScannerOpen(!scannerOpen); }}><Camera size={18} /></button></div></div>
-              </label>
-              <label>
+                <div className="isbn-control"><input aria-label={t('isbn')} value={draft.isbn || ''} onChange={(event) => setDraft({ ...draft, isbn: event.target.value })} inputMode="numeric" /><div className="isbn-actions"><button type="button" className="icon-button soft" aria-label={t('scanBarcode')} onClick={() => { lastScannedIdentifierRef.current = ''; setScannerOpen(!scannerOpen); }}><Camera size={18} /></button></div></div>
+              </div>
+              <div className="editor-field">
                 {t('language')}
                 <Dropdown
                   value={draft.language || ''}
@@ -4141,13 +4236,16 @@ export function BookModal({
                   label={t('language')}
                   dismissGuard={dismissGuard}
                 />
-              </label>
-              <label>Year<input value={draft.publication_year || ''} onChange={event => setDraft({ ...draft, publication_year: event.target.value })} /></label>
+              </div>
+              <div className="editor-field">Year<input aria-label="Year" value={draft.publication_year || ''} onChange={event => setDraft({ ...draft, publication_year: event.target.value })} /></div>
+            </div>
+
+              </div>
             </div>
 
             {identifierMessage && <p role="status">{identifierMessage}</p>}
             {scannerOpen && <BarcodeScanner onDetected={handleScannedIdentifier} onClose={() => setScannerOpen(false)} t={t} />}
-            <div className="metadata-grid">              <label>
+            <div className="metadata-grid">              <div className="editor-field">
                 {t('mediaType')}
                 <Dropdown
                   value={draft.media_type || 'book'}
@@ -4156,7 +4254,7 @@ export function BookModal({
                   label={t('mediaType')}
                   dismissGuard={dismissGuard}
                 />
-              </label><label>Barcode<input value={draft.barcode || ''} onChange={event => setDraft({ ...draft, barcode: event.target.value })} /></label><label>Series<input value={draft.series || ''} onChange={event => setDraft({ ...draft, series: event.target.value })} /></label><label>Issue number<input value={draft.issue_number || ''} onChange={event => setDraft({ ...draft, issue_number: event.target.value })} /></label></div>
+              </div><div className="editor-field">Barcode<input aria-label="Barcode" value={draft.barcode || ''} onChange={event => setDraft({ ...draft, barcode: event.target.value })} /></div><div className="editor-field">Series<input aria-label="Series" value={draft.series || ''} onChange={event => setDraft({ ...draft, series: event.target.value })} /></div><div className="editor-field">Issue number<input aria-label="Issue number" value={draft.issue_number || ''} onChange={event => setDraft({ ...draft, issue_number: event.target.value })} /></div></div>
             {orderedCoverCandidates.length > 0 && (
               <div className="cover-picker">
                 <span>{t('otherCovers')}</span>
@@ -4190,7 +4288,7 @@ export function BookModal({
               <StatusChoice draft={draft} setDraft={setDraft} value="owned" icon={<Library size={17} />} label={t('owned')} />
               <StatusChoice draft={draft} setDraft={setDraft} value="borrowed" icon={<BookOpen size={17} />} label={t('borrowed')} />
               <StatusChoice draft={draft} setDraft={setDraft} value="lent" icon={<UserRound size={17} />} label={t('lent')} />
-              <StatusChoice draft={draft} setDraft={setDraft} value="suggested" icon={<Sparkles size={17} />} label="Suggested" />
+              <StatusChoice draft={draft} setDraft={setDraft} value="suggested" icon={<Sparkles size={17} />} label={t('socialSuggested')} />
             </div></fieldset>
 
             <div className="read-row" aria-label="Reading status">
@@ -4221,7 +4319,7 @@ export function BookModal({
               />
             )}
 
-            <label>
+            <div className="editor-field">
               <span className="label-with-icon">
                 <Tag size={14} /> {t('tags')}
               </span>
@@ -4233,7 +4331,7 @@ export function BookModal({
                 }
                 t={t}
               />
-            </label>
+            </div>
 
             <div className="editor-actions"><button type="button" className="soft-button" onClick={mode === 'edit' ? onCancelEdit : dismissOnce} disabled={saving}>Cancel</button><button className="primary-button" disabled={saving}>
               <Check size={18} />
@@ -4253,7 +4351,11 @@ function MarqueeBookTitle({ title }) {
     const frame = frameRef.current;
     const text = textRef.current;
     if (!frame || !text) return undefined;
+    let visible = false, pendingFrame = 0, measuredWidth = 0;
     const measure = () => {
+      pendingFrame = 0;
+      if (!visible || !frame.isConnected || !frame.clientWidth || measuredWidth === frame.clientWidth) return;
+      measuredWidth = frame.clientWidth;
       const computed = getComputedStyle(text);
       const probe = document.createElement('span');
       probe.textContent = title;
@@ -4268,11 +4370,18 @@ function MarqueeBookTitle({ title }) {
       frame.style.setProperty('--title-travel', `${Math.max(0, overflow)}px`);
       frame.style.setProperty('--title-duration', `${Math.max(7, overflow / 40 + 3)}s`);
     };
-    measure();
-    const observer = new ResizeObserver(measure);
+    const schedule = () => {
+      if (!visible || pendingFrame) return;
+      pendingFrame = requestAnimationFrame(measure);
+    };
+    const stopVisibility = observeTitleVisibility(frame, next => {
+      visible = next;
+      frame.classList.toggle('is-title-visible', next);
+      if (next) schedule();
+    });
+    const observer = new ResizeObserver(schedule);
     observer.observe(frame);
-    observer.observe(text);
-    return () => observer.disconnect();
+    return () => { observer.disconnect(); stopVisibility(); cancelAnimationFrame(pendingFrame); };
   }, [title]);
   return <h2 ref={frameRef} className="cover-title-marquee"><span ref={textRef}>{title}</span></h2>;
 }
@@ -4330,7 +4439,7 @@ export function BookCard({
         onOpen?.();
       }}
       onKeyDown={(event) => {
-        if (selectionMode) return;
+        if (selectionMode || event.target !== event.currentTarget) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           onOpen?.();
@@ -4395,6 +4504,25 @@ export function BookCard({
 }
 
 function BookMenu({ book, open, onToggle, onDelete, onStatus, onReadStatus, onShare, onEdit, onSelect, disabled, t }) {
+  const trigger = useRef(null);
+  const popup = useRef(null);
+  useFloatingMenu(open, trigger, popup);
+  function navigateMenu(event) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      onToggle();
+      trigger.current?.focus();
+      return;
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const items = [...popup.current.querySelectorAll('button:not([disabled])')];
+    const current = items.indexOf(document.activeElement);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (current + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    items[next]?.focus();
+  }
   function runMenuAction(event, action) {
     event.preventDefault();
     event.stopPropagation();
@@ -4409,6 +4537,9 @@ function BookMenu({ book, open, onToggle, onDelete, onStatus, onReadStatus, onSh
       onClick={(event) => event.stopPropagation()}
     >
       <button
+        ref={trigger}
+        aria-expanded={open}
+        aria-haspopup="menu"
         onClick={(event) => runMenuAction(event, onToggle)}
         className="menu-trigger"
         title={t('bookActions')}
@@ -4419,15 +4550,15 @@ function BookMenu({ book, open, onToggle, onDelete, onStatus, onReadStatus, onSh
         <MoreVertical size={18} />
       </button>
 
-      {open && (
-        <div className="menu-popover" data-interaction-debug="menu">
-          {onShare && <button onClick={(event) => runMenuAction(event, onShare)} type="button"><Share2 size={15} /> Share</button>}
-          <button onClick={(event) => runMenuAction(event, () => onReadStatus(!book.is_read))} type="button">{book.is_read ? <Circle size={15} /> : <CheckCircle2 size={15} />}{book.is_read ? t('markUnread') : t('markRead')}</button>
-          {(book.status === 'suggested' || book.preview_suggested) && <button onClick={(event) => runMenuAction(event, () => onStatus('owned'))} type="button"><Library size={15} /> Mark as Owned</button>}
-          <button onClick={(event) => runMenuAction(event, onEdit)} type="button"><Pencil size={15} /> Edit</button>
-          <button onClick={(event) => runMenuAction(event, onSelect)} type="button"><CheckSquare size={15} /> Select</button>
-          {onDelete && <button onClick={(event) => runMenuAction(event, onDelete)} className="danger menu-delete" type="button"><Trash2 size={15} /> {t('delete')}</button>}
-        </div>
+      {open && createPortal(
+        <div ref={popup} className="menu-popover" role="menu" onKeyDown={navigateMenu} aria-label={t("bookActions")} data-book-menu-id={book.id} data-interaction-debug="menu">
+          {onShare && <button role="menuitem" onClick={(event) => runMenuAction(event, onShare)} type="button"><Share2 size={15} /> {t('socialShare')}</button>}
+          <button role="menuitem" onClick={(event) => runMenuAction(event, () => onReadStatus(!book.is_read))} type="button">{book.is_read ? <Circle size={15} /> : <CheckCircle2 size={15} />}{book.is_read ? t('markUnread') : t('markRead')}</button>
+          {(book.status === 'suggested' || book.preview_suggested) && <button role="menuitem" onClick={(event) => runMenuAction(event, () => onStatus('owned'))} type="button"><Library size={15} /> {t('socialMarkOwned')}</button>}
+          <button role="menuitem" onClick={(event) => runMenuAction(event, onEdit)} type="button"><Pencil size={15} /> Edit</button>
+          <button role="menuitem" onClick={(event) => runMenuAction(event, onSelect)} type="button"><CheckSquare size={15} /> Select</button>
+          {onDelete && <button role="menuitem" onClick={(event) => runMenuAction(event, onDelete)} className="danger menu-delete" type="button"><Trash2 size={15} /> {t('delete')}</button>}
+        </div>, document.body
       )}
     </div>
   );
@@ -4443,7 +4574,7 @@ function Badges({ book, compact = false, detail = false, t }) {
         {book.is_read ? <CheckCircle2 size={11} /> : <Circle size={11} />}
         {book.is_read ? t('read').toUpperCase() : t('unread').toUpperCase()}
       </span>
-      {(book.preview_suggested || book.status === 'suggested') && <span className="badge suggested">SUGGESTED</span>}
+      {(book.preview_suggested || book.status === 'suggested') && <span className="badge suggested">{t('socialSuggested')}</span>}
       {book.status === 'borrowed' && (
         <span className="badge borrowed">
           <BookOpen size={11} /> {t('borrowed').toUpperCase()}
@@ -4522,6 +4653,7 @@ function TagEditor({ tags, inputValue, onChange, t = (key) => key }) {
       ))}
       <input
         ref={inputRef}
+        aria-label={t('tags')}
         value={inputValue}
         onChange={handleInput}
         onKeyDown={handleKeyDown}
@@ -4646,26 +4778,34 @@ function LendingDialog({ request, onClose, onConfirm, t }) {
 }
 
 
-function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false, hasBooks = false, t }) {
+function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false, hasBooks = false, socialEnabled = false, t }) {
   const [targetRect, setTargetRect] = useState(null);
   const [targetCloneHtml, setTargetCloneHtml] = useState('');
   const [cardStyle, setCardStyle] = useState({});
   const [placementReady, setPlacementReady] = useState(false);
   const measurementRequestRef = useRef(0);
+  const tourCardRef = useRef(null);
   const steps = useMemo(
     () => [
       { target: null, title: t('tourWelcomeTitle'), body: t('tourWelcome') },
-      { target: 'add-book', title: t('tourAddBookTitle'), body: t('tourAddBook') },
-      { target: 'search', title: t('tourSearchTitle'), body: t('tourSearch') },
       { target: 'filters', title: t('tourFiltersTitle'), body: t('tourFilters') },
+      ...(!mobileTargets ? [{ target: 'search', title: t('tourSearchTitle'), body: t('tourSearch') }] : []),
       { target: 'sort', title: t('tourSortTitle'), body: t('tourSort') },
       { target: 'view-switcher', title: t('tourViewTitle'), body: t('tourView') },
+      ...(mobileTargets ? [{ target: 'search', title: t('tourSearchTitle'), body: t('tourSearch') }] : []),
+      ...(socialEnabled ? [
+        { target: 'social-friends', title: t('tourFriendsTitle'), body: t('tourFriends') },
+        { target: 'social-inbox', title: t('tourInboxTitle'), body: t('tourInbox') },
+      ] : []),
+      { target: 'add-book', title: t('tourAddBookTitle'), body: t('tourAddBook') },
+      { target: 'profile', title: t('tourProfileTitle'), body: t('tourProfile') },
+      ...(hasBooks ? [{ target: 'discovery', title: t('tourDiscoveryTitle'), body: t('tourDiscovery') }] : []),
       hasBooks
         ? { target: 'book-card', fallbackTarget: 'controls', title: t('tourBookCardTitle'), body: t('tourBookCard') }
         : { target: 'empty-library', title: t('tourEmptyLibraryTitle'), body: t('tourEmptyLibrary') },
-      { target: 'profile', title: t('tourProfileTitle'), body: t('tourProfile') },
+      ...(socialEnabled ? [{ target: hasBooks ? 'book-card' : 'social-friends', title: t('tourShareTitle'), body: t('tourShare') }] : []),
     ],
-    [hasBooks, t],
+    [hasBooks, socialEnabled, mobileTargets, t],
   );
   const current = steps[step] || steps[0];
   const targetName =
@@ -4673,7 +4813,9 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
       ? 'mobile-sort'
       : mobileTargets && current.target === 'view-switcher'
         ? 'mobile-view-switcher'
-        : current.target;
+        : mobileTargets && ['social-friends','social-inbox'].includes(current.target)
+          ? 'social-hub'
+          : current.target;
   const isLast = step >= steps.length - 1;
 
   useLayoutEffect(() => {
@@ -4696,18 +4838,13 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
         left: Math.max(8, rect.left - targetPadding),
         width: Math.min(window.innerWidth - 16, rect.width + targetPadding * 2),
         height: rect.height + targetPadding * 2,
+        clone: { top: rect.top, left: rect.left, width: rect.width, height: rect.height },
       };
-      const cardWidth = isMobileTarget ? Math.min(326, window.innerWidth - 28) : Math.min(390, window.innerWidth - 24);
-      const estimatedCardHeight = isMobileTarget ? 168 : 230;
-      const gap = isMobileTarget ? 8 : 14;
-      let top = spotlight.top + spotlight.height + gap;
-      if (top + estimatedCardHeight > window.innerHeight) top = spotlight.top - estimatedCardHeight - gap;
-      if (top < 12) top = 12;
-      let left = Math.min(window.innerWidth - cardWidth - 12, Math.max(12, spotlight.left));
-      if (window.innerWidth >= 760 && spotlight.left + spotlight.width + cardWidth + gap < window.innerWidth) {
-        left = spotlight.left + spotlight.width + gap;
-        top = Math.min(window.innerHeight - estimatedCardHeight - 12, Math.max(12, spotlight.top));
-      }
+      const cardWidth = Math.min(390, window.innerWidth - 24);
+      if (tourCardRef.current) tourCardRef.current.style.width = `${cardWidth}px`;
+      const estimatedCardHeight = Math.min(tourCardRef.current?.offsetHeight || 230, window.innerHeight - 24);
+      const top = Math.max(12, window.innerHeight - estimatedCardHeight - 12);
+      const left = window.innerWidth >= 760 ? window.innerWidth - cardWidth - 12 : (window.innerWidth - cardWidth) / 2;
 
       setTargetCloneHtml(target.outerHTML);
       setTargetRect(spotlight);
@@ -4727,7 +4864,7 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
       }
 
       if (shouldScroll) {
-        target.scrollIntoView({ block: 'center', inline: 'center', behavior: 'auto' });
+        target.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'auto' });
       }
       frameId = window.requestAnimationFrame(() => {
         if (!isCurrentRequest() || !applyPlacement(target)) {
@@ -4769,7 +4906,7 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
       window.removeEventListener('resize', remeasure);
       window.removeEventListener('scroll', remeasure, true);
     };
-  }, [current.fallbackTarget, mobileTargets, step, targetName]);
+  }, [current.fallbackTarget, current.title, current.body, mobileTargets, step, targetName]);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -4791,11 +4928,21 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
 
   useEffect(() => {
     function closeOnEscape(event) {
-      if (event.key === 'Escape') onSkip();
+      if (event.key === 'Escape') { event.preventDefault(); onSkip(); return; }
+      if (event.key !== 'Tab') return;
+      const buttons = [...(tourCardRef.current?.querySelectorAll('button:not([disabled])') || [])];
+      const first = buttons[0], last = buttons.at(-1);
+      if (!first) return;
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     }
     document.addEventListener('keydown', closeOnEscape);
     return () => document.removeEventListener('keydown', closeOnEscape);
   }, [onSkip]);
+
+  useEffect(() => {
+    if (placementReady) tourCardRef.current?.querySelector('.tour-next-button')?.focus({preventScroll:true});
+  }, [placementReady, step]);
 
   return (
     <div className="tour-layer" role="dialog" aria-modal="true" aria-label={t('onboardingTour')}>
@@ -4814,22 +4961,23 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
           {targetCloneHtml && (
             <div
               className="tour-target-clone"
+              inert
+              aria-hidden="true"
               style={{
-                top: targetRect.top + 8,
-                left: targetRect.left + 8,
-                width: Math.max(0, targetRect.width - 16),
-                height: Math.max(0, targetRect.height - 16),
+                top: targetRect.clone.top,
+                left: targetRect.clone.left,
+                width: targetRect.clone.width,
+                height: targetRect.clone.height,
               }}
               dangerouslySetInnerHTML={{ __html: targetCloneHtml }}
             />
           )}
         </>
       )}
-      {placementReady && (
-        <section className="tour-card glass" style={cardStyle}>
+      {(
+        <section ref={tourCardRef} className="tour-card glass" style={{...cardStyle,visibility:placementReady?'visible':'hidden'}}>
           <span>{t('onboardingStep', { current: step + 1, total: steps.length })}</span>
-          <h3>{current.title}</h3>
-          <p>{current.body}</p>
+          <div className="tour-copy"><h3>{current.title}</h3><p>{current.body}</p></div>
           <div className="tour-actions">
             <button type="button" className="ghost-button tour-skip-button" onClick={onSkip}>
               {t('skipTour')}
@@ -5072,7 +5220,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
             <span>{t('profile')}</span>
             <h2>{profileView === 'main' ? t('profile') : profileView === 'avatar' ? t('editProfilePicture') : profileView === 'email' ? t('changeEmailAddress') : t('changePassword')}</h2>
           </div>
-          {profileView === 'main' && <button type="button" className="icon-button soft" onClick={closeProfile} title={t('close')}><X size={18} /></button>}
+          {profileView === 'main' && <button type="button" className="icon-button soft" onClick={closeProfile} title={t('close')} aria-label={t('close')}><X size={18} /></button>}
         </div>
         {profileView === 'main' && (
           <>
@@ -5177,16 +5325,30 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
   );
 }
 
+function SocialAvatar({person}) {
+ const context=useContext(PrivateCoverCacheContext);
+ const [image,setImage]=useState(null);
+ useEffect(()=>{
+  let cancelled=false;
+  if(!person.avatarUrl||!context)return;
+  context.cache.resolveImage('social-images',person.avatarUrl,person.avatarVersion,()=>Promise.resolve(person.avatarUrl)).then(url=>{if(!cancelled)setImage({key:person.avatarUrl+person.avatarVersion,url});});
+  return()=>{cancelled=true;};
+ },[context,person.avatarUrl,person.avatarVersion]);
+ const src=image?.key===person.avatarUrl+person.avatarVersion?image.url:'';
+ return <Avatar username={person.username} avatarId={person.avatarId} src={src} />;
+}
 function Avatar({ email, username, src, avatarId, large = false }) {
+  const [failedSrc,setFailedSrc]=useState('');
   const initial = username?.[0]?.toUpperCase() || email?.[0]?.toUpperCase() || 'B';
   const defaultAvatar = defaultAvatarOptions.find((avatar) => avatar.id === avatarId);
-  if (src) {
+  if (src && src!==failedSrc) {
     return (
       <span className={large ? 'avatar large' : 'avatar'}>
         <img
           src={src}
           alt="Profile"
           onError={() => {
+            setFailedSrc(src);
             console.warn('[Bookshelf profile] Avatar image failed to load', { hasSignedUrl: src.includes('/storage/v1/object/sign/') });
           }}
         />
@@ -5251,12 +5413,6 @@ function canUseObjectUrls() {
   return typeof window !== 'undefined' && typeof window.URL?.createObjectURL === 'function';
 }
 
-function revokeLocalObjectUrl(url) {
-  if (typeof url !== 'string' || !url.startsWith('blob:')) return;
-  if (typeof window !== 'undefined' && typeof window.URL?.revokeObjectURL === 'function') {
-    window.URL.revokeObjectURL(url);
-  }
-}
 
 function blurActiveFormControl(container = null) {
   if (typeof document === 'undefined') return;
@@ -5269,7 +5425,7 @@ function blurActiveFormControl(container = null) {
 }
 
 function createLocalImagePreview(file) {
-  if (canUseObjectUrls()) return Promise.resolve(window.URL.createObjectURL(file));
+  if (canUseObjectUrls()) return Promise.resolve(createLocalObjectUrl(file));
 
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

@@ -4363,3 +4363,10 @@ select {
 @media(max-width:1100px){.toolbar{grid-template-columns:minmax(180px,1fr) auto auto}.toolbar-center .select-mode-button span,.toolbar-right .toolbar-add-button span{display:none}.toolbar-center .select-mode-button,.toolbar-right .toolbar-add-button{width:44px;min-width:44px;padding:0}.social-toolbar-friends span,.social-toolbar-inbox>span:not(.social-count){display:none}}
 @media(max-width:800px){.toolbar{grid-template-columns:minmax(0,1fr) auto}.toolbar-center{display:none}.toolbar-right{grid-column:2}.toolbar-left{grid-column:1}.toolbar-right .social-toolbar-friends,.toolbar-right .social-toolbar-inbox{display:none!important}.toolbar-right .social-toolbar-compact{display:flex!important;position:relative;width:44px;padding:0;justify-content:center}.toolbar-right .social-toolbar-compact .social-count{position:absolute;top:-4px;right:-4px}.toolbar-left .filter-popover-root{flex:0 0 44px}.toolbar-left .search-filter{min-width:0}.toolbar-right{gap:8px}}
 @media(max-width:540px){.toolbar{grid-template-columns:minmax(0,1fr) auto;padding:8px;gap:7px}.toolbar-group{gap:7px}.toolbar-right .toolbar-add-button,.toolbar-right .profile-button,.toolbar-right .account-popover-root,.toolbar-right .social-toolbar-compact{width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important}.toolbar-left .filter-popover-root,.toolbar-left .filter-menu-button{width:44px;min-width:44px;height:44px;min-height:44px}.toolbar-left .search-filter{min-height:44px}}
+
+/* Repeated touch-library cards do not need live backdrop sampling. */
+@media (hover: none) and (pointer: coarse) {
+  .library-view .book-card {
+    -webkit-backdrop-filter:none; backdrop-filter:none;
+  }
+}

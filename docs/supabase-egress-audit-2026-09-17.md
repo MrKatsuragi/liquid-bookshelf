@@ -2,7 +2,7 @@
 
 ## Scope and evidence
 
-Work continues on `codex/feedback-owner-admin-preview` from `70ac9c208af192ea12a00878beedfd3fd4ff0df0`. This is Preview only. Evidence comes from the authenticated organization Usage dashboard, bounded read-only Explorer Logs queries, read-only Postgres diagnostics, and the checked-out application. No billing, permissions, hosted schema or Storage data were changed. No identities, private filenames, IP addresses or signed tokens are included here.
+Work continues on `preview/feedback-owner-admin` from `70ac9c208af192ea12a00878beedfd3fd4ff0df0`. This is Preview only. Evidence comes from the authenticated organization Usage dashboard, bounded read-only Explorer Logs queries, read-only Postgres diagnostics, and the checked-out application. No billing, permissions, hosted schema or Storage data were changed. No identities, private filenames, IP addresses or signed tokens are included here.
 
 ## Verified plan and billing usage
 

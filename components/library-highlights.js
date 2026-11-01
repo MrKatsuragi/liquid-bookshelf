@@ -2,12 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen } from 'lucide-react';
 
-const modules = [
-  ['Today’s Pick', 'Your shelf picked this one for today.'],
-  ['Read Again', 'One you’ve already finished, ready for another visit.'],
-  ['From Your Shelf', 'A little nudge from somewhere in your library.'],
-  ['Another Pick', 'One more possibility from the books you already keep.'],
-];
+const modules = [['todaysPick','discoveryDailyCopy'],['discoveryReadAgain','discoveryAgainCopy'],['discoveryFromShelf','discoveryShelfCopy'],['discoveryAnotherPick','discoveryAnotherCopy']];
 
 export default function LibraryHighlights(props) {
   return props.dailyBook ? <Discovery key={props.dailyBook.id} {...props} /> : null;
@@ -18,8 +13,8 @@ function Discovery({ dailyBook, books = [], cover, badges, renderCover, renderBa
     const candidates = [dailyBook, ...books.filter(book => book?.id !== dailyBook.id && !book?.deleted_at && !book?.archived)];
     const unique = [...new Map(candidates.filter(Boolean).map(book => [book.id, book])).values()];
     const chosen = discoveryDemo && unique.length ? Array.from({ length: 4 }, (_, index) => unique[index % unique.length]) : unique.slice(0, 1);
-    return chosen.map((book, index) => ({ book, label: modules[index][0], copy: modules[index][1], key: `${book.id}-${index}` }));
-  }, [books, dailyBook, discoveryDemo]);
+    return chosen.map((book, index) => ({ book, label: t(modules[index][0]), copy: t(modules[index][1]), key: `${book.id}-${index}` }));
+  }, [books, dailyBook, discoveryDemo, t]);
   const [active, setActive] = useState(0);
   const [moving, setMoving] = useState(false);
   const timer = useRef(null);
@@ -66,14 +61,14 @@ function Discovery({ dailyBook, books = [], cover, badges, renderCover, renderBa
     window.setTimeout(() => { suppressOpen.current = false; }, 120);
   }
 
-  return <section className="library-highlights discovery-carousel" aria-label={t('libraryHighlights')}>
+  return <section className="library-highlights discovery-carousel" data-tour="discovery" aria-label={t('libraryHighlights')}>
     <div className="discovery-stage" aria-live="polite" onPointerDown={startGesture} onPointerUp={finishGesture} onPointerCancel={()=>{gesture.current=null}}>
       {cards.map((card, index) => {
         const position = positionFor(index);
         const center = position === 'center';
         const side = position === 'previous' || position === 'next';
         return <article key={card.key} className={`discovery-card discovery-card-${position}`} data-position={position} data-book-id={card.book.id} aria-hidden={position === 'parked' ? 'true' : undefined} onTransitionEnd={event => { if (event.target === event.currentTarget && moving) setMoving(false); }}>
-          <button type="button" className="discovery-card-hit" disabled={position === 'parked' || moving} aria-label={center ? `Open ${card.book.title}` : position === 'previous' ? `Show previous: ${card.book.title}` : `Show next: ${card.book.title}`} onClick={() => { if (suppressOpen.current) return; if (center) onOpen(card.book); else move(index); }} />
+          <button type="button" className="discovery-card-hit" disabled={position === 'parked' || moving} aria-label={center ? t('discoveryOpen',{title:card.book.title}) : position === 'previous' ? t('discoveryPrevious',{title:card.book.title}) : t('discoveryNext',{title:card.book.title})} onClick={() => { if (suppressOpen.current) return; if (center) onOpen(card.book); else move(index); }} />
           <span className="discovery-kicker"><BookOpen size={14}/>{card.label}</span>
           <button type="button" className="discovery-cover" tabIndex={center ? 0 : -1} aria-label={`Open ${card.book.title}`} onClick={event => open(event, card.book)}>{renderCover ? renderCover(card.book) : cover}</button>
           <div className="discovery-card-copy">
@@ -85,6 +80,6 @@ function Discovery({ dailyBook, books = [], cover, badges, renderCover, renderBa
         </article>;
       })}
     </div>
-    <nav className="discovery-dots" aria-label="Discovery cards">{cards.map((card, index) => <button key={card.key} type="button" className={index === active ? 'active' : ''} aria-label={`Show ${card.label}`} aria-current={index === active ? 'true' : undefined} disabled={moving} onClick={() => move(index)}><span /></button>)}</nav>
+    <nav className="discovery-dots" aria-label={t('discoveryCards')}>{cards.map((card, index) => <button key={card.key} type="button" className={index === active ? 'active' : ''} aria-label={t('discoveryShow',{label:card.label})} aria-current={index === active ? 'true' : undefined} disabled={moving} onClick={() => move(index)}><span /></button>)}</nav>
   </section>;
 }

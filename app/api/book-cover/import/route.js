@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse } from 'next/server';
+import { optimizeImportedCover } from '@/lib/server/optimize-cover';
 import { withSupabaseCookieCleanup } from '@/lib/supabase/cookies';
 import {
   BOOK_COVER_BUCKET,
@@ -61,7 +62,7 @@ export async function POST(request) {
 
   let imported;
   try {
-    imported = await fetchTrustedCover(externalCoverUrl);
+    imported = await optimizeImportedCover(await fetchTrustedCover(externalCoverUrl));
   } catch (error) {
     const message = error instanceof CoverImportError ? error.message : 'The cover could not be backed up.';
     return respond({ error: message }, 422);

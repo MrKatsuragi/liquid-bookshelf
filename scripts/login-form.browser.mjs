@@ -1,12 +1,10 @@
-import { spawn, execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import {spawn} from 'node:child_process';
+import {cacheBrowserDriver} from './cache-browser-driver.mjs';
+import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 
-const cli = process.env.FEEDBACK_BROWSER_CLI;
-if (!cli) throw new Error('Set FEEDBACK_BROWSER_CLI to the installed agent-browser executable.');
-const runFile = promisify(execFile);
 const root = new URL('../', import.meta.url);
-const browser = async (...args) => (await runFile(cli, ['--session', 'login-form-tests', ...args], { timeout: 30000 })).stdout;
+const browser=await cacheBrowserDriver('login-form-tests',fileURLToPath(new URL('.git/webkit-login-form-browser',root)));
 const evaluate = async (code) => JSON.parse((await browser('eval', code)).trim());
 let server;
 let checks = 0;
@@ -20,7 +18,7 @@ try {
   assert.ok(ready);
   await browser('open','http://localhost:3011');
   await browser('wait','--load','networkidle');
-  let signInReady=false;for(let index=0;index<40;index+=1){signInReady=await evaluate(`document.querySelector("#signin-identifier")!==null`);if(signInReady)break;await new Promise(resolve=>setTimeout(resolve,100));}
+  let signInReady=false;for(let index=0;index<40;index+=1){signInReady=await evaluate(`document.querySelector(".auth-stack")?.dataset.authReady==="true"`);if(signInReady)break;await new Promise(resolve=>setTimeout(resolve,100));}
   assert.ok(signInReady);assert.equal(await evaluate(`document.querySelector("#signup-username")===null`),true);checks++;
   await browser('set','viewport','390','844');
   await browser('screenshot','.git/login-mobile.png');
@@ -33,7 +31,7 @@ try {
   assert.equal(await evaluate('document.activeElement.id'),'signin-password');
   assert.equal(await evaluate('document.querySelector("form.auth-stack").noValidate'),true);
   assert.equal(await evaluate('document.querySelector(".login-error").textContent'),'');
-  assert.deepEqual(await evaluate(`({identifier:document.querySelector('#signin-identifier').enterKeyHint,password:document.querySelector('#signin-password').enterKeyHint})`),{identifier:'next',password:'go'});
+  assert.deepEqual(await evaluate(`({identifier:document.querySelector('#signin-identifier').getAttribute('enterkeyhint'),password:document.querySelector('#signin-password').getAttribute('enterkeyhint')})`),{identifier:'next',password:'go'});
   checks += 5;
 
   await browser('set','viewport','1280','900');

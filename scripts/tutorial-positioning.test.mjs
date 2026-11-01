@@ -9,7 +9,7 @@ assert.match(tutorial, /const measurementRequestRef = useRef\(0\)/);
 assert.match(tutorial, /setPlacementReady\(false\)/);
 assert.match(tutorial, /window\.requestAnimationFrame/);
 assert.match(tutorial, /behavior: 'auto'/);
-assert.match(tutorial, /placementReady &&/);
+assert.match(tutorial, /visibility:placementReady\?'visible':'hidden'/);
 assert.match(tutorial, /setStep\(\(currentStep\)/);
 assert.doesNotMatch(tutorial, /setTimeout\(measure, 120\)/);
 

@@ -39,14 +39,17 @@ test('same-account token refresh preserves hydration generation and does not req
   const start=source.indexOf("supabase.auth.onAuthStateChange((event, incomingSession) => {")+"supabase.auth.onAuthStateChange((event, incomingSession) => {".length;
   const body=source.slice(start,source.indexOf('\n    });',start));
   let session, reloads=0, settlements=0;
+  const queued=[], pendingSettles=new Set();
+  const testWindow={setTimeout:fn=>{queued.push(fn);return queued.length}};
   const generation={current:5};
-  const callback=new Function('currentUserIdRef','setSession','authGenerationRef','setAuthVersion','authRecoveryNoticeRef','settleIncomingSession','isPassiveSameAccountAuthEvent', 'return (event,incomingSession)=>{'+body+'}');
-  const handle=callback({current:'same'},value=>{session=value},generation,()=>reloads++,{current:false},()=>settlements++,isPassiveSameAccountAuthEvent);
+  const callback=new Function('currentUserIdRef','setSession','authGenerationRef','setAuthVersion','authRecoveryNoticeRef','settleIncomingSession','isPassiveSameAccountAuthEvent','window','pendingSettles','cancelled', 'return (event,incomingSession)=>{'+body+'}');
+  const handle=callback({current:'same'},value=>{session=value},generation,()=>reloads++,{current:false},()=>settlements++,isPassiveSameAccountAuthEvent,testWindow,pendingSettles,false);
   const incoming={user:{id:'same'},access_token:'refreshed-test-token'};
   handle('TOKEN_REFRESHED',incoming);
   assert.equal(session,incoming);assert.equal(generation.current,5);assert.equal(reloads,0);assert.equal(settlements,0);
   handle('TOKEN_REFRESHED',{user:{id:'different'}});
-  assert.equal(generation.current,6);assert.equal(reloads,1);assert.equal(settlements,1);
+  assert.equal(generation.current,6);assert.equal(reloads,1);assert.equal(settlements,0);
+  assert.equal(queued.length,1);queued[0]();assert.equal(settlements,1);assert.equal(pendingSettles.size,0);
 });
 test('cover lazy-loading, view stability and auth listener cleanup remain intact', () => {
   const source=readFileSync(new URL('../components/bookshelf-app.js',import.meta.url),'utf8');

@@ -2,7 +2,7 @@
 
 ## Branch and scope
 
-Feature branch: `codex/feedback-owner-admin-preview`.
+Feature branch: `preview/feedback-owner-admin`.
 Explicit baseline: security Preview commit `85fa1afa0d6ccf29a7c356fe801b24bf9ab4f3d1`.
 This branch contains separate feedback commits; the security branch and main are
 unchanged. The security patch is a deliberate prerequisite, not a silent merge.

@@ -107,8 +107,8 @@ export default function FeedbackForm({ kind, onClose, onSuccess, dismissGuard })
   return (
     <dialog ref={dialog} className="glass feedback-compose-dialog" aria-labelledby="feedback-form-title" onCancel={(event) => { event.preventDefault(); requestClose(); }} onPointerDown={outside} onClick={outside}>
       <section className="feedback-panel">
-        <button ref={closeButton} type="button" className="icon-button soft feedback-close" aria-label="Close feedback form" disabled={sending} onClick={requestClose}><X size={20} /></button>
-        <p className="feedback-eyebrow">LIQUID BOOKSHELF · FEEDBACK</p>
+        <div className="feedback-dismiss-header"><button ref={closeButton} type="button" className="icon-button soft feedback-close" aria-label="Close feedback form" disabled={sending} onClick={requestClose}><X size={20} /></button>
+        <p className="feedback-eyebrow">LIQUID BOOKSHELF · FEEDBACK</p></div>
         <header className="feedback-compose-heading">
           <div className="feedback-title-row">
             <div className={`feedback-emblem ${bug ? "bug-emblem" : "idea-emblem"}`}><Icon size={23} /></div>

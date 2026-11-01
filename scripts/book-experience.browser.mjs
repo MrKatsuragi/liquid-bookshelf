@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import {cacheBrowserDriver} from './cache-browser-driver.mjs';
 import assert from 'node:assert/strict';
 const cli=process.env.FEEDBACK_BROWSER_CLI;
-if(!cli)throw new Error('Set FEEDBACK_BROWSER_CLI to the browser executable.');
+if(!cli&&!process.env.WEBKIT_MODULE)throw new Error('Set FEEDBACK_BROWSER_CLI or WEBKIT_MODULE.');
 const root=new URL('../',import.meta.url),page=new URL('app/page.js',root),original=await readFile(page);
 const driver=await cacheBrowserDriver('book-experience',decodeURIComponent(new URL('.git/book-experience-browser',root).pathname).slice(1));
 const browser=async(...args)=>{

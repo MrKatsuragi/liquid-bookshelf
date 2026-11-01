@@ -112,3 +112,103 @@ test('a retargeted click cannot activate Book B after edit dismissal', () => {
   assert.equal(bookBActivations, 0);
   assert.equal(guard.isPending(), false);
 });
+
+test('dismissal ownership survives render/unmount and blocks the full rapid touch sequence', () => {
+  let clock = 0, actions = 0;
+  const guard = createDismissInteractionGuard({ now: () => clock });
+  const input = type => ({ type, pointerId: 7, pointerType: 'touch', clientX: 350, clientY: 90, detail: 1 });
+  assert.equal(guard.request(input('click'), () => actions++), true);
+  // The local modal may disappear, but its app-owned interaction remains active.
+  clock = 20;
+  for (const type of ['pointerdown', 'pointerup', 'click']) {
+    assert.equal(guard.blockRepeatedEvent(input(type)), true);
+  }
+  assert.equal(guard.request(input('click'), () => actions++), false);
+  assert.equal(actions, 1);
+  clock = 371;
+  assert.equal(guard.blockRepeatedEvent(input('pointerdown')), false);
+  guard.start(input('pointerdown'));
+  assert.equal(guard.request(input('click'), () => actions++), true);
+  assert.equal(actions, 2);
+});
+
+test('an input burst retains ownership until the last repeated touch settles', () => {
+  let clock = 0;
+  const guard = createDismissInteractionGuard({ now: () => clock });
+  const touch = type => ({ type, pointerId: 4, clientX: 80, clientY: 80 });
+  guard.request(touch('click'), () => {});
+  for (const time of [200, 400, 600, 800]) {
+    clock = time;
+    assert.equal(guard.blockRepeatedEvent(touch('pointerdown')), true);
+    assert.equal(guard.blockRepeatedEvent(touch('pointerup')), true);
+    assert.equal(guard.blockRepeatedEvent(touch('click')), true);
+  }
+  clock = 1100;
+  assert.equal(guard.isDismissing(), true);
+  clock = 1151;
+  assert.equal(guard.isDismissing(), false);
+});
+
+test('a fresh interaction elsewhere is not blocked after closing an overlay', () => {
+  const guard = createDismissInteractionGuard({ now: () => 0 });
+  guard.request({ type: 'click', detail: 1, clientX: 350, clientY: 90 }, () => {});
+  const elsewhere = { type: 'pointerdown', pointerId: 8, clientX: 30, clientY: 700 };
+  assert.equal(guard.blockRepeatedEvent(elsewhere), false);
+  guard.start(elsewhere);
+  assert.equal(guard.isDismissing(), false);
+  let opened = false;
+  assert.equal(guard.request({ ...elsewhere, type: 'click' }, () => { opened = true; }), true);
+  assert.equal(opened, true);
+});
+
+test('a held blocked pointer cannot leak pointerup or a delayed click to the new layer', () => {
+  let clock = 0;
+  const guard = createDismissInteractionGuard({ now: () => clock });
+  const input = type => ({ type, pointerId: 9, clientX: 350, clientY: 90 });
+  guard.request(input('click'), () => {});
+  clock = 20;
+  assert.equal(guard.blockRepeatedEvent(input('pointerdown')), true);
+  clock = 1000;
+  assert.equal(guard.blockRepeatedEvent(input('pointerup')), true);
+  assert.equal(guard.blockRepeatedEvent(input('click')), true);
+});
+
+test('cancelled repeated pointers release ownership safely for a later gesture', () => {
+  let clock = 0;
+  const guard = createDismissInteractionGuard({ now: () => clock });
+  const input = type => ({ type, pointerId: 5, clientX: 350, clientY: 90 });
+  guard.request(input('click'), () => {});
+  guard.blockRepeatedEvent(input('pointerdown'));
+  guard.clear();
+  clock = 1000;
+  assert.equal(guard.blockRepeatedEvent(input('pointerup')), false);
+  assert.equal(guard.blockRepeatedEvent(input('click')), false);
+});
+
+test('repeated Escape cannot close an underlying layer during dismissal', () => {
+  let clock = 0, actions = 0;
+  const guard = createDismissInteractionGuard({ now: () => clock });
+  const escape = { type: 'keydown', key: 'Escape' };
+  guard.request(escape, () => actions++);
+  clock = 30;
+  assert.equal(guard.blockRepeatedEvent(escape), true);
+  assert.equal(guard.blockRepeatedEvent({ type: 'keydown', key: 'Tab' }), false);
+  assert.equal(guard.request(escape, () => actions++), false);
+  clock = 381;
+  assert.equal(guard.blockRepeatedEvent(escape), false);
+  assert.equal(guard.request(escape, () => actions++), true);
+  assert.equal(actions, 2);
+});
+
+test('a delayed Safari click without pointerId still belongs to its blocked pointer', () => {
+  let clock = 0;
+  const guard = createDismissInteractionGuard({ now: () => clock });
+  const input = type => ({ type, pointerId: 9, clientX: 350, clientY: 90 });
+  guard.request(input('click'), () => {});
+  clock = 20;
+  assert.equal(guard.blockRepeatedEvent(input('pointerdown')), true);
+  clock = 1000;
+  assert.equal(guard.blockRepeatedEvent(input('pointerup')), true);
+  clock = 1500;
+  assert.equal(guard.blockRepeatedEvent({ type: 'click', detail: 1, clientX: 350, clientY: 90 }), true);
+});

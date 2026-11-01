@@ -1,17 +1,15 @@
 // Isolated browser harness: restores the real home page even on test failure.
 // Run with FEEDBACK_BROWSER_CLI pointing to the installed agent-browser executable.
 import { readFile, writeFile } from 'node:fs/promises';
-import { spawn, execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { spawn } from 'node:child_process';
+import {cacheBrowserDriver} from './cache-browser-driver.mjs';
+import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
-const cli = process.env.FEEDBACK_BROWSER_CLI;
-if (!cli) throw new Error('Set FEEDBACK_BROWSER_CLI to the agent-browser executable.');
-const runFile = promisify(execFile);
 const root = new URL('../', import.meta.url);
 const page = new URL('app/page.js', root);
 const original = await readFile(page);
 let server;
-const browser = async (...args) => (await runFile(cli, ['--session', 'feedback-v2-tests', ...args], { timeout: 30000 })).stdout;
+const browser=await cacheBrowserDriver('feedback-modal-tests',fileURLToPath(new URL('.git/webkit-feedback-modal-browser',root)));
 const evaluate = async (code) => { const output = await browser('eval', code); return JSON.parse(output.trim()); };
 const waitClosed = async () => {
   for(let i=0;i<40;i++) { if(await evaluate('!document.querySelector("dialog")')) return; await new Promise(r=>setTimeout(r,100)); }
@@ -111,9 +109,7 @@ export default function Harness() {
   await browser('fill','input[name=title]','Test idea');
   await browser('fill','textarea[name=description]','Feedback suggestion verification');
   assert.ok(await evaluate('document.querySelector("form").checkValidity()'));
-  const ideaSnapshot=await browser('snapshot','-i');
-  const ideaRef=ideaSnapshot.match(/button "Add to the idea box" \[ref=(e\d+)\]/)[1];
-  await browser('click','@'+ideaRef);
+  await browser('click','.feedback-form button[type=submit]');
 
   await waitClosed();
   await assertPath();
