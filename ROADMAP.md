@@ -15,14 +15,14 @@ that are harder to find.
 
 ### 1. Report Bug Button — ⭐⭐
 
-✅ Shipped in v2.4.0.
+✅ Shipped in v3.0.0.
 
 Found something that should definitely not be doing that? Tell us before it
 develops a personality.
 
 ### 2. Recommendation / Suggestion Button — ⭐⭐
 
-✅ Shipped in v2.4.0.
+✅ Shipped in v3.0.0.
 
 A friendly way to send feature ideas from inside the app, kept separate from
 actual bug reports.
@@ -39,21 +39,21 @@ edition behavior, and metadata UX.
 
 ### 5. Daily Random Book From Your Library — ⭐⭐⭐
 
-✅ Shipped in v2.4.0.
+✅ Shipped in v3.0.0.
 
 Can't decide what to read? Fine. We'll choose one book from your own library
 each day.
 
 ### 6. Public Book Ratings & Reviews — ⭐⭐⭐
 
-✅ Shipped in v2.4.0.
+✅ Shipped in v3.0.0.
 
 An IMDb-style public rating and review system for books, while keeping private
 library data separate from public review content.
 
 ### 7. Friend System — ⭐⭐⭐
 
-✅ Shipped in v2.4.0.
+✅ Shipped in v3.0.0.
 
 Add or follow friends and let them view a library read-only. Friends must not be
 able to edit, delete, or change statuses.

@@ -4,7 +4,7 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
-## v2.4.0 — Friends, Feed & Fresh Look
+## v3.0.0 — Friends, Feed & Fresh Look
 
 ### Added
 
