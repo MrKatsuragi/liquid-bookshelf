@@ -1,7 +1,7 @@
 # 📚 Liquid Bookshelf
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.3.2-blue" alt="Version 2.3.2">
+  <img src="https://img.shields.io/badge/version-2.3.3-blue" alt="Version 2.3.3">
   <img src="https://img.shields.io/badge/status-stable-brightgreen" alt="Status: Stable">
   <img src="https://img.shields.io/badge/languages-EN%20%7C%20TR%20%7C%20DE-orange" alt="Languages: EN, TR, DE">
 </p>
@@ -22,7 +22,7 @@ Liquid Bookshelf is a modern personal library for keeping your books organized a
 
 Search for books and editions, choose the cover you want, track what you have read, manage lending and borrowing, organize everything with tags, and make your bookshelf feel like your own.
 
-**Current release: `v2.3.2`**
+**Current release: `v2.3.3`**
 
 ---
 
@@ -135,9 +135,15 @@ The interface adapts to smaller screens while keeping the core library tools eas
 
 ## 📦 Releases
 
+### `v2.3.3` — Security & Server Keep-Alive
+
+The latest release is a security update: Next.js 16.4.3 fixes critical
+framework advisories, and a daily keep-alive stops the free database from
+pausing during quiet weeks. Nothing changes in how the library looks or works.
+
 ### `v2.3.2` — Mobile Stability & Search Reliability
 
-The latest stability release improves search fallback and Google session
+This stability release improves search fallback and Google session
 hydration, and fixes the iPad Edit Book outside-tap issue so closing a modal
 doesn't accidentally open the book underneath it.
 

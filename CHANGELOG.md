@@ -4,6 +4,24 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
+## v2.3.3 — Security & Server Keep-Alive
+
+### Security
+
+- Updated Next.js to 16.4.3, fixing critical remote-code-execution advisories in
+  image optimization and `use cache`, plus SSRF, denial-of-service and cache
+  advisories.
+- Patched vulnerable transitive dependencies (nanoid, js-yaml, uuid,
+  brace-expansion, source-map-js).
+
+### Improved
+
+- A daily, authenticated keep-alive keeps the free Supabase project from pausing
+  after a quiet week. It reads a single row and never touches covers, profiles
+  or other personal data.
+
+---
+
 ## v2.3.2 — Mobile Stability & Search Reliability
 
 ### Improved
