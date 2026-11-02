@@ -147,9 +147,21 @@ This stability release improves search fallback and Google session
 hydration, and fixes the iPad Edit Book outside-tap issue so closing a modal
 doesn't accidentally open the book underneath it.
 
+### `v2.3.1` — Mobile Input Stability
+
+Fixes mobile text fields losing focus, so the caret, text selection and
+long-press editing behave normally again, and closing a dropdown no longer
+interrupts whatever you were typing.
+
+### `v2.3.0` — Unified Search & Edition Metadata
+
+One search for books and comics with ISBN, barcode, edition, language, publisher
+and media-type details, broader Open Library, Google Books and Deutsche
+Nationalbibliothek lookups, and better Turkish, English and German ranking.
+
 ### `v2.2.0` — Auth, Search & Profile Polish
 
-The current release adds the redesigned authentication experience, Google sign-in and account linking, username-or-email sign-in, pre-auth language selection, improved profile settings, connected accounts, profile-picture editing, stronger Turkish and comic/manga search, faster cover loading, and smoother tutorial positioning.
+This release adds the redesigned authentication experience, Google sign-in and account linking, username-or-email sign-in, pre-auth language selection, improved profile settings, connected accounts, profile-picture editing, stronger Turkish and comic/manga search, faster cover loading, and smoother tutorial positioning.
 
 ### `v2.1.0` — Onboarding & Stability
 
