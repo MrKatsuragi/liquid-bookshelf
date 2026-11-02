@@ -4326,9 +4326,10 @@ export function BookModal({
               <div className="editable-cover">
                 <Cover book={coverPreviewBook} large priority />
                 <div className="cover-overlay-actions">
-                  <button type="button" className="cover-overlay-button" title={t('findCover')} aria-label={t('findCover')} onClick={() => { setBookLookup(draft.isbn || draft.title); setSuggestionsOpen(true); }}><WandSparkles size={16} /></button>
+                  <button type="button" className="cover-overlay-button" title={t('findCover')} aria-label={t('findCover')} onClick={() => { setBookLookup(draft.isbn || draft.title); setSuggestionsOpen(true); }}><WandSparkles size={16} /><span className="cover-action-label">{t('findCover')}</span></button>
                   <label className="cover-overlay-button" title={t('uploadCover')} aria-label={t('uploadCover')}>
                     <Upload size={16} />
+                    <span className="cover-action-label">{t('uploadCover')}</span>
                     <input type="file" accept="image/*" onChange={(event) => selectCoverFile(event.target.files?.[0])} />
                   </label>
                   {mode === 'edit' && hasVisibleCover && (
@@ -4343,6 +4344,7 @@ export function BookModal({
                       aria-label={t('removeCover')}
                     >
                       <Trash2 size={16} />
+                      <span className="cover-action-label">{t('removeCover')}</span>
                     </button>
                   )}
                 </div>
@@ -4350,7 +4352,7 @@ export function BookModal({
               <div className="selected-book-fields">
                 <BookFieldSearch field="title" label={t('title')} value={draft.title} locale={locale} language={searchLanguage} country={countryCode}
                   placeholder={t('titleSearchPlaceholder')} searchingText={t('fieldSearching')} noMatchesText={t('fieldNoMatches')}
-                  labelAction={onSearchLanguageChange && (
+                  inputAction={onSearchLanguageChange && (
                     <Dropdown
                       className="search-language-control"
                       value={searchLanguage}
@@ -4700,6 +4702,8 @@ function BookMenu({ book, open, onToggle, onDelete, onStatus, onReadStatus, onSh
 
       {open && createPortal(
         <div ref={popup} className="menu-popover" role="menu" onKeyDown={navigateMenu} aria-label={t("bookActions")} data-book-menu-id={book.id} data-interaction-debug="menu">
+          {/* On phones the menu is a bottom sheet, away from the card: name the book it acts on. */}
+          <div className="menu-popover-book" aria-hidden="true"><Cover book={book} /><span><strong>{book.title}</strong><small>{book.author}</small></span></div>
           {onShare && <button role="menuitem" onClick={(event) => runMenuAction(event, onShare)} type="button"><Share2 size={15} /> {t('socialShare')}</button>}
           <button role="menuitem" onClick={(event) => runMenuAction(event, () => onReadStatus(!book.is_read))} type="button">{book.is_read ? <Circle size={15} /> : <CheckCircle2 size={15} />}{book.is_read ? t('markUnread') : t('markRead')}</button>
           {(book.status === 'suggested' || book.preview_suggested) && <button role="menuitem" onClick={(event) => runMenuAction(event, () => onStatus('owned'))} type="button"><Library size={15} /> {t('socialMarkOwned')}</button>}

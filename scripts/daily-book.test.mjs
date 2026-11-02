@@ -30,6 +30,7 @@ test('the discovery shelf opens the active book and switches books from spines a
   assert.ok(source.includes("data-state={state.open === index ? 'open' : 'closed'}"));
   assert.ok(source.includes('state.open === index ? open(card.book) : go(index)'));
   assert.ok(source.includes('at(elapsed, { open: null })'));
+  assert.ok(source.includes('at(elapsed, { gap: next, pulled: next })'));
   assert.ok(source.includes('shelf-feed-nav'));
   assert.ok(!source.includes('discovery-demo-left'));
 });

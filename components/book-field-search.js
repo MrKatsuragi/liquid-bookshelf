@@ -24,7 +24,7 @@ async function searchField(field, query, locale, language, country) {
   pending.set(key, promise);
   try { return await promise; } finally { pending.delete(key); }
 }
-export default function BookFieldSearch({ field, value, onChange, onSelect, locale = 'en', language = 'all', country = '', label, placeholder = '', labelAction = null, searchingText = 'Searching…', noMatchesText = 'No matches yet. Keep typing to add it manually.' }) {
+export default function BookFieldSearch({ field, value, onChange, onSelect, locale = 'en', language = 'all', country = '', label, placeholder = '', inputAction = null, searchingText = 'Searching…', noMatchesText = 'No matches yet. Keep typing to add it manually.' }) {
   const [query, setQuery] = useState(''); const [open, setOpen] = useState(false);
   const [rows, setRows] = useState([]); const [loading, setLoading] = useState(false); const [error, setError] = useState('');
   const generation = useRef(0);
@@ -47,11 +47,15 @@ export default function BookFieldSearch({ field, value, onChange, onSelect, loca
     return () => { clearTimeout(timer); generation.current++; };
   }, [query, field, locale, language, country, open]);
   return <div className="book-field-search">
-    <div className="editor-field"><div className="editor-field-label"><span>{label}</span>{labelAction}</div><input aria-label={label} value={value} autoComplete="off" placeholder={placeholder}
+    <div className="editor-field"><span>{label}</span>{inputAction ? <div className="isbn-control"><input aria-label={label} value={value} autoComplete="off" placeholder={placeholder}
       aria-expanded={open} aria-controls={`book-${field}-suggestions`}
       onChange={event => { onChange(event.target.value); setQuery(event.target.value); setOpen(true); }}
       onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); } if (event.key === 'Enter' && open) { event.preventDefault(); if (rows[0]) { onSelect(rows[0]); setOpen(false); } } }}
-      onBlur={event => { if (!event.currentTarget.parentElement.parentElement.contains(event.relatedTarget)) setOpen(false); }} /></div>
+      onBlur={event => { if (!event.currentTarget.closest('.book-field-search')?.contains(event.relatedTarget)) setOpen(false); }} /><div className="isbn-actions">{inputAction}</div></div> : <input aria-label={label} value={value} autoComplete="off" placeholder={placeholder}
+      aria-expanded={open} aria-controls={`book-${field}-suggestions`}
+      onChange={event => { onChange(event.target.value); setQuery(event.target.value); setOpen(true); }}
+      onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); } if (event.key === 'Enter' && open) { event.preventDefault(); if (rows[0]) { onSelect(rows[0]); setOpen(false); } } }}
+      onBlur={event => { if (!event.currentTarget.closest('.book-field-search')?.contains(event.relatedTarget)) setOpen(false); }} />}</div>
     {open && query.trim().length >= 3 && <div id={`book-${field}-suggestions`} className="field-suggestions" aria-label={`${label} suggestions`}>
       {loading ? <p>{searchingText}</p> : error ? <p role="status">{error}</p> : rows.length === 0 ? <p>{noMatchesText}</p> : rows.map((row, index) => <button type="button" key={row.id || index}
         onPointerDown={event => event.preventDefault()}

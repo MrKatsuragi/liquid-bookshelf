@@ -121,3 +121,39 @@
 @media (pointer:coarse) { .comment-delete { width:38px; height:38px; } }
 [data-resolved-theme='dark'] .rating-clear,[data-resolved-theme='dark'] .comment-delete { color:#e6a5ac; }
 [data-resolved-theme='dark'] .comment-delete:hover,[data-resolved-theme='dark'] .comment-delete:focus-visible { background:rgba(230,165,172,.14); }
+
+/* Book Detail: fixed height like Friends/Inbox. Header stays put, each column scrolls on its own.
+   .book-modal.book-detail (0,2,0) beats the shared :is(.book-modal,…) height:auto rule in app-consistency.css. */
+@media(min-width:601px) {
+ .book-modal.book-detail { height:min(760px,var(--app-panel-height)); max-height:min(760px,var(--app-panel-height)); display:flex; flex-direction:column; overflow:hidden; }
+ .book-modal.book-detail > .modal-header { flex:none; position:relative; top:auto; }
+ .book-modal.book-detail > .modal-layout { flex:1 1 auto; min-height:0; overflow-y:auto; }
+}
+@media(min-width:701px) {
+ .book-modal.book-detail > .modal-layout { overflow:hidden; grid-template-rows:minmax(0,1fr); align-items:stretch; }
+ .book-detail .book-details-column { min-height:0; overflow-y:auto; overscroll-behavior:contain; align-content:start; }
+ .book-detail .book-community { min-height:0; display:flex; flex-direction:column; }
+ .book-detail .community-conversation { flex:1 1 auto; min-height:0; max-height:none; }
+}
+
+/* Comments panel: header on top, list takes the free space, composer pinned at the bottom. */
+.book-detail .book-community > h3 { margin:0 0 4px; }
+.book-detail .book-community > .muted { margin:0 0 4px; }
+.book-detail .community-conversation { display:flex; flex-direction:column; gap:16px; }
+.book-detail .community-conversation .community-empty { margin:auto; text-align:center; }
+.book-detail .community-composer { flex:none; }
+.book-detail .book-community > small { flex:none; }
+
+/* Prominent community rating: average on the left, stars + own rating on the right. */
+.book-rating .rating-row { display:flex; flex-wrap:wrap; align-items:center; gap:10px 20px; }
+.book-rating .rating-row > h3 { flex:1 0 100%; }
+.rating-average { display:grid; justify-items:center; gap:2px; min-width:5.5rem; }
+.rating-average-value { font-family:Georgia,serif; font-weight:700; font-size:2.25rem; line-height:1; color:#203d45; }
+.rating-average-count { font-size:12px; color:#546c75; text-align:center; }
+.rating-controls { display:grid; gap:4px; min-width:0; }
+.rating-controls .rating-own { margin:0; }
+.book-rating .rating-star { width:36px; height:36px; }
+.book-rating .rating-star > svg,.book-rating .star-fill svg { width:32px; height:32px; top:2px; left:2px; }
+.book-rating .rating-star button { height:36px; }
+[data-resolved-theme='dark'] .rating-average-value { color:#e5edec; }
+[data-resolved-theme='dark'] .rating-average-count { color:#b2c5c8; }
