@@ -369,7 +369,12 @@
   overscroll-behavior: contain;
 }
 /* A short form sizes to its content instead of the shared full-height panel. */
-dialog.feedback-compose-dialog { height: fit-content; min-height: 0; }
+/* Both forms share one size: header and footer stay put, the fields scroll between them. */
+dialog.feedback-compose-dialog { height: min(780px, calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); min-height: 0; overflow: hidden; }
+dialog.feedback-compose-dialog .feedback-form { display: flex; height: 100%; flex-direction: column; }
+dialog.feedback-compose-dialog .feedback-form .feedback-fields { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 18px; }
+.feedback-form .feedback-fields label > span:first-child, .feedback-attachment-label { display: flex; align-items: baseline; gap: 8px; }
+.feedback-attachment-label { flex: 1 0 100%; font-size: 14px; font-weight: 650; }
 .feedback-compose-dialog::backdrop {
   background: rgba(17, 33, 43, .32);
   backdrop-filter: blur(7px);
@@ -391,9 +396,6 @@ dialog.feedback-compose-dialog { height: fit-content; min-height: 0; }
 .feedback-compose-header .feedback-emblem { width: 40px; height: 40px; flex: 0 0 40px; border-radius: 12px; }
 .feedback-compose-header .feedback-close { position: static; flex: 0 0 44px; width: 44px; height: 44px; margin: 0; }
 .feedback-compose-dialog .feedback-form .feedback-fields { gap: 16px; padding: 18px var(--app-panel-padding) 6px; }
-.feedback-more { display: grid; gap: 14px; border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent); padding-top: 12px; }
-.feedback-more summary { display: flex; align-items: baseline; gap: 8px; min-height: 32px; cursor: pointer; font-size: 14px; font-weight: 650; }
-.feedback-more summary small { font-weight: 400; opacity: .65; }
 .feedback-attachment { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .feedback-attachment > small { opacity: .7; font-size: 12px; }
 .feedback-form .feedback-file-button {
@@ -429,7 +431,8 @@ dialog.feedback-compose-dialog { height: fit-content; min-height: 0; }
 .feedback-actions button { min-height: 44px; }
 .feedback-actions .feedback-submit { width: auto; padding: 0 18px; }
 @media (max-width: 600px) {
-  .feedback-compose-dialog {
+  dialog.feedback-compose-dialog {
+    height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     border-radius: 14px;
   }

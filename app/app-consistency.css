@@ -39,7 +39,7 @@
   scrollbar-gutter: stable both-edges;
 }
 .feedback-compose-dialog {
-  width: min(600px, calc(100% - 2 * var(--app-panel-edge)));
+  width: min(760px, calc(100% - 2 * var(--app-panel-edge)));
   margin: auto;
   padding: 0;
   color: #203d45;

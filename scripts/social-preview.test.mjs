@@ -71,7 +71,7 @@ test('the discovery shelf animates with transforms only and stays reduced-motion
   const shelf = css.slice(css.indexOf('/* Discovery shelf'), css.indexOf('@media(prefers-reduced-motion:reduce){.shelf-book'));
   assert.ok(shelf.includes('transition:transform 650ms cubic-bezier(.22,1,.36,1)'));
   assert.doesNotMatch(shelf, /transition:[^;]*\b(width|height|left|top|filter)\b/);
-  assert.ok(css.includes('@media(prefers-reduced-motion:reduce){.shelf-book,.shelf-book-cover{transition:none}.shelf-feed-details{animation:none}}'));
+  assert.ok(css.includes('@media(prefers-reduced-motion:reduce){.shelf-book,.shelf-book-cover,.shelf-book-spine{transition:none}.shelf-feed-details{animation:none}}'));
   assert.ok(component.includes('Math.abs(dx) < 48'));
   assert.ok(component.includes('Math.abs(dx) <= Math.abs(event.clientY - start.y) * 1.2'));
   assert.doesNotMatch(component, /open-book-spread/);

@@ -27,3 +27,17 @@ test('modules without a matching book are skipped', () => {
   assert.deepEqual(discoveryModules({ dailyBook: unreadOnly[0], books: [unreadOnly[0]], dateKey: 'd' }).map((module) => module.id), ['today']);
   assert.deepEqual(discoveryModules({ dailyBook: null, books: unreadOnly, dateKey: 'd' }), []);
 });
+
+test('shelf fillers come from the same library, skip featured books and are stable for the day', async () => {
+  const { shelfFillers } = await import('../lib/discovery-modules.js');
+  const library = Array.from({ length: 14 }, (_, index) => book(`b${index}`, index % 2 === 0, (index % 9) + 1));
+  const first = shelfFillers({ books: library, exclude: ['b0', 'b1'], dateKey: '2026-11-02', perSide: 5 });
+  const ids = [...first.left, ...first.right].map((item) => item.book.id);
+  assert.equal(ids.length, 10);
+  assert.ok(!ids.includes('b0') && !ids.includes('b1'));
+  assert.deepEqual(first.left.map((item) => item.depth), [5, 4, 3, 2, 1]);
+  assert.deepEqual(first.right.map((item) => item.depth), [1, 2, 3, 4, 5]);
+  const again = shelfFillers({ books: [...library].reverse(), exclude: ['b1', 'b0'], dateKey: '2026-11-02', perSide: 5 });
+  assert.deepEqual([...again.left, ...again.right].map((item) => item.book.id), ids);
+  assert.equal(shelfFillers({ books: library.slice(0, 2), exclude: ['b0', 'b1'], dateKey: 'd' }).left.length, 0);
+});

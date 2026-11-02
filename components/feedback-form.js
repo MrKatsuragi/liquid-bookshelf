@@ -152,28 +152,27 @@ export default function FeedbackForm({ kind, onClose, onSuccess, dismissGuard, t
           </label>
           {!bug && (
             <label>
-              {t("feedbackCategory")} <small>{t("feedbackOptional")}</small>
+              <span>{t("feedbackCategory")} <small>{t("feedbackOptional")}</small></span>
               <select name="category" defaultValue="">
                 <option value="">{t("feedbackChooseCategory")}</option>
                 {CATEGORIES.map((category) => <option key={category} value={category}>{t(`feedbackCategory${category}`)}</option>)}
               </select>
             </label>
           )}
-          <details className="feedback-more" open={Boolean(fieldErrors.expected_behavior || fieldErrors.reproduction_steps || fieldErrors.screenshot || fieldErrors.benefit) || undefined}>
-            <summary>{t("feedbackMoreDetail")} <small>{t("feedbackOptional")}</small></summary>
-            {bug ? (
+          {bug ? (
               <>
                 <label>
-                  {t("feedbackExpected")}
+                  <span>{t("feedbackExpected")} <small>{t("feedbackOptional")}</small></span>
                   <textarea name="expected_behavior" aria-invalid={Boolean(fieldErrors.expected_behavior)} aria-describedby={describedBy("expected_behavior", fieldErrors)} maxLength={3000} rows={3} />
                   <FieldError name="expected_behavior" errors={fieldErrors} />
                 </label>
                 <label>
-                  {t("feedbackSteps")}
+                  <span>{t("feedbackSteps")} <small>{t("feedbackOptional")}</small></span>
                   <textarea name="reproduction_steps" aria-invalid={Boolean(fieldErrors.reproduction_steps)} aria-describedby={describedBy("reproduction_steps", fieldErrors)} maxLength={3000} rows={3} placeholder={t("feedbackStepsPlaceholder")} />
                   <FieldError name="reproduction_steps" errors={fieldErrors} />
                 </label>
                 <div className="feedback-attachment">
+                  <span className="feedback-attachment-label">{t("feedbackScreenshot")} <small>{t("feedbackOptional")}</small></span>
                   <label className="feedback-file-button">
                     <ImagePlus size={17} aria-hidden="true" />
                     <span>{screenshotName || t("feedbackAttach")}</span>
@@ -185,12 +184,11 @@ export default function FeedbackForm({ kind, onClose, onSuccess, dismissGuard, t
               </>
             ) : (
               <label>
-                {t("feedbackBenefit")}
+                <span>{t("feedbackBenefit")} <small>{t("feedbackOptional")}</small></span>
                 <textarea name="benefit" aria-invalid={Boolean(fieldErrors.benefit)} aria-describedby={describedBy("benefit", fieldErrors)} maxLength={3000} rows={3} />
                 <FieldError name="benefit" errors={fieldErrors} />
               </label>
             )}
-          </details>
           {bug && <p className="feedback-help">{t("feedbackPrivacy")}</p>}
         </fieldset>
         <footer className="feedback-actions">
