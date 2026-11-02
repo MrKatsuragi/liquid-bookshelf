@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Sparkles, BookCheck, Hourglass, Shuffle } fr
 import { discoveryModules, shelfFillers } from '@/lib/discovery-modules';
 import { localDateKey } from '@/lib/daily-book';
 import { coverTone } from '@/lib/ui/cover-tone';
+import { recordDismissDebug } from '@/lib/ui/dismiss-debug';
 
 const moduleCopy = {
   today: { label: 'todaysPick', copy: 'discoveryDailyCopy', Icon: Sparkles },
@@ -19,8 +20,11 @@ const spineColor = (id) => spineColors[idSum(id) % spineColors.length];
 // its place and is pulled out, then turns to show its cover. Only those two books move.
 const timings = { close: 380, move: 460, open: 480 };
 const reducedTimings = { close: 160, move: 180, open: 200 };
-// Covers are only read for the bookends nearest the featured books; farther ones keep cloth colours.
-const tonedDepth = 4;
+// Covers are only read for the bookends nearest the featured books; farther ones keep cloth
+// colours. Touch devices read fewer: each read is a full-size image decode.
+const tonedDepth = () => (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches ? 2 : 4);
+const fillerStep = 34; // average bookend width plus gap, in px
+const maxPerSide = 14;
 
 // Reads the cover the probe renders and returns its average colour for the spine.
 function useSpineTone(probe) {
@@ -51,7 +55,7 @@ function toneStyle(tone, id) {
 function FillerSpine({ book, depth, renderCover }) {
   const probe = useRef(null);
   const tone = useSpineTone(probe);
-  const toned = depth <= tonedDepth;
+  const toned = depth <= tonedDepth();
   const seed = idSum(book.id);
   return <span className="shelf-filler" data-depth={depth} aria-hidden="true"
     style={{ ...toneStyle(tone, book.id), '--filler-width': `${26 + (seed % 4) * 4}px`, '--filler-ratio': 0.86 + (seed % 5) * 0.03 }}>
@@ -78,8 +82,23 @@ export default function LibraryHighlights(props) {
 function Discovery({ dailyBook, books = [], renderCover, renderBadges, onOpen, t }) {
   const dateKey = useMemo(() => localDateKey(), []);
   const cards = useMemo(() => discoveryModules({ dailyBook, books, dateKey }).map(({ id, book }) => ({ id, book, cover: renderCover?.(book), ...moduleCopy[id] })), [books, dailyBook, dateKey, renderCover]);
-  // Enough bookends to reach both edges on wide screens; the shelf clips whatever doesn't fit.
-  const fillers = useMemo(() => shelfFillers({ books, exclude: cards.map((card) => card.book.id), dateKey, perSide: 14 }), [books, cards, dateKey]);
+  // Only as many bookends as reach the shelf's edges: phones get a handful, wide screens more.
+  const shelf = useRef(null);
+  const group = useRef(null);
+  const [perSide, setPerSide] = useState(2);
+  useEffect(() => {
+    const element = shelf.current;
+    if (!element || typeof ResizeObserver === 'undefined') return undefined;
+    const measure = () => {
+      const free = (element.clientWidth - (group.current?.offsetWidth || 0)) / 2;
+      setPerSide(Math.max(0, Math.min(maxPerSide, Math.ceil(free / fillerStep) + 1)));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const fillers = useMemo(() => shelfFillers({ books, exclude: cards.map((card) => card.book.id), dateKey, perSide }), [books, cards, dateKey, perSide]);
   // gap: where the row makes room for an open cover; pulled: the book drawn forward
   // before it opens; open: the book showing its cover.
   const [state, setState] = useState({ active: 0, gap: 0, pulled: null, open: 0 });
@@ -98,7 +117,7 @@ function Discovery({ dailyBook, books = [], renderCover, renderBadges, onOpen, t
     // Reduced motion keeps the same story as short fades (the CSS drops the 3D turn).
     const steps = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? reducedTimings : timings;
     busy.current = true;
-    const at = (delay, update) => timers.current.push(window.setTimeout(() => setState((previous) => ({ ...previous, ...update })), delay));
+    const at = (delay, update) => timers.current.push(window.setTimeout(() => { recordDismissDebug('feed-step', { ...update, from: state.active, to: next, bookends: fillers.left.length + fillers.right.length }); setState((previous) => ({ ...previous, ...update })); }, delay));
     let elapsed = 0;
     at(elapsed, { open: null });
     elapsed += steps.close;
@@ -131,10 +150,10 @@ function Discovery({ dailyBook, books = [], renderCover, renderBadges, onOpen, t
 
   return <section className="library-highlights shelf-feed" data-tour="discovery" aria-label={t('libraryHighlights')} onKeyDown={onKeyDown}
     onPointerDown={startGesture} onPointerUp={finishGesture} onPointerCancel={() => { gesture.current = null; }}>
-    <div className="shelf-feed-shelf">
+    <div className="shelf-feed-shelf" ref={shelf}>
       <div className="shelf-feed-row">
         {fillers.left.map(({ book, depth }) => <FillerSpine key={book.id} book={book} depth={depth} renderCover={renderCover} />)}
-        <div className="shelf-feed-books" style={{ '--count': cards.length }}>
+        <div className="shelf-feed-books" ref={group} style={{ '--count': cards.length }}>
           {cards.map((card, index) => <FeaturedBook key={`${card.id}-${card.book.id}`} card={card} index={index} state={state}
             label={state.open === index ? t('discoveryOpen', { title: card.book.title }) : t('discoveryShow', { label: t(card.label) })}
             onSelect={() => (state.open === index ? open(card.book) : go(index))} />)}
