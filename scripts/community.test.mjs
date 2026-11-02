@@ -82,3 +82,20 @@ test('community deletes are scoped to the session user and every user-facing str
   assert.ok(used.length > 15);
   for (const key of new Set(used)) for (const language of ['en', 'tr', 'de']) assert.ok(dictionaries[language][key], `${language} is missing ${key}`);
 });
+
+test('rating drag maps against the stars rect, not the surrounding box', async () => {
+  const { ratingFromPointer } = await import('../lib/community/rating-pointer.js');
+  const rect = { left: 100, width: 150 }; // five 30px stars
+  assert.equal(ratingFromPointer(100, rect, 6, false), 0.5);
+  assert.equal(ratingFromPointer(114, rect, 6, false), 0.5);
+  assert.equal(ratingFromPointer(116, rect, 6, false), 1);
+  assert.equal(ratingFromPointer(175, rect, 6, false), 2.5);
+  assert.equal(ratingFromPointer(250, rect, 6, false), 5);
+  assert.equal(ratingFromPointer(900, rect, 6, true), 5); // beyond the last star clamps
+  assert.equal(ratingFromPointer(90, rect, 6, false), 0.5); // no clear unless a drag really moved
+  assert.equal(ratingFromPointer(90, rect, 6, true), 0);
+  assert.equal(ratingFromPointer(96, rect, 6, true), 0.5); // within the threshold
+  const source = (await import('node:fs')).readFileSync(new URL('../components/book-community.js', import.meta.url), 'utf8');
+  assert.ok(source.includes('ratingFromPointer(clientX, group.current.getBoundingClientRect()'));
+  assert.ok(!source.includes('communityChooseStar')  || source.includes('aria-describedby={hintId}'));
+});

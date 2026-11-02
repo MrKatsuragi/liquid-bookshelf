@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Bug, ImagePlus, Lightbulb, Send, X } from "lucide-react";
 import ConfirmDialog from "@/components/confirm-dialog";
+import Dropdown from "@/components/dropdown";
 import { validateFeedbackFields } from "@/lib/feedback/form-validation";
 import { CATEGORIES, MAX_SCREENSHOT_BYTES } from "@/lib/feedback/model";
 
@@ -31,6 +32,7 @@ export default function FeedbackForm({ kind, onClose, onSuccess, dismissGuard, t
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
   const [screenshotName, setScreenshotName] = useState("");
+  const [category, setCategory] = useState("");
   const dialog = useRef(null);
   const screenshotInput = useRef(null);
   const dirty = useRef(false);
@@ -151,13 +153,13 @@ export default function FeedbackForm({ kind, onClose, onSuccess, dismissGuard, t
             <FieldError name="description" errors={fieldErrors} />
           </label>
           {!bug && (
-            <label>
-              <span>{t("feedbackCategory")} <small>{t("feedbackOptional")}</small></span>
-              <select name="category" defaultValue="">
-                <option value="">{t("feedbackChooseCategory")}</option>
-                {CATEGORIES.map((category) => <option key={category} value={category}>{t(`feedbackCategory${category}`)}</option>)}
-              </select>
-            </label>
+            <div className="feedback-select-field">
+              <span className="feedback-attachment-label">{t("feedbackCategory")} <small>{t("feedbackOptional")}</small></span>
+              <Dropdown className="feedback-category" value={category} label={t("feedbackCategory")} dismissGuard={dismissGuard} portalContainer={() => dialog.current}
+                options={[{ value: "", label: t("feedbackChooseCategory") }, ...CATEGORIES.map((value) => ({ value, label: t(`feedbackCategory${value}`) }))]}
+                onChange={(value) => { dirty.current = true; setCategory(value); }} />
+              <input type="hidden" name="category" value={category} />
+            </div>
           )}
           {bug ? (
               <>

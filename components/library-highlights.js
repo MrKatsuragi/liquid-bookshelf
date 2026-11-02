@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Sparkles, BookCheck, Hourglass, Shuffle } from 'lucide-react';
 import { discoveryModules, shelfFillers } from '@/lib/discovery-modules';
 import { localDateKey } from '@/lib/daily-book';
+import { coverTone } from '@/lib/ui/cover-tone';
 
 const moduleCopy = {
   today: { label: 'todaysPick', copy: 'discoveryDailyCopy', Icon: Sparkles },
@@ -10,18 +11,59 @@ const moduleCopy = {
   shelf: { label: 'discoveryFromShelf', copy: 'discoveryShelfCopy', Icon: Hourglass },
   another: { label: 'discoveryAnotherPick', copy: 'discoveryAnotherCopy', Icon: Shuffle },
 };
-// Muted cloth colours for the closed spines; a book keeps its colour every day.
+// Cloth colours used until (or instead of, when a cover can't be read) the cover's own colour.
 const spineColors = ['#365a5c', '#6d4c3b', '#46566e', '#5a6847', '#76555b', '#3e5148', '#6b5f45', '#4d4766'];
 const idSum = (id) => [...String(id)].reduce((sum, character) => sum + character.codePointAt(0), 0);
 const spineColor = (id) => spineColors[idSum(id) % spineColors.length];
+// The page-turn sequence: close the open book, slide the row, pull the next book out, open it.
+const timings = { close: 380, slide: 460, pull: 260, open: 480 };
+
+// Reads the cover the probe renders and returns its average colour for the spine.
+function useSpineTone(probe) {
+  const [tone, setTone] = useState(null);
+  useEffect(() => {
+    const element = probe.current;
+    if (!element) return undefined;
+    let active = true, lastSrc = '';
+    const check = () => {
+      const src = element.querySelector('img')?.currentSrc || element.querySelector('img')?.src || '';
+      if (!src || src === lastSrc) return;
+      lastSrc = src;
+      coverTone(src).then((result) => { if (active && result) setTone(result); });
+    };
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(element, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+    return () => { active = false; observer.disconnect(); };
+  }, [probe]);
+  return tone;
+}
+
+function toneStyle(tone, id) {
+  return { '--spine-color': tone?.color || spineColor(id), '--spine-text': tone?.text || '#f4efe4' };
+}
 
 // A neighbouring book from the reader's own shelf: decoration only, never interactive.
-function FillerSpine({ book, depth }) {
+function FillerSpine({ book, depth, renderCover }) {
+  const probe = useRef(null);
+  const tone = useSpineTone(probe);
   const seed = idSum(book.id);
   return <span className="shelf-filler" data-depth={depth} aria-hidden="true"
-    style={{ '--spine-color': spineColor(book.id), '--filler-width': `${26 + (seed % 4) * 4}px`, '--filler-ratio': 0.86 + (seed % 5) * 0.03 }}>
-    <span>{book.title}</span>
+    style={{ ...toneStyle(tone, book.id), '--filler-width': `${26 + (seed % 4) * 4}px`, '--filler-ratio': 0.86 + (seed % 5) * 0.03 }}>
+    <span className="shelf-tone-probe" ref={probe}>{renderCover?.(book)}</span>
+    <span className="shelf-spine-title">{book.title}</span>
   </span>;
+}
+
+function FeaturedBook({ card, index, state, onSelect, label }) {
+  const probe = useRef(null);
+  const tone = useSpineTone(probe);
+  return <button type="button" className="shelf-book" data-state={state.open === index ? 'open' : 'closed'} data-pulled={state.pulled === index || undefined}
+    style={{ ...toneStyle(tone, card.book.id), '--i': index, '--after': state.gap !== null && index > state.gap ? 1 : 0 }}
+    aria-label={label} aria-current={state.open === index ? 'true' : undefined} onClick={onSelect}>
+    <span className="shelf-book-spine" aria-hidden="true"><span className="shelf-spine-title">{card.book.title}</span></span>
+    <span className="shelf-book-cover" aria-hidden="true" ref={probe}>{card.cover}</span>
+  </button>;
 }
 
 export default function LibraryHighlights(props) {
@@ -30,16 +72,40 @@ export default function LibraryHighlights(props) {
 
 function Discovery({ dailyBook, books = [], renderCover, renderBadges, onOpen, t }) {
   const dateKey = useMemo(() => localDateKey(), []);
-  const cards = useMemo(() => discoveryModules({ dailyBook, books, dateKey }).map(({ id, book }) => ({ id, book, ...moduleCopy[id] })), [books, dailyBook, dateKey]);
+  const cards = useMemo(() => discoveryModules({ dailyBook, books, dateKey }).map(({ id, book }) => ({ id, book, cover: renderCover?.(book), ...moduleCopy[id] })), [books, dailyBook, dateKey, renderCover]);
   const fillers = useMemo(() => shelfFillers({ books, exclude: cards.map((card) => card.book.id), dateKey }), [books, cards, dateKey]);
-  const [active, setActive] = useState(0);
+  // focus: the book the row is centred on; gap: where the row makes room for an open
+  // cover; pulled: the book drawn forward before it opens; open: the book showing its cover.
+  const [state, setState] = useState({ active: 0, focus: 0, gap: 0, pulled: null, open: 0 });
+  const busy = useRef(false);
+  const timers = useRef([]);
   const gesture = useRef(null);
   const suppressOpen = useRef(false);
-  const current = cards[Math.min(active, cards.length - 1)];
-  useEffect(() => { if (active >= cards.length) setActive(0); }, [active, cards.length]);
+  useEffect(() => () => timers.current.forEach(window.clearTimeout), []);
+  useEffect(() => { if (state.active >= cards.length) setState({ active: 0, focus: 0, gap: 0, pulled: null, open: 0 }); }, [state.active, cards.length]);
+  const current = cards[Math.min(state.active, cards.length - 1)];
   if (!current) return null;
 
-  const go = (index) => setActive((index + cards.length) % cards.length);
+  function go(target) {
+    const next = (target + cards.length) % cards.length;
+    if (busy.current || next === state.active) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setState({ active: next, focus: next, gap: next, pulled: null, open: next });
+      return;
+    }
+    busy.current = true;
+    const at = (delay, update) => timers.current.push(window.setTimeout(() => setState((previous) => ({ ...previous, ...update })), delay));
+    let elapsed = 0;
+    at(elapsed, { open: null });
+    elapsed += timings.close;
+    at(elapsed, { gap: null, focus: next });
+    elapsed += timings.slide;
+    at(elapsed, { gap: next, pulled: next });
+    elapsed += timings.pull;
+    at(elapsed, { open: next, pulled: null, active: next });
+    elapsed += timings.open;
+    timers.current.push(window.setTimeout(() => { busy.current = false; }, elapsed));
+  }
   function startGesture(event) {
     if (event.pointerType === 'mouse') return;
     gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
@@ -51,34 +117,28 @@ function Discovery({ dailyBook, books = [], renderCover, renderBadges, onOpen, t
     const dx = event.clientX - start.x;
     if (Math.abs(dx) < 48 || Math.abs(dx) <= Math.abs(event.clientY - start.y) * 1.2) return;
     suppressOpen.current = true;
-    go(active + (dx < 0 ? 1 : -1));
+    go(state.active + (dx < 0 ? 1 : -1));
     window.setTimeout(() => { suppressOpen.current = false; }, 120);
   }
   function onKeyDown(event) {
-    if (event.key === 'ArrowRight') { event.preventDefault(); go(active + 1); }
-    if (event.key === 'ArrowLeft') { event.preventDefault(); go(active - 1); }
+    if (event.key === 'ArrowRight') { event.preventDefault(); go(state.active + 1); }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); go(state.active - 1); }
   }
-  const open = (book) => { if (!suppressOpen.current) onOpen(book); };
+  const open = (book) => { if (!suppressOpen.current && !busy.current) onOpen(book); };
   const { Icon } = current;
 
   return <section className="library-highlights shelf-feed" data-tour="discovery" aria-label={t('libraryHighlights')} onKeyDown={onKeyDown}
     onPointerDown={startGesture} onPointerUp={finishGesture} onPointerCancel={() => { gesture.current = null; }}>
     <div className="shelf-feed-shelf">
-    {fillers.left.map(({ book, depth }) => <FillerSpine key={book.id} book={book} depth={depth} />)}
-    <div className="shelf-feed-books" style={{ '--count': cards.length }}>
-      {cards.map((card, index) => {
-        const isOpen = index === active;
-        return <button key={`${card.id}-${card.book.id}`} type="button" className="shelf-book" data-state={isOpen ? 'open' : 'closed'}
-          style={{ '--i': index, '--after': index > active ? 1 : 0, '--spine-color': spineColor(card.book.id) }}
-          aria-label={isOpen ? t('discoveryOpen', { title: card.book.title }) : t('discoveryShow', { label: t(card.label) })}
-          aria-current={isOpen ? 'true' : undefined}
-          onClick={() => (isOpen ? open(card.book) : go(index))}>
-          <span className="shelf-book-spine" aria-hidden="true"><span>{card.book.title}</span></span>
-          <span className="shelf-book-cover" aria-hidden="true">{renderCover?.(card.book)}</span>
-        </button>;
-      })}
-    </div>
-    {fillers.right.map(({ book, depth }) => <FillerSpine key={book.id} book={book} depth={depth} />)}
+      <div className="shelf-feed-row" style={{ '--shift': (cards.length - 1) / 2 - state.focus }}>
+        {fillers.left.map(({ book, depth }) => <FillerSpine key={book.id} book={book} depth={depth} renderCover={renderCover} />)}
+        <div className="shelf-feed-books" style={{ '--count': cards.length }}>
+          {cards.map((card, index) => <FeaturedBook key={`${card.id}-${card.book.id}`} card={card} index={index} state={state}
+            label={state.open === index ? t('discoveryOpen', { title: card.book.title }) : t('discoveryShow', { label: t(card.label) })}
+            onSelect={() => (state.open === index ? open(card.book) : go(index))} />)}
+        </div>
+        {fillers.right.map(({ book, depth }) => <FillerSpine key={book.id} book={book} depth={depth} renderCover={renderCover} />)}
+      </div>
     </div>
     <div className="shelf-feed-details" key={`${current.id}-${current.book.id}`} aria-live="polite">
       <p className="shelf-feed-label"><Icon size={15} aria-hidden="true" />{t(current.label)}</p>
@@ -87,9 +147,9 @@ function Discovery({ dailyBook, books = [], renderCover, renderBadges, onOpen, t
       <div className="shelf-feed-status">{renderBadges?.(current.book)}</div>
       <p className="shelf-feed-copy">{t(current.copy)}</p>
       {cards.length > 1 && <nav className="shelf-feed-nav" aria-label={t('discoveryCards')}>
-        <button type="button" className="icon-button soft" aria-label={t('discoveryPrevious', { title: cards[(active - 1 + cards.length) % cards.length].book.title })} onClick={() => go(active - 1)}><ChevronLeft size={18} /></button>
-        <span>{active + 1} / {cards.length}</span>
-        <button type="button" className="icon-button soft" aria-label={t('discoveryNext', { title: cards[(active + 1) % cards.length].book.title })} onClick={() => go(active + 1)}><ChevronRight size={18} /></button>
+        <button type="button" className="icon-button soft" aria-label={t('discoveryPrevious', { title: cards[(state.active - 1 + cards.length) % cards.length].book.title })} onClick={() => go(state.active - 1)}><ChevronLeft size={18} /></button>
+        <span>{state.active + 1} / {cards.length}</span>
+        <button type="button" className="icon-button soft" aria-label={t('discoveryNext', { title: cards[(state.active + 1) % cards.length].book.title })} onClick={() => go(state.active + 1)}><ChevronRight size={18} /></button>
       </nav>}
     </div>
   </section>;

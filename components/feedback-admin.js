@@ -2,6 +2,17 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Archive, Bug, Lightbulb, RefreshCw, X } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import Dropdown from "@/components/dropdown";
+
+// Themed replacement for a labelled native <select>; container lets it open inside a modal dialog.
+function AdminSelect({ label, value, options, onChange, container }) {
+  return (
+    <div className="feedback-admin-select">
+      <span>{label}</span>
+      <Dropdown value={value} label={label} options={options} onChange={onChange} portalContainer={container} />
+    </div>
+  );
+}
 import { BUG_STATUSES, IDEA_STATUSES, CATEGORIES } from "@/lib/feedback/model";
 
 const date = (value) =>
@@ -209,56 +220,16 @@ export default function FeedbackAdmin() {
               maxLength={100}
             />
           </label>
-          <label>
-            Status
-            <select
-              value={status}
-              onChange={(e) => changeFilter(setStatus, e.target.value)}
-            >
-              <option value="">All statuses</option>
-              {Object.entries(statuses).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <AdminSelect label="Status" value={status} onChange={(value) => changeFilter(setStatus, value)}
+            options={[{ value: "", label: "All statuses" }, ...Object.entries(statuses).map(([value, label]) => ({ value, label }))]} />
           {kind === "ideas" && (
-            <label>
-              Category
-              <select
-                value={category}
-                onChange={(e) => changeFilter(setCategory, e.target.value)}
-              >
-                <option value="">All categories</option>
-                {CATEGORIES.map((value) => (
-                  <option key={value}>{value}</option>
-                ))}
-              </select>
-            </label>
+            <AdminSelect label="Category" value={category} onChange={(value) => changeFilter(setCategory, value)}
+              options={[{ value: "", label: "All categories" }, ...CATEGORIES.map((value) => ({ value, label: value }))]} />
           )}
-          <label>
-            Sort
-            <select
-              value={sort}
-              onChange={(e) => changeFilter(setSort, e.target.value)}
-            >
-              <option value="newest">Newest first</option>
-              <option value="oldest">Oldest first</option>
-            </select>
-          </label>
-          <label>
-            View
-            <select
-              value={String(archived)}
-              onChange={(e) =>
-                changeFilter(setArchived, e.target.value === "true")
-              }
-            >
-              <option value="false">Inbox</option>
-              <option value="true">Archive</option>
-            </select>
-          </label>
+          <AdminSelect label="Sort" value={sort} onChange={(value) => changeFilter(setSort, value)}
+            options={[{ value: "newest", label: "Newest first" }, { value: "oldest", label: "Oldest first" }]} />
+          <AdminSelect label="View" value={String(archived)} onChange={(value) => changeFilter(setArchived, value === "true")}
+            options={[{ value: "false", label: "Inbox" }, { value: "true", label: "Archive" }]} />
         </div>
         {error && (
           <p role="alert" className="feedback-error">
@@ -463,19 +434,8 @@ function FeedbackDetail({ detail, onClose, onSaved }) {
       </details>
       <div className="feedback-form">
         <fieldset disabled={sending}>
-          <label>
-            Status
-            <select
-              value={status}
-              onChange={(event) => setStatus(event.target.value)}
-            >
-              {Object.entries(statuses).map(([value, label]) => (
-                <option value={value} key={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <AdminSelect label="Status" value={status} onChange={setStatus} container={() => dialog.current}
+            options={Object.entries(statuses).map(([value, label]) => ({ value, label }))} />
           <label>
             Private admin notes
             <textarea

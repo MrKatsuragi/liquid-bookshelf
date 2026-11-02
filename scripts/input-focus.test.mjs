@@ -3,9 +3,10 @@ import fs from 'node:fs';
 import test from 'node:test';
 
 const source = fs.readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
-const dropdownStart = source.indexOf('function Dropdown(');
-const passwordStart = source.indexOf('function PasswordField(', dropdownStart);
-const dropdownSource = source.slice(dropdownStart, passwordStart);
+// The themed Dropdown lives in its own module.
+const dropdownSource = fs.readFileSync(new URL('../components/dropdown.js', import.meta.url), 'utf8');
+const dropdownStart = dropdownSource.indexOf('export default function Dropdown(');
+const passwordStart = source.indexOf('function PasswordField(');
 
 test('closed dropdowns do not install global focus-blurring listeners', () => {
   assert.notEqual(dropdownStart, -1);

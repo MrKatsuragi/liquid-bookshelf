@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Bug, Lightbulb, Shield, ChevronRight } from "lucide-react";
+import { AppWindow, ArrowUpRight, Bug, Lightbulb, Shield } from "lucide-react";
 
 export function useFeedbackAdmin(userId, enabled = true) {
   const [verified, setVerified] = useState(null);
@@ -20,28 +20,31 @@ export function useFeedbackAdmin(userId, enabled = true) {
   // Bind the boolean to the current identity to prevent a flash on account switch.
   return Boolean(userId && verified === userId);
 }
-export default function FeedbackMenu({ isAdmin = false, onOpenFeedback }) {
+
+// These rows open a separate window (or page), not a deeper level of this menu, so they
+// end in an open-window icon and an ellipsis instead of the submenu chevron.
+export default function FeedbackMenu({ isAdmin = false, onOpenFeedback, t }) {
   return (
     <div className="account-menu-section feedback-menu">
-      <small className="feedback-section-label">Feedback</small>
-      <button type="button" className="account-menu-row" role="menuitem" onClick={() => onOpenFeedback("bugs")}>
+      <small className="feedback-section-label">{t("feedbackMenuLabel")}</small>
+      <button type="button" className="account-menu-row" role="menuitem" aria-haspopup="dialog" onClick={() => onOpenFeedback("bugs")}>
         <span>
-          <Bug size={16} /> Report a Bug
+          <Bug size={16} /> {t("feedbackMenuBug")}
         </span>
-        <ChevronRight size={15} />
+        <AppWindow size={15} aria-hidden="true" className="menu-row-opens" />
       </button>
-      <button type="button" className="account-menu-row" role="menuitem" onClick={() => onOpenFeedback("ideas")}>
+      <button type="button" className="account-menu-row" role="menuitem" aria-haspopup="dialog" onClick={() => onOpenFeedback("ideas")}>
         <span>
-          <Lightbulb size={16} /> Suggest Something
+          <Lightbulb size={16} /> {t("feedbackMenuIdea")}
         </span>
-        <ChevronRight size={15} />
+        <AppWindow size={15} aria-hidden="true" className="menu-row-opens" />
       </button>
       {isAdmin === true && (
         <a className="account-menu-row" role="menuitem" href="/admin/feedback">
           <span>
-            <Shield size={16} /> Admin Page
+            <Shield size={16} /> {t("feedbackMenuAdmin")}
           </span>
-          <ChevronRight size={15} />
+          <ArrowUpRight size={15} aria-hidden="true" className="menu-row-opens" />
         </a>
       )}
     </div>

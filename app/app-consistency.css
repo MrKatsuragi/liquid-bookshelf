@@ -376,8 +376,19 @@
 :is(.modal-header,.social-heading,.feedback-dialog > header) :is(.community-eyebrow,div > span) { color:#54685f; }
 [data-resolved-theme='dark'] :is(.modal-header,.social-heading,.feedback-dialog > header) :is(.community-eyebrow,div > span) { color:#c2d5dd; }
 /* The editor header is a flat bar flush with the panel top: nothing scrolls past or behind it. */
-.book-editor > .modal-header.editor-header { top:calc(-1 * var(--app-panel-padding)); margin:calc(-1 * var(--app-panel-padding)) calc(-1 * var(--app-panel-padding)) var(--app-space); padding:10px var(--app-panel-padding); align-items:center; border:0; border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent); border-radius:0; box-shadow:none; background:inherit; }
-.book-editor > .modal-header.editor-header h2 { margin:0; font-size:clamp(1.15rem,2vw,1.35rem); }
+:is(.book-editor, .profile-modal) > .modal-header.editor-header { top:calc(-1 * var(--app-panel-padding)); margin:calc(-1 * var(--app-panel-padding)) calc(-1 * var(--app-panel-padding)) var(--app-space); padding:10px var(--app-panel-padding); align-items:center; border:0; border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent); border-radius:0; box-shadow:none; background:inherit; }
+:is(.book-editor, .profile-modal) > .modal-header.editor-header h2 { margin:0; font-size:clamp(1.15rem,2vw,1.35rem); }
+/* Profile: labelled fields, navigation rows that open a sub-view, and a compact save. */
+.profile-modal .profile-edit-section { gap:14px; margin-top:14px; }
+.profile-modal .profile-edit-section > label { display:grid; gap:8px; font-weight:650; }
+.profile-nav-rows { display:grid; overflow:hidden; border:1px solid color-mix(in srgb,currentColor 12%,transparent); border-radius:14px; }
+.profile-nav-row { display:flex; min-height:48px; align-items:center; justify-content:space-between; gap:12px; padding:0 14px; border:0; background:transparent; color:inherit; cursor:pointer; font-weight:650; text-align:left; }
+.profile-nav-row > span { display:inline-flex; align-items:center; gap:10px; }
+.profile-nav-row + .profile-nav-row { border-top:1px solid color-mix(in srgb,currentColor 10%,transparent); }
+.profile-nav-row:hover { background:color-mix(in srgb,currentColor 6%,transparent); }
+.profile-nav-row:focus-visible { outline:3px solid #4998a6; outline-offset:-3px; }
+.profile-save-row { display:flex; justify-content:flex-end; }
+.profile-save-row .primary-button { width:auto; min-width:140px; padding-inline:20px; }
 .book-field-search .editor-field-label { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:40px; }
 .book-field-search .editor-field-label .search-language-control { flex:0 0 auto; width:auto; min-width:0; min-height:40px; background:transparent; }
 .book-field-search .editor-field-label .search-language-control .dropdown-trigger { min-height:40px; padding:0 4px 0 10px; font-size:.8rem; font-weight:800; }

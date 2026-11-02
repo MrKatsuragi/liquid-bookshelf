@@ -1,7 +1,8 @@
 'use client';
 import { demoCommunity, demoRatingSummary } from '@/lib/community/demo';
 import ConfirmDialog from '@/components/confirm-dialog';
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { ratingFromPointer } from '@/lib/community/rating-pointer';
+import { memo, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { BookOpen, Star, Send, Trash2 } from 'lucide-react';
 
 export default function BookCommunity({ metadata, entity, renderAvatar, viewerProfile, communityMode = 'live', t = key => key }) {
@@ -72,12 +73,11 @@ export default function BookCommunity({ metadata, entity, renderAvatar, viewerPr
   const onSelectRating = useCallback(value => write('rating', { rating: value }), [communityMode, data?.available, rating, key]);
   const summary = data?.summary;
   return <><div className="book-details-column">{metadata}<section className="book-rating" aria-label={t('communityRatingAria')} data-community-mode={communityMode}>
-    <span className="community-eyebrow">{t('communityLabel')}</span>
     {!key ? <div className="community-unmatched"><BookOpen size={32} /><h3>{t('communityUnavailableTitle')}</h3><p>{t('communityUnavailableBody')}</p></div> : <>
       {communityMode === 'demo' && <p className="community-demo">{t('communityDemoNote')}</p>}
-      <h3>{t('communityRatingTitle')}</h3><p className="rating-summary">{summary?.count ? t(communityMode === 'demo' ? 'communitySummaryDemo' : 'communitySummary', { average: summary.average.toFixed(1), count: summary.count }) : t('communityNoRatings')}</p>
-      <RatingControl rating={rating} disabled={busy || !data?.available} onSelect={onSelectRating} t={t} />
-      <small>{rating ? t('communityYourRating', { rating: rating.toFixed(1) }) : t('communityChooseStar')}</small>
+      <div className="rating-row"><h3>{t('communityRatingTitle')}</h3><RatingControl rating={rating} disabled={busy || !data?.available} onSelect={onSelectRating} t={t} />
+        <span className="rating-summary">{summary?.count ? t(communityMode === 'demo' ? 'communitySummaryDemo' : 'communitySummary', { average: summary.average.toFixed(1), count: summary.count }) : t('communityNoRatings')}</span></div>
+      {rating ? <p className="rating-own">{t('communityYourRating', { rating: rating.toFixed(1) })} · <button type="button" className="rating-clear" disabled={busy || !data?.available} onClick={() => onSelectRating(0)}>{t('communityClearRating')}</button></p> : null}
     </>}</section></div><aside className="book-community" data-community-mode={communityMode}>
       <span className="community-eyebrow">{t('communityLabel')}</span><h3>{t('communityCommentsTitle')}</h3><p className="muted">{t('communityCommentsPublic')}</p>
       <div className="community-conversation" ref={list}>{data?.comments?.map(comment => <article className={`community-message${comment.isOwn ? ' is-own' : comment.isFriend ? ' is-friend' : ''}`} key={comment.id}>
@@ -92,16 +92,14 @@ export default function BookCommunity({ metadata, entity, renderAvatar, viewerPr
 // Stars are painted straight onto the DOM while hovering/dragging, so pointer movement never re-renders React.
 // Drag left of the first star (after actually moving) to select 0, which clears the rating.
 const RatingControl = memo(function RatingControl({ rating, disabled, onSelect, t }) {
-  const group = useRef(null), drag = useRef(null), shown = useRef(rating ?? 0), current = rating ?? 0;
+  const group = useRef(null), drag = useRef(null), shown = useRef(rating ?? 0), hintId = useId(), current = rating ?? 0;
   const paint = useCallback(value => {
     if (shown.current === value) return; shown.current = value;
     group.current?.querySelectorAll('.star-fill').forEach((fill, index) => { fill.style.width = `${Math.max(0, Math.min(1, value - index)) * 100}%`; });
   }, []);
   useEffect(() => { shown.current = -1; paint(current); }, [current, paint]);
   function valueAt(clientX, allowZero) {
-    const box = group.current.getBoundingClientRect();
-    if (allowZero && clientX < box.left + 6) return 0;
-    return Math.max(0.5, Math.min(5, Math.ceil(((clientX - box.left) / (box.width / 5)) * 2) / 2));
+    return ratingFromPointer(clientX, group.current.getBoundingClientRect(), 6, allowZero);
   }
   function finish(event, commit) {
     const active = drag.current; if (!active || active.id !== event.pointerId) return;
@@ -109,8 +107,7 @@ const RatingControl = memo(function RatingControl({ rating, disabled, onSelect, 
     const value = commit ? valueAt(event.clientX, active.moved) : current;
     if (commit && value !== current) onSelect(value); else paint(current);
   }
-  return <>
-    <div className="rating-stars" ref={group} role="group" aria-label={t('communityYourRatingAria')}
+  return <div className="rating-stars" ref={group} role="group" aria-label={t('communityYourRatingAria')} aria-describedby={hintId} title={t('communityChooseStar')}
       onPointerDown={event => { if (disabled || (event.pointerType === 'mouse' && event.button !== 0)) return; drag.current = { id: event.pointerId, startX: event.clientX, moved: false }; try { group.current.setPointerCapture(event.pointerId); } catch {} paint(valueAt(event.clientX, false)); }}
       onPointerMove={event => {
         if (disabled) return;
@@ -120,10 +117,9 @@ const RatingControl = memo(function RatingControl({ rating, disabled, onSelect, 
       }}
       onPointerUp={event => finish(event, true)} onPointerCancel={event => finish(event, false)}
       onPointerLeave={() => { if (!drag.current) paint(current); }}>
+      <span id={hintId} hidden>{t('communityChooseStar')}</span>
       {[0,1,2,3,4].map(index => <span className="rating-star" key={index}><Star className="star-outline"/><span className="star-fill" style={{ width: `${Math.max(0, Math.min(1, current - index)) * 100}%` }}><Star/></span>{[.5,1].map(half => <button type="button" key={half} aria-label={t('communityRateStars', { count: index + half })} aria-pressed={rating === index + half} disabled={disabled}
         onFocus={event => { if (event.currentTarget.matches(':focus-visible')) paint(index + half); }} onBlur={() => paint(current)}
         onClick={event => { if (event.detail === 0) onSelect(index + half); }} />)}</span>)}
-    </div>
-    {rating ? <button type="button" className="rating-clear" disabled={disabled} onClick={() => onSelect(0)}>{t('communityClearRating')}</button> : null}
-  </>;
+    </div>;
 });

@@ -69,6 +69,8 @@ import { fetchLibraryDelta } from '@/lib/cache/library-sync';
 import { createSignedUrlCache } from '@/lib/ui/signed-url-cache';
 import { localDateKey, previousLocalDateKey, lockDailyBook } from '@/lib/daily-book';
 import BarcodeScanner from '@/components/barcode-scanner';
+import Dropdown from '@/components/dropdown';
+import { blurActiveFormControl } from '@/lib/ui/blur-active-control';
 import { coverCandidateKey } from '@/lib/book-search/candidates';
 import { detectIdentifier, identifierStatusKey, isExactIdentifier } from '@/lib/book-search/identifier';
 import { buildBookSearchRequest } from '@/lib/book-search/request';
@@ -3856,116 +3858,6 @@ function PinnedToolbar({ children }) {
   return <div ref={dock} className="toolbar-dock">{children}</div>;
 }
 
-function Dropdown({ value, options, onChange, label, leadingIcon, compact = false, className = '', menuSize = 'sort', dismissGuard, onOpen }) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef(null);
-  const triggerRef = useRef(null);
-  const popupRef = useRef(null);
-  useFloatingMenu(open, triggerRef, popupRef);
-  const selected = options.find((option) => option.value === value) || options[0];
-
-  useEffect(() => {
-    if (!open) return undefined;
-
-    function close(event) {
-      if (!rootRef.current?.contains(event.target) && !popupRef.current?.contains(event.target)) {
-        setOpen(false);
-        blurActiveFormControl(rootRef.current);
-      }
-    }
-    function closeOnEscape(event) {
-      if (event.key === 'Escape') {
-        setOpen(false);
-        blurActiveFormControl(rootRef.current);
-      }
-    }
-    document.addEventListener('pointerdown', close);
-    document.addEventListener('keydown', closeOnEscape);
-    return () => {
-      document.removeEventListener('pointerdown', close);
-      document.removeEventListener('keydown', closeOnEscape);
-    };
-  }, [open]);
-
-  function choose(nextValue) {
-    onChange(nextValue);
-    setOpen(false);
-    blurActiveFormControl(rootRef.current);
-  }
-
-  function closeFromBackdrop(event) {
-    const dismiss = () => {
-      setOpen(false);
-      blurActiveFormControl(rootRef.current);
-    };
-    if (event.type === 'pointerdown') dismissGuard?.mark(event, dismiss);
-    event.stopPropagation();
-    if (event.type === 'click') event.preventDefault();
-    if (event.type === 'click') dismiss();
-  }
-
-  return (
-    <div className={`bookshelf-dropdown ${compact ? 'compact' : ''} ${className}`} ref={rootRef}>
-      <button
-        ref={triggerRef}
-        type="button"
-        className="dropdown-trigger"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={label}
-        title={label}
-        data-interaction-debug="dropdown-trigger"
-        onClick={() => setOpen((current) => { if (!current) onOpen?.(); return !current; })}
-        onKeyDown={(event) => {
-          if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            onOpen?.();
-            setOpen(true);
-          }
-        }}
-      >
-        {leadingIcon}
-        <span>{compact ? (selected?.shortLabel || selected?.label) : selected?.label}</span>
-        <ChevronDown size={14} />
-      </button>
-      {open && createPortal(
-        <>
-          <div
-            className="dropdown-dismiss-backdrop"
-            aria-hidden="true"
-            data-interaction-debug="menu-backdrop"
-            onPointerDownCapture={closeFromBackdrop}
-            onPointerUp={(event) => event.stopPropagation()}
-            onPointerCancel={(event) => {
-              dismissGuard?.clear();
-              event.stopPropagation();
-            }}
-            onClick={closeFromBackdrop}
-          />
-          <div ref={popupRef} className={`dropdown-popover app-floating-menu dropdown-${menuSize}-menu`} role="listbox" aria-label={label} data-interaction-debug="dropdown-menu">
-            {options.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                role="option"
-                aria-selected={option.value === value}
-                className={option.value === value ? 'active' : ''}
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  choose(option.value);
-                }}
-              >
-                <span className="dropdown-option-label">{option.icon}{option.label}</span>
-                {option.value === value && <Check size={14} />}
-              </button>
-            ))}
-          </div>
-        </>, document.body
-      )}
-    </div>
-  );
-}
 
 function PasswordField({ id, name, autoComplete, value, onValueChange, placeholder, visible, onToggle, t, required = false, inputRef: providedInputRef, enterKeyHint }) {
   const [capsLock, setCapsLock] = useState(false);
@@ -4214,7 +4106,7 @@ function AccountMenu({
         )}
       </div>
       <div className="account-menu-section"><span className="menu-section-label">{t('menuCached')}</span><button type="button" className="account-menu-row" role="menuitem" onClick={onClearCachedLibrary}><span><Eraser size={16}/> {t('menuClearCache')}</span></button></div>
-      <FeedbackMenu isAdmin={isFeedbackAdmin} onOpenFeedback={onOpenFeedback} />
+      <FeedbackMenu isAdmin={isFeedbackAdmin} onOpenFeedback={onOpenFeedback} t={t} />
       <div className="account-menu-section danger-section">
         <span className="menu-section-label">{t('menuAccount')}</span>
         <button type="button" className="account-menu-row danger" onClick={onSignOut} role="menuitem">
@@ -5471,11 +5363,8 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" onPointerDown={closeProfile}>
       <section className="profile-modal glass" onPointerDown={(event) => event.stopPropagation()}>
-        <div className="modal-header">
-          <div>
-            <span>{t('profile')}</span>
-            <h2>{profileView === 'main' ? t('profile') : profileView === 'avatar' ? t('editProfilePicture') : profileView === 'email' ? t('changeEmailAddress') : t('changePassword')}</h2>
-          </div>
+        <div className="modal-header editor-header">
+          <h2>{profileView === 'main' ? t('profile') : profileView === 'avatar' ? t('editProfilePicture') : profileView === 'email' ? t('changeEmailAddress') : t('changePassword')}</h2>
           {profileView === 'main' && <button type="button" className="icon-button soft" onClick={closeProfile} title={t('close')} aria-label={t('close')}><X size={18} /></button>}
         </div>
         {profileView === 'main' && (
@@ -5497,11 +5386,15 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
                 <input id="profile-username" name="profile-username" autoComplete="username" value={draftUsername} onChange={(event) => setDraftUsername(event.target.value)} placeholder={t('username')} />
               </label>
               {availabilityMessage()}
-              <button type="button" className="secondary-button" onClick={() => setProfileView('email')}><Mail size={16} /> {t('changeEmailAddress')}</button>
-              <button type="button" className="secondary-button" onClick={() => setProfileView('password')}><LockKeyhole size={16} /> {t('changePassword')}</button>
-              <button type="button" className="primary-button" onClick={saveChanges} disabled={!dirty || saving || !usernameCanSave}>
-                <Check size={17} /> {saving ? t('saving') : t('saveChanges')}
-              </button>
+              <div className="profile-nav-rows">
+                <button type="button" className="profile-nav-row" onClick={() => setProfileView('email')}><span><Mail size={16} /> {t('changeEmailAddress')}</span><ChevronRight size={16} aria-hidden="true" /></button>
+                <button type="button" className="profile-nav-row" onClick={() => setProfileView('password')}><span><LockKeyhole size={16} /> {t('changePassword')}</span><ChevronRight size={16} aria-hidden="true" /></button>
+              </div>
+              <div className="profile-save-row">
+                <button type="button" className="primary-button" onClick={saveChanges} disabled={!dirty || saving || !usernameCanSave}>
+                  <Check size={17} /> {saving ? t('saving') : t('saveChanges')}
+                </button>
+              </div>
             </div>
             <div className="profile-version" aria-label={`Liquid Bookshelf ${APP_DISPLAY_VERSION}`}>
               Liquid Bookshelf {APP_DISPLAY_VERSION}
@@ -5669,16 +5562,6 @@ function canUseObjectUrls() {
   return typeof window !== 'undefined' && typeof window.URL?.createObjectURL === 'function';
 }
 
-
-function blurActiveFormControl(container = null) {
-  if (typeof document === 'undefined') return;
-  const activeElement = document.activeElement;
-  if (!activeElement || typeof activeElement.blur !== 'function') return;
-  if (container && !container.contains(activeElement)) return;
-  if (activeElement.matches?.('input, select, textarea, [contenteditable="true"]')) {
-    activeElement.blur();
-  }
-}
 
 function createLocalImagePreview(file) {
   if (canUseObjectUrls()) return Promise.resolve(createLocalObjectUrl(file));
