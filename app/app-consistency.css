@@ -55,7 +55,7 @@
   padding: clamp(.75rem, 1.4vw, 1.25rem);
   border-radius: 18px;
   background: var(--app-header-surface);
-  align-items: flex-start;
+  align-items: center;
   -webkit-backdrop-filter:none; backdrop-filter:none;
 }
 :is(.book-modal, .profile-modal) .modal-header > div { min-width: 0; }
@@ -142,7 +142,13 @@
 }
 :is(.library-view, .tour-target-clone) .book-card.medium .badges { margin-top: 0; align-content: start; }
 :is(.library-view, .tour-target-clone) .book-card.medium .badge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-:is(.library-view, .tour-target-clone) .book-card:is(.medium,.cover) .book-menu { top: var(--card-padding, .5rem); left: var(--card-padding, .5rem); right: auto; }
+:is(.library-view, .tour-target-clone) .book-card.medium .book-menu { top:2px; right:2px; left:auto; }
+:is(.library-view, .tour-target-clone) .book-card.medium .menu-trigger { width:44px; height:44px; min-width:44px; min-height:44px; padding:0; border:0; border-radius:12px; background:transparent; box-shadow:none; color:#5f727a; }
+:is(.library-view, .tour-target-clone) .book-card.medium .menu-trigger:hover { background:rgba(19,40,56,.07); }
+[data-resolved-theme='dark'] :is(.library-view, .tour-target-clone) .book-card.medium .menu-trigger { color:#9fb2b9; }
+[data-resolved-theme='dark'] :is(.library-view, .tour-target-clone) .book-card.medium .menu-trigger:hover { background:rgba(235,246,248,.08); }
+:is(.library-view, .tour-target-clone) .book-card.medium .menu-trigger svg { width:18px; height:18px; }
+:is(.library-view, .tour-target-clone) .book-card.medium .book-info > h2 { padding-right:26px; }
 :is(.library-view, .tour-target-clone) .book-card.medium .book-cover-wrap { padding-top: 0; }
 :is(.library-view, .tour-target-clone) .book-card.cover .book-menu { top: .5rem; left: .5rem; }
 :is(.library-view, .tour-target-clone) .book-card.medium .select-book-button { top: auto; bottom: 12px; left: 12px; }
@@ -288,8 +294,6 @@
 [data-resolved-theme='dark'] .password-field .caps-lock-warning { color: #e8c382; }
 @media(max-width:600px) {
  .account-menu { top: auto !important; left: .75rem; right: .75rem; }
- :is(.library-view, .tour-target-clone) .book-card.medium .menu-trigger { width: 44px; height: 44px; }
- :is(.library-view, .tour-target-clone) .book-card.medium .book-menu { top: 2px; left: 2px; }
  :is(.library-view, .tour-target-clone) .book-card.medium .book-cover-wrap { padding-top: 0; }
 }
 @media(prefers-reduced-motion:reduce) { .auth-spinner { animation: none; } }
@@ -302,15 +306,14 @@
 
 /* Compact cards and tutorial clones use the same cover, text and action placements. */
 :is(.library-view, .tour-target-clone) .book-card.medium .book-info { min-height:0; }
-:is(.library-view, .tour-target-clone) .book-card:is(.medium,.cover) .menu-trigger {
+:is(.library-view, .tour-target-clone) .book-card.cover .menu-trigger {
   position:relative; width:36px; height:36px; min-width:36px;
   border-radius:10px; color:#163936; background:rgba(246,251,247,.5);
   border:1px solid rgba(255,255,255,.4); box-shadow:0 2px 8px #172e2926;
   -webkit-backdrop-filter:none; backdrop-filter:none;
 }
 :is(.library-view, .tour-target-clone) .book-card:is(.medium,.cover) .menu-trigger::before { display:none; }
-[data-resolved-theme='dark'] :is(.library-view, .tour-target-clone) .book-card:is(.medium,.cover) .menu-trigger { color:#f2f6ef; background:rgba(28,46,48,.5); border-color:#d9e8df40; }
-:is(.library-view, .tour-target-clone) .book-card.medium .book-menu { top:calc(var(--card-padding) + 2px); left:calc(var(--card-padding) + 2px); }
+[data-resolved-theme='dark'] :is(.library-view, .tour-target-clone) .book-card.cover .menu-trigger { color:#f2f6ef; background:rgba(28,46,48,.5); border-color:#d9e8df40; }
 :is(.book-modal,.profile-modal) .modal-header, .social-panel .social-heading, .feedback-dialog > header { top:0; }
 @media(min-width:601px) {
  .book-detail-metadata { display:grid; grid-template-columns:clamp(7rem,14vw,11rem) minmax(0,1fr); grid-template-rows:auto auto auto 1fr; align-items:start; column-gap:var(--app-space); row-gap:10px; }
@@ -335,8 +338,6 @@
 .tour-actions { position:sticky; bottom:-16px; padding-block:8px; background:var(--app-panel-surface); }
 .tour-target-clone .toolbar { position:static; width:100%; transform:none; }
 @media(max-width:600px) {
- :is(.library-view, .tour-target-clone) .book-card.medium .menu-trigger { width:44px; height:44px; min-width:44px; }
- :is(.library-view, .tour-target-clone) .book-card.medium .book-menu { top:8px; left:8px; }
  .account-menu { --app-menu-width:17rem; border-radius:16px; }
 }
 /* A viewport-pinned toolbar avoids mobile sticky/overflow inconsistencies. */
@@ -344,6 +345,10 @@
 .app-shell { width:var(--app-shell-width); }
 .toolbar-dock { min-height:var(--toolbar-height,66px); margin:10px 0 12px; }
 .toolbar { position:fixed; top:calc(8px + env(safe-area-inset-top)); left:calc((100% - var(--app-shell-width)) / 2); transform:none; width:var(--app-shell-width); margin:0; }
+/* A solid strip behind the pinned bar so scrolled content never shows above it. */
+.toolbar::before { content:''; position:absolute; z-index:-1; left:-50vw; right:-50vw; top:calc(-8px - env(safe-area-inset-top)); height:calc(8px + env(safe-area-inset-top) + 50%); background:#edf5f3; pointer-events:none; }
+[data-resolved-theme='dark'] .toolbar::before { background:#1b2024; }
+.tour-target-clone .toolbar::before { content:none; }
 @media(max-width:860px) { :root { --app-shell-width:min(calc(100% - 20px),1180px); } }
 @media(max-width:600px) { :root { --app-shell-width:min(calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)),1180px); } .toolbar-dock { min-height:var(--toolbar-height,62px); } }
 @media(hover:none) and (pointer:coarse) { .toolbar.glass { -webkit-backdrop-filter:none; backdrop-filter:none; } }
@@ -369,7 +374,18 @@
 }
 :is(.modal-header,.social-heading,.feedback-dialog > header) :is(.community-eyebrow,div > span) { color:#54685f; }
 [data-resolved-theme='dark'] :is(.modal-header,.social-heading,.feedback-dialog > header) :is(.community-eyebrow,div > span) { color:#c2d5dd; }
+/* The editor header is a flat bar flush with the panel top: nothing scrolls past or behind it. */
+.book-editor > .modal-header.editor-header { top:calc(-1 * var(--app-panel-padding)); margin:calc(-1 * var(--app-panel-padding)) calc(-1 * var(--app-panel-padding)) var(--app-space); padding:10px var(--app-panel-padding); align-items:center; border:0; border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent); border-radius:0; box-shadow:none; background:inherit; }
+.book-editor > .modal-header.editor-header h2 { margin:0; font-size:clamp(1.15rem,2vw,1.35rem); }
+.book-field-search .editor-field-label { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:40px; }
+.book-field-search .editor-field-label .search-language-control { flex:0 0 auto; width:auto; min-width:0; min-height:40px; background:transparent; }
+.book-field-search .editor-field-label .search-language-control .dropdown-trigger { min-height:40px; padding:0 4px 0 10px; font-size:.8rem; font-weight:800; }
 .tabs { --app-menu-width:13.5rem; }
+/* Filters read as one list: only the active row is filled. */
+.tabs > button:not(.active) { background:transparent; }
+.tabs > button:not(.active):hover { background:rgba(19,40,56,.06); }
+[data-resolved-theme='dark'] .tabs > button:not(.active) { background:transparent; }
+[data-resolved-theme='dark'] .tabs > button:not(.active):hover { background:rgba(235,246,248,.07); }
 @media(max-width:860px) { .tabs { --app-menu-width:17rem; } }
 @media(min-width:601px) {
  .social-panel { width:min(760px,calc(100vw - 2 * var(--app-panel-edge))); max-height:min(760px,var(--app-panel-height)); }
@@ -383,7 +399,6 @@
 .editor-field { display:grid; align-content:start; gap:6px; font-weight:800; font-size:.86rem; min-width:0; }
 .editor-field > input { width:100%; min-width:0; }
 .book-editor .selected-book-fields { align-content:start; gap:12px; }
-.book-editor .selected-book-fields > .search-language-control { justify-self:end; min-width:168px; }
 .book-editor .selected-book-editor { align-items:start; }
 .book-editor .metadata-grid .editor-field { min-width:0; }
 .book-editor .selected-book-fields .metadata-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }

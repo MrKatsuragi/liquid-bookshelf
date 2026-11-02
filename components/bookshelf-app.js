@@ -4420,11 +4420,8 @@ export function BookModal({
         }}
         onPointerDown={(event) => event.stopPropagation()}
       >
-        <div className="modal-header">
-          <div>
-            <span>{mode === 'add' ? t('addBook') : t('editBook')}</span>
-            <h2>{mode === 'add' ? t('findBook') : t('updateBook')}</h2>
-          </div>
+        <div className="modal-header editor-header">
+          <h2>{mode === 'add' ? t('addBook') : t('editBook')}</h2>
           <button type="button" className="icon-button soft" onClick={dismissOnce} title={t('close')}>
             <X size={18} />
           </button>
@@ -4458,20 +4455,22 @@ export function BookModal({
                 </div>
               </div>
               <div className="selected-book-fields">
-                {onSearchLanguageChange && (
-                  <Dropdown
-                    className="search-language-control"
-                    value={searchLanguage}
-                    options={searchLanguageDropdownOptions}
-                    onChange={onSearchLanguageChange}
-                    label={t('bookSearchLanguage')}
-                    dismissGuard={dismissGuard}
-                    compact
-                  />
-                )}
                 <BookFieldSearch field="title" label={t('title')} value={draft.title} locale={locale} language={searchLanguage} country={countryCode}
+                  placeholder={t('titleSearchPlaceholder')} searchingText={t('fieldSearching')} noMatchesText={t('fieldNoMatches')}
+                  labelAction={onSearchLanguageChange && (
+                    <Dropdown
+                      className="search-language-control"
+                      value={searchLanguage}
+                      options={searchLanguageDropdownOptions}
+                      onChange={onSearchLanguageChange}
+                      label={t('bookSearchLanguage')}
+                      dismissGuard={dismissGuard}
+                      compact
+                    />
+                  )}
                   onChange={title => { setSuggestionsOpen(false); setDraft(current => ({ ...current, title })); }} onSelect={onSelectSuggestion} />
                 <BookFieldSearch field="author" label={t('author')} value={draft.author} locale={locale} language={searchLanguage} country={countryCode}
+                  placeholder={t('authorSearchPlaceholder')} searchingText={t('fieldSearching')} noMatchesText={t('fieldNoMatches')}
                   onChange={author => setDraft(current => ({ ...current, author }))} onSelect={onSelectSuggestion} />
 
             <div className="metadata-grid">

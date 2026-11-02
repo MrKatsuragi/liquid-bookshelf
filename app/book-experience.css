@@ -77,12 +77,6 @@
 .detail-author { font-size:1.2rem; font-weight:600; line-height:1.5; margin:8px 0 14px; }
 @media(max-width:800px) {
  .metadata-only-layout .metadata-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
- .book-menu .menu-trigger { position:relative; width:44px; height:44px; min-width:44px; min-height:44px; padding:6px; background:transparent; box-shadow:none; border:0; }
- .book-menu .menu-trigger::before { content:''; position:absolute; inset:6px; border-radius:9px; background:rgba(255,255,255,.85); box-shadow:0 3px 8px rgba(25,44,56,.1); }
- .book-menu .menu-trigger svg { position:relative; width:16px; height:16px; }
- [data-resolved-theme='dark'] .book-menu .menu-trigger::before { background:#30434c; }
- .book-menu { top:0; right:0; }
- .book-card.medium .book-info { padding-right:30px; }
  .book-card.cover .book-info { padding-right:0; }
 }
 @media(max-width:700px) {
