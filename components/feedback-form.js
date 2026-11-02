@@ -1,22 +1,41 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Bug, Lightbulb, Send, X } from "lucide-react";
+import { Bug, ImagePlus, Lightbulb, Send, X } from "lucide-react";
 import ConfirmDialog from "@/components/confirm-dialog";
 import { validateFeedbackFields } from "@/lib/feedback/form-validation";
 import { CATEGORIES, MAX_SCREENSHOT_BYTES } from "@/lib/feedback/model";
 
-export default function FeedbackForm({ kind, onClose, onSuccess, dismissGuard }) {
+function validationMessages(t) {
+  return {
+    bugTitleShort: t("feedbackErrorBugTitle"),
+    ideaTitleShort: t("feedbackErrorIdeaTitle"),
+    titleLong: t("feedbackErrorTitleLong"),
+    descriptionShort: t("feedbackErrorDescriptionShort"),
+    descriptionLong: t("feedbackErrorDescriptionLong"),
+    detailLong: t("feedbackErrorDetailLong"),
+    screenshotLarge: t("feedbackErrorScreenshot"),
+  };
+}
+
+function FieldError({ name, errors }) {
+  return errors[name] ? <small className="feedback-field-error" id={`feedback-${name}-error`} role="alert">{errors[name]}</small> : null;
+}
+
+const describedBy = (name, errors) => (errors[name] ? `feedback-${name}-error` : undefined);
+
+export default function FeedbackForm({ kind, onClose, onSuccess, dismissGuard, t }) {
   const bug = kind === "bugs";
   const busy = useRef(false);
   const requestId = useRef(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
+  const [screenshotName, setScreenshotName] = useState("");
   const dialog = useRef(null);
+  const screenshotInput = useRef(null);
   const dirty = useRef(false);
   const closing = useRef(false);
   const closeTimer = useRef(null);
-  const closeButton = useRef(null);
   const [discarding, setDiscarding] = useState(false);
   useEffect(() => {
     const previouslyFocused = document.activeElement;
@@ -50,13 +69,19 @@ export default function FeedbackForm({ kind, onClose, onSuccess, dismissGuard })
   function inputChanged(event) {
     dirty.current = true;
     const name = event.target.name;
-    if (fieldErrors[name] && !validateFeedbackFields(new FormData(event.currentTarget), bug)[name])
+    if (name === "screenshot") setScreenshotName(event.target.files?.[0]?.name || "");
+    if (fieldErrors[name] && !validateFeedbackFields(new FormData(event.currentTarget), bug, validationMessages(t))[name])
       setFieldErrors((previous) => { const next = { ...previous }; delete next[name]; return next; });
+  }
+  function clearScreenshot() {
+    if (screenshotInput.current) screenshotInput.current.value = "";
+    setScreenshotName("");
+    setFieldErrors((previous) => { const next = { ...previous }; delete next.screenshot; return next; });
   }
   async function submit(event) {
     event.preventDefault();
     if (busy.current) return;
-    const validation = validateFeedbackFields(new FormData(event.currentTarget), bug);
+    const validation = validateFeedbackFields(new FormData(event.currentTarget), bug, validationMessages(t));
     setFieldErrors(validation);
     if (Object.keys(validation).length) return;
     busy.current = true;
@@ -82,22 +107,15 @@ export default function FeedbackForm({ kind, onClose, onSuccess, dismissGuard })
       body.set("data", JSON.stringify(data));
       const screenshot = values.get("screenshot");
       if (screenshot?.size) {
-        if (screenshot.size > MAX_SCREENSHOT_BYTES)
-          throw new Error("Choose a screenshot up to 3 MB.");
+        if (screenshot.size > MAX_SCREENSHOT_BYTES) throw new Error(t("feedbackErrorScreenshot"));
         body.set("screenshot", screenshot);
       }
-      const response = await fetch(`/api/feedback/${kind}`, {
-        method: "POST",
-        body,
-      });
+      const response = await fetch(`/api/feedback/${kind}`, { method: "POST", body });
       const result = await response.json();
-      if (!response.ok)
-        throw new Error(
-          result.error || "Couldn’t send that right now. Please try again.",
-        );
-      onSuccess(bug ? "Bug captured 🐛 We'll try not to let it escape." : "Idea added to the box 💡");
+      if (!response.ok) throw new Error(result.error || t("feedbackSendFailed"));
+      onSuccess(bug ? t("feedbackSentBug") : t("feedbackSentIdea"));
     } catch (err) {
-      setError(err.message || "Could not send. Please try again.");
+      setError(err.message || t("feedbackSendFailed"));
     } finally {
       busy.current = false;
       setSending(false);
@@ -106,132 +124,84 @@ export default function FeedbackForm({ kind, onClose, onSuccess, dismissGuard })
   const Icon = bug ? Bug : Lightbulb;
   return (
     <dialog ref={dialog} className="glass feedback-compose-dialog" aria-labelledby="feedback-form-title" onCancel={(event) => { event.preventDefault(); requestClose(); }} onPointerDown={outside} onClick={outside}>
-      <section className="feedback-panel">
-        <div className="feedback-dismiss-header"><button ref={closeButton} type="button" className="icon-button soft feedback-close" aria-label="Close feedback form" disabled={sending} onClick={requestClose}><X size={20} /></button>
-        <p className="feedback-eyebrow">LIQUID BOOKSHELF · FEEDBACK</p></div>
-        <header className="feedback-compose-heading">
-          <div className="feedback-title-row">
-            <div className={`feedback-emblem ${bug ? "bug-emblem" : "idea-emblem"}`}><Icon size={23} /></div>
-            <h1 id="feedback-form-title">{bug ? "Report a Bug" : "Suggest Something"}</h1>
+      {discarding && <ConfirmDialog topLayer request={{
+        title: bug ? t("feedbackDiscardBug") : t("feedbackDiscardIdea"),
+        message: t("feedbackDiscardMessage"),
+        confirmLabel: t("feedbackDiscard"), cancelLabel: t("feedbackKeepWriting"), danger: true, onConfirm: onClose,
+      }} onClose={() => setDiscarding(false)} />}
+      <form noValidate onSubmit={submit} onInput={inputChanged} onChange={inputChanged} className="feedback-form">
+        <header className="feedback-compose-header">
+          <span className={`feedback-emblem ${bug ? "bug-emblem" : "idea-emblem"}`} aria-hidden="true"><Icon size={20} /></span>
+          <div>
+            <h2 id="feedback-form-title">{bug ? t("feedbackBugTitle") : t("feedbackIdeaTitle")}</h2>
+            <p>{bug ? t("feedbackBugIntro") : t("feedbackIdeaIntro")}</p>
           </div>
-          <p className="feedback-intro">{bug
-            ? "Found something that should definitely not be doing that? Tell us before it develops a personality."
-            : "Got an idea that would make Liquid Bookshelf better? Throw it into the idea box."}</p>
+          <button type="button" className="icon-button soft feedback-close" aria-label={t("feedbackClose")} disabled={sending} onClick={requestClose}><X size={18} /></button>
         </header>
-        {discarding && <ConfirmDialog topLayer request={{
-          title: bug ? "Discard this report?" : "Discard this idea?",
-          message: "Your unsent changes will be lost.",
-          confirmLabel: "Discard", cancelLabel: "Keep Writing", danger: true, onConfirm: onClose,
-        }} onClose={() => setDiscarding(false)} />}
-          <form noValidate onSubmit={submit} onInput={inputChanged} onChange={inputChanged} className="feedback-form">
-            <fieldset disabled={sending}>
+        <fieldset className="feedback-fields" disabled={sending}>
+          <label>
+            {bug ? t("feedbackTitleLabel") : t("feedbackIdeaTitleLabel")}
+            <input name="title" aria-invalid={Boolean(fieldErrors.title)} aria-describedby={describedBy("title", fieldErrors)} required minLength={3} maxLength={160}
+              placeholder={bug ? t("feedbackBugTitlePlaceholder") : t("feedbackIdeaTitlePlaceholder")} />
+            <FieldError name="title" errors={fieldErrors} />
+          </label>
+          <label>
+            {bug ? t("feedbackWhatHappened") : t("feedbackTellUs")}
+            <textarea name="description" aria-invalid={Boolean(fieldErrors.description)} aria-describedby={describedBy("description", fieldErrors)} required minLength={10} maxLength={6000} rows={4} />
+            <FieldError name="description" errors={fieldErrors} />
+          </label>
+          {!bug && (
+            <label>
+              {t("feedbackCategory")} <small>{t("feedbackOptional")}</small>
+              <select name="category" defaultValue="">
+                <option value="">{t("feedbackChooseCategory")}</option>
+                {CATEGORIES.map((category) => <option key={category} value={category}>{t(`feedbackCategory${category}`)}</option>)}
+              </select>
+            </label>
+          )}
+          <details className="feedback-more" open={Boolean(fieldErrors.expected_behavior || fieldErrors.reproduction_steps || fieldErrors.screenshot || fieldErrors.benefit) || undefined}>
+            <summary>{t("feedbackMoreDetail")} <small>{t("feedbackOptional")}</small></summary>
+            {bug ? (
+              <>
+                <label>
+                  {t("feedbackExpected")}
+                  <textarea name="expected_behavior" aria-invalid={Boolean(fieldErrors.expected_behavior)} aria-describedby={describedBy("expected_behavior", fieldErrors)} maxLength={3000} rows={3} />
+                  <FieldError name="expected_behavior" errors={fieldErrors} />
+                </label>
+                <label>
+                  {t("feedbackSteps")}
+                  <textarea name="reproduction_steps" aria-invalid={Boolean(fieldErrors.reproduction_steps)} aria-describedby={describedBy("reproduction_steps", fieldErrors)} maxLength={3000} rows={3} placeholder={t("feedbackStepsPlaceholder")} />
+                  <FieldError name="reproduction_steps" errors={fieldErrors} />
+                </label>
+                <div className="feedback-attachment">
+                  <label className="feedback-file-button">
+                    <ImagePlus size={17} aria-hidden="true" />
+                    <span>{screenshotName || t("feedbackAttach")}</span>
+                    <input ref={screenshotInput} type="file" className="feedback-file-input" name="screenshot" aria-invalid={Boolean(fieldErrors.screenshot)} aria-describedby={describedBy("screenshot", fieldErrors)} accept="image/jpeg,image/png,image/webp" />
+                  </label>
+                  {screenshotName ? <button type="button" className="ghost-button feedback-file-remove" onClick={clearScreenshot}>{t("feedbackRemoveFile")}</button> : <small>{t("feedbackScreenshotHint")}</small>}
+                  <FieldError name="screenshot" errors={fieldErrors} />
+                </div>
+              </>
+            ) : (
               <label>
-                {bug ? "Title" : "Idea title"}
-                <input
-                  name="title" aria-invalid={Boolean(fieldErrors.title)} aria-describedby={fieldErrors.title ? "feedback-title-error" : undefined}
-                  required
-                  minLength={3}
-                  maxLength={160}
-                  placeholder={
-                    bug
-                      ? "The short version of the mystery"
-                      : "What should we build next?"
-                  }
-                />
-              {fieldErrors.title && <small className="feedback-field-error" id="feedback-title-error" role="alert">{fieldErrors.title}</small>}
-                  </label>
-              <label>
-                {bug ? "What happened?" : "Tell us about it"}
-                <textarea
-                  name="description" aria-invalid={Boolean(fieldErrors.description)} aria-describedby={fieldErrors.description ? "feedback-description-error" : undefined}
-                  required
-                  minLength={10}
-                  maxLength={6000}
-                  rows={5}
-                />
-              {fieldErrors.description && <small className="feedback-field-error" id="feedback-description-error" role="alert">{fieldErrors.description}</small>}
-                  </label>
-              {bug ? (
-                <>
-                  <label>
-                    What did you expect to happen? <small>Optional</small>
-                    <textarea
-                      name="expected_behavior" aria-invalid={Boolean(fieldErrors.expected_behavior)} aria-describedby={fieldErrors.expected_behavior ? "feedback-expected_behavior-error" : undefined}
-                      maxLength={3000}
-                      rows={3}
-                    />
-                  {fieldErrors.expected_behavior && <small className="feedback-field-error" id="feedback-expected_behavior-error" role="alert">{fieldErrors.expected_behavior}</small>}
-                  </label>
-                  <label>
-                    How can I make it happen again? <small>Optional</small>
-                    <textarea
-                      name="reproduction_steps" aria-invalid={Boolean(fieldErrors.reproduction_steps)} aria-describedby={fieldErrors.reproduction_steps ? "feedback-reproduction_steps-error" : undefined}
-                      maxLength={3000}
-                      rows={3}
-                      placeholder="1. Open… 2. Tap…"
-                    />
-                  {fieldErrors.reproduction_steps && <small className="feedback-field-error" id="feedback-reproduction_steps-error" role="alert">{fieldErrors.reproduction_steps}</small>}
-                  </label>
-                  <label>
-                    Screenshot{" "}
-                    <small>Optional · JPEG, PNG or WebP · up to 3 MB</small>
-                    <input
-                      type="file"
-                      className="feedback-file-input"
-                      name="screenshot" aria-invalid={Boolean(fieldErrors.screenshot)} aria-describedby={fieldErrors.screenshot ? "feedback-screenshot-error" : undefined}
-                      accept="image/jpeg,image/png,image/webp"
-                    />
-                  {fieldErrors.screenshot && <small className="feedback-field-error" id="feedback-screenshot-error" role="alert">{fieldErrors.screenshot}</small>}
-                  </label>
-                  <p className="feedback-help">
-                    Only you choose what to attach. Please crop out passwords
-                    and sensitive information. Images stay private; image
-                    metadata is removed.
-                  </p>
-                  <p className="feedback-help">
-                    We include the app version, library page path, browser
-                    family/version, platform and submission time. We do not
-                    attach cookies, tokens, location or browsing history.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <label>
-                    Why would this be useful? <small>Optional</small>
-                    <textarea name="benefit" aria-invalid={Boolean(fieldErrors.benefit)} aria-describedby={fieldErrors.benefit ? "feedback-benefit-error" : undefined} maxLength={3000} rows={3} />
-                  {fieldErrors.benefit && <small className="feedback-field-error" id="feedback-benefit-error" role="alert">{fieldErrors.benefit}</small>}
-                  </label>
-                  <label>
-                    Category <small>Optional</small>
-                    <select name="category" defaultValue="">
-                      <option value="">Choose a category</option>
-                      {CATEGORIES.map((category) => (
-                        <option key={category}>{category}</option>
-                      ))}
-                    </select>
-                  </label>
-                </>
-              )}
-              {error && (
-                <p className="feedback-error" role="alert">
-                  {error}
-                </p>
-              )}
-              <button
-                className="primary-button feedback-submit"
-                type="submit"
-                disabled={sending}
-              >
-                <Send size={17} />
-                {sending
-                  ? "Sending…"
-                  : bug
-                    ? "Capture this bug"
-                    : "Add to the idea box"}
-              </button>
-            </fieldset>
-          </form>
-      </section>
+                {t("feedbackBenefit")}
+                <textarea name="benefit" aria-invalid={Boolean(fieldErrors.benefit)} aria-describedby={describedBy("benefit", fieldErrors)} maxLength={3000} rows={3} />
+                <FieldError name="benefit" errors={fieldErrors} />
+              </label>
+            )}
+          </details>
+          {bug && <p className="feedback-help">{t("feedbackPrivacy")}</p>}
+        </fieldset>
+        <footer className="feedback-actions">
+          {error && <p className="feedback-error" role="alert">{error}</p>}
+          <button type="button" className="ghost-button" disabled={sending} onClick={requestClose}>{t("cancel")}</button>
+          <button className="primary-button feedback-submit" type="submit" disabled={sending}>
+            <Send size={16} />
+            {sending ? t("feedbackSending") : bug ? t("feedbackSendBug") : t("feedbackSendIdea")}
+          </button>
+        </footer>
+      </form>
     </dialog>
   );
 }

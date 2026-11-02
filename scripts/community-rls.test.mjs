@@ -14,6 +14,7 @@ test('community migration enforces ownership, half stars, unique votes, cooldown
    create policy private_profiles on public.profiles to authenticated using(user_id=auth.uid());
    insert into auth.users values('${alice}'),('${bob}');insert into profiles values('${alice}','Alice','male-1','secret@example.test','private'),('${bob}','Bob','male-2','other@example.test','private');`);
   await db.exec(readFileSync(new URL('../supabase/migrations/20260917213952_public_book_community.sql',import.meta.url),'utf8'));
+  await db.exec(readFileSync(new URL('../supabase/migrations/20261102120000_community_rating_delete.sql',import.meta.url),'utf8'));
   await db.exec(`insert into public_book_entities(id,canonical_key,title,author) values('${book}','isbn13:9780140328721','Matilda','Roald Dahl');`);
   const user=async uid=>db.exec(`reset role;select set_config('request.jwt.claim.sub','${uid}',false);set role authenticated;`);
   const cooldown=async()=>db.exec('reset role;delete from community_private.cooldowns;');
@@ -31,7 +32,12 @@ test('community migration enforces ownership, half stars, unique votes, cooldown
   await assert.rejects(db.exec(`insert into public_book_comments(public_book_id,body) values('${book}',repeat('x',1001))`),/check constraint/);
   await user(bob);
   assert.equal((await db.query('select * from public_book_comments')).rows.length,1);
-  await db.exec(`update public_book_comments set body='attacker';delete from public_book_comments;update public_book_ratings set rating=1;`);
+  await db.exec(`update public_book_comments set body='attacker';delete from public_book_comments;update public_book_ratings set rating=1;delete from public_book_ratings;`);
+  // Bob's delete statements matched no rows: Alice's comment and rating are untouched.
+  await user(alice);
+  assert.equal((await db.query('select * from public_book_comments')).rows.length,1);
+  assert.equal((await db.query('select * from public_book_ratings')).rows.length,1);
+  await user(bob);
   await assert.rejects(db.exec(`insert into public_book_comments(public_book_id,user_id,body) values('${book}','${alice}','spoofed')`),/Invalid user|row-level/);
   await db.exec(`insert into public_book_ratings(public_book_id,rating) values('${book}',3);`);
   assert.deepEqual((await db.query(`select * from community_rating_summary('${book}')`)).rows[0],{average:'4.0000000000000000',count:2});
@@ -42,6 +48,20 @@ test('community migration enforces ownership, half stars, unique votes, cooldown
   await assert.rejects(db.exec(`update public_book_comments set user_id='${bob}'`),/permission denied/);
   await user(alice);assert.equal((await db.query('select body from public_book_comments')).rows[0].body,'A public comment');
   await cooldown();await user(alice);await db.exec(`update public_book_comments set body='Edited by owner'`);await db.exec('delete from public_book_comments');
+  // Ratings: only the owner can delete (no cooldown on delete); the other reader's rating survives.
+  await db.exec('delete from public_book_ratings');
+  await db.exec('reset role;');
+  assert.deepEqual((await db.query('select user_id from public_book_ratings')).rows,[{user_id:bob}]);
+  await cooldown();await user(bob);await db.exec(`insert into public_book_comments(public_book_id,body) values('${book}','Bob stays')`);
+  await user(alice);await db.exec('delete from public_book_comments');
+  await db.exec('reset role;');assert.equal((await db.query('select * from public_book_comments')).rows.length,1);
+  await user(bob);await db.exec('delete from public_book_ratings');
+  await db.exec('reset role;');assert.equal((await db.query('select * from public_book_ratings')).rows.length,0);
+  await cooldown();await user(alice);await db.exec(`insert into public_book_ratings(public_book_id,rating) values('${book}',2)`);
+  await db.exec('set role anon;');
+  await assert.rejects(db.exec('delete from public_book_ratings'),/permission denied/);
+  await assert.rejects(db.exec('delete from public_book_comments'),/permission denied/);
+  await db.exec('reset role;');assert.equal((await db.query('select * from public_book_ratings')).rows.length,1);
   await db.exec('reset role;set role anon;');await assert.rejects(db.exec('select * from public_book_comments'),/permission denied/);
  }finally{await db.close();}
 });

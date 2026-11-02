@@ -3604,6 +3604,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         <FeedbackForm
           key={feedbackModal.userId + feedbackModal.kind}
           kind={feedbackModal.kind}
+          t={t}
           dismissGuard={dismissInteractionGuardRef.current}
           onClose={() => setFeedbackModal(null)}
           onSuccess={(message) => { setFeedbackModal(null); showNotice(message, 'success'); }}

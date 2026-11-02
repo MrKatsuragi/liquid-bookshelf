@@ -65,20 +65,18 @@ test('social modules contain no network or persistent storage operations', () =>
   }
 });
 
-test('flat discovery cards animate physical positions and remain reduced-motion safe', () => {
+test('the discovery shelf animates with transforms only and stays reduced-motion safe', () => {
   const css = readFileSync(new URL('../app/social-preview.css', import.meta.url), 'utf8');
   const component = readFileSync(new URL('../components/library-highlights.js', import.meta.url), 'utf8');
-  assert.match(css, /transform 650ms cubic-bezier\(\.22,1,\.36,1\)/);
-  assert.match(css, /filter 650ms cubic-bezier\(\.22,1,\.36,1\)/);
-  assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\.discovery-card,\.discovery-cover\{transition-duration:40ms!important\}\.discovery-card\{filter:none!important\}\}/);
-  assert.match(css, /discovery-card-previous\{transform:translateX\(-38\.5%\) scale\(\.95\);opacity:\.52;filter:blur\(2px\)/);
-  assert.match(css, /discovery-card-next\{transform:translateX\(38\.5%\) scale\(\.95\);opacity:\.52;filter:blur\(2px\)/);
-  assert.match(component, /event\.stopPropagation\(\)/);
-  assert.match(component, /if \(moving/);
-  assert.match(component, /Math\.abs\(dx\) < 52/);
-  assert.match(component, /Math\.abs\(dx\) <= Math\.abs\(dy\) \* 1\.2/);
+  const shelf = css.slice(css.indexOf('/* Discovery shelf'), css.indexOf('@media(prefers-reduced-motion:reduce){.shelf-book'));
+  assert.ok(shelf.includes('transition:transform 650ms cubic-bezier(.22,1,.36,1)'));
+  assert.doesNotMatch(shelf, /transition:[^;]*\b(width|height|left|top|filter)\b/);
+  assert.ok(css.includes('@media(prefers-reduced-motion:reduce){.shelf-book,.shelf-book-cover{transition:none}.shelf-feed-details{animation:none}}'));
+  assert.ok(component.includes('Math.abs(dx) < 48'));
+  assert.ok(component.includes('Math.abs(dx) <= Math.abs(event.clientY - start.y) * 1.2'));
   assert.doesNotMatch(component, /open-book-spread/);
 });
+
 test('friend removal, privacy, local read state and Suggested to Owned are fully interactive', () => {
   let state = createSocialDemo('alice');
   assert.equal(state.friends.length, 4);

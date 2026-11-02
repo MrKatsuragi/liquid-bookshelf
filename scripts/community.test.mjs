@@ -30,7 +30,9 @@ test('metadata fallback requires edition evidence and separates editions', () =>
 });
 test('all ten half-star values work; invalid ratings and fabricated averages do not', () => {
   for (let value = .5; value <= 5; value += .5) assert.ok(validRating(value));
-  for (const value of [0, 5.5, .75, .51, NaN, Infinity, '4', null]) assert.equal(validRating(value), false);
+  assert.ok(validRating(0)); // 0 is the explicit clear-rating request
+  for (const value of [-0.5, 5.5, .25, .75, .51, NaN, Infinity, '4', '0', null, undefined, false]) assert.equal(validRating(value), false);
+  assert.equal(ratingSummary([{ rating: 0 }, { rating: 4 }]).count, 1);
   assert.deepEqual(ratingSummary([]), { count: 0, average: null });
   assert.deepEqual(ratingSummary([{ rating: .5 }, { rating: 4.5 }]), { count: 2, average: 2.5 });
 });
@@ -65,6 +67,18 @@ test('Preview community mode short-circuits before fetch and sanitizes live erro
   const source = readFileSync(new URL('../components/book-community.js', import.meta.url), 'utf8');
   const demoBranch = source.indexOf("if (communityMode === 'demo')");
   assert.ok(demoBranch > 0); assert.ok(source.indexOf('demoCommunity(key)', demoBranch) < source.indexOf('fetch(`/api/community', demoBranch));
-  assert.match(source, /Couldn't load community activity/);
+  assert.match(source, /communityLoadFailed/);
   assert.doesNotMatch(source, /Unexpected token|response.text()|innerHTML/);
+});
+
+test('community deletes are scoped to the session user and every user-facing string is translated', async () => {
+  const route = readFileSync(new URL('../app/api/community/route.js', import.meta.url), 'utf8');
+  const del = route.slice(route.indexOf('export async function DELETE'), route.indexOf('export async function POST'));
+  assert.ok(del.includes('sameCommunityOrigin(request)') && del.includes('!enabled()') && del.includes("eq('user_id', user.id)") && del.includes('404'));
+  assert.ok(route.includes(".from('public_book_ratings').delete().eq('public_book_id', found.data.id).eq('user_id', user.id)"));
+  const { dictionaries } = await import('../lib/i18n.js');
+  const source = readFileSync(new URL('../components/book-community.js', import.meta.url), 'utf8');
+  const used = [...source.matchAll(/'((?:community|social)[A-Za-z]+)'/g)].map(match => match[1]);
+  assert.ok(used.length > 15);
+  for (const key of new Set(used)) for (const language of ['en', 'tr', 'de']) assert.ok(dictionaries[language][key], `${language} is missing ${key}`);
 });

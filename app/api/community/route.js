@@ -37,6 +37,24 @@ export async function GET(request) {
       comments: rows.map(({ user_id, ...row }) => ({ ...row, isOwn: user_id === user.id, profile: { ...(identities.get(user_id) || safePublicProfile()), avatarUrl: avatars.get(user_id) || '' } })) });
   } catch { return json({ error: 'Community is awaiting database setup.' }, 503); }
 }
+export async function DELETE(request) {
+  if (!sameCommunityOrigin(request)) return json({ error: 'Request denied.' }, 403);
+  const { client, user } = await feedbackSession();
+  if (!user) return json({ error: 'Sign in to delete.' }, 401);
+  if (!enabled()) return json({ error: 'Preview demo cannot delete comments.' }, 503);
+  try {
+    const input = await readCommunityBody(request);
+    if (typeof input?.commentId !== 'string' || !/^[a-f0-9-]{36}$/i.test(input.commentId)) return json({ error: 'Invalid comment.' }, 400);
+    // The user_id filter is in addition to the comments_delete RLS policy.
+    const removed = await client.from('public_book_comments').delete().eq('id', input.commentId).eq('user_id', user.id).select('id');
+    if (removed.error) throw removed.error;
+    if (!removed.data?.length) return json({ error: 'Comment not found.' }, 404);
+    return json({ deleted: true });
+  } catch (error) {
+    if (error instanceof CommunityInputError) return json({ error: error.message }, error.status);
+    return json({ error: 'Could not delete the comment. Try again.' }, 503);
+  }
+}
 export async function POST(request) {
   if (!sameCommunityOrigin(request)) return json({ error: 'Request denied.' }, 403);
   const { client, user } = await feedbackSession();
@@ -49,6 +67,14 @@ export async function POST(request) {
     if (input.action === 'rating' ? !validRating(input.rating) : input.action !== 'comment' || typeof input.body !== 'string' || !input.body.trim() || input.body.trim().length > 1000) return json({ error: 'Invalid rating or comment.' }, 400);
     let found = await client.from('public_book_entities').select('id').eq('canonical_key', entity.canonical_key).maybeSingle();
     if (found.error) throw found.error;
+    if (input.action === 'rating' && input.rating === 0) {
+      // Clearing: nothing to delete (and no entity to create) when the book has no public entity yet.
+      if (!found.data) return json({ rating: null, summary: { average: null, count: 0 } });
+      const removed = await client.from('public_book_ratings').delete().eq('public_book_id', found.data.id).eq('user_id', user.id);
+      if (removed.error) throw removed.error;
+      const summary = await client.rpc('community_rating_summary', { book_id: found.data.id });
+      return json({ rating: null, summary: summary.error ? null : { average: summary.data[0].average == null ? null : Number(summary.data[0].average), count: Number(summary.data[0].count) } });
+    }
     if (!found.data) {
       const insert = Object.fromEntries(['canonical_key','isbn13','isbn10','title','author','publisher','language','provider_identifiers'].map(key => [key, entity[key]]));
       const created = await client.from('public_book_entities').insert(insert).select('id').single();
