@@ -51,6 +51,10 @@ test('synthetic social content cannot appear on Production host or deployment', 
   assert.ok(previewDemoAllowed({ vercelEnv: 'preview', hostname: 'example.vercel.app' }));
   assert.equal(previewDemoAllowed({ vercelEnv: 'production', hostname: 'example.vercel.app' }), false);
   assert.equal(previewDemoAllowed({ vercelEnv: 'preview', hostname: 'www.liquidbookshelf.com' }), false);
+  assert.equal(previewDemoAllowed({ vercelEnv: 'preview', hostname: 'liquid-bookshelf-reader-1234s-projects.vercel.app' }), false);
+  assert.equal(previewDemoAllowed({ vercelEnv: 'preview', hostname: 'liquid-bookshelf-git-main-reader-1234s-projects.vercel.app' }), false);
+  assert.ok(previewDemoAllowed({ vercelEnv: 'preview', hostname: 'liquid-bookshelf-op4u966jv-reader-1234s-projects.vercel.app' }));
+  assert.ok(previewDemoAllowed({ vercelEnv: 'preview', hostname: 'liquid-bookshelf-git-preview-feed-reader-1234s-projects.vercel.app' }));
   assert.equal(previewDemoAllowed({ nodeEnv: 'production', hostname: 'localhost' }), false);
 });
 test('only detail/editor load community; identity is pinned across private edits; APIs derive session user', () => {
