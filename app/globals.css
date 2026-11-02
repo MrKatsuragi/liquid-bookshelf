@@ -480,9 +480,17 @@ select {
   font-weight: 900;
 }
 
-/* The label takes the free space, so a leading icon never pushes it to the centre. */
+/* Icon and label stay together at the start; the chevron sits at the end. */
+.dropdown-trigger {
+  justify-content: flex-start;
+}
+
+.dropdown-trigger > svg:last-child {
+  margin-left: auto;
+}
+
 .dropdown-trigger > span {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-align: left;
@@ -1158,7 +1166,7 @@ select {
 
 .sort-control .dropdown-trigger,
 .view-control .dropdown-trigger { min-height:44px; background:transparent; }
-.view-control,.toolbar-view-wrapper { min-width:122px; }
+.view-control,.toolbar-view-wrapper { min-width:0; }
 
 .export-button {
   display: inline-flex;
@@ -3039,7 +3047,7 @@ select {
 
 [data-resolved-theme='dark'] .toolbar {
   border-color: rgba(235, 246, 248, 0.12);
-  background: rgba(30, 36, 42, 0.96);
+  background: #1e242a;
   box-shadow: 0 16px 42px rgba(0, 0, 0, 0.34);
 }
 
@@ -4445,12 +4453,12 @@ select {
 
 /* Three cohesive toolbar groups prevent the profile control from wrapping alone. */
 .toolbar{display:grid;grid-template-columns:minmax(220px,1fr) auto auto;gap:10px;align-items:center}
-.toolbar-group{display:flex;align-items:center;gap:8px;min-width:0;min-height:44px}.toolbar-left{min-width:0}.toolbar-left .search-filter{flex:1 1 220px;min-width:120px;max-width:440px}.toolbar-center{justify-content:center}.toolbar-right{justify-content:flex-end;white-space:nowrap}.toolbar-right .account-popover-root{flex:0 0 44px}.toolbar :is(button,.search-filter,.sort-control){min-height:44px}
+.toolbar-group{display:flex;align-items:center;gap:8px;min-width:0;min-height:44px}.toolbar-left{min-width:0}.toolbar-left .search-filter{flex:1 1 220px;min-width:120px;max-width:440px;gap:8px;padding:0 12px}.toolbar .search-filter input{padding:0}.toolbar-center{justify-content:center}.toolbar-right{justify-content:flex-end;white-space:nowrap}.toolbar-right .account-popover-root{flex:0 0 44px}.toolbar :is(button,.search-filter,.sort-control){min-height:44px}
 .account-menu{gap:0}.account-menu-profile{margin-bottom:2px;padding-bottom:12px}.account-menu-section{gap:4px;padding:10px 0;border-top:1px solid rgba(19,40,56,.1)}.account-menu-section+.danger-section{padding-top:10px}.menu-section-label,.feedback-section-label{display:block;padding:0 9px 5px;color:#60737b;font-size:10px;font-weight:900;letter-spacing:.09em;text-transform:uppercase}
 [data-resolved-theme='dark'] .account-menu-section{border-color:rgba(235,246,248,.12)}
 @media(max-width:1100px){.toolbar{grid-template-columns:minmax(180px,1fr) auto auto}.toolbar-center .select-mode-button span,.toolbar-right .toolbar-add-button span{display:none}.toolbar-center .select-mode-button,.toolbar-right .toolbar-add-button{width:44px;min-width:44px;padding:0}.social-toolbar-friends span,.social-toolbar-inbox>span:not(.social-count){display:none}}
 @media(max-width:800px){.toolbar{grid-template-columns:minmax(0,1fr) auto}.toolbar-center{display:none}.toolbar-right{grid-column:2}.toolbar-left{grid-column:1}.toolbar-right .social-toolbar-friends,.toolbar-right .social-toolbar-inbox{display:none!important}.toolbar-right .social-toolbar-compact{display:flex!important;position:relative;width:44px;padding:0;justify-content:center}.toolbar-right .social-toolbar-compact .social-count{position:absolute;top:-4px;right:-4px}.toolbar-left .filter-popover-root{flex:0 0 44px}.toolbar-left .search-filter{min-width:0}.toolbar-right{gap:8px}}
-@media(max-width:540px){.toolbar{grid-template-columns:minmax(0,1fr) auto;padding:8px;gap:7px}.toolbar-group{gap:7px}.toolbar-right .toolbar-add-button,.toolbar-right .profile-button,.toolbar-right .account-popover-root,.toolbar-right .social-toolbar-compact{width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important}.toolbar-left .filter-popover-root,.toolbar-left .filter-menu-button{width:44px;min-width:44px;height:44px;min-height:44px}.toolbar-left .search-filter{min-height:44px;padding:0 10px;gap:6px}.toolbar-left .search-filter input{padding:0}}
+@media(max-width:540px){.toolbar{grid-template-columns:minmax(0,1fr) auto;padding:8px;gap:7px}.toolbar-group{gap:7px}.toolbar-right .toolbar-add-button,.toolbar-right .profile-button,.toolbar-right .account-popover-root,.toolbar-right .social-toolbar-compact{width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important}.toolbar-left .filter-popover-root,.toolbar-left .filter-menu-button{width:44px;min-width:44px;height:44px;min-height:44px}.toolbar-left .search-filter{min-height:44px;padding:0 10px;gap:6px}}
 
 /* Repeated touch-library cards do not need live backdrop sampling. */
 @media (hover: none) and (pointer: coarse) {

@@ -1,4 +1,6 @@
 .book-modal { width:min(1100px,100%); }
+/* The editor is a form, not a canvas: a readable width keeps fields short. */
+.book-modal.book-editor { width:min(860px,100%); }
 .book-experience-layout { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:28px; }
 .book-experience-layout .edit-panel { min-width:0; padding:0; border:0; background:transparent; }
 .book-experience-layout .selected-book-editor { grid-template-columns:110px minmax(0,1fr); gap:16px; }

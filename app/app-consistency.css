@@ -101,6 +101,7 @@
   border-radius: 10px;
 }
 .menu-popover {
+  --app-menu-width: 12.5rem;
   position: fixed;
   left: clamp(var(--app-menu-edge), var(--app-menu-left, var(--app-menu-edge)), calc(100vw - var(--app-menu-width) - var(--app-menu-edge)));
   top: clamp(var(--app-menu-edge), var(--app-menu-top, var(--app-menu-edge)), calc(100dvh - var(--app-menu-height, 260px) - var(--app-menu-edge)));
@@ -108,6 +109,11 @@
   z-index: var(--z-popover);
   max-height: calc(100dvh - 2 * var(--app-menu-edge));
   overflow-y: auto;
+}
+@media (hover:hover) and (pointer:fine) {
+  .menu-popover { padding:6px; gap:2px; border-radius:12px; }
+  .menu-popover button { min-height:38px; padding:0 10px; gap:10px; border-radius:8px; font-size:.92rem; }
+  .menu-popover button svg { width:16px; height:16px; }
 }
 .library-view:is(.medium, .cover) { grid-auto-rows: 1fr; align-items: stretch; }
 :is(.library-view, .tour-target-clone) .book-card:is(.medium, .cover) { height: 100%; align-self: stretch; min-width: 0; }
@@ -346,7 +352,7 @@
 .toolbar-dock { min-height:var(--toolbar-height,66px); margin:10px 0 12px; }
 .toolbar { position:fixed; top:calc(8px + env(safe-area-inset-top)); left:calc((100% - var(--app-shell-width)) / 2); transform:none; width:var(--app-shell-width); margin:0; }
 /* A solid strip behind the pinned bar so scrolled content never shows above it. */
-.toolbar::before { content:''; position:absolute; z-index:-1; left:-50vw; right:-50vw; top:calc(-8px - env(safe-area-inset-top)); height:calc(8px + env(safe-area-inset-top) + 50%); background:#edf5f3; pointer-events:none; }
+.toolbar::before { content:''; position:absolute; z-index:-1; left:-50vw; right:-50vw; top:calc(-9px - env(safe-area-inset-top)); height:calc(8px + env(safe-area-inset-top)); background:#edf5f3; pointer-events:none; }
 [data-resolved-theme='dark'] .toolbar::before { background:#1b2024; }
 .tour-target-clone .toolbar::before { content:none; }
 @media(max-width:860px) { :root { --app-shell-width:min(calc(100% - 20px),1180px); } }
