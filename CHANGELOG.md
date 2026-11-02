@@ -4,6 +4,39 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
+## v2.4.0 — Friends, Feed & Fresh Look
+
+### Added
+
+- Friends: find readers by username, send and accept requests, and browse the
+  shelves friends choose to share (read-only; your library stays private until
+  you switch sharing on).
+- Book recommendations: share one or several books with a friend, with an
+  optional note. They arrive in the Inbox and join your shelf as Unread +
+  Suggested, never as owned.
+- A shelf feed above your library: Today’s Pick, Read Again, the book that has
+  waited longest, and another pick — stable for the day.
+- Public ratings (half stars) and comments on books, with your own comments
+  and ratings removable.
+- Report a bug or suggest an idea from the account menu, with an optional
+  screenshot.
+- Country / region preference for better edition ordering.
+
+### Improved
+
+- Title and author suggestions while adding a book: faster, more accurate on
+  partly typed words, and showing distinct books before extra editions.
+- A simplified, calmer design across the toolbar, grid cards, menus, editor and
+  windows, plus a softer light theme.
+- Mobile: clearer book menus, steadier windows and back navigation.
+- Server functions now run next to the database in Frankfurt.
+
+### Fixed
+
+- Many layout and spacing issues on phones and desktop.
+
+---
+
 ## v2.3.3 — Security & Server Keep-Alive
 
 ### Security

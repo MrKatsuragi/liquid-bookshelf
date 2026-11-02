@@ -104,7 +104,7 @@ test("bug creation derives user identity and version; ignores client privilege f
   assert.equal(res.status, 201);
   const inserted = calls.find((c) => c[1] === "insert")[2];
   assert.equal(inserted.user_id, member);
-  assert.equal(inserted.app_version, "2.3.2");
+  assert.equal(inserted.app_version, APP_VERSION);
   assert.equal(inserted.status, undefined);
   assert.equal(inserted.admin_notes, undefined);
 });
@@ -318,6 +318,7 @@ test("submission uses synchronous double-click lock and stable retry key", () =>
 });
 import sharp from "sharp";
 import { normalizeScreenshot } from "../lib/server/feedback-image.js";
+import { APP_VERSION } from "../lib/release.js";
 test("screenshot decoding rejects spoofed content and strips embedded metadata", async () => {
   await assert.rejects(
     normalizeScreenshot(

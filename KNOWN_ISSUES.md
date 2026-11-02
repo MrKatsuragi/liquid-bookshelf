@@ -21,6 +21,19 @@ the session for a moment.
 
 ---
 
+### 📱 iPhone Safari may reload when closing windows quickly
+
+Tapping close several times in a row on some windows (book details, Friends)
+has occasionally made Safari reload the page. Several fixes are in; if it
+still happens to you, please report it from the account menu.
+
+### 🔤 Search does not fix typos yet
+
+Title and author suggestions handle partly typed words well, but a misspelled
+word may find nothing. Keep typing or check the spelling for now.
+
+---
+
 That's all we know about for now. 🎉
 
 Hopefully this section stays short.

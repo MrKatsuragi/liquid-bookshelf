@@ -1,7 +1,7 @@
 # 📚 Liquid Bookshelf
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.3.3-blue" alt="Version 2.3.3">
+  <img src="https://img.shields.io/badge/version-2.4.0-blue" alt="Version 2.4.0">
   <img src="https://img.shields.io/badge/status-stable-brightgreen" alt="Status: Stable">
   <img src="https://img.shields.io/badge/languages-EN%20%7C%20TR%20%7C%20DE-orange" alt="Languages: EN, TR, DE">
 </p>
@@ -22,7 +22,7 @@ Liquid Bookshelf is a modern personal library for keeping your books organized a
 
 Search for books and editions, choose the cover you want, track what you have read, manage lending and borrowing, organize everything with tags, and make your bookshelf feel like your own.
 
-**Current release: `v2.3.3`**
+**Current release: `v2.4.0`**
 
 ---
 
@@ -42,6 +42,10 @@ Search for books and editions, choose the cover you want, track what you have re
 - 📱 Designed for both desktop and mobile
 - 👤 Custom profiles and avatars
 - 📊 Export your library
+- 👥 Friends, shared shelves and book recommendations
+- 📖 A daily shelf feed with Today’s Pick
+- ⭐ Public ratings and comments
+- 💬 Report bugs and suggest ideas in the app
 - 🎓 Interactive first-time tutorial
 - ☁️ Keep your library synced across devices
 
@@ -135,9 +139,16 @@ The interface adapts to smaller screens while keeping the core library tools eas
 
 ## 📦 Releases
 
+### `v2.4.0` — Friends, Feed & Fresh Look
+
+The latest release adds friends with shared, read-only shelves, book
+recommendations through an Inbox, a daily shelf feed, public ratings and
+comments, in-app bug reports and suggestions, much better title and author
+suggestions, and a calmer redesign across desktop and mobile.
+
 ### `v2.3.3` — Security & Server Keep-Alive
 
-The latest release is a security update: Next.js 16.4.3 fixes critical
+A security update: Next.js 16.4.3 fixes critical
 framework advisories, and a daily keep-alive stops the free database from
 pausing during quiet weeks. Nothing changes in how the library looks or works.
 
