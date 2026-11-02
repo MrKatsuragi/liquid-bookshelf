@@ -76,7 +76,7 @@ export default function BookCommunity({ metadata, entity, renderAvatar, viewerPr
     {!key ? <div className="community-unmatched"><BookOpen size={32} /><h3>{t('communityUnavailableTitle')}</h3><p>{t('communityUnavailableBody')}</p></div> : <>
       {communityMode === 'demo' && <p className="community-demo">{t('communityDemoNote')}</p>}
       <div className="rating-row"><h3>{t('communityRatingTitle')}</h3>
-        <div className="rating-average" aria-live="polite"><strong className="rating-average-value">{summary?.count ? summary.average.toFixed(1) : '–'}</strong><span className="rating-average-count">{summary?.count ? t('communityRatingCount', { count: summary.count }) : t('communityNoRatings')}</span></div>
+        <div className="rating-average" aria-live="polite">{summary?.count ? <strong className="rating-average-value">{summary.average.toFixed(1)}</strong> : null}<span className="rating-average-count">{summary?.count ? t('communityRatingCount', { count: summary.count }) : t('communityNoRatings')}</span></div>
         <div className="rating-controls"><RatingControl rating={rating} disabled={busy || !data?.available} onSelect={onSelectRating} t={t} />
           {rating ? <p className="rating-own">{t('communityYourRating', { rating: rating.toFixed(1) })} · <button type="button" className="rating-clear" disabled={busy || !data?.available} onClick={() => onSelectRating(0)}>{t('communityClearRating')}</button></p> : null}</div></div>
     </>}</section></div><aside className="book-community" aria-label={t('communityLabel')} data-community-mode={communityMode}>
