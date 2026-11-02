@@ -5,9 +5,10 @@ import { socialBackendEnabled } from '../lib/social/request.js';
 const hosted = 'https://example-project.supabase.co';
 const local = 'http://127.0.0.1:54321';
 
-test('social backend never runs on Production, even with the flag on', () => {
-  assert.equal(socialBackendEnabled({ LIQUID_BOOKSHELF_SOCIAL_ENABLED: 'true', VERCEL_ENV: 'production', NODE_ENV: 'production', NEXT_PUBLIC_SUPABASE_URL: hosted }, 'www.example.com'), false);
-  assert.equal(socialBackendEnabled({ LIQUID_BOOKSHELF_SOCIAL_ENABLED: 'true', VERCEL_ENV: 'production', NODE_ENV: 'development', NEXT_PUBLIC_SUPABASE_URL: local }, 'localhost'), false);
+test('Production runs the social backend only when its flag is on', () => {
+  assert.equal(socialBackendEnabled({ LIQUID_BOOKSHELF_SOCIAL_ENABLED: 'true', VERCEL_ENV: 'production', NODE_ENV: 'production', NEXT_PUBLIC_SUPABASE_URL: hosted }, 'www.example.com'), true);
+  assert.equal(socialBackendEnabled({ VERCEL_ENV: 'production', NODE_ENV: 'production', NEXT_PUBLIC_SUPABASE_URL: hosted }, 'www.example.com'), false);
+  assert.equal(socialBackendEnabled({ LIQUID_BOOKSHELF_SOCIAL_ENABLED: 'false', VERCEL_ENV: 'production', NODE_ENV: 'production', NEXT_PUBLIC_SUPABASE_URL: hosted }, 'www.example.com'), false);
 });
 
 test('hosted Preview runs the social backend only when the flag is on', () => {

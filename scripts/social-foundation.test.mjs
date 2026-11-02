@@ -54,9 +54,9 @@ test('real PostgreSQL friendship transactions enforce ownership, uniqueness and 
  }finally{await db.close();}
 });
 // Hosted Preview is an explicit opt-in (see social-gate.test.mjs); Production never is.
-test('live social endpoint is disabled before authentication/database work on Production and unconfigured environments',async()=>{
- let calls=0;for(const env of [{NODE_ENV:'production',VERCEL_ENV:'production'},{NODE_ENV:'production'},{NODE_ENV:'development'}]){
- const result=await handleSocialRequest(new Request('https://liquidbookshelf.com/api/social'),{environment:{...env,LIQUID_BOOKSHELF_SOCIAL_ENABLED:'true'},session:async()=>{calls++;}});assert.equal(result.status,503);
+test('live social endpoint is disabled before authentication/database work without its flag or a known environment',async()=>{
+ let calls=0;for(const env of [{NODE_ENV:'production',VERCEL_ENV:'production',LIQUID_BOOKSHELF_SOCIAL_ENABLED:'false'},{NODE_ENV:'production',LIQUID_BOOKSHELF_SOCIAL_ENABLED:'true'},{NODE_ENV:'development',LIQUID_BOOKSHELF_SOCIAL_ENABLED:'true'}]){
+ const result=await handleSocialRequest(new Request('https://liquidbookshelf.com/api/social'),{environment:env,session:async()=>{calls++;}});assert.equal(result.status,503);
  }assert.equal(calls,0);
 });
 test('local social endpoint rejects cross-origin writes and anonymous requests',async()=>{

@@ -4,7 +4,8 @@ import { canonicalBook, previewDemoAllowed, safePublicProfile, validRating } fro
 import { communityAvatars } from '@/lib/server/community-avatars';
 import { CommunityInputError, readCommunityBody, sameCommunityOrigin } from '@/lib/community/request';
 export const runtime = 'nodejs';
-function enabled() { return process.env.LIQUID_BOOKSHELF_COMMUNITY_ENABLED === 'true' && process.env.VERCEL_ENV !== 'production'; }
+// On wherever the server flag is set, Production included (v2.4.0).
+function enabled() { return process.env.LIQUID_BOOKSHELF_COMMUNITY_ENABLED === 'true'; }
 function json(value, status = 200) { return Response.json(value, { status, headers: { 'Cache-Control': 'private, no-store' } }); }
 export async function GET(request) {
   const { client, user } = await feedbackSession();
