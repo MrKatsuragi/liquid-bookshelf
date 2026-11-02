@@ -1,7 +1,7 @@
 import 'server-only';
-import { socialAssetAdmin } from '@/lib/server/social-assets';
+import { createAuthClient } from '@/lib/server/username-auth';
 import { createKeepaliveHandler } from '@/lib/server/supabase-keepalive';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-export const GET = createKeepaliveHandler(socialAssetAdmin);
+export const GET = createKeepaliveHandler(createAuthClient);

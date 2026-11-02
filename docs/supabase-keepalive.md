@@ -1,9 +1,37 @@
 # Supabase keepalive
 
-GET /api/cron/supabase-keepalive requires Authorization: Bearer CRON_SECRET. Missing server secret or incorrect authorization returns 401 before creating a client. SHA-256 digests are compared with timingSafeEqual. Responses are no-store and never include database rows or secrets.
+Supabase pauses free projects after a week without activity. A daily Vercel cron
+makes one tiny database read so the project stays awake. Active in Production
+since v2.3.3.
 
-Reuses socialAssetAdmin, the existing server-only admin client (SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY; NEXT_PUBLIC_SUPABASE_URL). Session persistence, auto refresh and URL session detection are disabled. One read-only books select(id).limit(1) request; no retry loop, Storage, Auth, covers, avatars or client heartbeat. Empty tables succeed. Failure returns 503 and {ok:false} without private details.
+## How it works
 
-vercel.json schedules 0 12 * * * (daily UTC). Preview does not activate the scheduler. Future Production release requires a long random server-only CRON_SECRET in Production, existing server database credentials, intentional release of this code/configuration, and verification of the first cron invocation. No Production environment changes are part of this task.
+- `vercel.json` schedules `GET /api/cron/supabase-keepalive` at `0 12 * * *`
+  (daily, 12:00 UTC). Vercel only runs crons for Production deployments.
+- The route requires `Authorization: Bearer <CRON_SECRET>`; Vercel sends this
+  header automatically. A missing secret or wrong header returns 401 before any
+  database client is created. SHA-256 digests are compared with `timingSafeEqual`.
+- It uses the public client (`createAuthClient`: `NEXT_PUBLIC_SUPABASE_URL` and the
+  publishable key), so no server secret is needed. One `books select(id) limit(1)`
+  request: row-level security returns no rows to an anonymous caller, but it is
+  still a real database query, which is what counts as activity.
+- No retries, Storage, Auth, covers, avatars or client-side heartbeat. Responses
+  are `no-store` and are only `{"ok":true}` (200) or `{"ok":false}` (401/503).
+- `proxy.js` excludes this path from the session middleware.
 
-365 nominal scheduled runs/year, each at most one small row/field. Success body is 11 UTF-8 bytes, about 4,015 bytes/year of API response bodies, excluding HTTP/TLS/platform overhead. A UUID row JSON is approximately 47 bytes, about 17 KB/year of database response bodies; headers/transport are additional, so this is not a billing estimate or total-traffic cap. Keepalive cannot resume an already paused project and is not a guarantee of Supabase pause policy.
+## Configuration
+
+- `CRON_SECRET`: a long random value, set as a Vercel Secret in Production (and
+  separately in Preview for testing). Its value is never needed by people.
+
+## Checking it
+
+- Vercel → Project → Logs, filter by `/api/cron/supabase-keepalive`: one 200 per
+  day. A 401 means `CRON_SECRET` is missing in that environment; a 503 means the
+  database could not be reached (for example, the project was already paused —
+  the keepalive cannot resume a paused project; restore it in the Supabase
+  dashboard).
+
+About 365 runs a year with an 11-byte response each. This keeps the project
+active under Supabase's current inactivity policy; it is not a guarantee if that
+policy changes.

@@ -3780,13 +3780,10 @@ function ReleaseSplash({ onContinue, t }) {
         <h2 id="update-splash-title">{t('whatsNewTitle')}</h2>
         <p>{t('whatsNewIntro')}</p>
         <ul>
-          <li>{t('whatsNewHighlightExperience')}</li>
-          <li>{t('whatsNewHighlightLanguages')}</li>
-          <li>{t('whatsNewHighlightDiscovery')}</li>
-          <li>{t('whatsNewHighlightCovers')}</li>
-          <li>{t('whatsNewHighlightProfiles')}</li>
-          <li>{t('whatsNewHighlightExport')}</li>
-          <li>{t('whatsNewHighlightEditing')}</li>
+          {/* A release lists only the highlights it has; untranslated keys fall back to their name and are skipped. */}
+          {['whatsNewHighlightExperience', 'whatsNewHighlightLanguages', 'whatsNewHighlightDiscovery', 'whatsNewHighlightCovers', 'whatsNewHighlightProfiles', 'whatsNewHighlightExport', 'whatsNewHighlightEditing']
+            .filter((key) => t(key) !== key)
+            .map((key) => <li key={key}>{t(key)}</li>)}
         </ul>
         <div className="confirm-actions">
           <button
