@@ -3818,15 +3818,32 @@ function BulkActionBar({
   t,
 }) {
   const disabled = selectedCount === 0;
+  // Phones show one row; the action groups move into a small menu behind ⋯.
+  const [moreOpen, setMoreOpen] = useState(false);
+  const barRef = useRef(null);
+  useEffect(() => {
+    if (!moreOpen) return undefined;
+    const closeOutside = (event) => { if (!barRef.current?.contains(event.target)) setMoreOpen(false); };
+    const closeOnEscape = (event) => { if (event.key === 'Escape') setMoreOpen(false); };
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [moreOpen]);
 
   return (
-    <section className="bulk-bar glass" aria-label={t('bulkActions')}>
+    <section className="bulk-bar glass" aria-label={t('bulkActions')} ref={barRef}>
       {progress && <span className="bulk-progress">{progress}</span>}
       <div className="bulk-actions">
-        <div className="bulk-action-group bulk-selection-group"><span className="bulk-section-label">Selection</span><strong>{selectedCount} {t('selected')}</strong><div><button type="button" onClick={onSelectAll} disabled={totalVisible === 0}><ListChecks size={15} /> {t('selectAllVisible')}</button><button type="button" className="clear-selection" onClick={onClear}><Eraser size={15} /> {t('clearSelection')}</button></div></div>
-        <div className="bulk-action-group"><span className="bulk-section-label">Reading status</span><div><button type="button" onClick={onMarkRead} disabled={disabled}><CheckCircle2 size={15} /> {t('markRead')}</button><button type="button" onClick={onMarkUnread} disabled={disabled}><Circle size={15} /> {t('markUnread')}</button></div></div>
-        <div className="bulk-action-group"><span className="bulk-section-label">Actions</span><div><button type="button" onClick={onShare} disabled={disabled}><Share2 size={15} /> {t('socialShare')}</button><button type="button" onClick={onFindCovers} disabled={disabled}><WandSparkles size={15} /> {t('autoFindCovers')}</button><button type="button" onClick={onMarkLent} disabled={disabled}><UserRound size={15} /> {t('markLent')}</button></div></div>
-        <div className="bulk-action-group bulk-danger-group"><div><button type="button" className="danger" onClick={onDelete} disabled={disabled}><Trash2 size={16} /> {t('delete')}</button></div></div>
+        <div className="bulk-action-group bulk-selection-group"><span className="bulk-section-label">Selection</span><strong>{selectedCount} {t('selected')}</strong><div><button type="button" onClick={onSelectAll} disabled={totalVisible === 0}><ListChecks size={15} /> <span className="bulk-button-label">{t('selectAllVisible')}</span></button><button type="button" className="clear-selection" onClick={onClear} aria-label={t('clearSelection')}><Eraser size={15} /> <span className="bulk-button-label">{t('clearSelection')}</span></button></div></div>
+        <button type="button" className="bulk-more-button" aria-label={t('bulkActions')} aria-expanded={moreOpen} aria-controls="bulk-more-panel" onClick={() => setMoreOpen((open) => !open)}><MoreVertical size={18} /></button>
+        <div id="bulk-more-panel" className={`bulk-more-panel ${moreOpen ? 'open' : ''}`} onClick={(event) => { if (event.target.closest('button')) setMoreOpen(false); }}>
+          <div className="bulk-action-group"><span className="bulk-section-label">Reading status</span><div><button type="button" onClick={onMarkRead} disabled={disabled}><CheckCircle2 size={15} /> {t('markRead')}</button><button type="button" onClick={onMarkUnread} disabled={disabled}><Circle size={15} /> {t('markUnread')}</button></div></div>
+          <div className="bulk-action-group"><span className="bulk-section-label">Actions</span><div><button type="button" onClick={onShare} disabled={disabled}><Share2 size={15} /> {t('socialShare')}</button><button type="button" onClick={onFindCovers} disabled={disabled}><WandSparkles size={15} /> {t('autoFindCovers')}</button><button type="button" onClick={onMarkLent} disabled={disabled}><UserRound size={15} /> {t('markLent')}</button></div></div>
+          <div className="bulk-action-group bulk-danger-group"><div><button type="button" className="danger" onClick={onDelete} disabled={disabled}><Trash2 size={16} /> {t('delete')}</button></div></div>
+        </div>
       </div>
     </section>
   );

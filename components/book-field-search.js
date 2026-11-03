@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { authorSuggestions, titleSuggestions } from '@/lib/book-search/field-adapters';
 import { normalizeSearchText } from '@/lib/book-search/text';
 import { enrichSuggestionCovers, withEnrichedCover } from '@/lib/book-search/cover-enrichment';
+import { revealAboveKeyboard } from '@/lib/ui/keyboard-reveal';
 const cache = new Map();
 const pending = new Map();
 async function searchField(field, query, locale, language, country) {
@@ -28,6 +29,7 @@ export default function BookFieldSearch({ field, value, onChange, onSelect, loca
   const [query, setQuery] = useState(''); const [open, setOpen] = useState(false);
   const [rows, setRows] = useState([]); const [loading, setLoading] = useState(false); const [error, setError] = useState('');
   const generation = useRef(0);
+  const rootRef = useRef(null); const listRef = useRef(null);
   useEffect(() => {
     const version = ++generation.current;
     if (!open || query.trim().length < 3) { setRows([]); setLoading(false); return; }
@@ -46,20 +48,40 @@ export default function BookFieldSearch({ field, value, onChange, onSelect, loca
     }, 350);
     return () => { clearTimeout(timer); generation.current++; };
   }, [query, field, locale, language, country, open]);
-  return <div className="book-field-search">
+  const listVisible = open && query.trim().length >= 3;
+  useEffect(() => {
+    if (!listVisible || !window.matchMedia?.('(pointer: coarse)').matches) return undefined;
+    const reveal = () => revealAboveKeyboard(rootRef.current?.querySelector('input'), listRef.current);
+    const frame = requestAnimationFrame(reveal);
+    window.visualViewport?.addEventListener('resize', reveal);
+    return () => { cancelAnimationFrame(frame); window.visualViewport?.removeEventListener('resize', reveal); };
+  }, [listVisible, rows.length, loading, error]);
+  // iOS blurs the input with no relatedTarget when a suggestion is tapped, and
+  // closing then unmounts the row before its click. Close on a press outside
+  // instead; blur only closes for focus that moves somewhere else (Tab).
+  useEffect(() => {
+    if (!open) return undefined;
+    const closeOutside = event => { if (!rootRef.current?.contains(event.target)) setOpen(false); };
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, [open]);
+  const closeOnBlur = event => { if (event.relatedTarget && !rootRef.current?.contains(event.relatedTarget)) setOpen(false); };
+  const choose = row => { onSelect(row); setOpen(false); };
+  return <div className="book-field-search" ref={rootRef}>
     <div className="editor-field"><span>{label}</span>{inputAction ? <div className="isbn-control"><input aria-label={label} value={value} autoComplete="off" placeholder={placeholder}
       aria-expanded={open} aria-controls={`book-${field}-suggestions`}
       onChange={event => { onChange(event.target.value); setQuery(event.target.value); setOpen(true); }}
-      onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); } if (event.key === 'Enter' && open) { event.preventDefault(); if (rows[0]) { onSelect(rows[0]); setOpen(false); } } }}
-      onBlur={event => { if (!event.currentTarget.closest('.book-field-search')?.contains(event.relatedTarget)) setOpen(false); }} /><div className="isbn-actions">{inputAction}</div></div> : <input aria-label={label} value={value} autoComplete="off" placeholder={placeholder}
+      onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); } if (event.key === 'Enter' && open) { event.preventDefault(); if (rows[0]) choose(rows[0]); } }}
+      onBlur={closeOnBlur} /><div className="isbn-actions">{inputAction}</div></div> : <input aria-label={label} value={value} autoComplete="off" placeholder={placeholder}
       aria-expanded={open} aria-controls={`book-${field}-suggestions`}
       onChange={event => { onChange(event.target.value); setQuery(event.target.value); setOpen(true); }}
-      onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); } if (event.key === 'Enter' && open) { event.preventDefault(); if (rows[0]) { onSelect(rows[0]); setOpen(false); } } }}
-      onBlur={event => { if (!event.currentTarget.closest('.book-field-search')?.contains(event.relatedTarget)) setOpen(false); }} />}</div>
-    {open && query.trim().length >= 3 && <div id={`book-${field}-suggestions`} className="field-suggestions" aria-label={`${label} suggestions`}>
+      onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); } if (event.key === 'Enter' && open) { event.preventDefault(); if (rows[0]) choose(rows[0]); } }}
+      onBlur={closeOnBlur} />}</div>
+    {listVisible && <div id={`book-${field}-suggestions`} ref={listRef} className="field-suggestions" aria-label={`${label} suggestions`}>
       {loading ? <p>{searchingText}</p> : error ? <p role="status">{error}</p> : rows.length === 0 ? <p>{noMatchesText}</p> : rows.map((row, index) => <button type="button" key={row.id || index}
-        onPointerDown={event => event.preventDefault()}
-        onClick={() => { onSelect(row); setOpen(false); }}>
+        // Keep focus in the input. Not on pointerdown: WebKit drops the tap's click when a touch pointerdown is cancelled.
+        onMouseDown={event => event.preventDefault()}
+        onClick={() => choose(row)}>
         <ResultCover key={selectedBookMetadata(row).cover_url} url={selectedBookMetadata(row).cover_url} /><span className="search-result-copy"><strong>{row.displayTitle || row.title}</strong><small>{[row.editionAuthor || row.displayAuthor || row.author || row.authors?.join(', '), row.publisher, row.language, row.year, row.isbn].filter(Boolean).join(' · ')}</small></span>
       </button>)}
     </div>}
