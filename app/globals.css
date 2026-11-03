@@ -1189,7 +1189,8 @@ select {
 .bulk-bar {
   position: sticky;
   top: calc(env(safe-area-inset-top) + 92px);
-  z-index: 16;
+  /* Above card controls (select button is 21), below the toolbar strips. */
+  z-index: calc(var(--z-toolbar) - 2);
   display: grid;
   gap: 9px;
   border-radius: 8px;
