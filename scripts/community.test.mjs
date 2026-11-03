@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { canonicalBook, validRating, ratingSummary, safePublicProfile, previewDemoAllowed } from '../lib/community/model.js';
+import { canonicalBook, validRating, ratingSummary, safePublicProfile, previewDemoAllowed, summaryAfterRating } from '../lib/community/model.js';
 import { authorSuggestions, titleSuggestions } from '../lib/book-search/field-adapters.js';
 import { buildDnbCql } from '../lib/book-search/providers/dnb.js';
 import { readCommunityBody, sameCommunityOrigin } from '../lib/community/request.js';
@@ -102,4 +102,15 @@ test('rating drag maps against the stars rect, not the surrounding box', async (
   const source = (await import('node:fs')).readFileSync(new URL('../components/book-community.js', import.meta.url), 'utf8');
   assert.ok(source.includes('ratingFromPointer(clientX, group.current.getBoundingClientRect()'));
   assert.ok(!source.includes('communityChooseStar')  || source.includes('aria-describedby={hintId}'));
+});
+test('a new rating updates the summary immediately and can be undone', () => {
+  assert.deepEqual(summaryAfterRating({ average: null, count: 0 }, 4), { count: 1, average: 4 });
+  assert.deepEqual(summaryAfterRating({ average: 4, count: 2 }, 5, 3), { count: 2, average: 5 });
+  assert.deepEqual(summaryAfterRating({ average: 4, count: 2 }, 0, 3), { count: 1, average: 5 });
+  assert.deepEqual(summaryAfterRating({ average: 3, count: 1 }, null, 3), { count: 0, average: null });
+  assert.equal(summaryAfterRating(null, 4), null);
+  const source = readFileSync(new URL('../components/book-community.js', import.meta.url), 'utf8');
+  const write = source.slice(source.indexOf('async function write'), source.indexOf('async function removeComment'));
+  assert.ok(write.indexOf('setRating(value.rating || null); setData') < write.indexOf("fetch('/api/community'"), 'rating shows before the request');
+  assert.match(write, /setRating\(previousRating\)/, 'a failed save restores the previous rating');
 });

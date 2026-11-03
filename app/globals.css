@@ -623,6 +623,8 @@ select {
   max-width: none;
   box-sizing: border-box;
   min-height: calc(100dvh - 56px);
+  /* Room to scroll the focused field above the on-screen keyboard. */
+  padding-bottom: var(--keyboard-inset, 0px);
 }
 
 .auth-layout {

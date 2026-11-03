@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { keyboardRevealDelta } from '../lib/ui/keyboard-reveal.js';
+import { readFileSync } from 'node:fs';
+import { keyboardInset, keyboardRevealDelta } from '../lib/ui/keyboard-reveal.js';
 
 test('suggestions hidden by the keyboard scroll up just enough', () => {
   assert.equal(keyboardRevealDelta({ inputTop: 300, listBottom: 620, visibleTop: 60, visibleBottom: 500 }), 128);
@@ -22,4 +23,18 @@ test('tapping a suggestion is not undone by the iOS blur', async () => {
   assert.match(source, /closeOnBlur = event => \{ if \(event\.relatedTarget &&/);
   assert.match(source, /onMouseDown=\{event => event\.preventDefault\(\)\}/);
   assert.doesNotMatch(source, /onBlur=\{event =>/);
+});
+
+test('keyboard inset ignores browser chrome and rounds the keyboard height', () => {
+  assert.equal(keyboardInset({ innerHeight: 664, viewportHeight: 664 }), 0);
+  assert.equal(keyboardInset({ innerHeight: 664, viewportHeight: 610 }), 0);
+  assert.equal(keyboardInset({ innerHeight: 664, viewportHeight: 363.6 }), 300);
+});
+
+test('the sign-in page keeps the focused field above the keyboard', () => {
+  const app = readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+  assert.match(app, /<section className="auth-welcome" ref=\{authWelcomeRef\}>/);
+  assert.match(app, /keepFocusedFieldVisible\(authWelcomeRef\.current, '\.auth-field'\)/);
+  const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
+  assert.match(css, /\.auth-welcome \{[^}]*padding-bottom: var\(--keyboard-inset, 0px\)/);
 });

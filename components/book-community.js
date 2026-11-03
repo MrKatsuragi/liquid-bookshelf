@@ -2,6 +2,7 @@
 import { demoCommunity, demoRatingSummary } from '@/lib/community/demo';
 import ConfirmDialog from '@/components/confirm-dialog';
 import { ratingFromPointer } from '@/lib/community/rating-pointer';
+import { summaryAfterRating } from '@/lib/community/model';
 import { memo, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { BookOpen, Star, Send, Trash2 } from 'lucide-react';
 
@@ -40,13 +41,20 @@ export default function BookCommunity({ metadata, entity, renderAvatar, viewerPr
     }
     if (!data?.available) return;
     const writingKey = key; lock.current = true; setBusy(true); setMessage('');
+    // Show the new rating now; the server reply corrects it, a failure restores the old one.
+    const previousRating = rating, previousSummary = data.summary;
+    if (action === 'rating') { setRating(value.rating || null); setData(current => ({ ...current, summary: summaryAfterRating(current.summary, value.rating, previousRating) })); }
     try {
       const response = await fetch('/api/community', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, entity, ...value }) });
       if (!response.ok || !(response.headers.get('content-type') || '').includes('application/json')) throw new Error('save');
       const result = await response.json(); if (currentKey.current !== writingKey) return;
       if (action === 'rating') { setRating(result.rating || null); setData(current => ({ ...current, summary: result.summary || current.summary })); }
       else { setData(current => ({ ...current, comments: [...current.comments, { ...result.comment, isOwn: true, profile: { ...result.comment.profile, avatarUrl: viewerProfile?.avatarUrl || '' } }] })); setBody(''); }
-    } catch { setMessage(action === 'rating' ? t('communityRatingFailed') : t('communityCommentFailed')); }
+    } catch {
+      if (currentKey.current !== writingKey) return;
+      if (action === 'rating') { setRating(previousRating); setData(current => ({ ...current, summary: previousSummary })); }
+      setMessage(action === 'rating' ? t('communityRatingFailed') : t('communityCommentFailed'));
+    }
     finally { if (currentKey.current === writingKey) { lock.current = false; setBusy(false); } }
   }
 

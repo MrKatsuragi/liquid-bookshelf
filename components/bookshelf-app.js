@@ -86,6 +86,7 @@ import { matchesCredentialSession } from '@/lib/auth/credential-session';
 import { isAuthSessionError, withAuthRetry } from '@/lib/supabase/session-recovery';
 import { createDismissInteractionGuard } from '@/lib/ui/dismiss-interaction-guard';
 import { lockBodyScroll } from '@/lib/ui/body-scroll-lock';
+import { keepFocusedFieldVisible } from '@/lib/ui/keyboard-reveal';
 import { startDismissDebug, recordDismissDebug } from '@/lib/ui/dismiss-debug';
 import { APP_DISPLAY_VERSION, CURRENT_RELEASE_ID, RELEASE_NOTES_URL } from '@/lib/release';
 
@@ -226,6 +227,7 @@ export const PrivateCoverCacheContext = createContext(null);
 
 export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled = false, hostedSocial = false }) {
   const [session, setSession] = useState(null);
+  const authWelcomeRef = useRef(null);
   const [books, setBooks] = useState([]);
   const [tags, setTags] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -3129,6 +3131,12 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     await persistOnboardingState(kind);
   }
 
+  const signedOut = configured && !session;
+  useEffect(() => {
+    if (!signedOut || !window.matchMedia?.('(pointer: coarse)').matches) return undefined;
+    return keepFocusedFieldVisible(authWelcomeRef.current, '.auth-field');
+  }, [signedOut]);
+
   function restartOnboarding({ replay = false } = {}) {
     setTourStep(0);
     setTourReplayMode(replay);
@@ -3145,7 +3153,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       )}
 
       {configured && !session && (
-        <section className="auth-welcome">
+        <section className="auth-welcome" ref={authWelcomeRef}>
           <div className="auth-language-control auth-language-control-page">
             <Dropdown
               value={appLanguage}
