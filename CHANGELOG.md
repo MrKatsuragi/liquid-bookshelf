@@ -4,6 +4,22 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
+## v3.0.1 — Mobile Quick Fixes
+
+### Fixed
+
+- Tapping a title or author suggestion while adding a book now fills in the
+  book on iPhone and iPad.
+- Suggestions scroll above the on-screen keyboard instead of hiding under it.
+- Sign-in: the username/email and password fields stay visible above the
+  keyboard on phones.
+- Selecting books on a phone shows one compact row (count, Select All, Clear,
+  ⋯); the other actions open in a small menu that sits above the books.
+- Ratings show the moment you tap a star; if saving fails, the previous rating
+  comes back with a message.
+
+---
+
 ## v3.0.0 — Friends, Feed & Fresh Look
 
 ### Added
