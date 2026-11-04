@@ -20,7 +20,7 @@ import { readBookMetadataCache, writeBookMetadataCache } from '@/lib/server/book
 export const runtime = 'nodejs';
 
 const memoryCache = new Map();
-const cacheVersion = 'search-v3-country-language-v17-field-cover-model';
+const cacheVersion = 'search-v3-country-language-v18-media-type';
 const memoryCacheTtl = 20 * 60 * 1000;
 const resultLimits = { fast: 18, deep: 40 };
 
@@ -85,24 +85,33 @@ export async function GET(request) {
   if (field) { discoveryContext.intent = null; discoveryContext.variants = [searchInput]; discoveryContext.providerVariants = [searchInput]; }
   const discoveryCacheKey = buildDiscoveryCacheKey(discoveryContext);
 
+  // The shared pool is language-neutral (one cache entry for every filter). When it holds too
+  // few matches, ask the providers for the chosen language's editions, then (title box only)
+  // run a general search, where Google Books corrects spelling and "title + author" input.
+  const primaryKey = field ? `${discoveryCacheKey}|field:${field}` : discoveryCacheKey;
+  const attempts = [[primaryKey, discoveryContext]];
+  if (context.languageFilter !== 'all' && !coverOnly) attempts.push([`${primaryKey}|lang:${context.languageFilter}`, { ...discoveryContext, languageFilter: context.languageFilter, preferredSearchLanguage: context.languageFilter }]);
+  if (field === 'title') attempts.push([discoveryCacheKey, broadContext]);
+
   try {
-    let discovery = await discoverWithCache(field ? `${discoveryCacheKey}|field:${field}` : discoveryCacheKey, discoveryContext);
-    if (field && fieldSearchUnavailable(discovery)) throw new Error('Field providers unavailable');
-    // Cached rows may predate the client-facing cover aliases. Normalize both
-    // cache hits and live provider results through the same canonical model.
-    let normalizedCandidates = discovery.candidates.map(normalizeCandidate).filter(Boolean);
-    let ranked = rankCandidates(normalizedCandidates, context);
-    let languageResults = filterByEditionLanguage(ranked, context.languageFilter);
-    let fieldResults = field === 'title' ? titleSuggestions(languageResults, searchInput) : field === 'author' ? authorSuggestions(languageResults, searchInput) : languageResults;
-    // A title-scoped search misses typos and "title + author" input; a general search
-    // (where Google Books corrects spelling) usually finds them.
-    if (field === 'title' && !fieldResults.length) {
-      discovery = await discoverWithCache(discoveryCacheKey, broadContext);
-      normalizedCandidates = discovery.candidates.map(normalizeCandidate).filter(Boolean);
+    const pool = new Map();
+    let discovery = null, normalizedCandidates = [], ranked = [], fieldResults = [];
+    for (const [index, [cacheKey, attemptContext]] of attempts.entries()) {
+      if (index > 0 && fieldResults.length >= 3) break;
+      const next = await discoverWithCache(cacheKey, attemptContext);
+      if (index === 0 && field && fieldSearchUnavailable(next)) throw new Error('Field providers unavailable');
+      discovery = discovery
+        ? { ...discovery, groups: [...discovery.groups, ...next.groups], rawRecordCount: discovery.rawRecordCount + next.rawRecordCount }
+        : next;
+      // Cached rows may predate the client-facing cover aliases. Normalize both
+      // cache hits and live provider results through the same canonical model.
+      for (const candidate of next.candidates.map(normalizeCandidate).filter(Boolean)) if (!pool.has(candidate.id)) pool.set(candidate.id, candidate);
+      normalizedCandidates = [...pool.values()];
       ranked = rankCandidates(normalizedCandidates, context);
-      languageResults = filterByEditionLanguage(ranked, context.languageFilter);
-      fieldResults = titleSuggestions(languageResults, searchInput);
+      const languageResults = filterByEditionLanguage(ranked, context.languageFilter);
+      fieldResults = field === 'title' ? titleSuggestions(languageResults, searchInput) : field === 'author' ? authorSuggestions(languageResults, searchInput) : languageResults;
     }
+    discovery = { ...discovery, candidates: normalizedCandidates };
     const languageCounts = countLanguages(normalizedCandidates);
     const filtered = fieldResults
       .filter((candidate) => !coverOnly || candidate.coverUrl)

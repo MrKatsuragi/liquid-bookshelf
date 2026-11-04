@@ -45,3 +45,7 @@ test('with no direct match, titles accept small typos and a trailing author name
   assert.deepEqual(titleSuggestions(rows, 'Hakan Günday').map(book => book.title), []);
   assert.deepEqual(titleSuggestions(rows, 'kitap yok'), []);
 });
+test('volume words are optional when nothing matched as typed', () => {
+  const rows = [{ title: 'Naruto 1', author: 'Masashi Kishimoto' }, { title: 'Naruto 12', author: 'Masashi Kishimoto' }];
+  assert.deepEqual(titleSuggestions(rows, 'Naruto 1. Cilt').map(book => book.title), ['Naruto 1']);
+});

@@ -34,3 +34,10 @@ test('search candidates carry the inferred type, series and volume; plain books 
   assert.equal(book.mediaType, 'book');
   assert.equal(book.issueNumber, '');
 });
+
+test('work-wide subjects (every edition and adaptation) do not decide one edition', () => {
+  const novel = normalizeCandidate({ title: 'Simyacı', authors: ['Paulo Coelho'], publisher: 'Can Yayınları', categories: ['Fiction', 'Graphic novels', 'Comic books, strips'], categoriesFromWork: true, source: 'Open Library Edition' });
+  assert.equal(novel.mediaType, 'book');
+  const edition = normalizeCandidate({ title: 'Simyacı', authors: ['Paulo Coelho'], publisher: 'Can Yayınları', categories: ['Comics & Graphic Novels / Literary'], source: 'Google Books' });
+  assert.equal(edition.mediaType, 'graphic_novel');
+});
