@@ -33,3 +33,16 @@ test('Next sharp dependency decodes and resizes PNG, JPEG, WebP and AVIF', async
     assert.equal(metadata.height, 24);
   }
 });
+
+test('ESLint and ExcelJS resolve a patched minimatch (GHSA-g3hv-75wg-m249)', () => {
+  const fromEslint = createRequire(require.resolve('eslint/package.json'));
+  const configArray = createRequire(fromEslint.resolve('@eslint/config-array'));
+  const archiver = createRequire(createRequire(require.resolve('exceljs/package.json')).resolve('archiver/package.json'));
+  const readdirGlob = createRequire(archiver.resolve('readdir-glob/package.json'));
+  for (const owner of [fromEslint, configArray, readdirGlob]) {
+    const [major, minor, patch] = owner('minimatch/package.json').version.split('.').map(Number);
+    assert.ok(major > 11 || (major === 11 && (minor > 0 || patch >= 1)));
+    const { Minimatch } = owner('minimatch');
+    assert.equal(new Minimatch('**/*.js').match('lib/a.js'), true);
+  }
+});
