@@ -1377,7 +1377,6 @@ select {
   gap: 12px;
   overflow: visible;
 }
-.bulk-actions .clear-selection { border:1px solid rgba(19,40,56,.22); background:rgba(255,255,255,.35); }
 
 .library-highlights {
   display: grid;
