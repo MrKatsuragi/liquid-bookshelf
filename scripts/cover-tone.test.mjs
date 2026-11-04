@@ -19,3 +19,9 @@ test('bright covers get dark spine text and dark covers get light text', () => {
 test('a fully transparent image gives no tone', () => {
   assert.equal(toneFromPixels(pixels([10, 10, 10, 0])), null);
 });
+
+test('mid-grey and pale spines get dark text, the higher-contrast choice', () => {
+  assert.equal(toneFromPixels(pixels([160, 160, 160, 255])).text, '#161616');
+  assert.equal(toneFromPixels(pixels([120, 120, 120, 255])).text, '#161616');
+  assert.equal(toneFromPixels(pixels([90, 90, 90, 255])).text, '#f7f3ea');
+});

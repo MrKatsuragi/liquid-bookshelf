@@ -15,8 +15,8 @@ const moduleCopy = {
 const spineColors = ['#365a5c', '#6d4c3b', '#46566e', '#5a6847', '#76555b', '#3e5148', '#6b5f45', '#4d4766'];
 const idSum = (id) => [...String(id)].reduce((sum, character) => sum + character.codePointAt(0), 0);
 const spineColor = (id) => spineColors[idSum(id) % spineColors.length];
-// Binding details (gilt lines, head band, headband stripe); see [data-spine] in social-preview.css.
-const spineStyles = 3;
+// Bindings (gilt rules, leather bands, raised bands, gilt lattice); see [data-spine] in social-preview.css.
+const spineStyles = 4;
 // The page-turn sequence: the open book turns to its spine, the chosen book slides into
 // its place and is pulled out, then turns to show its cover. Only those two books move.
 const timings = { close: 380, move: 460, open: 480 };
@@ -78,7 +78,7 @@ function FillerSpine({ book, depth, renderCover }) {
   return <span className="shelf-filler" data-depth={depth} data-spine={seed % spineStyles} aria-hidden="true"
     style={{ ...toneStyle(tone, book.id), '--filler-width': `${26 + (seed % 4) * 4}px`, '--filler-ratio': 0.86 + (seed % 5) * 0.03 }}>
     {toned && <span className="shelf-tone-probe" ref={probe}>{renderCover?.(book)}</span>}
-    <span className="shelf-spine-title">{book.title}</span>
+    <span className="shelf-spine-title"><span>{book.title}</span></span>
   </span>;
 }
 
@@ -88,7 +88,7 @@ function FeaturedBook({ card, index, state, onSelect, label }) {
   return <button type="button" className="shelf-book" data-state={state.open === index ? 'open' : 'closed'} data-pulled={state.pulled === index || undefined}
     style={{ ...toneStyle(tone, card.book.id), '--i': index, '--after': state.gap !== null && index > state.gap ? 1 : 0 }}
     aria-label={label} aria-current={state.open === index ? 'true' : undefined} onClick={onSelect}>
-    <span className="shelf-book-spine" data-spine={idSum(card.book.id) % spineStyles} aria-hidden="true"><span className="shelf-spine-title">{card.book.title}</span></span>
+    <span className="shelf-book-spine" data-spine={idSum(card.book.id) % spineStyles} aria-hidden="true"><span className="shelf-spine-title"><span>{card.book.title}</span></span></span>
     <span className="shelf-book-cover" aria-hidden="true" ref={probe}>{card.cover}</span>
   </button>;
 }

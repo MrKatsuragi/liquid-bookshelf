@@ -7,7 +7,8 @@ export const runtime = 'nodejs';
 // One popular new book per language for the discovery feed, picked per UTC day and cached
 // for the day (a few upstream requests per day for the whole site).
 // - English and German: Open Library's most-wanted books first published this year or last,
-//   shown as the edition in that language (German titles, covers and ISBNs).
+//   shown as the edition in that language. German and Turkish skip works that also have an
+//   English edition, so the pick is a German (or Turkish) book, not a translated bestseller.
 // - Turkish: Open Library knows few new Turkish books, so Google Books' newest Turkish
 //   releases come first, with Open Library as the fallback.
 const userAgent = `LiquidBookshelf/3.0 (https://github.com/MrKatsuragi/liquid-bookshelf; ${process.env.OPEN_LIBRARY_CONTACT || 'contact via GitHub'})`;
@@ -15,7 +16,7 @@ const openLibraryLanguages = { en: 'eng', de: 'ger', tr: 'tur' };
 
 async function openLibraryHot(language, year, dateKey) {
   const params = new URLSearchParams({
-    q: `language:${openLibraryLanguages[language]} first_publish_year:[${year - 1} TO ${year}]`,
+    q: `language:${openLibraryLanguages[language]}${language === 'en' ? '' : ' -language:eng'} first_publish_year:[${year - 1} TO ${year}]`,
     sort: 'readinglog',
     lang: language,
     limit: '12',

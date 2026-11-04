@@ -30,13 +30,16 @@
 [data-resolved-theme='dark'] .community-message.is-own p { background:#34465e; color:#e3edf6; }
 .community-conversation { min-width:0; overflow-x:hidden; }
 .detail-actions { display:flex; justify-content:center; gap:8px; margin-top:10px; flex-wrap:wrap; }
-.detail-actions .detail-edit { position:static; margin:0; }
+.detail-actions .detail-edit { position:static; margin:0; -webkit-backdrop-filter:none; backdrop-filter:none; }
 .detail-actions button { font-size:13px; padding:8px 10px; }
-/* Delete is muted destructive; Read shows its state like the card chip. */
+/* All four share the soft surface. Delete is muted destructive; the read button is coloured
+   by what it does: green marks as read, orange marks as unread (the chip colours). */
 .detail-actions .detail-delete { color:#9b3b4a; border-color:rgba(155,59,74,.32); }
 [data-resolved-theme='dark'] .detail-actions .detail-delete { color:#f0a9b4; background:rgba(120,52,64,.22); border-color:rgba(240,169,180,.25); }
-.detail-actions .detail-read[aria-pressed='true'] { color:#0b6150; }
-[data-resolved-theme='dark'] .detail-actions .detail-read[aria-pressed='true'] { color:#9fe0c4; }
+.detail-actions .detail-read { color:#08642c; }
+.detail-actions .detail-read[aria-pressed='true'] { color:#8a4708; }
+[data-resolved-theme='dark'] .detail-actions .detail-read { color:#8ee6a3; }
+[data-resolved-theme='dark'] .detail-actions .detail-read[aria-pressed='true'] { color:#ffc07a; }
 /* Per-friend library sharing: hidden reads quieter than shared. */
 .social-library-toggle { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:6px 10px; border-radius:999px; font-size:12px; font-weight:800; flex:0 0 auto; }
 .social-library-toggle[aria-checked='false'] { opacity:.72; }
@@ -209,7 +212,7 @@ html,body{overflow-x:clip}
 .shelf-feed-shelf::after { content:''; position:absolute; left:0; right:0; bottom:0; height:9px; border-radius:3px; background:linear-gradient(180deg,rgba(19,40,56,.18),rgba(19,40,56,.06)); }
 [data-resolved-theme='dark'] .shelf-feed-shelf::after { background:linear-gradient(180deg,#3d5459,#2a3c41); }
 .shelf-feed-row { display:flex; flex:0 0 auto; align-items:flex-end; gap:var(--gap); }
-.shelf-spine-title { max-height:86%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; writing-mode:vertical-rl; transform:rotate(180deg); font-family:Georgia,serif; letter-spacing:.01em; }
+.shelf-spine-title { white-space:nowrap; writing-mode:vertical-rl; transform:rotate(180deg); font-family:Georgia,serif; letter-spacing:.01em; }
 .shelf-tone-probe { position:absolute; width:1px; height:1px; overflow:hidden; opacity:0; pointer-events:none; }
 /* Bookends are toned down with color-mix rather than a filter: no extra compositing layers. */
 .shelf-filler { position:relative; flex:0 0 var(--filler-width); display:grid; height:calc(var(--h) * var(--filler-ratio)); place-items:center; overflow:hidden; border-radius:3px 2px 2px 3px; background:linear-gradient(90deg,rgba(0,0,0,.22),rgba(255,255,255,.05) 40%,rgba(0,0,0,.24)),color-mix(in srgb,var(--spine-color) 55%,#5b6a70); color:var(--spine-text); opacity:.42; pointer-events:none; user-select:none; }
@@ -224,18 +227,45 @@ html,body{overflow-x:clip}
 .shelf-book-spine { position:absolute; inset:0; display:grid; place-items:center; border-radius:4px 2px 2px 4px; background:linear-gradient(90deg,rgba(0,0,0,.22),rgba(255,255,255,.06) 28%,rgba(255,255,255,.12) 50%,rgba(0,0,0,.08) 72%,rgba(0,0,0,.26)),var(--spine-color); box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),0 6px 14px rgba(0,0,0,.18); color:var(--spine-text); transform-origin:right center; transition:transform 380ms cubic-bezier(.22,1,.36,1),opacity 220ms ease-out; }
 .shelf-book-spine .shelf-spine-title { font-size:12px; font-weight:600; }
 .shelf-book[data-state='open'] .shelf-book-spine { opacity:0; transform:rotateY(80deg); }
-/* Bindings: faint cloth grain and a lit head on every spine, plus one small fixed-size
-   detail per book (data-spine) at the head and tail, so tall and short spines look alike. */
-:is(.shelf-filler,.shelf-book-spine)::before, :is(.shelf-filler,.shelf-book-spine)::after { content:''; position:absolute; pointer-events:none; }
-:is(.shelf-filler,.shelf-book-spine)::after { inset:0; border-radius:inherit; background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px),linear-gradient(180deg,rgba(255,255,255,.08),transparent 10%,transparent 92%,rgba(0,0,0,.16)); }
-:is(.shelf-filler,.shelf-book-spine) .shelf-spine-title { position:relative; z-index:1; }
-/* 0 thin gilt lines near head and tail */
-:is(.shelf-filler,.shelf-book-spine)[data-spine='0']::before { left:3px; right:3px; top:12px; bottom:12px; border-block:1px solid color-mix(in srgb,#d9c07c 60%,var(--spine-color)); }
-/* 1 darker head band */
-:is(.shelf-filler,.shelf-book-spine)[data-spine='1']::before { left:0; right:0; top:0; height:14px; border-radius:inherit; background:color-mix(in srgb,var(--spine-color) 65%,#0f191b); }
-/* 2 plain cloth with a striped headband */
-:is(.shelf-filler,.shelf-book-spine)[data-spine='2']::before { left:0; right:0; top:0; height:3px; border-radius:inherit; background:repeating-linear-gradient(90deg,#c9b48a 0 2px,#6f4f34 2px 4px); opacity:.6; }
-.shelf-book-cover { position:absolute; top:0; left:0; width:var(--cover); height:100%; overflow:hidden; border-radius:3px 6px 6px 3px; opacity:0; pointer-events:none; transform:rotateY(-88deg); transform-origin:left center; box-shadow:0 14px 30px rgba(0,0,0,.28); transition:transform 480ms cubic-bezier(.22,1,.36,1),opacity 200ms ease-out; }
+/* Bindings, after old cloth and leather spines: faint grain and a lit head on every spine,
+   one fixed-size decoration at the head and tail (data-spine), and a small ornament on each
+   side of the title, so short titles don't leave a bare spine and long ones stretch nothing.
+   Gilt and bands are mixed from the spine and its text colour, so they read on light and dark
+   cloth alike. */
+:is(.shelf-filler,.shelf-book-spine) { --gilt:color-mix(in srgb,#c9a85a 68%,var(--spine-text)); --band:color-mix(in srgb,var(--spine-color) 60%,#0d1214); }
+:is(.shelf-filler,.shelf-book-spine)::before, :is(.shelf-filler,.shelf-book-spine)::after { content:''; position:absolute; inset:0; border-radius:inherit; pointer-events:none; }
+:is(.shelf-filler,.shelf-book-spine)::after { background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px),linear-gradient(180deg,rgba(255,255,255,.08),transparent 10%,transparent 92%,rgba(0,0,0,.16)); }
+/* The title and its ornaments: a vertical flex row, so the ornaments stay when the title is cut. */
+.shelf-spine-title { position:relative; z-index:1; display:flex; align-items:center; gap:6px; max-height:calc(100% - 64px); text-shadow:0 1px 0 color-mix(in srgb,var(--spine-color) 60%,transparent); }
+.shelf-spine-title > span { min-height:0; overflow:hidden; text-overflow:ellipsis; }
+.shelf-spine-title::before, .shelf-spine-title::after { flex:none; color:var(--gilt); font-size:9px; line-height:1; }
+/* 0 double gilt rules at head and tail, fleurons */
+:is(.shelf-filler,.shelf-book-spine)[data-spine='0']::before { inset:0 3px; background:
+  linear-gradient(var(--gilt),var(--gilt)) left 0 top 9px/100% 1px no-repeat, linear-gradient(var(--gilt),var(--gilt)) left 0 top 12px/100% 2px no-repeat,
+  linear-gradient(var(--gilt),var(--gilt)) left 0 bottom 9px/100% 1px no-repeat, linear-gradient(var(--gilt),var(--gilt)) left 0 bottom 12px/100% 2px no-repeat; }
+[data-spine='0'] > .shelf-spine-title::before, [data-spine='0'] > .shelf-spine-title::after { content:'\2766'; font-size:10px; }
+/* 1 dark leather bands at head and tail, title in a gilt-ruled label */
+:is(.shelf-filler,.shelf-book-spine)[data-spine='1']::before { background:
+  linear-gradient(var(--band),var(--band)) left 0 top 0/100% 17px no-repeat, linear-gradient(var(--gilt),var(--gilt)) left 0 top 19px/100% 1px no-repeat,
+  linear-gradient(var(--band),var(--band)) left 0 bottom 0/100% 21px no-repeat, linear-gradient(var(--gilt),var(--gilt)) left 0 bottom 23px/100% 1px no-repeat; }
+[data-spine='1'] > .shelf-spine-title { max-height:calc(100% - 80px); padding:7px 2px; border:1px solid color-mix(in srgb,var(--gilt) 75%,transparent); border-radius:2px; box-shadow:inset 0 0 0 2px var(--spine-color),inset 0 0 0 3px color-mix(in srgb,var(--gilt) 45%,transparent); }
+/* 2 raised bands (two near the head, two near the tail), small diamonds */
+:is(.shelf-filler,.shelf-book-spine)[data-spine='2']::before { background:
+  linear-gradient(180deg,rgba(255,255,255,.2),rgba(0,0,0,.3)) left 0 top 14px/100% 4px no-repeat, linear-gradient(180deg,rgba(255,255,255,.2),rgba(0,0,0,.3)) left 0 top 24px/100% 4px no-repeat,
+  linear-gradient(180deg,rgba(255,255,255,.2),rgba(0,0,0,.3)) left 0 bottom 14px/100% 4px no-repeat, linear-gradient(180deg,rgba(255,255,255,.2),rgba(0,0,0,.3)) left 0 bottom 24px/100% 4px no-repeat; }
+[data-spine='2'] > .shelf-spine-title { max-height:calc(100% - 76px); }
+[data-spine='2'] > .shelf-spine-title::before, [data-spine='2'] > .shelf-spine-title::after { content:'\25C6'; font-size:7px; }
+/* 3 gilt lattice panels between rules at head and tail, stars */
+:is(.shelf-filler,.shelf-book-spine)[data-spine='3']::before { inset:0 3px; background:
+  linear-gradient(var(--gilt),var(--gilt)) left 0 top 5px/100% 1px no-repeat, linear-gradient(var(--gilt),var(--gilt)) left 0 top 24px/100% 1px no-repeat,
+  repeating-linear-gradient(45deg,color-mix(in srgb,var(--gilt) 70%,transparent) 0 1px,transparent 1px 5px) left 0 top 6px/100% 18px no-repeat,
+  repeating-linear-gradient(-45deg,color-mix(in srgb,var(--gilt) 70%,transparent) 0 1px,transparent 1px 5px) left 0 top 6px/100% 18px no-repeat,
+  linear-gradient(var(--gilt),var(--gilt)) left 0 bottom 5px/100% 1px no-repeat, linear-gradient(var(--gilt),var(--gilt)) left 0 bottom 24px/100% 1px no-repeat,
+  repeating-linear-gradient(45deg,color-mix(in srgb,var(--gilt) 70%,transparent) 0 1px,transparent 1px 5px) left 0 bottom 6px/100% 18px no-repeat,
+  repeating-linear-gradient(-45deg,color-mix(in srgb,var(--gilt) 70%,transparent) 0 1px,transparent 1px 5px) left 0 bottom 6px/100% 18px no-repeat; }
+[data-spine='3'] > .shelf-spine-title { max-height:calc(100% - 72px); }
+[data-spine='3'] > .shelf-spine-title::before, [data-spine='3'] > .shelf-spine-title::after { content:'\2726'; font-size:8px; }
+.shelf-book-cover { position:absolute; top:0; left:0; width:var(--cover); height:100%; overflow:hidden; border-radius:3px; opacity:0; pointer-events:none; transform:rotateY(-88deg); transform-origin:left center; box-shadow:0 14px 30px rgba(0,0,0,.28); transition:transform 480ms cubic-bezier(.22,1,.36,1),opacity 200ms ease-out; }
 .shelf-book[data-state='open'] .shelf-book-cover { opacity:1; pointer-events:auto; transform:rotateY(0deg); }
 .shelf-book-cover .book-cover { width:100%; height:100%; border-radius:0; }
 .shelf-book-cover .book-cover img { width:100%; height:100%; object-fit:cover; }
@@ -263,4 +293,4 @@ html,body{overflow-x:clip}
 [data-resolved-theme='dark'] .social-switch{background:#24383b!important}[data-resolved-theme='dark'] .social-switch[aria-checked='true']{background:#668c80!important}
 
 /* Mobile cards size to their content instead of reserving a fixed 148px row. */
-@media(max-width:600px){.book-card.medium{min-height:116px!important;height:auto;align-self:start}.library-view.medium{grid-auto-rows:auto;align-items:start}.social-panel .social-heading{top:-4px}.social-content-grid{gap:14px}.social-privacy{padding:14px}.social-inbox .social-row-actions{display:flex;flex-wrap:wrap}.social-inbox .social-row-actions>*{flex:1 1 110px}.social-inbox-books.is-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.social-inbox-books.is-grid .social-book-summary{grid-template-columns:1fr;align-content:start;gap:8px;padding:8px}.social-inbox-books.is-grid .social-book-summary>img{width:40px;min-width:40px}.social-inbox-books.is-grid .social-book-summary h3{font-size:16px;overflow-wrap:normal;word-break:normal}.social-share-message{margin-left:0}.social-book-choice{grid-template-columns:46px minmax(0,1fr) 30px}.social-selected-check{width:28px;height:28px}}
+@media(max-width:600px){.book-card.medium{min-height:116px!important;height:auto;align-self:start}.library-view.medium{grid-auto-rows:auto;align-items:start}.social-content-grid{gap:14px}.social-privacy{padding:14px}.social-inbox .social-row-actions{display:flex;flex-wrap:wrap}.social-inbox .social-row-actions>*{flex:1 1 110px}.social-inbox-books.is-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.social-inbox-books.is-grid .social-book-summary{grid-template-columns:1fr;align-content:start;gap:8px;padding:8px}.social-inbox-books.is-grid .social-book-summary>img{width:40px;min-width:40px}.social-inbox-books.is-grid .social-book-summary h3{font-size:16px;overflow-wrap:normal;word-break:normal}.social-share-message{margin-left:0}.social-book-choice{grid-template-columns:46px minmax(0,1fr) 30px}.social-selected-check{width:28px;height:28px}}

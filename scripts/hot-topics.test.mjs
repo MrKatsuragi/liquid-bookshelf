@@ -42,3 +42,9 @@ test('an Open Library Hot Topic shows the edition in the requested language and 
   assert.equal(pick.cover_url, 'https://covers.openlibrary.org/b/id/15142170-M.jpg');
   assert.equal(pickOpenLibraryHot([docs[1]], { language: 'de' }), null);
 });
+
+test('German and Turkish Hot Topics skip works that also have an English edition', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const route = await readFile(new URL('../app/api/hot-topics/route.js', import.meta.url), 'utf8');
+  assert.ok(route.includes("${language === 'en' ? '' : ' -language:eng'}"));
+});

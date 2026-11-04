@@ -1004,6 +1004,16 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     consumeDismissClick(event, () => setOpenMenuId(null));
   }
 
+  // While a quick menu is open its backdrop covers the page, so a right-click on another book
+  // lands here: open that book's menu (or just close this one) instead of the browser's menu.
+  function switchBookMenuFromBackdrop(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    dismissInteractionGuardRef.current.clear();
+    const card = document.elementsFromPoint(event.clientX, event.clientY).find((element) => element.matches?.('.library-view .book-card[data-book-id]'));
+    setOpenMenuId(card?.dataset.bookId || null);
+  }
+
   function cancelDismissInteraction(event) {
     dismissInteractionGuardRef.current.clear();
     event.stopPropagation();
@@ -3418,6 +3428,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             <div className="search-filter" data-tour="search">
               <Search size={18} />
               <input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder={t('searchBooks')} />
+              {searchText && <button type="button" className="search-clear" aria-label={t('clearSearch')} title={t('clearSearch')}
+                onClick={(event) => { setSearchText(''); event.currentTarget.parentElement.querySelector('input')?.focus(); }}><X size={16} /></button>}
             </div>
             </div>
             <div className="toolbar-group toolbar-center">
@@ -3544,6 +3556,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
               onPointerUp={(event) => event.stopPropagation()}
               onPointerCancel={cancelDismissInteraction}
               onClick={closeBookMenuFromBackdropClick}
+              onContextMenu={switchBookMenuFromBackdrop}
             />,
             document.body,
           )}
@@ -4363,13 +4376,13 @@ export function BookModal({
         <div className="book-detail-cover"><Cover book={coverPreviewBook} large priority /></div>
         <Badges detail book={{ ...draft, tags: draft.tags.map(name => ({ id: name, name })) }} t={t} />
         <dl className="detail-values">{detailValues.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-        <div className="detail-actions">{onAddToLibrary && <button type="button" className="detail-edit detail-add" onClick={onAddToLibrary}><BookPlus size={16} /> {t('addToLibrary')}</button>}{!readOnly && <button type="button" className="detail-edit" onClick={onEditMode}><Pencil size={16} /> {t('edit')}</button>}{onShare && <button type="button" className="soft-button detail-share" onClick={onShare}><Share2 size={16} /> {t('socialShare')}</button>}{onToggleRead && <button type="button" className="soft-button detail-read" aria-pressed={Boolean(draft.is_read)} onClick={onToggleRead}>{draft.is_read ? <Circle size={16} /> : <CheckCircle2 size={16} />} {draft.is_read ? t('markUnread') : t('markRead')}</button>}{onDelete && <button type="button" className="soft-button detail-delete danger" onClick={onDelete}><Trash2 size={16} /> {t('delete')}</button>}</div>
+        <div className="detail-actions">{onAddToLibrary && <button type="button" className="soft-button detail-edit detail-add" onClick={onAddToLibrary}><BookPlus size={16} /> {t('addToLibrary')}</button>}{!readOnly && <button type="button" className="soft-button detail-edit" onClick={onEditMode}><Pencil size={16} /> {t('edit')}</button>}{onShare && <button type="button" className="soft-button detail-share" onClick={onShare}><Share2 size={16} /> {t('socialShare')}</button>}{onToggleRead && <button type="button" className="soft-button detail-read" aria-pressed={Boolean(draft.is_read)} onClick={onToggleRead}>{draft.is_read ? <Circle size={16} /> : <CheckCircle2 size={16} />} {draft.is_read ? t('markUnread') : t('markRead')}</button>}{onDelete && <button type="button" className="soft-button detail-delete danger" onClick={onDelete}><Trash2 size={16} /> {t('delete')}</button>}</div>
       </div>;
 
   if (mode === 'view') return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={draft.title}
     onPointerDown={handleBackdropInteraction} onPointerUp={event => { if (event.target === event.currentTarget) event.stopPropagation(); }} onPointerCancel={clearBackdropInteraction} onClick={handleBackdropInteraction}>
     <section className="book-modal glass book-detail" onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
-      <div className="modal-header detail-featured-header"><div><h2>{draft.title}</h2><p className="detail-header-author">{draft.author}</p></div><button type="button" className="icon-button soft" onClick={dismissOnce} aria-label={t('close')}><X size={18} /></button></div>
+      <div className="modal-header detail-featured-header"><SlidingTitle title={draft.title} author={draft.author} /><button type="button" className="icon-button soft" onClick={dismissOnce} aria-label={t('close')}><X size={18} /></button></div>
       <div className="modal-layout book-experience-layout">{readOnly ? <><div className="book-details-column">{detailMetadata}{externalRating}</div>{onAddToLibrary ? <aside className="preview-recommendation-note detail-about"><h3>{t('aboutThisBook')}</h3><p>{draft.description || t('noDescription')}</p></aside> : <aside className="preview-recommendation-note"><h3>{t('socialSuggestionTitle')}</h3><p>{t('socialSuggestionBody')}</p><p>{t('socialSuggestionFooter')}</p></aside>}</> : <BookCommunity metadata={detailMetadata} ratingExtra={externalRating} notes={notesStore && draft.id ? <BookNotes key={draft.id} bookId={draft.id} store={notesStore} t={t} /> : null} t={t} communityMode={communityMode} entity={communityEntity} viewerProfile={viewerProfile} renderAvatar={profile => <Avatar username={profile.username} avatarId={profile.avatarId} src={profile.avatarUrl} />} />}</div>
     </section>
   </div>;
@@ -4622,6 +4635,31 @@ function MarqueeBookTitle({ title }) {
   return <h2 ref={frameRef} className="cover-title-marquee"><span ref={textRef}>{title}</span></h2>;
 }
 
+// One-line "Title – Author" header. When it doesn't fit, it slides slowly to the end and back,
+// pausing at both ends (CSS keyframes in book-experience.css); reduced motion shows an ellipsis.
+function SlidingTitle({ title, author }) {
+  const frameRef = useRef(null);
+  const textRef = useRef(null);
+  useEffect(() => {
+    const frame = frameRef.current, text = textRef.current;
+    if (!frame || !text || typeof ResizeObserver === 'undefined') return undefined;
+    const measure = () => {
+      const travel = Math.ceil(text.scrollWidth - frame.clientWidth);
+      frame.classList.toggle('is-sliding', travel > 2);
+      frame.style.setProperty('--slide-travel', `${Math.max(0, travel)}px`);
+      // About 28px per second each way, plus the pauses at both ends.
+      frame.style.setProperty('--slide-duration', `${(2 * Math.max(0, travel)) / 28 + 4}s`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, [title, author]);
+  return <h2 ref={frameRef} className="sliding-title" title={author ? `${title} – ${author}` : title}>
+    <span ref={textRef}>{title}{author && <span className="sliding-title-author"> – {author}</span>}</span>
+  </h2>;
+}
+
 export function BookCard({
   readOnly = false,
   index = 0,
@@ -4675,6 +4713,7 @@ export function BookCard({
     <article
       ref={cardRef}
       className={`book-card glass ${viewMode} ${selected ? 'selected' : ''}${menuOpen ? ' menu-open' : ''}`}
+      data-book-id={readOnly || selectionMode ? undefined : book.id}
       data-tour={index === 0 ? 'book-card' : undefined}
       data-interaction-debug="book-card"
       role="button"

@@ -212,3 +212,13 @@ test('a delayed Safari click without pointerId still belongs to its blocked poin
   clock = 1500;
   assert.equal(guard.blockRepeatedEvent({ type: 'click', detail: 1, clientX: 350, clientY: 90 }), true);
 });
+
+test('right-clicking another book while a quick menu is open switches the menu, not the browser menu', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const app = await readFile(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes('onContextMenu={switchBookMenuFromBackdrop}'));
+  const handler = app.slice(app.indexOf('function switchBookMenuFromBackdrop'), app.indexOf('function cancelDismissInteraction'));
+  assert.ok(handler.includes('event.preventDefault()'));
+  assert.ok(handler.includes(".library-view .book-card[data-book-id]"));
+  assert.ok(handler.includes('setOpenMenuId(card?.dataset.bookId || null)'));
+});

@@ -1763,14 +1763,15 @@ select {
   color: #0b6150;
 }
 
+/* Read is green, Unread is orange: neither should look like the pink/red Delete. */
 .read {
-  background: #d9fbe8;
-  color: #075c38;
+  background: #d3f5dc;
+  color: #08642c;
 }
 
 .unread {
-  background: #ffe1e1;
-  color: #8b1d1d;
+  background: #ffe6c7;
+  color: #8a4708;
 }
 
 .tag {
@@ -2523,13 +2524,13 @@ select {
 }
 
 .read-row .read-choice.selected {
-  background: #d9fbe8;
-  color: #075c38;
+  background: #d3f5dc;
+  color: #08642c;
 }
 
 .read-row .unread-choice.selected {
-  background: #ffe1e1;
-  color: #8b1d1d;
+  background: #ffe6c7;
+  color: #8a4708;
 }
 
 .tag-editor {
@@ -3560,14 +3561,14 @@ select {
 
 [data-resolved-theme='dark'] .read,
 [data-resolved-theme='dark'] .read-row .read-choice.selected {
-  background: rgba(70, 181, 120, 0.22);
-  color: #9af0bd;
+  background: rgba(62, 186, 96, 0.22);
+  color: #8ee6a3;
 }
 
 [data-resolved-theme='dark'] .unread,
 [data-resolved-theme='dark'] .read-row .unread-choice.selected {
-  background: rgba(219, 91, 103, 0.22);
-  color: #ffadb6;
+  background: rgba(232, 140, 48, 0.22);
+  color: #ffc07a;
 }
 
 [data-resolved-theme='dark'] .tag,

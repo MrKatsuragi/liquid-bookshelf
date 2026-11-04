@@ -178,8 +178,5 @@
 
 /* Phones: the detail header stays reachable but compact, and opaque so nothing shows through. */
 @media(max-width:600px){
- .book-modal.book-detail > .modal-header { padding:12px 14px; background:var(--app-panel-surface); }
- .book-modal.book-detail > .modal-header span { display:none; }
- .book-modal.book-detail > .modal-header h2 { display:-webkit-box; overflow:hidden; font-size:1.25rem; line-height:1.2; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
- .book-modal.book-detail > .modal-header .detail-header-author { margin:2px 0 0; font-size:.9rem; }
+ .book-modal.book-detail > .modal-header { background:var(--app-panel-surface); }
 }
