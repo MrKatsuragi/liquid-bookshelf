@@ -81,19 +81,29 @@ export async function GET(request) {
     preferredSearchLanguage: countryDefaultLanguage(countryCode) || context.uiLocale,
     field,
   };
+  const broadContext = { ...discoveryContext };
   if (field) { discoveryContext.intent = null; discoveryContext.variants = [searchInput]; discoveryContext.providerVariants = [searchInput]; }
   const discoveryCacheKey = buildDiscoveryCacheKey(discoveryContext);
 
   try {
-    const discovery = await discoverWithCache(field ? `${discoveryCacheKey}|field:${field}` : discoveryCacheKey, discoveryContext);
+    let discovery = await discoverWithCache(field ? `${discoveryCacheKey}|field:${field}` : discoveryCacheKey, discoveryContext);
     if (field && fieldSearchUnavailable(discovery)) throw new Error('Field providers unavailable');
     // Cached rows may predate the client-facing cover aliases. Normalize both
     // cache hits and live provider results through the same canonical model.
-    const normalizedCandidates = discovery.candidates.map(normalizeCandidate).filter(Boolean);
-    const ranked = rankCandidates(normalizedCandidates, context);
+    let normalizedCandidates = discovery.candidates.map(normalizeCandidate).filter(Boolean);
+    let ranked = rankCandidates(normalizedCandidates, context);
+    let languageResults = filterByEditionLanguage(ranked, context.languageFilter);
+    let fieldResults = field === 'title' ? titleSuggestions(languageResults, searchInput) : field === 'author' ? authorSuggestions(languageResults, searchInput) : languageResults;
+    // A title-scoped search misses typos and "title + author" input; a general search
+    // (where Google Books corrects spelling) usually finds them.
+    if (field === 'title' && !fieldResults.length) {
+      discovery = await discoverWithCache(discoveryCacheKey, broadContext);
+      normalizedCandidates = discovery.candidates.map(normalizeCandidate).filter(Boolean);
+      ranked = rankCandidates(normalizedCandidates, context);
+      languageResults = filterByEditionLanguage(ranked, context.languageFilter);
+      fieldResults = titleSuggestions(languageResults, searchInput);
+    }
     const languageCounts = countLanguages(normalizedCandidates);
-    const languageResults = filterByEditionLanguage(ranked, context.languageFilter);
-    const fieldResults = field === 'title' ? titleSuggestions(languageResults, searchInput) : field === 'author' ? authorSuggestions(languageResults, searchInput) : languageResults;
     const filtered = fieldResults
       .filter((candidate) => !coverOnly || candidate.coverUrl)
       .slice(0, coverOnly ? 8 : resultLimits[mode]);

@@ -32,11 +32,13 @@ import {
   LockKeyhole,
   LogOut,
   Mail,
+  Layers,
   Menu,
   Monitor,
   MoreVertical,
   Moon,
   Palette,
+  PanelsTopLeft,
   Pencil,
   Rows3,
   Search,
@@ -98,6 +100,9 @@ const baseTabs = [
   { id: 'borrowed', name: 'Borrowed', icon: BookOpen, kind: 'system' },
   { id: 'read', name: 'Read', icon: CheckCircle2, kind: 'system' },
   { id: 'unread', name: 'Unread', icon: Circle, kind: 'system' },
+  // Shown only when the library holds that kind (see visibleTabs).
+  { id: 'comics', name: 'Comics', icon: PanelsTopLeft, kind: 'media', media: ['comic', 'graphic_novel'] },
+  { id: 'manga', name: 'Manga', icon: Layers, kind: 'media', media: ['manga'] },
 ];
 const emptyDraft = {
   id: null,
@@ -374,6 +379,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
           borrowed: t('borrowed'),
           read: t('read'),
           unread: t('unread'),
+          comics: t('filterComics'),
+          manga: t('mediaManga'),
         }[tab.id] || tab.name,
       })),
     [t],
@@ -2629,18 +2636,21 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     updateBookInState(book.id, { status, lent_to: null, updated_at: versions?.[0]?.updated_at || book.updated_at });
   }
 
+  // Flips at once (the chip on a card is tapped often); a failed save flips it back.
   async function updateReadStatus(book, isRead) {
+    setOpenMenuId(null);
+    updateBookInState(book.id, { is_read: isRead });
     const { data: versions, error } = await protectedRequest(
       () => supabase.from('books').update({ is_read: isRead }).eq('id', book.id).select('id,updated_at'),
       'book-read-status-update',
     );
     if (error) {
+      updateBookInState(book.id, { is_read: book.is_read });
       showNotice(error.message, 'error');
-      return;
+      return false;
     }
-    setOpenMenuId(null);
-    showNotice(isRead ? 'Marked as read.' : 'Marked as unread.', 'success');
-    updateBookInState(book.id, { is_read: isRead, updated_at: versions?.[0]?.updated_at || book.updated_at });
+    updateBookInState(book.id, { updated_at: versions?.[0]?.updated_at || book.updated_at });
+    return true;
   }
 
   async function findCoverCandidate(book) {
@@ -2839,6 +2849,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     setOpenMenuId(null);
     await removeBookCoverIfUnreferenced(coverPath);
     removeBooksFromState([bookId]);
+    if (modal && draft.id === bookId) closeBookModal(true);
     showNotice(t('bookDeleted'), 'success');
   }
 
@@ -2953,7 +2964,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     }
   }
 
-  const allTabs = localizedTabs;
+  const allTabs = useMemo(() => localizedTabs.filter(tab => tab.kind !== 'media' || tab.id === activeTab
+    || books.some(book => tab.media.includes(book.media_type))), [localizedTabs, books, activeTab]);
   // The server gate already excludes Production; hosted Preview needs no local hostname.
   const localSocialEnabled = liveSocialEnabled && typeof window !== 'undefined' && (hostedSocial || ['localhost','127.0.0.1','[::1]'].includes(window.location.hostname));
   const demoSocial = usePreviewSocial({ enabled: !localSocialEnabled && discoveryDemo && authReady && hydrationState === 'ready', userId: session?.user?.id, books });
@@ -2993,6 +3005,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         (activeTab === 'borrowed' && book.status === 'borrowed') ||
         (activeTab === 'read' && book.is_read) ||
         (activeTab === 'unread' && !book.is_read) ||
+        (activeTab === 'comics' && ['comic', 'graphic_novel'].includes(book.media_type)) ||
+        (activeTab === 'manga' && book.media_type === 'manga') ||
         (activeTab === 'library' && book.status !== 'borrowed');
       return matchesSearch && matchesTab;
     });
@@ -3348,6 +3362,10 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                       </button>
                     );
                   })}
+                  <button type="button" className="filter-menu-action" onClick={() => { setFilterMenuOpen(false); setOpenMenuId(null); setSelectionMode(true); setSelectedIds(new Set()); }}>
+                    <CheckSquare size={15} />
+                    {t('selectBooks')}
+                  </button>
                   <div className="mobile-menu-controls">
                     <div className="mobile-menu-label">{t('sort')}</div>
                     <div className="mobile-tour-target mobile-tour-sort" data-tour="mobile-sort">
@@ -3630,6 +3648,13 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             if (original) openBookEditor(original);
           }}
           readOnly={Boolean(draft.preview_suggested)}
+          onToggleRead={draft.preview_suggested ? undefined : async () => {
+            const original = books.find(book => book.id === draft.id);
+            if (!original) return;
+            setDraft(current => ({ ...current, is_read: !original.is_read }));
+            if (!await updateReadStatus(original, !original.is_read)) setDraft(current => ({ ...current, is_read: original.is_read }));
+          }}
+          onDelete={draft.preview_suggested ? undefined : () => deleteBook(draft.id)}
           communityMode={social.active && !social.live ? 'demo' : 'live'}
           onShare={social.active ? () => social.open({ kind: 'share', book: draft }) : undefined}
           viewerProfile={{ username, avatarId: profileAvatarId, avatarUrl: profileImage }}
@@ -4142,6 +4167,8 @@ function AccountMenu({
 export function BookModal({
   readOnly = false,
   onShare,
+  onToggleRead,
+  onDelete,
   mode,
   communityEntity,
   communityMode = 'live',
@@ -4296,7 +4323,7 @@ export function BookModal({
   const hasVisibleCover = Boolean(coverPreviewBook.cover_url || draft.cover_path) && !draft.removeCover;
 
   const detailMetadata = <div className="book-detail-metadata">
-        <div className="book-detail-cover"><Cover book={coverPreviewBook} large priority /><div className="detail-actions">{!readOnly && <button type="button" className="detail-edit" onClick={onEditMode}><Pencil size={16} /> {t('edit')}</button>}{onShare && <button type="button" className="soft-button detail-share" onClick={onShare}><Share2 size={16} /> {t('socialShare')}</button>}</div></div>
+        <div className="book-detail-cover"><Cover book={coverPreviewBook} large priority /><div className="detail-actions">{!readOnly && <button type="button" className="detail-edit" onClick={onEditMode}><Pencil size={16} /> {t('edit')}</button>}{onShare && <button type="button" className="soft-button detail-share" onClick={onShare}><Share2 size={16} /> {t('socialShare')}</button>}{onToggleRead && <button type="button" className="soft-button detail-read" aria-pressed={Boolean(draft.is_read)} onClick={onToggleRead}>{draft.is_read ? <Circle size={16} /> : <CheckCircle2 size={16} />} {draft.is_read ? t('markUnread') : t('markRead')}</button>}{onDelete && <button type="button" className="soft-button detail-delete danger" onClick={onDelete}><Trash2 size={16} /> {t('delete')}</button>}</div></div>
         <h2>{draft.title}</h2><p className="detail-author">{draft.author}</p>
         <Badges detail book={{ ...draft, tags: draft.tags.map(name => ({ id: name, name })) }} t={t} />
         <dl className="detail-values">{[[t('publisher'), draft.publisher || '—'], [t('language'), draft.language ? localizeBookLanguageLabel(draft.language, t) : '—'], [t('year'), draft.publication_year || '—']].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
@@ -4305,7 +4332,7 @@ export function BookModal({
   if (mode === 'view') return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={draft.title}
     onPointerDown={handleBackdropInteraction} onPointerUp={event => { if (event.target === event.currentTarget) event.stopPropagation(); }} onPointerCancel={clearBackdropInteraction} onClick={handleBackdropInteraction}>
     <section className="book-modal glass book-detail" onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
-      <div className="modal-header detail-featured-header"><div><span>{t(draft.preview_suggested ? 'socialReaderSuggestion' : 'socialOnShelf')}</span><h2>{draft.title}</h2><p className="detail-header-author">{draft.author}</p></div><button type="button" className="icon-button soft" onClick={dismissOnce} aria-label={t('close')}><X size={18} /></button></div>
+      <div className="modal-header detail-featured-header"><div><h2>{draft.title}</h2><p className="detail-header-author">{draft.author}</p></div><button type="button" className="icon-button soft" onClick={dismissOnce} aria-label={t('close')}><X size={18} /></button></div>
       <div className="modal-layout book-experience-layout">{readOnly ? <><div className="book-details-column">{detailMetadata}</div><aside className="preview-recommendation-note"><h3>{t('socialSuggestionTitle')}</h3><p>{t('socialSuggestionBody')}</p><p>{t('socialSuggestionFooter')}</p></aside></> : <BookCommunity metadata={detailMetadata} t={t} communityMode={communityMode} entity={communityEntity} viewerProfile={viewerProfile} renderAvatar={profile => <Avatar username={profile.username} avatarId={profile.avatarId} src={profile.avatarUrl} />} />}</div>
     </section>
   </div>;
@@ -4578,26 +4605,39 @@ export function BookCard({
   onEnterSelection,
   t,
 }) {
+  const cardRef = useRef(null);
   const pressTimer = useRef(null);
+  const pressStart = useRef(null);
   const longPressRef = useRef(false);
 
-  function startPress() {
-    if (readOnly) return;
+  // Press-and-hold on touch (and right-click or the context-menu key elsewhere) opens
+  // the quick menu; there is no visible menu button on the card.
+  function startPress(event) {
+    if (readOnly || event.pointerType === 'mouse') return;
     longPressRef.current = false;
+    pressStart.current = { x: event.clientX, y: event.clientY };
     window.clearTimeout(pressTimer.current);
     pressTimer.current = window.setTimeout(() => {
       longPressRef.current = true;
-      onEnterSelection();
-    }, 520);
+      navigator.vibrate?.(12);
+      if (!menuOpen) onToggleMenu();
+    }, 480);
+  }
+
+  function movePress(event) {
+    const start = pressStart.current;
+    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) endPress();
   }
 
   function endPress() {
     window.clearTimeout(pressTimer.current);
+    pressStart.current = null;
   }
 
   return (
     <article
-      className={`book-card glass ${viewMode} ${selected ? 'selected' : ''}`}
+      ref={cardRef}
+      className={`book-card glass ${viewMode} ${selected ? 'selected' : ''}${menuOpen ? ' menu-open' : ''}`}
       data-tour={index === 0 ? 'book-card' : undefined}
       data-interaction-debug="book-card"
       role="button"
@@ -4617,7 +4657,14 @@ export function BookCard({
           onOpen?.();
         }
       }}
+      onContextMenu={(event) => {
+        if (readOnly || selectionMode) return;
+        event.preventDefault();
+        endPress();
+        if (!menuOpen) onToggleMenu();
+      }}
       onPointerDown={selectionMode ? undefined : startPress}
+      onPointerMove={movePress}
       onPointerUp={endPress}
       onPointerCancel={endPress}
       onPointerLeave={endPress}
@@ -4635,7 +4682,8 @@ export function BookCard({
           {selected ? <CheckSquare size={19} /> : <Square size={19} />}
         </button>
       )}
-      {!readOnly && <BookMenu
+      {!readOnly && menuOpen && <BookMenu
+        anchorRef={cardRef}
         book={book}
         open={menuOpen}
         onToggle={onToggleMenu}
@@ -4661,13 +4709,13 @@ export function BookCard({
               <h2>{book.title}</h2>
               <span className="list-author">- {book.author}</span>
             </div>
-            <Badges book={book} compact t={t} />
+            <Badges book={book} compact onToggleRead={readOnly || selectionMode ? undefined : () => onReadStatus(!book.is_read)} t={t} />
           </>
         ) : (
           <>
             {viewMode === 'cover' ? <MarqueeBookTitle title={book.title} /> : <h2>{book.title}</h2>}
             <p>{book.author}</p>
-            <Badges book={book} t={t} />
+            <Badges book={book} onToggleRead={readOnly || selectionMode ? undefined : () => onReadStatus(!book.is_read)} t={t} />
           </>
         )}
       </div>
@@ -4675,16 +4723,16 @@ export function BookCard({
   );
 }
 
-function BookMenu({ book, open, onToggle, onDelete, onStatus, onReadStatus, onShare, onEdit, onSelect, disabled, t }) {
-  const trigger = useRef(null);
+// The quick menu for one book, anchored to its card (opened by press-and-hold or right-click).
+function BookMenu({ anchorRef, book, open, onToggle, onDelete, onStatus, onReadStatus, onShare, onEdit, onSelect, t }) {
   const popup = useRef(null);
-  useFloatingMenu(open, trigger, popup);
+  useFloatingMenu(open, anchorRef, popup);
   function navigateMenu(event) {
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
       onToggle();
-      trigger.current?.focus();
+      anchorRef.current?.focus();
       return;
     }
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
@@ -4702,52 +4750,41 @@ function BookMenu({ book, open, onToggle, onDelete, onStatus, onReadStatus, onSh
   }
 
   return (
-    <div
-      className="book-menu"
-      data-interaction-debug="three-dot-menu"
-      onPointerDown={(event) => event.stopPropagation()}
-      onClick={(event) => event.stopPropagation()}
-    >
-      <button
-        ref={trigger}
-        aria-expanded={open}
-        aria-haspopup="menu"
-        onClick={(event) => runMenuAction(event, onToggle)}
-        className="menu-trigger"
-        title={t('bookActions')}
-        type="button"
-        disabled={disabled}
-        data-interaction-debug="menu-trigger"
-      >
-        <MoreVertical size={18} />
-      </button>
-
+    <>
       {open && createPortal(
-        <div ref={popup} className="menu-popover" role="menu" onKeyDown={navigateMenu} aria-label={t("bookActions")} data-book-menu-id={book.id} data-interaction-debug="menu">
+        <div ref={popup} className="menu-popover" role="menu" onKeyDown={navigateMenu} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} aria-label={t("bookActions")} data-book-menu-id={book.id} data-interaction-debug="menu">
           {/* On phones the menu is a bottom sheet, away from the card: name the book it acts on. */}
           <div className="menu-popover-book" aria-hidden="true"><Cover book={book} /><span><strong>{book.title}</strong><small>{book.author}</small></span></div>
           {onShare && <button role="menuitem" onClick={(event) => runMenuAction(event, onShare)} type="button"><Share2 size={15} /> {t('socialShare')}</button>}
           <button role="menuitem" onClick={(event) => runMenuAction(event, () => onReadStatus(!book.is_read))} type="button">{book.is_read ? <Circle size={15} /> : <CheckCircle2 size={15} />}{book.is_read ? t('markUnread') : t('markRead')}</button>
           {(book.status === 'suggested' || book.preview_suggested) && <button role="menuitem" onClick={(event) => runMenuAction(event, () => onStatus('owned'))} type="button"><Library size={15} /> {t('socialMarkOwned')}</button>}
-          <button role="menuitem" onClick={(event) => runMenuAction(event, onEdit)} type="button"><Pencil size={15} /> Edit</button>
-          <button role="menuitem" onClick={(event) => runMenuAction(event, onSelect)} type="button"><CheckSquare size={15} /> Select</button>
+          <button role="menuitem" onClick={(event) => runMenuAction(event, onEdit)} type="button"><Pencil size={15} /> {t('edit')}</button>
+          <button role="menuitem" onClick={(event) => runMenuAction(event, onSelect)} type="button"><CheckSquare size={15} /> {t('select')}</button>
           {onDelete && <button role="menuitem" onClick={(event) => runMenuAction(event, onDelete)} className="danger menu-delete" type="button"><Trash2 size={15} /> {t('delete')}</button>}
         </div>, document.body
       )}
-    </div>
+    </>
   );
 }
 
-function Badges({ book, compact = false, detail = false, t }) {
+const mediaTypeLabelKeys = { comic: 'mediaComic', graphic_novel: 'mediaGraphicNovel', manga: 'mediaManga' };
+
+function Badges({ book, compact = false, detail = false, onToggleRead, t }) {
   const visibleTags = (Array.isArray(book.tags) ? book.tags : []).map(tag => typeof tag === 'string' ? { name: tag } : tag).filter((tag) => tag?.name && !isMetadataTag(tag.name));
   const shownTags = compact ? [] : visibleTags.slice(0, 3);
   const extraTagCount = compact ? 0 : visibleTags.length - shownTags.length;
+  const readLabel = <>{book.is_read ? <CheckCircle2 size={11} /> : <Circle size={11} />}{book.is_read ? t('read').toUpperCase() : t('unread').toUpperCase()}</>;
+  const mediaLabelKey = mediaTypeLabelKeys[book.media_type];
   return (
     <div className="badges">
-      <span className={book.is_read ? 'badge read' : 'badge unread'}>
-        {book.is_read ? <CheckCircle2 size={11} /> : <Circle size={11} />}
-        {book.is_read ? t('read').toUpperCase() : t('unread').toUpperCase()}
-      </span>
+      {/* On cards the read chip is a toggle; the card's own press and hold must not start from it. */}
+      {onToggleRead
+        ? <button type="button" className={`badge badge-toggle ${book.is_read ? 'read' : 'unread'}`} aria-pressed={Boolean(book.is_read)}
+            title={book.is_read ? t('markUnread') : t('markRead')}
+            onPointerDown={(event) => event.stopPropagation()} onContextMenu={(event) => event.stopPropagation()}
+            onClick={(event) => { event.stopPropagation(); onToggleRead(); }}>{readLabel}</button>
+        : <span className={book.is_read ? 'badge read' : 'badge unread'}>{readLabel}</span>}
+      {mediaLabelKey && <span className="badge media">{t(mediaLabelKey).toUpperCase()}</span>}
       {(book.preview_suggested || book.status === 'suggested') && <span className="badge suggested">{t('socialSuggested')}</span>}
       {book.status === 'borrowed' && (
         <span className="badge borrowed">

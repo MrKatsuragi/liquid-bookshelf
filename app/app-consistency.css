@@ -45,15 +45,20 @@
   color: #203d45;
 }
 [data-resolved-theme='dark'] .feedback-compose-dialog { color: #e5edec; }
+/* Every panel header is one flat bar flush with the panel top, closed off by a hairline
+   (the Add Book look): title, optional back/close, nothing scrolls past or behind it. */
 :is(.book-modal, .profile-modal) .modal-header,
 .social-panel .social-heading {
   position: sticky;
-  top: var(--app-panel-padding);
+  top: calc(-1 * var(--app-panel-padding));
   z-index: 12;
-  margin: 0 0 var(--app-space);
-  padding: clamp(.75rem, 1.4vw, 1.25rem);
-  border-radius: 18px;
-  background: var(--app-header-surface);
+  margin: calc(-1 * var(--app-panel-padding)) calc(-1 * var(--app-panel-padding)) var(--app-space);
+  padding: 10px var(--app-panel-padding);
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--app-panel-surface);
   align-items: center;
   -webkit-backdrop-filter:none; backdrop-filter:none;
 }
@@ -152,15 +157,7 @@
 }
 :is(.library-view, .tour-target-clone) .book-card.medium .badges { margin-top: 0; align-content: start; }
 :is(.library-view, .tour-target-clone) .book-card.medium .badge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-:is(.library-view, .tour-target-clone) .book-card.medium .book-menu { top:2px; right:2px; left:auto; }
-:is(.library-view, .tour-target-clone) .book-card.medium .menu-trigger { width:44px; height:44px; min-width:44px; min-height:44px; padding:0; border:0; border-radius:12px; background:transparent; box-shadow:none; color:#5f727a; }
-:is(.library-view, .tour-target-clone) .book-card.medium .menu-trigger:hover { background:rgba(19,40,56,.07); }
-[data-resolved-theme='dark'] :is(.library-view, .tour-target-clone) .book-card.medium .menu-trigger { color:#9fb2b9; }
-[data-resolved-theme='dark'] :is(.library-view, .tour-target-clone) .book-card.medium .menu-trigger:hover { background:rgba(235,246,248,.08); }
-:is(.library-view, .tour-target-clone) .book-card.medium .menu-trigger svg { width:18px; height:18px; }
-:is(.library-view, .tour-target-clone) .book-card.medium .book-info > h2 { padding-right:26px; }
 :is(.library-view, .tour-target-clone) .book-card.medium .book-cover-wrap { padding-top: 0; }
-:is(.library-view, .tour-target-clone) .book-card.cover .book-menu { top: .5rem; left: .5rem; }
 :is(.library-view, .tour-target-clone) .book-card.medium .select-book-button { top: auto; bottom: 12px; left: 12px; }
 @media (max-width: 800px) {
   :root { --app-panel-width: 100%; --app-panel-edge: clamp(.75rem, 2vw, 1.25rem); --app-panel-height: calc(100dvh - 2 * var(--app-panel-edge)); }
@@ -186,8 +183,6 @@
   .feedback-compose-dialog {
     width: calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
   }
-  :is(.book-modal, .profile-modal) .modal-header,
-  .social-panel .social-heading { padding: clamp(.75rem, 3vw, 1rem); top: var(--app-panel-padding); }
   .social-heading h2 { font-size: 23px; }
   :is(.library-view, .tour-target-clone) .book-card.medium {
     --grid-cover-width: clamp(2.625rem, 11vw, 3rem);
@@ -310,19 +305,10 @@
 :is(.library-view, .tour-target-clone) .book-card.cover { grid-template-rows: auto minmax(6.75rem,1fr); padding: clamp(.5rem,.8vw,.875rem); }
 :is(.library-view, .tour-target-clone) .book-card.cover .book-info { height: auto; min-height: 6.75rem; grid-template-rows: 38px 22px auto; gap: .25rem; }
 :is(.library-view, .tour-target-clone) .book-card.cover .badge { white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
-:is(.library-view, .tour-target-clone) .book-card.cover:has(.select-book-button) .book-menu { visibility: hidden; }
 
 /* Compact cards and tutorial clones use the same cover, text and action placements. */
 :is(.library-view, .tour-target-clone) .book-card.medium .book-info { min-height:0; }
-:is(.library-view, .tour-target-clone) .book-card.cover .menu-trigger {
-  position:relative; width:36px; height:36px; min-width:36px;
-  border-radius:10px; color:#163936; background:rgba(246,251,247,.5);
-  border:1px solid rgba(255,255,255,.4); box-shadow:0 2px 8px #172e2926;
-  -webkit-backdrop-filter:none; backdrop-filter:none;
-}
-:is(.library-view, .tour-target-clone) .book-card:is(.medium,.cover) .menu-trigger::before { display:none; }
-[data-resolved-theme='dark'] :is(.library-view, .tour-target-clone) .book-card.cover .menu-trigger { color:#f2f6ef; background:rgba(28,46,48,.5); border-color:#d9e8df40; }
-:is(.book-modal,.profile-modal) .modal-header, .social-panel .social-heading, .feedback-dialog > header { top:0; }
+.feedback-dialog > header { top:0; }
 @media(min-width:601px) {
  .book-detail-metadata { display:grid; grid-template-columns:clamp(7rem,14vw,11rem) minmax(0,1fr); grid-template-rows:auto auto auto 1fr; align-items:start; column-gap:var(--app-space); row-gap:10px; }
  .book-detail-metadata > .book-detail-cover { grid-column:1; grid-row:1/span 4; width:100%; margin:0; }
@@ -371,14 +357,6 @@
 .tour-target-clone > :is(.social-toolbar-friends,.social-toolbar-inbox,.social-toolbar-compact) { border-radius:12px; position:relative; }
 .tour-target-clone > .social-toolbar-compact .social-count { position:absolute; top:-4px; right:-4px; }
 
-/* Compact reading panels and distinctly colored, unfiltered headers. */
-:is(.book-modal,.profile-modal) .modal-header,
-.social-panel .social-heading,
-.feedback-dialog > header {
- background:var(--app-header-surface);
- border:1px solid color-mix(in srgb,currentColor 16%,transparent);
- box-shadow:0 2px 8px #132c3512;
-}
 :is(.modal-header,.social-heading,.feedback-dialog > header) :is(.community-eyebrow,div > span) { color:#54685f; }
 [data-resolved-theme='dark'] :is(.modal-header,.social-heading,.feedback-dialog > header) :is(.community-eyebrow,div > span) { color:#c2d5dd; }
 /* The editor header is a flat bar flush with the panel top: nothing scrolls past or behind it. */

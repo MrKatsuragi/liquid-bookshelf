@@ -12,6 +12,17 @@ const cases = [
   ['Seker Portakali', ['tr', 'en', 'de', 'all']],
   ['Tutunamayanlar', ['tr', 'en', 'de', 'all']],
   ['Dostoyevski', ['tr', 'en', 'de', 'all']],
+  // Recent Turkish editions (need Google Books), typos, title + author, comics and manga.
+  ['Kayıp Ağaçlar Adası', ['tr', 'all']],
+  ['Dune Çöl Gezegeni', ['tr', 'all']],
+  ['Anayurt Oteli', ['tr', 'all']],
+  ['Kral Kaybederse', ['tr', 'all']],
+  ['kurk mantlu madona', ['tr', 'all']],
+  ['Az Hakan Günday', ['tr', 'all']],
+  ['Naruto 1. Cilt', ['tr', 'all']],
+  ['Death Note 1', ['tr', 'all']],
+  ['Tex Sayı', ['tr', 'all']],
+  ['Maus', ['tr', 'all']],
 ];
 
 let failures = 0;

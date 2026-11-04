@@ -93,7 +93,7 @@ test('book mutations patch local state and never call a full refresh', () => {
   assert.match(mutations, /\[hydratedBook, \.\.\.currentBooks\]/);
   assert.match(mutations, /item\.id === book\.id \? hydratedBook : item/);
   assert.match(mutations, /removeBooksFromState\(ids\)/);
-  assert.match(mutations, /updateBookInState\(book\.id, \{ is_read: isRead, updated_at:/);
+  assert.match(mutations, /updateBookInState\(book\.id, \{ is_read: isRead \}\);[\s\S]*updateBookInState\(book\.id, \{ is_read: book\.is_read \}\)/);
   assert.match(mutations, /status: 'lent', lent_to: name/);
   assert.doesNotMatch(mutations, /refreshLibrary\(/);
   assert.doesNotMatch(appSource, /(?:window\.)?location\.reload\(|router\.refresh\(/);

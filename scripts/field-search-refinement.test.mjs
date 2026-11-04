@@ -37,3 +37,11 @@ test('the shared selection transformation autofills all edition metadata from ei
   const book = { editionTitle: 'Crime', editionAuthor: 'Fyodor', editionPublisher: 'Publisher', editionISBN: '9780140328721', editionLanguage: 'tr', editionYear: '2020', displayCover: '/cover.jpg', editionSeries: 'Classics', editionIssueNumber: '2', metadataTags: ['classic'] };
   assert.deepEqual(selectedBookMetadata(book), { title: 'Crime', author: 'Fyodor', publisher: 'Publisher', isbn: '9780140328721', language: 'tr', publication_year: '2020', cover_url: '/cover.jpg', series: 'Classics', issue_number: '2', metadataTags: ['classic'], media_type: 'book', barcode: '', sourceIds: {} });
 });
+test('with no direct match, titles accept small typos and a trailing author name', () => {
+  const rows = [{ title: 'Kürk Mantolu Madonna', author: 'Sabahattin Ali' }, { title: 'Az', author: 'Hakan Günday' }, { title: 'Tutunamayanlar', author: 'Oğuz Atay' }, { title: 'Başka Bir Kitap', author: 'Hakan Günday' }];
+  assert.deepEqual(titleSuggestions(rows, 'kurk mantlu madona').map(book => book.title), ['Kürk Mantolu Madonna']);
+  assert.deepEqual(titleSuggestions(rows, 'Az Hakan Günday').map(book => book.title), ['Az']);
+  assert.deepEqual(titleSuggestions(rows, 'tutunamayanalr').map(book => book.title), ['Tutunamayanlar']);
+  assert.deepEqual(titleSuggestions(rows, 'Hakan Günday').map(book => book.title), []);
+  assert.deepEqual(titleSuggestions(rows, 'kitap yok'), []);
+});

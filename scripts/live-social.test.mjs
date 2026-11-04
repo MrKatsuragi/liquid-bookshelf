@@ -56,9 +56,9 @@ test('Inbox pages preserve total counts, merge without duplicates and prevent ov
 });
 test('friend pages retain earlier identities, skip duplicate relationships and do not overwrite privacy',async()=>{
  const cursor={before:'2026-01-01T00:00:00Z',beforeId:'11111111-1111-4111-8111-111111111111'};let finish;
- const controller=createLiveSocial({fetcher:async(url,options)=>{if(options.body)return reply({result:{library_visible:false}});if(url.includes('before='))return new Promise(resolve=>finish=resolve);return reply(url.includes('inbox')?inbox:{...dashboard,next:cursor});}});
- controller.setAccount('owner',true);await tick();const page=controller.loadFriends();await controller.act({type:'privacy',value:false});finish(reply({friendships:[...dashboard.friendships,{id:'second',requester_user_id:'owner',recipient_user_id:'reader',status:'accepted'}],users:[{id:'reader',username:'Reader42'}],libraryVisible:true,next:null}));await page;
- assert.deepEqual(controller.getSnapshot().friends,['friend','reader']);assert.equal(controller.getSnapshot().friendshipRows.length,2);assert.equal(controller.getSnapshot().users.length,2);assert.equal(controller.getSnapshot().libraryVisible,false);controller.setAccount('',false);
+ const controller=createLiveSocial({fetcher:async(url,options)=>{if(options.body)return reply({result:{friend_user_id:'friend',visible:false}});if(url.includes('before='))return new Promise(resolve=>finish=resolve);return reply(url.includes('inbox')?inbox:{...dashboard,next:cursor});}});
+ controller.setAccount('owner',true);await tick();const page=controller.loadFriends();await controller.act({type:'privacy',id:'friend',value:false});finish(reply({friendships:[...dashboard.friendships,{id:'second',requester_user_id:'owner',recipient_user_id:'reader',status:'accepted'}],users:[{id:'reader',username:'Reader42'}],libraryShares:{reader:true},next:null}));await page;
+ assert.deepEqual(controller.getSnapshot().friends,['friend','reader']);assert.equal(controller.getSnapshot().friendshipRows.length,2);assert.equal(controller.getSnapshot().users.length,2);assert.deepEqual(controller.getSnapshot().libraryShares,{friend:false,reader:true});controller.setAccount('',false);
 });
 
 test('username search hydrates an older relationship without requiring the user to load every friend page',async()=>{

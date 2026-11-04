@@ -9,5 +9,5 @@ export function useLiveSocial({enabled,userId,onBooksAdded}){
  useEffect(()=>{controller.setAccount(userId,enabled);return()=>controller.setAccount('',false)},[controller,userId,enabled]);
  useEffect(()=>{if(!state.notice||state.panel)return;const timer=setTimeout(()=>controller.act({type:'clear-notice'}),4500);return()=>clearTimeout(timer)},[controller,state.notice,state.panel]);
  const active=Boolean(enabled&&userId&&state.ownerId===userId);
- return{...controller,active,live:true,state:active?state:empty,suggested:empty.suggested,count:active?state.inboxTotal:0};
+ return{...controller,active,live:true,state:active?state:empty,suggested:empty.suggested,count:active?state.inboxTotal+state.requests.length:0};
 }

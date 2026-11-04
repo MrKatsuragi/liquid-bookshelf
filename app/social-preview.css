@@ -32,6 +32,16 @@
 .detail-actions { display:flex; justify-content:center; gap:8px; margin-top:10px; flex-wrap:wrap; }
 .detail-actions .detail-edit { position:static; margin:0; }
 .detail-actions button { font-size:13px; padding:8px 10px; }
+/* Delete is muted destructive; Read shows its state like the card chip. */
+.detail-actions .detail-delete { color:#9b3b4a; border-color:rgba(155,59,74,.32); }
+[data-resolved-theme='dark'] .detail-actions .detail-delete { color:#f0a9b4; background:rgba(120,52,64,.22); border-color:rgba(240,169,180,.25); }
+.detail-actions .detail-read[aria-pressed='true'] { color:#0b6150; }
+[data-resolved-theme='dark'] .detail-actions .detail-read[aria-pressed='true'] { color:#9fe0c4; }
+/* Per-friend library sharing: hidden reads quieter than shared. */
+.social-library-toggle { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:6px 10px; border-radius:999px; font-size:12px; font-weight:800; flex:0 0 auto; }
+.social-library-toggle[aria-checked='false'] { opacity:.72; }
+.social-library-toggle[aria-checked='true'] { color:#0b6150; }
+[data-resolved-theme='dark'] .social-library-toggle[aria-checked='true'] { color:#9fe0c4; }
 .detail-share { display:inline-flex; align-items:center; gap:6px; }
 .book-detail { background:#f6f7f0; }
 [data-resolved-theme='dark'] .book-detail { background:#22343b; }
@@ -159,7 +169,7 @@
 [data-resolved-theme='dark'] .social-panel .is-selected { background:#344e48; border-color:var(--room-accent); }
 [data-resolved-theme='dark'] .social-share-message{background:#263c40;color:#d3e1dc}[data-resolved-theme='dark'] .social-share-footer{background:color-mix(in srgb,#22343b 94%,transparent)}
 [data-resolved-theme='dark'] .social-count { background:#3c5650; color:#d6e7db; }[data-resolved-theme='dark'] .social-shelf-entry > span { color:#b6cbc2; }
-[data-resolved-theme='dark'] .book-detail .detail-featured-header { background:#2b4146; border-color:#455f5e; box-shadow:inset 0 1px 0 #ffffff10; }[data-resolved-theme='dark'] .detail-header-author { color:#b6cbc2; }
+[data-resolved-theme='dark'] .detail-header-author { color:#b6cbc2; }
 @media(max-width:600px) {
  .social-panel { padding:14px; }.social-heading { padding:24px 14px 18px; border-radius:16px; }.social-heading h2 { font-size:23px; }.social-heading .community-eyebrow { font-size:9px; }.social-demo-note { font-size:11px; line-height:1.5; }
  .social-shelf-entry { padding:8px 0; }.social-shelf-entry > span { font-size:11px; }.social-shelf-entry > span > svg { display:none; }.social-shelf-entry button { padding:8px 10px; gap:5px; }
@@ -214,6 +224,21 @@ html,body{overflow-x:clip}
 .shelf-book-spine { position:absolute; inset:0; display:grid; place-items:center; border-radius:4px 2px 2px 4px; background:linear-gradient(90deg,rgba(0,0,0,.22),rgba(255,255,255,.06) 28%,rgba(255,255,255,.12) 50%,rgba(0,0,0,.08) 72%,rgba(0,0,0,.26)),var(--spine-color); box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),0 6px 14px rgba(0,0,0,.18); color:var(--spine-text); transform-origin:right center; transition:transform 380ms cubic-bezier(.22,1,.36,1),opacity 220ms ease-out; }
 .shelf-book-spine .shelf-spine-title { font-size:12px; font-weight:600; }
 .shelf-book[data-state='open'] .shelf-book-spine { opacity:0; transform:rotateY(80deg); }
+/* Bindings: cloth grain and a lit head on every spine, plus one of five details per book
+   (data-spine) so a row reads as different real books. Pseudo-elements only. */
+:is(.shelf-filler,.shelf-book-spine)::before, :is(.shelf-filler,.shelf-book-spine)::after { content:''; position:absolute; pointer-events:none; }
+:is(.shelf-filler,.shelf-book-spine)::after { inset:0; border-radius:inherit; background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 3px),linear-gradient(180deg,rgba(255,255,255,.1),transparent 16%,transparent 84%,rgba(0,0,0,.2)); }
+:is(.shelf-filler,.shelf-book-spine) .shelf-spine-title { position:relative; z-index:1; }
+/* 0 gilt rules at head and tail */
+:is(.shelf-filler,.shelf-book-spine)[data-spine='0']::before { left:3px; right:3px; top:7%; bottom:7%; border-block:3px double color-mix(in srgb,#d9c07c 75%,var(--spine-color)); }
+/* 1 a paler title label */
+:is(.shelf-filler,.shelf-book-spine)[data-spine='1']::before { left:4px; right:4px; top:20%; bottom:20%; border-radius:2px; background:color-mix(in srgb,var(--spine-color) 70%,#f3e9d2); box-shadow:inset 0 0 0 1px rgba(0,0,0,.18),0 0 0 1px rgba(255,255,255,.06); }
+/* 2 raised bands near head and tail */
+:is(.shelf-filler,.shelf-book-spine)[data-spine='2']::before { inset:0; background:linear-gradient(180deg,transparent 7%,rgba(0,0,0,.3) 7% 8.4%,rgba(255,255,255,.16) 8.4% 9.8%,transparent 9.8% 12%,rgba(0,0,0,.3) 12% 13.4%,rgba(255,255,255,.16) 13.4% 14.8%,transparent 14.8% 85.2%,rgba(0,0,0,.3) 85.2% 86.6%,rgba(255,255,255,.16) 86.6% 88%,transparent 88%); }
+/* 3 two-tone: a darker head block finished with a gilt line */
+:is(.shelf-filler,.shelf-book-spine)[data-spine='3']::before { left:0; right:0; top:0; height:16%; border-radius:inherit; background:color-mix(in srgb,var(--spine-color) 55%,#0f191b); border-bottom:1px solid color-mix(in srgb,#d9c07c 70%,var(--spine-color)); }
+/* 4 plain cloth with a striped headband */
+:is(.shelf-filler,.shelf-book-spine)[data-spine='4']::before { left:0; right:0; top:0; height:4px; border-radius:inherit; background:repeating-linear-gradient(90deg,#c9b48a 0 2px,#6f4f34 2px 4px); opacity:.75; }
 .shelf-book-cover { position:absolute; top:0; left:0; width:var(--cover); height:100%; overflow:hidden; border-radius:3px 6px 6px 3px; opacity:0; pointer-events:none; transform:rotateY(-88deg); transform-origin:left center; box-shadow:0 14px 30px rgba(0,0,0,.28); transition:transform 480ms cubic-bezier(.22,1,.36,1),opacity 200ms ease-out; }
 .shelf-book[data-state='open'] .shelf-book-cover { opacity:1; pointer-events:auto; transform:rotateY(0deg); }
 .shelf-book-cover .book-cover { width:100%; height:100%; border-radius:0; }

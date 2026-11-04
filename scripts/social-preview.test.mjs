@@ -80,7 +80,7 @@ test('the discovery shelf animates with transforms only and stays reduced-motion
 test('friend removal, privacy, local read state and Suggested to Owned are fully interactive', () => {
   let state = createSocialDemo('alice');
   assert.equal(state.friends.length, 4);
-  state = reduce(state, { type: 'privacy', value: false }); assert.equal(state.libraryVisible, false);
+  state = reduce(state, { type: 'privacy', id: 'demo-reader42', value: false }); assert.equal(state.libraryShares['demo-reader42'], false); assert.equal(state.libraryShares['demo-bookworm'], true);
   state = reduce(state, { type: 'confirm-remove', id: 'demo-bookworm' }); assert.equal(state.confirmRemove, 'demo-bookworm');
   state = reduce(state, { type: 'remove-friend', id: 'demo-bookworm' }); assert.equal(state.friends.includes('demo-bookworm'), false);
   state = reduce(createSocialDemo('alice'), { type: 'accept', id: 'share-0', books: [] });

@@ -168,7 +168,6 @@ select {
 .view-switcher button,
 .select-mode-button,
 .export-button,
-.menu-trigger,
 .category-manager button {
   display: inline-grid;
   place-items: center;
@@ -1779,12 +1778,51 @@ select {
   color: #244c82;
 }
 
-.book-menu {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 20;
+/* Type of item (comic, graphic novel, manga); plain books carry no chip. */
+.badge.media {
+  background: #efe6d6;
+  color: #6a4e2a;
 }
+
+/* The read chip on a card is a one-tap toggle. */
+.badge.badge-toggle {
+  border: 0;
+  font-family: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+
+.badge.badge-toggle:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+/* Press feedback: controls dip while pressed. The individual scale property composes
+   with any positioning transform a control already has. */
+:where(button, [role="button"]):not(:disabled):active {
+  scale: 0.96;
+  filter: brightness(1.08);
+}
+
+.book-card:active {
+  scale: 0.985;
+}
+
+/* Cards open their quick menu on press-and-hold: no iOS callout or text selection. */
+.library-view .book-card {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: scale 0.18s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(button, [role="button"]):not(:disabled):active,
+  .book-card:active {
+    scale: none;
+  }
+}
+
 
 .select-book-button {
   position: absolute;
@@ -1802,18 +1840,6 @@ select {
   box-shadow: 0 8px 20px rgba(25, 44, 56, 0.16);
 }
 
-.menu-trigger {
-  width: 34px;
-  height: 34px;
-  background: rgba(255, 255, 255, 0.8);
-  color: #132838;
-  box-shadow: 0 8px 20px rgba(25, 44, 56, 0.16);
-}
-
-.menu-trigger:disabled {
-  cursor: default;
-  opacity: 0.42;
-}
 
 .menu-popover {
   position: absolute;
@@ -3344,7 +3370,6 @@ select {
 [data-resolved-theme='dark'] .tag-editor,
 [data-resolved-theme='dark'] .book-card.cover,
 [data-resolved-theme='dark'] .book-cover,
-[data-resolved-theme='dark'] .menu-trigger,
 [data-resolved-theme='dark'] .select-book-button {
   border-color: rgba(235, 246, 248, 0.12);
   background: rgba(255, 255, 255, 0.08);
@@ -3526,6 +3551,11 @@ select {
 [data-resolved-theme='dark'] .lent {
   background: rgba(80, 185, 158, 0.2);
   color: #91ead4;
+}
+
+[data-resolved-theme='dark'] .badge.media {
+  background: #4a4234;
+  color: #ecdcc0;
 }
 
 [data-resolved-theme='dark'] .read,
@@ -4105,15 +4135,6 @@ select {
     font-size: 0.6rem;
   }
 
-  .book-menu {
-    top: 6px;
-    right: 6px;
-  }
-
-  .menu-trigger {
-    width: 36px;
-    height: 36px;
-  }
 
   .menu-popover {
     top: 40px;
@@ -4393,10 +4414,6 @@ select {
     color: #142027;
   }
 
-  [data-resolved-theme='dark'] .book-modal .modal-header {
-    background: rgba(31, 38, 44, 0.9);
-  }
-
   [data-resolved-theme='dark'] .book-modal .search-box {
     background: rgba(37, 44, 50, 0.92);
   }
@@ -4461,10 +4478,10 @@ select {
 }
 
 /* Keep control glyphs centered and immune to flex shrinking beside long text. */
-:is(.icon-button, .filter-menu-button, .add-button, .profile-button, .menu-trigger) {
+:is(.icon-button, .filter-menu-button, .add-button, .profile-button) {
   flex-shrink: 0;
 }
-:is(.icon-button, .filter-menu-button, .add-button, .menu-trigger, .search-filter, .search-box, .account-menu-row, .account-back-row) svg {
+:is(.icon-button, .filter-menu-button, .add-button, .search-filter, .search-box, .account-menu-row, .account-back-row) svg {
   display: block;
   flex-shrink: 0;
 }
@@ -4482,7 +4499,7 @@ select {
     width: 20px;
     height: 20px;
   }
-  .icon-button, .menu-trigger { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+  .icon-button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
 }
 
 /* Three cohesive toolbar groups prevent the profile control from wrapping alone. */
