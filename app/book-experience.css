@@ -135,6 +135,25 @@
  .book-detail .community-conversation { flex:1 1 auto; min-height:0; max-height:none; }
 }
 
+/* Left column: facts on top, the rating card at the bottom. Right column: comments above
+   personal notes, which take about a third of it. */
+@media(min-width:701px) {
+ .book-detail .book-details-column { display:flex; flex-direction:column; gap:var(--app-space); }
+ .book-detail .book-details-column > .book-rating { margin-top:auto; }
+ .book-detail .book-notes { flex:0 0 33%; min-height:150px; }
+}
+.book-notes { display:flex; flex-direction:column; gap:8px; margin-top:14px; padding-top:14px; border-top:1px solid color-mix(in srgb,currentColor 12%,transparent); }
+.book-notes-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+.book-notes-head h3 { margin:0; font-size:1rem; }
+.book-notes-head small { color:#607976; font-size:12px; }
+.book-notes textarea { flex:1 1 auto; width:100%; min-height:120px; resize:none; border:1px solid #c7d5d3; border-radius:10px; padding:10px; background:#f8fbf8; color:inherit; font:inherit; font-size:14px; line-height:1.45; }
+[data-resolved-theme='dark'] .book-notes textarea { background:#24373d; border-color:#4a5d62; }
+[data-resolved-theme='dark'] .book-notes-head small { color:#a9bfb8; }
+.external-rating { display:flex; align-items:center; gap:6px; margin:12px 0 0; font-size:13px; color:#55706b; }
+.external-rating svg { color:#c9a24a; fill:#c9a24a; }
+[data-resolved-theme='dark'] .external-rating { color:#b6cbc2; }
+.detail-about p { white-space:pre-line; overflow-wrap:anywhere; }
+
 /* Comments panel: header on top, list takes the free space, composer pinned at the bottom. */
 .book-detail .book-community > h3 { margin:0 0 4px; }
 .book-detail .book-community > .muted { margin:0 0 4px; }

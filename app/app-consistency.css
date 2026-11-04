@@ -63,6 +63,11 @@
   -webkit-backdrop-filter:none; backdrop-filter:none;
 }
 :is(.book-modal, .profile-modal) .modal-header > div { min-width: 0; }
+/* Same title as the Add Book bar everywhere (Friends, Inbox, Book Detail). */
+.social-panel .social-heading h2,
+.book-detail .detail-featured-header h2 { margin: 0; font-family: inherit; font-size: clamp(1.15rem, 2vw, 1.35rem); line-height: 1.25; }
+.book-detail .detail-featured-header .detail-header-author { margin: 3px 0 0; font-size: .95rem; font-weight: 600; color: #3f5a57; }
+[data-resolved-theme='dark'] .book-detail .detail-featured-header .detail-header-author { color: #d3e3dd; }
 :is(.book-modal, .profile-modal) .modal-header h2 { overflow-wrap: anywhere; }
 :is(.modal-header, .social-heading) .icon-button {
   flex: 0 0 44px;
@@ -310,15 +315,15 @@
 :is(.library-view, .tour-target-clone) .book-card.medium .book-info { min-height:0; }
 .feedback-dialog > header { top:0; }
 @media(min-width:601px) {
- .book-detail-metadata { display:grid; grid-template-columns:clamp(7rem,14vw,11rem) minmax(0,1fr); grid-template-rows:auto auto auto 1fr; align-items:start; column-gap:var(--app-space); row-gap:10px; }
- .book-detail-metadata > .book-detail-cover { grid-column:1; grid-row:1/span 4; width:100%; margin:0; }
+ /* Book Detail: a large cover beside the facts, then one row of actions. */
+ .book-detail-metadata { display:grid; grid-template-columns:clamp(9rem,17vw,13rem) minmax(0,1fr); grid-template-rows:auto 1fr auto; align-items:start; column-gap:var(--app-space); row-gap:10px; }
+ .book-detail-metadata > .book-detail-cover { grid-column:1; grid-row:1/span 2; width:100%; margin:0; }
  .book-detail-metadata .book-detail-cover .book-cover.large { width:100%; }
- .book-detail-metadata > :is(h2,.detail-author,.badges,.detail-values) { grid-column:2; margin:0; min-width:0; text-align:left; }
- .book-detail-metadata > h2 { font-size:clamp(1.15rem,1.8vw,1.5rem); }
+ .book-detail-metadata > :is(.badges,.detail-values) { grid-column:2; margin:0; min-width:0; text-align:left; }
  .book-detail-metadata > .badges { justify-content:flex-start; }
  .book-detail-metadata .detail-values > div { grid-template-columns:72px minmax(0,1fr); }
- .book-detail-metadata .detail-actions { flex-wrap:wrap; }
- .book-detail-metadata .detail-actions button { flex:1 1 auto; min-height:44px; }
+ .book-detail-metadata > .detail-actions { grid-column:1/-1; grid-row:3; display:flex; flex-wrap:nowrap; gap:8px; margin:6px 0 0; }
+ .book-detail-metadata > .detail-actions button { flex:1 1 0; min-width:0; min-height:44px; justify-content:center; white-space:nowrap; }
 }
 /* Compact popovers stay attached to their triggers, including the avatar on phones. */
 .account-menu { --app-menu-width:clamp(17rem,22vw,21rem); bottom:auto; max-height:min(65dvh,calc(100dvh - var(--app-menu-top,80px) - 12px)); }
@@ -390,7 +395,6 @@
  .social-inbox-books.is-list .social-book-summary h3 { font-size:1rem; line-height:1.4; }
  .social-inbox-books.is-list .social-book-summary p { font-size:.8rem; line-height:1.4; }
 }
-.social-heading h2 { font-size:clamp(1.25rem,2vw,1.6rem); }
 /* Labels describe fields; only the actual controls activate them. */
 .editor-field { display:grid; align-content:start; gap:6px; font-weight:800; font-size:.86rem; min-width:0; }
 .editor-field > input { width:100%; min-width:0; }

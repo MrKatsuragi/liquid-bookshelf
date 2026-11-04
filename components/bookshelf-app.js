@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { observeTitleVisibility } from '@/lib/ui/viewport-observer';
 import { createLocalObjectUrl, revokeLocalObjectUrl } from '@/lib/ui/local-object-urls';
@@ -45,6 +45,7 @@ import {
   Share2,
   Sparkles,
   Square,
+  Star,
   Sun,
   Tag,
   Trash2,
@@ -1045,6 +1046,23 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     handleAuthRecoveryFailure(result?.authRecovery);
     return result;
   }
+  const protectedRequestRef = useRef(protectedRequest);
+  protectedRequestRef.current = protectedRequest;
+  const notesUserId = session?.user?.id || '';
+  // Personal notes live in their own table and are fetched per opened book, never synced with the library.
+  const notesStore = useMemo(() => supabase && notesUserId ? {
+    async load(bookId) {
+      const { data, error } = await protectedRequestRef.current(() => supabase.from('book_notes').select('body').eq('book_id', bookId).maybeSingle(), 'book-notes-load');
+      if (error) throw error;
+      return data?.body || '';
+    },
+    async save(bookId, body) {
+      const { error } = await protectedRequestRef.current(() => body
+        ? supabase.from('book_notes').upsert({ book_id: bookId, user_id: notesUserId, body, updated_at: new Date().toISOString() })
+        : supabase.from('book_notes').delete().eq('book_id', bookId), 'book-notes-save');
+      if (error) throw error;
+    },
+  } : null, [supabase, notesUserId]);
 
   async function ensureLocalCache() {
     const userId = currentUserIdRef.current;
@@ -2208,6 +2226,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     const nextDraft = {
       id: book.id,
       preview_suggested: Boolean(book.preview_suggested),
+      external: Boolean(book.external),
+      description: book.description || '',
       recommendation_source: book.recommendation_source,
       title: book.title,
       author: book.author,
@@ -2248,6 +2268,14 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
 
   function openBookDetail(book) {
     initializeBookModal(book, 'view');
+  }
+
+  // A book found online (Hot Topic): open Add Book with its details, one Save away from the shelf.
+  function addExternalBook(book) {
+    openAddBook();
+    const { title, author, publisher, isbn, language, publication_year, cover_url } = book;
+    setDraft((current) => ({ ...current, title, author, publisher, isbn, language: normalizeBookLanguage(language || ''), publication_year, cover_url }));
+    setBookLookup(title);
   }
 
   function openBookEditor(book) {
@@ -3546,6 +3574,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             cover={dailyBook ? <Cover book={dailyBook} large priority /> : null}
             badges={dailyBook ? <Badges book={dailyBook} compact t={t} /> : null}
             onOpen={book => openBookDetail(book || dailyBook)}
+            languageLabel={code => localizeBookLanguageLabel(code, t)}
             t={t}
           />
 
@@ -3643,20 +3672,22 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         <BookModal
           communityEntity={communityEntity}
           locale={appLanguage}
-          onEditMode={draft.preview_suggested ? undefined : () => {
+          onEditMode={draft.preview_suggested || draft.external ? undefined : () => {
             const original = books.find(book => book.id === draft.id);
             if (original) openBookEditor(original);
           }}
-          readOnly={Boolean(draft.preview_suggested)}
-          onToggleRead={draft.preview_suggested ? undefined : async () => {
+          readOnly={Boolean(draft.preview_suggested || draft.external)}
+          onAddToLibrary={draft.external ? () => addExternalBook(draft) : undefined}
+          onToggleRead={draft.preview_suggested || draft.external ? undefined : async () => {
             const original = books.find(book => book.id === draft.id);
             if (!original) return;
             setDraft(current => ({ ...current, is_read: !original.is_read }));
             if (!await updateReadStatus(original, !original.is_read)) setDraft(current => ({ ...current, is_read: original.is_read }));
           }}
-          onDelete={draft.preview_suggested ? undefined : () => deleteBook(draft.id)}
+          onDelete={draft.preview_suggested || draft.external ? undefined : () => deleteBook(draft.id)}
+          notesStore={draft.preview_suggested || draft.external ? null : notesStore}
           communityMode={social.active && !social.live ? 'demo' : 'live'}
-          onShare={social.active ? () => social.open({ kind: 'share', book: draft }) : undefined}
+          onShare={social.active && !draft.external ? () => social.open({ kind: 'share', book: draft }) : undefined}
           viewerProfile={{ username, avatarId: profileAvatarId, avatarUrl: profileImage }}
           onCancelEdit={() => { revokeLocalObjectUrl(draft.coverPreviewUrl); setDraft({ ...draftBaseline }); setModal('view'); setSuggestionsOpen(false); }}
           mode={modal}
@@ -4169,6 +4200,8 @@ export function BookModal({
   onShare,
   onToggleRead,
   onDelete,
+  onAddToLibrary,
+  notesStore,
   mode,
   communityEntity,
   communityMode = 'live',
@@ -4322,18 +4355,22 @@ export function BookModal({
 
   const hasVisibleCover = Boolean(coverPreviewBook.cover_url || draft.cover_path) && !draft.removeCover;
 
+  const externalRating = mode === 'view' ? <ExternalRating isbn={draft.isbn} t={t} /> : null;
+  // Title and author live in the header; the body shows the cover, facts and one row of actions.
+  const detailValues = [[t('publisher'), draft.publisher], [t('language'), draft.language ? localizeBookLanguageLabel(draft.language, t) : ''], [t('year'), draft.publication_year],
+    [t('series'), draft.series ? [draft.series, draft.issue_number && `#${draft.issue_number}`].filter(Boolean).join(' ') : ''], ['ISBN', draft.isbn]].filter(([, value]) => value);
   const detailMetadata = <div className="book-detail-metadata">
-        <div className="book-detail-cover"><Cover book={coverPreviewBook} large priority /><div className="detail-actions">{!readOnly && <button type="button" className="detail-edit" onClick={onEditMode}><Pencil size={16} /> {t('edit')}</button>}{onShare && <button type="button" className="soft-button detail-share" onClick={onShare}><Share2 size={16} /> {t('socialShare')}</button>}{onToggleRead && <button type="button" className="soft-button detail-read" aria-pressed={Boolean(draft.is_read)} onClick={onToggleRead}>{draft.is_read ? <Circle size={16} /> : <CheckCircle2 size={16} />} {draft.is_read ? t('markUnread') : t('markRead')}</button>}{onDelete && <button type="button" className="soft-button detail-delete danger" onClick={onDelete}><Trash2 size={16} /> {t('delete')}</button>}</div></div>
-        <h2>{draft.title}</h2><p className="detail-author">{draft.author}</p>
+        <div className="book-detail-cover"><Cover book={coverPreviewBook} large priority /></div>
         <Badges detail book={{ ...draft, tags: draft.tags.map(name => ({ id: name, name })) }} t={t} />
-        <dl className="detail-values">{[[t('publisher'), draft.publisher || '—'], [t('language'), draft.language ? localizeBookLanguageLabel(draft.language, t) : '—'], [t('year'), draft.publication_year || '—']].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+        <dl className="detail-values">{detailValues.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+        <div className="detail-actions">{onAddToLibrary && <button type="button" className="detail-edit detail-add" onClick={onAddToLibrary}><BookPlus size={16} /> {t('addToLibrary')}</button>}{!readOnly && <button type="button" className="detail-edit" onClick={onEditMode}><Pencil size={16} /> {t('edit')}</button>}{onShare && <button type="button" className="soft-button detail-share" onClick={onShare}><Share2 size={16} /> {t('socialShare')}</button>}{onToggleRead && <button type="button" className="soft-button detail-read" aria-pressed={Boolean(draft.is_read)} onClick={onToggleRead}>{draft.is_read ? <Circle size={16} /> : <CheckCircle2 size={16} />} {draft.is_read ? t('markUnread') : t('markRead')}</button>}{onDelete && <button type="button" className="soft-button detail-delete danger" onClick={onDelete}><Trash2 size={16} /> {t('delete')}</button>}</div>
       </div>;
 
   if (mode === 'view') return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={draft.title}
     onPointerDown={handleBackdropInteraction} onPointerUp={event => { if (event.target === event.currentTarget) event.stopPropagation(); }} onPointerCancel={clearBackdropInteraction} onClick={handleBackdropInteraction}>
     <section className="book-modal glass book-detail" onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
       <div className="modal-header detail-featured-header"><div><h2>{draft.title}</h2><p className="detail-header-author">{draft.author}</p></div><button type="button" className="icon-button soft" onClick={dismissOnce} aria-label={t('close')}><X size={18} /></button></div>
-      <div className="modal-layout book-experience-layout">{readOnly ? <><div className="book-details-column">{detailMetadata}</div><aside className="preview-recommendation-note"><h3>{t('socialSuggestionTitle')}</h3><p>{t('socialSuggestionBody')}</p><p>{t('socialSuggestionFooter')}</p></aside></> : <BookCommunity metadata={detailMetadata} t={t} communityMode={communityMode} entity={communityEntity} viewerProfile={viewerProfile} renderAvatar={profile => <Avatar username={profile.username} avatarId={profile.avatarId} src={profile.avatarUrl} />} />}</div>
+      <div className="modal-layout book-experience-layout">{readOnly ? <><div className="book-details-column">{detailMetadata}{externalRating}</div>{onAddToLibrary ? <aside className="preview-recommendation-note detail-about"><h3>{t('aboutThisBook')}</h3><p>{draft.description || t('noDescription')}</p></aside> : <aside className="preview-recommendation-note"><h3>{t('socialSuggestionTitle')}</h3><p>{t('socialSuggestionBody')}</p><p>{t('socialSuggestionFooter')}</p></aside>}</> : <BookCommunity metadata={detailMetadata} ratingExtra={externalRating} notes={notesStore && draft.id ? <BookNotes key={draft.id} bookId={draft.id} store={notesStore} t={t} /> : null} t={t} communityMode={communityMode} entity={communityEntity} viewerProfile={viewerProfile} renderAvatar={profile => <Avatar username={profile.username} avatarId={profile.avatarId} src={profile.avatarUrl} />} />}</div>
     </section>
   </div>;
 
@@ -4804,6 +4841,52 @@ function Badges({ book, compact = false, detail = false, onToggleRead, t }) {
       {extraTagCount > 0 && <span className="badge tag">+{extraTagCount}</span>}
     </div>
   );
+}
+
+// Private notes for one of the reader's own books, loaded only when the book is opened and
+// saved shortly after typing stops (an empty note deletes its row). Capped at 2,000 characters.
+const notesLimit = 2000;
+function BookNotes({ bookId, store, t }) {
+  const [body, setBody] = useState(''), [state, setState] = useState('loading');
+  const saved = useRef(''), timer = useRef(null), latest = useRef('');
+  useEffect(() => {
+    let active = true;
+    store.load(bookId).then((text) => { if (!active) return; saved.current = text; latest.current = text; setBody(text); setState('idle'); })
+      .catch(() => { if (active) setState('error'); });
+    return () => { active = false; };
+  }, [bookId, store]);
+  const save = useCallback(async () => {
+    window.clearTimeout(timer.current);
+    const text = latest.current.trim();
+    if (text === saved.current.trim()) return;
+    setState('saving');
+    try { await store.save(bookId, text); saved.current = text; setState('saved'); }
+    catch { setState('error'); }
+  }, [bookId, store]);
+  useEffect(() => () => { window.clearTimeout(timer.current); void save(); }, [save]);
+  return <section className="book-notes" aria-label={t('personalNotes')}>
+    <div className="book-notes-head"><h3>{t('personalNotes')}</h3><small aria-live="polite">{state === 'saving' ? t('notesSaving') : state === 'saved' ? t('notesSaved') : state === 'error' ? t('notesError') : t('notesPrivate')}</small></div>
+    <textarea value={body} maxLength={notesLimit} disabled={state === 'loading'} placeholder={t('notesPlaceholder')}
+      onChange={(event) => { setBody(event.target.value); latest.current = event.target.value; window.clearTimeout(timer.current); timer.current = window.setTimeout(save, 900); }}
+      onBlur={save} />
+  </section>;
+}
+
+// Google Books' public rating for the edition (by ISBN), shown beside the community rating.
+function ExternalRating({ isbn, t }) {
+  const [rating, setRating] = useState(null);
+  useEffect(() => {
+    setRating(null);
+    if (!isbn) return undefined;
+    const controller = new AbortController();
+    fetch(`/api/book-rating?isbn=${encodeURIComponent(isbn)}`, { signal: controller.signal })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => { if (data?.count > 0) setRating(data); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [isbn]);
+  if (!rating) return null;
+  return <p className="external-rating"><Star size={14} /> <strong>{rating.average.toFixed(1)}</strong> {t('googleRating', { count: rating.count.toLocaleString() })}</p>;
 }
 
 function TagEditor({ tags, inputValue, onChange, t = (key) => key }) {

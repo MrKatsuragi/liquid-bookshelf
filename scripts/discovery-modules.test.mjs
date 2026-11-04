@@ -7,11 +7,9 @@ const shelf = [book('pick', false, 9), book('read-a', true, 1), book('read-b', t
 
 test('each module shows a book that matches its label, without repeats', () => {
   const modules = discoveryModules({ dailyBook: shelf[0], books: shelf, dateKey: '2026-11-02' });
-  assert.deepEqual(modules.map((module) => module.id), ['today', 'again', 'shelf', 'another']);
+  assert.deepEqual(modules.map((module) => module.id), ['today', 'again']);
   assert.equal(modules[0].book.id, 'pick');
   assert.equal(modules[1].book.is_read, true);
-  assert.equal(modules[2].book.id, 'old-unread');
-  assert.equal(modules[3].book.is_read, false);
   assert.equal(new Set(modules.map((module) => module.book.id)).size, modules.length);
 });
 
@@ -23,7 +21,7 @@ test('the shelf is stable for a day regardless of book order', () => {
 
 test('modules without a matching book are skipped', () => {
   const unreadOnly = [book('pick', false, 9), book('other', false, 1)];
-  assert.deepEqual(discoveryModules({ dailyBook: unreadOnly[0], books: unreadOnly, dateKey: 'd' }).map((module) => module.id), ['today', 'shelf']);
+  assert.deepEqual(discoveryModules({ dailyBook: unreadOnly[0], books: unreadOnly, dateKey: 'd' }).map((module) => module.id), ['today']);
   assert.deepEqual(discoveryModules({ dailyBook: unreadOnly[0], books: [unreadOnly[0]], dateKey: 'd' }).map((module) => module.id), ['today']);
   assert.deepEqual(discoveryModules({ dailyBook: null, books: unreadOnly, dateKey: 'd' }), []);
 });
@@ -40,4 +38,11 @@ test('shelf fillers come from the same library, skip featured books and are stab
   const again = shelfFillers({ books: [...library].reverse(), exclude: ['b1', 'b0'], dateKey: '2026-11-02', perSide: 5 });
   assert.deepEqual([...again.left, ...again.right].map((item) => item.book.id), ids);
   assert.equal(shelfFillers({ books: library.slice(0, 2), exclude: ['b0', 'b1'], dateKey: 'd' }).left.length, 0);
+});
+
+test('Hot Topics follow the shelf picks in the order fetched; only online books count', () => {
+  const hot = [{ id: 'hot-en-1', external: true, title: 'New in English' }, { id: 'hot-tr-1', external: true, title: 'Yeni' }, { id: 'local', title: 'Not external' }];
+  const modules = discoveryModules({ dailyBook: shelf[0], books: shelf, dateKey: '2026-11-02', hotBooks: hot });
+  assert.deepEqual(modules.map((module) => module.id), ['today', 'again', 'hot', 'hot']);
+  assert.deepEqual(modules.slice(2).map((module) => module.book.id), ['hot-en-1', 'hot-tr-1']);
 });

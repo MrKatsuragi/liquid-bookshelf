@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Sparkles, BookCheck, Hourglass, Shuffle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Sparkles, BookCheck, Flame } from 'lucide-react';
 import { discoveryModules, shelfFillers } from '@/lib/discovery-modules';
 import { localDateKey } from '@/lib/daily-book';
 import { coverTone } from '@/lib/ui/cover-tone';
@@ -9,15 +9,14 @@ import { recordDismissDebug } from '@/lib/ui/dismiss-debug';
 const moduleCopy = {
   today: { label: 'todaysPick', copy: 'discoveryDailyCopy', Icon: Sparkles },
   again: { label: 'discoveryReadAgain', copy: 'discoveryAgainCopy', Icon: BookCheck },
-  shelf: { label: 'discoveryFromShelf', copy: 'discoveryShelfCopy', Icon: Hourglass },
-  another: { label: 'discoveryAnotherPick', copy: 'discoveryAnotherCopy', Icon: Shuffle },
+  hot: { label: 'hotTopicLabel', copy: 'hotTopicCopy', Icon: Flame },
 };
 // Cloth colours used until (or instead of, when a cover can't be read) the cover's own colour.
 const spineColors = ['#365a5c', '#6d4c3b', '#46566e', '#5a6847', '#76555b', '#3e5148', '#6b5f45', '#4d4766'];
 const idSum = (id) => [...String(id)].reduce((sum, character) => sum + character.codePointAt(0), 0);
 const spineColor = (id) => spineColors[idSum(id) % spineColors.length];
-// Binding styles (gilt rules, title label, raised bands, two-tone, plain cloth); see .shelf-feed [data-spine].
-const spineStyles = 5;
+// Binding details (gilt lines, head band, headband stripe); see [data-spine] in social-preview.css.
+const spineStyles = 3;
 // The page-turn sequence: the open book turns to its spine, the chosen book slides into
 // its place and is pulled out, then turns to show its cover. Only those two books move.
 const timings = { close: 380, move: 460, open: 480 };
@@ -53,6 +52,23 @@ function toneStyle(tone, id) {
   return { '--spine-color': tone?.color || spineColor(id), '--spine-text': tone?.text || '#f4efe4' };
 }
 
+// New releases for the feed, fetched once per day per tab (the server caches them too).
+function useHotTopics(dateKey) {
+  const [books, setBooks] = useState([]);
+  useEffect(() => {
+    const key = 'liquid-bookshelf:hot-topics';
+    try { const cached = JSON.parse(sessionStorage.getItem(key) || 'null'); if (cached?.dateKey === dateKey) { setBooks(cached.books || []); return undefined; } } catch { /* Storage may be unavailable. */ }
+    const controller = new AbortController();
+    fetch('/api/hot-topics', { signal: controller.signal }).then((response) => response.ok ? response.json() : null).then((data) => {
+      const next = Array.isArray(data?.books) ? data.books : [];
+      setBooks(next);
+      try { sessionStorage.setItem(key, JSON.stringify({ dateKey, books: next })); } catch { /* Storage may be unavailable. */ }
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [dateKey]);
+  return books;
+}
+
 // A neighbouring book from the reader's own shelf: decoration only, never interactive.
 function FillerSpine({ book, depth, renderCover }) {
   const probe = useRef(null);
@@ -81,9 +97,11 @@ export default function LibraryHighlights(props) {
   return props.dailyBook ? <Discovery key={props.dailyBook.id} {...props} /> : null;
 }
 
-function Discovery({ dailyBook, books = [], renderCover, renderBadges, onOpen, t }) {
+function Discovery({ dailyBook, books = [], renderCover, renderBadges, onOpen, languageLabel, t }) {
   const dateKey = useMemo(() => localDateKey(), []);
-  const cards = useMemo(() => discoveryModules({ dailyBook, books, dateKey }).map(({ id, book }) => ({ id, book, cover: renderCover?.(book), ...moduleCopy[id] })), [books, dailyBook, dateKey, renderCover]);
+  const hotBooks = useHotTopics(dateKey);
+  const cards = useMemo(() => discoveryModules({ dailyBook, books, dateKey, hotBooks }).map(({ id, book }) => ({ id, book, cover: renderCover?.(book), ...moduleCopy[id],
+    params: id === 'hot' ? { language: languageLabel?.(book.hotLanguage) || book.hotLanguage } : undefined })), [books, dailyBook, dateKey, hotBooks, renderCover, languageLabel]);
   // Only as many bookends as reach the shelf's edges: phones get a handful, wide screens more.
   const shelf = useRef(null);
   const group = useRef(null);
@@ -157,18 +175,18 @@ function Discovery({ dailyBook, books = [], renderCover, renderBadges, onOpen, t
         {fillers.left.map(({ book, depth }) => <FillerSpine key={book.id} book={book} depth={depth} renderCover={renderCover} />)}
         <div className="shelf-feed-books" ref={group} style={{ '--count': cards.length }}>
           {cards.map((card, index) => <FeaturedBook key={`${card.id}-${card.book.id}`} card={card} index={index} state={state}
-            label={state.open === index ? t('discoveryOpen', { title: card.book.title }) : t('discoveryShow', { label: t(card.label) })}
+            label={state.open === index ? t('discoveryOpen', { title: card.book.title }) : t('discoveryShow', { label: t(card.label, card.params) })}
             onSelect={() => (state.open === index ? open(card.book) : go(index))} />)}
         </div>
         {fillers.right.map(({ book, depth }) => <FillerSpine key={book.id} book={book} depth={depth} renderCover={renderCover} />)}
       </div>
     </div>
     <div className="shelf-feed-details" key={`${current.id}-${current.book.id}`} aria-live="polite">
-      <p className="shelf-feed-label"><Icon size={15} aria-hidden="true" />{t(current.label)}</p>
+      <p className="shelf-feed-label"><Icon size={15} aria-hidden="true" />{t(current.label, current.params)}</p>
       <button type="button" className="shelf-feed-title" onClick={() => open(current.book)}>{current.book.title}</button>
       <p className="shelf-feed-author">{current.book.author}</p>
-      <div className="shelf-feed-status">{renderBadges?.(current.book)}</div>
-      <p className="shelf-feed-copy">{t(current.copy)}</p>
+      <div className="shelf-feed-status">{!current.book.external && renderBadges?.(current.book)}</div>
+      <p className="shelf-feed-copy">{t(current.copy, current.params)}</p>
       {cards.length > 1 && <nav className="shelf-feed-nav" aria-label={t('discoveryCards')}>
         <button type="button" className="icon-button soft" aria-label={t('discoveryPrevious', { title: cards[(state.active - 1 + cards.length) % cards.length].book.title })} onClick={() => go(state.active - 1)}><ChevronLeft size={18} /></button>
         <span>{state.active + 1} / {cards.length}</span>

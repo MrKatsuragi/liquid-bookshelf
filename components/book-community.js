@@ -6,7 +6,7 @@ import { summaryAfterRating } from '@/lib/community/model';
 import { memo, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { BookOpen, Star, Send, Trash2 } from 'lucide-react';
 
-export default function BookCommunity({ metadata, entity, renderAvatar, viewerProfile, communityMode = 'live', t = key => key }) {
+export default function BookCommunity({ metadata, ratingExtra = null, notes = null, entity, renderAvatar, viewerProfile, communityMode = 'live', t = key => key }) {
   const key = entity?.canonical_key || '';
   const [data, setData] = useState(null), [rating, setRating] = useState(null);
   const [body, setBody] = useState(''), [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [pendingDelete, setPendingDelete] = useState(null);
@@ -87,13 +87,14 @@ export default function BookCommunity({ metadata, entity, renderAvatar, viewerPr
         <div className="rating-average" aria-live="polite">{summary?.count ? <strong className="rating-average-value">{summary.average.toFixed(1)}</strong> : null}<span className="rating-average-count">{summary?.count ? t('communityRatingCount', { count: summary.count }) : t('communityNoRatings')}</span></div>
         <div className="rating-controls"><RatingControl rating={rating} disabled={busy || !data?.available} onSelect={onSelectRating} t={t} />
           {rating ? <p className="rating-own">{t('communityYourRating', { rating: rating.toFixed(1) })} · <button type="button" className="rating-clear" disabled={busy || !data?.available} onClick={() => onSelectRating(0)}>{t('communityClearRating')}</button></p> : null}</div></div>
-    </>}</section></div><aside className="book-community" aria-label={t('communityLabel')} data-community-mode={communityMode}>
+    </>}{ratingExtra}</section></div><aside className="book-community" aria-label={t('communityLabel')} data-community-mode={communityMode}>
       <h3>{t('communityCommentsTitle')}</h3><p className="muted">{t('communityCommentsPublic')}</p>
       <div className="community-conversation" ref={list}>{data?.comments?.map(comment => <article className={`community-message${comment.isOwn ? ' is-own' : comment.isFriend ? ' is-friend' : ''}`} key={comment.id}>
         <header className="message-byline"><span className="message-identity">{renderAvatar?.(comment.profile) || <span className="avatar fallback">{comment.profile.username[0]}</span>}<strong>{comment.profile.username}</strong>{comment.isFriend && <span className="friend-badge">{t('socialFriend')}</span>}</span><span className="message-meta"><time dateTime={comment.created_at}>{new Date(comment.created_at).toLocaleString([], { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' })}</time>{comment.isOwn && <button type="button" className="comment-delete" aria-label={t('communityDeleteComment')} title={t('communityDeleteComment')} onClick={() => setPendingDelete(comment.id)}><Trash2 size={15} /></button>}</span></header><p>{comment.body}</p>
       </article>)}{data && !data.comments.length && <p className="community-empty">{t('communityStartConversation')}</p>}</div>
       <div className="community-composer">{renderAvatar?.(viewerProfile || { username: t('communityYou') })}<textarea ref={composer} aria-label={t('communityComposerAria')} placeholder={communityMode === 'demo' ? t('communityComposerPlaceholderDemo') : t('communityComposerPlaceholder')} value={body} maxLength={1000} rows={1} onChange={event => setBody(event.target.value)} /><button type="button" className="icon-button soft" aria-label={t('communitySendComment')} disabled={busy || !body.trim() || !data?.available} onClick={() => write('comment',{body})}><Send size={18}/></button></div><small className="muted">{body.length}/1000</small>
     {message && <p role="status" className="community-status">{message}</p>}
+    {notes}
   </aside>
   {pendingDelete && <ConfirmDialog topLayer t={t} onClose={() => setPendingDelete(null)} request={{ title: t('communityDeleteTitle'), message: t('communityDeleteBody'), danger: true, confirmLabel: t('communityDeleteConfirm'), onConfirm: () => removeComment(pendingDelete) }} />}</>;
 }

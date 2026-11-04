@@ -89,6 +89,7 @@ test('Today’s Pick performs no query, write, or navigation', () => {
   assert.ok(app.includes('<Cover book={dailyBook} large priority />'));
   assert.ok(app.includes('lockDailyBook(books'));
   assert.ok(!highlight.includes('supabase'));
-  assert.ok(!highlight.includes('fetch('));
+  // The only request is the day's Hot Topics (public, cached), never library data.
+  assert.deepEqual(highlight.match(/fetch\([^)]*\)/g), ["fetch('/api/hot-topics', { signal: controller.signal })"]);
   assert.ok(!highlight.includes('href='));
 });
