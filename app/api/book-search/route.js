@@ -16,6 +16,7 @@ import { canCacheDiscovery, discoverBooks } from '@/lib/book-search/search-servi
 import { normalizeSearchText } from '@/lib/book-search/text';
 import { authorSuggestions, fieldSearchUnavailable, titleSuggestions } from '@/lib/book-search/field-adapters';
 import { readBookMetadataCache, writeBookMetadataCache } from '@/lib/server/book-metadata-cache';
+import { capMap } from '@/lib/server/rate-limit';
 
 export const runtime = 'nodejs';
 
@@ -23,16 +24,19 @@ const memoryCache = new Map();
 const cacheVersion = 'search-v3-country-language-v18-media-type';
 const memoryCacheTtl = 20 * 60 * 1000;
 const resultLimits = { fast: 18, deep: 40 };
+// Longest search text accepted; longer input is cut (no real title or author is this long).
+const maxInputLength = 200;
+const maxMemoryEntries = 300;
 
 export async function GET(request) {
   const startedAt = Date.now();
   const { searchParams } = new URL(request.url);
-  const query = searchParams.get('q')?.trim() || '';
+  const query = searchParams.get('q')?.trim().slice(0, maxInputLength) || '';
   const field = ['title', 'author'].includes(searchParams.get('field')) ? searchParams.get('field') : '';
-  const title = searchParams.get('title')?.trim() || '';
-  const author = searchParams.get('author')?.trim() || '';
-  const rawIsbn = searchParams.get('isbn')?.trim() || '';
-  const rawIdentifier = searchParams.get('identifier')?.trim() || '';
+  const title = searchParams.get('title')?.trim().slice(0, maxInputLength) || '';
+  const author = searchParams.get('author')?.trim().slice(0, maxInputLength) || '';
+  const rawIsbn = searchParams.get('isbn')?.trim().slice(0, 40) || '';
+  const rawIdentifier = searchParams.get('identifier')?.trim().slice(0, 80) || '';
   const detectedIdentifier = rawIdentifier ? detectIdentifier(rawIdentifier, searchParams.get('identifierType')) : null;
   const detectedIsbn = ['isbn10', 'isbn13'].includes(detectedIdentifier?.type) ? detectedIdentifier.value : '';
   const isbn = normalizeIsbn(rawIsbn || detectedIsbn);
@@ -156,12 +160,16 @@ async function discoverWithCache(cacheKey, context) {
       cached: 'supabase',
     };
     memoryCache.set(cacheKey, { createdAt: Date.now(), discovery });
+    capMap(memoryCache, maxMemoryEntries);
     return discovery;
   }
 
   const discovery = await discoverBooks(context);
   const cacheable = canCacheDiscovery(discovery);
-  if (!context.field || !fieldSearchUnavailable(discovery)) memoryCache.set(cacheKey, { createdAt: Date.now(), discovery });
+  if (!context.field || !fieldSearchUnavailable(discovery)) {
+    memoryCache.set(cacheKey, { createdAt: Date.now(), discovery });
+    capMap(memoryCache, maxMemoryEntries);
+  }
   if (cacheable) {
     await writeBookMetadataCache({
       cacheKey,

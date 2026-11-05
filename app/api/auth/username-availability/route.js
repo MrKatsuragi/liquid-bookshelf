@@ -1,7 +1,17 @@
 import { NextResponse } from 'next/server';
 import { isValidUsername, resolveUsernameUserId } from '@/lib/server/username-auth';
+import { clientIp, createRateLimiter } from '@/lib/server/rate-limit';
+
+// Sign-up checks a username as it is typed, so this allows a steady pace but not a sweep
+// of the whole username list.
+const perIp = createRateLimiter({ limit: 30, windowMs: 60 * 1000 });
 
 export async function POST(request) {
+  const ip = clientIp(request);
+  if (perIp.hit(ip)) {
+    return NextResponse.json({ available: false, rateLimited: true }, { status: 429, headers: { 'Retry-After': String(perIp.retryAfter(ip)) } });
+  }
+
   let body;
   try {
     body = await request.json();

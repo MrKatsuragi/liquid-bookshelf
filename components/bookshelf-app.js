@@ -486,7 +486,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
           signal: controller.signal,
         });
         const result = await response.json();
-        setUsernameAvailability(result.available ? 'available' : (result.invalid ? 'invalid' : (result.unavailable ? 'unavailable' : 'taken')));
+        setUsernameAvailability(result.available ? 'available' : (result.invalid ? 'invalid' : (result.unavailable || !response.ok ? 'unavailable' : 'taken')));
       } catch (error) {
         if (error?.name !== 'AbortError') setUsernameAvailability('unavailable');
       }
@@ -1359,11 +1359,11 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
           ({ data, error } = await supabase.auth.setSession(result.session));
         } else {
           error = new Error(response.status === 401 ? t('loginWrong') : t('loginUnavailable'));
-          error.status = response.status === 401 ? 401 : 503;
+          error.status = [401, 429].includes(response.status) ? response.status : 503;
         }
       }
       if (error) {
-        setLoginError(error.status >= 500 || error.status === 429 || error.name === 'AuthRetryableFetchError' || error.status === 0 ? t('loginUnavailable') : t('loginWrong'));
+        setLoginError(error.status === 429 ? t('loginTooMany') : error.status >= 500 || error.name === 'AuthRetryableFetchError' || error.status === 0 ? t('loginUnavailable') : t('loginWrong'));
         return;
       }
       credentialSessionRef.current = { user: data.user, accessToken: data.session?.access_token, receivedAt: Date.now() };
@@ -5666,7 +5666,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
           signal: controller.signal,
         });
         const result = await response.json();
-        setUsernameAvailability(result.available ? 'available' : (result.invalid ? 'invalid' : (result.unavailable ? 'unavailable' : 'taken')));
+        setUsernameAvailability(result.available ? 'available' : (result.invalid ? 'invalid' : (result.unavailable || !response.ok ? 'unavailable' : 'taken')));
       } catch (error) {
         if (error?.name !== 'AbortError') setUsernameAvailability('unavailable');
       }
