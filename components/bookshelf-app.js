@@ -3582,7 +3582,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             discoveryDemo={discoveryDemo}
             dailyBook={dailyBook}
             books={books}
-            renderCover={book => <Cover book={book} large priority />}
+            renderCover={(book, options) => <Cover book={book} large priority full={Boolean(options?.full)} />}
             renderBadges={book => <Badges book={book} compact t={t} />}
             cover={dailyBook ? <Cover book={dailyBook} large priority /> : null}
             badges={dailyBook ? <Badges book={dailyBook} compact t={t} /> : null}
@@ -4375,7 +4375,7 @@ export function BookModal({
   const detailValues = [[t('publisher'), draft.publisher], [t('language'), draft.language ? localizeBookLanguageLabel(draft.language, t) : ''], [t('year'), draft.publication_year],
     [t('series'), draft.series ? [draft.series, draft.issue_number && `#${draft.issue_number}`].filter(Boolean).join(' ') : ''], ['ISBN', draft.isbn]].filter(([, value]) => value);
   const detailMetadata = <div className="book-detail-metadata">
-        <div className="book-detail-cover"><Cover book={coverPreviewBook} large priority /></div>
+        <div className="book-detail-cover"><Cover book={coverPreviewBook} large priority full /></div>
         <Badges detail book={{ ...draft, tags: draft.tags.map(name => ({ id: name, name })) }} t={t} />
         <dl className="detail-values">{detailValues.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
         <div className="detail-actions">{onAddToLibrary && <button type="button" className="soft-button detail-edit detail-add" onClick={onAddToLibrary}><BookPlus size={16} /> {t('addToLibrary')}</button>}{!readOnly && <button type="button" className="soft-button detail-edit" onClick={onEditMode}><Pencil size={16} /> {t('edit')}</button>}{onShare && <button type="button" className="soft-button detail-share" onClick={onShare}><Share2 size={16} /> {t('socialShare')}</button>}{onToggleRead && <button type="button" className="soft-button detail-read" aria-pressed={Boolean(draft.is_read)} onClick={onToggleRead}>{draft.is_read ? <Circle size={16} /> : <CheckCircle2 size={16} />} {draft.is_read ? t('markUnread') : t('markRead')}</button>}{onDelete && <button type="button" className="soft-button detail-delete danger" onClick={onDelete}><Trash2 size={16} /> {t('delete')}</button>}</div>
@@ -4425,7 +4425,7 @@ export function BookModal({
           <div className="edit-panel">
             <div className="selected-book-editor">
               <div className="editable-cover">
-                <Cover book={coverPreviewBook} large priority />
+                <Cover book={coverPreviewBook} large priority full />
                 <div className="cover-overlay-actions">
                   <button type="button" className="cover-overlay-button" title={t('findCover')} aria-label={t('findCover')} onClick={() => { setBookLookup(draft.isbn || draft.title); setSuggestionsOpen(true); }}><WandSparkles size={16} /><span className="cover-action-label">{t('findCover')}</span></button>
                   <label className="cover-overlay-button" title={t('uploadCover')} aria-label={t('uploadCover')}>
@@ -5917,7 +5917,9 @@ function PasswordChangePanel({ onBack, onSubmit, t }) {
   );
 }
 
-export function Cover({ book, large = false, priority = false }) {
+// Cards, spines and menus get the cached small copy; `full` is for covers shown big
+// (Book Detail, the editor, the feed's open book). See lib/ui/cover-thumbnail.js.
+export function Cover({ book, large = false, priority = false, full = false }) {
   const [failedUrl, setFailedUrl] = useState('');
   const context=useContext(PrivateCoverCacheContext);
   const element=useRef(null);
@@ -5926,17 +5928,17 @@ export function Cover({ book, large = false, priority = false }) {
   const image=bookImageIdentity(book);
   const imageBucket=image?.bucket,path=image?.path;
   const privateImage=Boolean(context && !book.preview_suggested && image && (book.cover_path || book.id));
-  const imageKey=`${imageBucket}:${path}:${version}`;
+  const imageKey=`${imageBucket}:${path}:${version}:${full ? 'full' : 'thumb'}`;
   const coverUrl = privateImage ? (localImage?.key===imageKey?localImage.url:'') : book.cover_display_url || book.cover_url || '';
   useEffect(()=>{
     if(!privateImage) return;
     let cancelled=false;
-    const resolve=async()=>{const url=await context.cache.resolveImage(imageBucket,path,version,()=>imageBucket==='book-covers'?context.resolveCover(path):Promise.resolve(path));if(!cancelled)setLocalImage({key:imageKey,url});};
+    const resolve=async()=>{const url=await context.cache.resolveImage(imageBucket,path,version,()=>imageBucket==='book-covers'?context.resolveCover(path):Promise.resolve(path),{thumbnail:!full});if(!cancelled)setLocalImage({key:imageKey,url});};
     if(priority || typeof IntersectionObserver==='undefined'){resolve();return()=>{cancelled=true;};}
     const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();resolve();}},{rootMargin:'200px'});
     if(element.current)observer.observe(element.current);
     return()=>{cancelled=true;observer.disconnect();};
-  },[privateImage,context,imageBucket,path,version,imageKey,priority]);
+  },[privateImage,context,imageBucket,path,version,imageKey,priority,full]);
 
   useEffect(() => {
     setFailedUrl('');

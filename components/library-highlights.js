@@ -100,7 +100,7 @@ export default function LibraryHighlights(props) {
 function Discovery({ dailyBook, books = [], renderCover, renderBadges, onOpen, languageLabel, searching = false, t }) {
   const dateKey = useMemo(() => localDateKey(), []);
   const hotBooks = useHotTopics(dateKey);
-  const cards = useMemo(() => discoveryModules({ dailyBook, books, dateKey, hotBooks }).map(({ id, book }) => ({ id, book, cover: renderCover?.(book), ...moduleCopy[id],
+  const cards = useMemo(() => discoveryModules({ dailyBook, books, dateKey, hotBooks }).map(({ id, book }) => ({ id, book, cover: renderCover?.(book, { full: true }), ...moduleCopy[id],
     params: id === 'hot' ? { language: languageLabel?.(book.hotLanguage) || book.hotLanguage } : undefined })), [books, dailyBook, dateKey, hotBooks, renderCover, languageLabel]);
   // Only as many bookends as reach the shelf's edges: phones get a handful, wide screens more.
   const shelf = useRef(null);
