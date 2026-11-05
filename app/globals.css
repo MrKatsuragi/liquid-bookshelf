@@ -1194,12 +1194,12 @@ select {
   stroke-width: 2.5;
 }
 
-/* Rests 14px under the pinned toolbar like the feed, then docks flush against the toolbar's
-   bottom edge (toolbar top 14px + its measured height) once the page scrolls: no gap for
-   cards to show through, and no filler strip that could clash with the page background. */
+/* Rests and sticks 14px under the pinned toolbar (toolbar top 14px + its measured height +
+   14px), the same gap the feed has. The gap stays see-through but not clickable: see
+   .bulk-bar::before in app-consistency.css. */
 .bulk-bar {
   position: sticky;
-  top: calc(env(safe-area-inset-top) + 14px + var(--toolbar-height, 62px));
+  top: calc(env(safe-area-inset-top) + 28px + var(--toolbar-height, 62px));
   /* Above card controls (select button is 21), below the toolbar strips. */
   z-index: calc(var(--z-toolbar) - 2);
   display: grid;
