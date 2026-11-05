@@ -613,3 +613,29 @@
 .tour-copy { overflow:auto; min-height:0; display:grid; align-content:start; gap:10px; }
 .tour-actions { position:static; padding:0; background:transparent; }
 [data-tour='discovery'],[data-tour='book-card'],[data-tour='empty-library'] { scroll-margin-top:110px; }
+
+/* Tester tools (tester accounts only) and the owner's tester list. */
+.profile-modal.tester-tools { width: min(560px, 100%); }
+.tester-tools .modal-header h2 { display: inline-flex; align-items: center; gap: 8px; }
+.tester-tools-body { display: grid; gap: 18px; padding: 4px 0 6px; }
+.tester-tools-section { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--app-panel-edge); }
+.tester-tools-section:first-of-type { padding-top: 0; border-top: 0; }
+.tester-tools-section h3 { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 1rem; }
+.tester-tools-hint { margin: 0; font-size: .86rem; opacity: .75; line-height: 1.45; }
+.tester-tools-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.tester-tools-row .ghost-button { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; }
+.tester-tools-row .ghost-button.danger { color: #c4554a; }
+.tester-tools-custom input { width: 92px; min-height: 38px; padding: 0 12px; border: 1px solid var(--app-panel-edge); border-radius: 12px; background: transparent; color: inherit; font: inherit; }
+.tester-tools-friends { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.tester-tools-friends li { display: grid; gap: 8px; }
+.tester-tools-friend { display: flex; align-items: baseline; gap: 10px; }
+.tester-tools-friend strong { text-transform: capitalize; }
+.tester-tools-friend small { opacity: .7; }
+.tester-tools-message { margin: 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, currentColor 8%, transparent); font-size: .9rem; }
+.tester-admin { margin-top: 24px; display: grid; gap: 12px; }
+.tester-admin h2 { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
+.tester-admin-form { display: flex; flex-wrap: wrap; gap: 8px; }
+.tester-admin-form input { flex: 1 1 200px; min-height: 42px; padding: 0 14px; border: 1px solid currentColor; border-radius: 12px; background: transparent; color: inherit; font: inherit; opacity: .9; }
+.tester-admin-message { margin: 0; }
+.tester-admin-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.tester-admin-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

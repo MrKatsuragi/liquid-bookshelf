@@ -56,10 +56,12 @@ import {
   UserRound,
   WandSparkles,
   X,
+  FlaskConical,
 } from 'lucide-react';
 import FeedbackMenu, { useFeedbackAdmin } from '@/components/feedback-menu';
 import FeedbackForm from '@/components/feedback-form';
 import ConfirmDialog from '@/components/confirm-dialog';
+import TesterTools from '@/components/tester-tools';
 import LibraryHighlights from '@/components/library-highlights';
 import BookCommunity from '@/components/book-community';
 import { socialNoticeText } from '@/lib/social/messages';
@@ -3663,6 +3665,11 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                   setAccountMenuView('main');
                   exportLibraryToExcel();
                 }}
+                onOpenTesterTools={session?.user?.app_metadata?.tester === true ? () => {
+                  setAccountMenuOpen(false);
+                  setAccountMenuView('main');
+                  setModal('tester');
+                } : undefined}
                 onReplayTutorial={() => {
                   // Reset Tutorials: every menu tour shows again, and the main tour starts now.
                   resetContextTours();
@@ -3899,6 +3906,28 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       {social.active && social.state.panel && createPortal(<PreviewSocialPanel t={t} dismissGuard={dismissInteractionGuardRef.current} social={social} books={displayBooks} renderCover={book => <Cover book={book} large />} renderAvatar={person => <SocialAvatar person={person} />} />, document.body)}
       {social.active && social.state.notice && !social.state.panel && <div className="social-toast" role="status">{socialNoticeText(social.state,t)}</div>}
 
+      {modal === 'tester' && (
+        <TesterTools
+          onClose={() => setModal(null)}
+          onChanged={async () => {
+            await refreshLibrary();
+            social.refresh?.();
+          }}
+          onReset={async () => {
+            // The server reset the account; clear this browser's copies too, then start the
+            // welcome tour. The refreshed session brings back the Terms prompt.
+            const userId = session?.user?.id;
+            resetContextTours();
+            try { localStorage.removeItem(`liquid-bookshelf:getting-started:${userId}`); } catch { /* Storage may be unavailable. */ }
+            setChecklistTick((tick) => tick + 1);
+            await (await ensureLocalCache())?.clearLibrary();
+            await supabase?.auth.refreshSession();
+            await refreshLibrary();
+            social.refresh?.();
+            restartOnboarding();
+          }}
+        />
+      )}
       {modal === 'profile' && (
         <ProfileModal
           email={session?.user?.email}
@@ -4277,6 +4306,7 @@ function AccountMenu({
   onEditProfile,
   onExport,
   onReplayTutorial,
+  onOpenTesterTools,
   onSignOut,
   t,
 }) {
@@ -4386,6 +4416,11 @@ function AccountMenu({
         {onReplayTutorial && (
           <button type="button" className="account-menu-row" onClick={onReplayTutorial} role="menuitem">
             <span><HelpCircle size={16} /> {t('replayTutorial')}</span>
+          </button>
+        )}
+        {onOpenTesterTools && (
+          <button type="button" className="account-menu-row" onClick={onOpenTesterTools} role="menuitem" aria-haspopup="dialog">
+            <span><FlaskConical size={16} /> Tester tools</span>
           </button>
         )}
       </div>

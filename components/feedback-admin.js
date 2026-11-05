@@ -1,4 +1,5 @@
 "use client";
+import TesterAdmin from "@/components/tester-admin";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Archive, Bug, Lightbulb, RefreshCw, X } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
@@ -298,6 +299,7 @@ export default function FeedbackAdmin() {
           </div>
         )}
       </section>
+      <TesterAdmin />
       {selected && (
         <FeedbackDetail
           key={selected.row.id}
