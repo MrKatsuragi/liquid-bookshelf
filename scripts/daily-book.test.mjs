@@ -99,7 +99,7 @@ test('feed arrows stay put: every details row has a fixed size, with or without 
   const rows = css.match(/\.shelf-feed-details ?\{[^}]*grid-template-rows:([^;]*);/g) || [];
   assert.ok(rows.length >= 2);
   // A fixed-height block with the arrows in the last, flexible row; row 1 (label + chip) is one chip high.
-  for (const rule of rows) assert.ok(/grid-template-rows: ?26px .*minmax(0,1fr)/.test(rule), rule);
+  for (const rule of rows) assert.ok(rule.includes('grid-template-rows:26px') && rule.includes('minmax(0,1fr)'), rule);
   assert.ok(css.includes('.shelf-feed-details > .shelf-feed-nav { align-self:end; }'));
 });
 
