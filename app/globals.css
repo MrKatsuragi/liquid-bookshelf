@@ -1825,6 +1825,14 @@ select {
   -webkit-user-drag: none;
 }
 
+/* While a quick menu is open (see BookshelfApp), nothing on the page can be selected. */
+html.no-text-select,
+html.no-text-select * {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :where(button, [role="button"]):not(:disabled):active,
   .book-card:active {

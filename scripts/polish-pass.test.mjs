@@ -103,3 +103,9 @@ test('holding a card never selects its text; the Share send step has no outer bo
   const social = readFileSync(new URL('../app/social-preview.css', import.meta.url), 'utf8');
   assert.ok(social.includes('.social-send-review { padding:0; border:0; border-radius:0; background:none; }'));
 });
+
+test('an open quick menu turns off text selection page-wide (Safari kept the hold going)', () => {
+  assert.ok(app.includes("root.classList.add('no-text-select');"));
+  assert.ok(app.includes("document.addEventListener('selectstart', stopSelection);"));
+  assert.ok(readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8').includes('html.no-text-select *'));
+});

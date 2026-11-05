@@ -302,6 +302,20 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const [languageInitializedAt, setLanguageInitializedAt] = useState('');
   const [accountMenuPosition, setAccountMenuPosition] = useState({});
   const [openMenuId, setOpenMenuId] = useState(null);
+  // The quick menu opens while the finger is still down; without this, Safari carries on the
+  // hold over the page behind it and starts selecting text (blue highlight, magnifier).
+  useEffect(() => {
+    if (!openMenuId) return undefined;
+    const root = document.documentElement;
+    const stopSelection = (event) => event.preventDefault();
+    root.classList.add('no-text-select');
+    document.addEventListener('selectstart', stopSelection);
+    return () => {
+      root.classList.remove('no-text-select');
+      document.removeEventListener('selectstart', stopSelection);
+      window.getSelection?.()?.removeAllRanges();
+    };
+  }, [openMenuId]);
   const [viewMode, setViewMode] = useState('medium');
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [themePreference, setThemePreference] = useState('system');
