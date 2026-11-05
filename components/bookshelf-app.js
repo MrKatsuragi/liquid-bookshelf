@@ -3899,16 +3899,6 @@ function BulkActionBar({
   // Phones show one row; the action groups move into a small menu behind ⋯.
   const [moreOpen, setMoreOpen] = useState(false);
   const barRef = useRef(null);
-  // The strip that hides cards between the toolbar and this bar only shows once the page has
-  // scrolled: at the top it would be a band of solid colour on the gradient page background.
-  useEffect(() => {
-    const bar = barRef.current;
-    if (!bar) return undefined;
-    const update = () => bar.toggleAttribute('data-scrolled', window.scrollY > 0);
-    update();
-    window.addEventListener('scroll', update, { passive: true });
-    return () => window.removeEventListener('scroll', update);
-  }, []);
   useEffect(() => {
     if (!moreOpen) return undefined;
     const closeOutside = (event) => { if (!barRef.current?.contains(event.target)) setMoreOpen(false); };

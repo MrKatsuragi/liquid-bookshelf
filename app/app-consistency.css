@@ -66,12 +66,8 @@
 /* Same title as the Add Book bar everywhere (Friends, Inbox, Book Detail). */
 .social-panel .social-heading h2,
 .book-detail .detail-featured-header h2 { margin: 0; font-family: inherit; font-size: clamp(1.15rem, 2vw, 1.35rem); font-weight: 700; line-height: 1.25; }
-/* Sticky selection bar: solid, with a strip of page colour filling the gap up to the pinned
-   toolbar (as .toolbar::before does above it), so scrolled cards never show around it. */
+/* Sticky selection bar: solid, so scrolled cards never show through it. */
 .bulk-bar.glass, [data-resolved-theme] .bulk-bar.glass { background: var(--app-panel-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.bulk-bar:not([data-scrolled])::before { content: none; }
-.bulk-bar::before { content: ''; position: absolute; z-index: -1; left: -50vw; right: -50vw; bottom: 100%; height: 14px; background: #e3eae7; pointer-events: none; }
-[data-resolved-theme='dark'] .bulk-bar::before { background: #1b2024; }
 /* Toolbar search: a clear button at the right end once something is typed. */
 .search-filter .search-clear { flex: 0 0 auto; display: grid; place-items: center; width: 30px; height: 30px; margin-right: -4px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; opacity: .7; cursor: pointer; }
 .search-filter .search-clear:hover, .search-filter .search-clear:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
