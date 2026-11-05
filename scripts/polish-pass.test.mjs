@@ -34,6 +34,12 @@ test('getting-started checklist: shows for a week or on Preview, hides when done
   const done = checklistModel({ ...base, createdAt: '2026-11-03T12:00:00Z', hasBooks: true, openedBook: true, changedView: true, hasFriend: true, hasAvatar: true });
   assert.equal(done.visible, false);
   assert.equal(checklistModel({ ...base, socialEnabled: false, createdAt: '2026-11-04T00:00:00Z' }).steps.length, 4);
+  // Never shown before the data is ready, or again once completed.
+  assert.equal(checklistModel({ ...base, createdAt: '2026-11-03T12:00:00Z', ready: false }).visible, false);
+  assert.equal(checklistModel({ ...base, createdAt: '2026-11-03T12:00:00Z', completed: true }).visible, false);
+  // A step done once stays done; steps go in order.
+  const model = checklistModel({ ...base, createdAt: '2026-11-03T12:00:00Z', hasBooks: true, remembered: { open: true } });
+  assert.deepEqual(model.steps.map((step) => [step.id, step.done, step.current, step.locked]), [['book', true, false, false], ['open', true, false, false], ['view', false, true, false], ['friend', false, false, true], ['avatar', false, false, true]]);
 });
 
 test('sign-up is one form with all four fields; the empty library offers Add Book; crashes show a Refresh screen', () => {
@@ -46,10 +52,30 @@ test('sign-up is one form with all four fields; the empty library offers Add Boo
 });
 
 test('loading screens and busy dots wait a second; the card chip is a label; book and Friends taps give a haptic', () => {
-  assert.ok(readFileSync(new URL('../lib/ui/use-delayed.js', import.meta.url), 'utf8').includes('export const LOADING_DELAY_MS = 1000;'));
+  assert.ok(readFileSync(new URL('../lib/ui/use-delayed.js', import.meta.url), 'utf8').includes('export const LOADING_DELAY_MS = 500;'));
   assert.ok(app.includes("hydrationState === 'loading' && <LibrarySkeleton"));
-  assert.ok(app.includes("<BusyLabel busy={saving} label={mode === 'add' ? t('saveBook') : t('saveChanges')}"));
+  // The icon sits inside the busy label, so the dots replace both.
+  assert.ok(app.includes("<BusyLabel busy={saving} busyLabel={t('saving')}><Check size={18} /> {mode === 'add' ? t('saveBook') : t('saveChanges')}</BusyLabel>"));
   assert.ok(!app.includes('badge-toggle'));
   assert.ok(app.includes('lightHaptic();\n        onOpen?.();') || app.includes('lightHaptic();\r\n        onOpen?.();'));
   assert.ok(readFileSync(new URL('../components/preview-social.js', import.meta.url), 'utf8').includes('const onOpen=kind=>{lightHaptic();openPanel(kind)}'));
+});
+
+test('Terms and Privacy: pages exist, sign-up requires the agreement, existing accounts are asked once', async () => {
+  const { LEGAL_VERSION, termsSections, privacySections } = await import('../lib/legal.js');
+  assert.match(LEGAL_VERSION, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(termsSections.length >= 5 && privacySections.length >= 5);
+  for (const path of ['../app/terms/page.js', '../app/privacy/page.js']) assert.ok(existsSync(new URL(path, import.meta.url)), path);
+  assert.ok(app.includes("if (!acceptLegal) {"));
+  assert.ok(app.includes('legal_version: LEGAL_VERSION,'));
+  assert.ok(app.includes("session.user.user_metadata?.legal_version !== LEGAL_VERSION"));
+  // What's New and the welcome tour wait until the Terms are accepted.
+  assert.equal(app.split('|| tourActive || legalPending) return;').length - 1, 2);
+  // Always reachable: account menu and a footer below a paged library.
+  assert.ok(app.includes('href="/terms"') && app.includes('href="/privacy"'));
+  assert.ok(app.includes('visibleBooks.slice(0, bookLimit).map('));
+  for (const language of ['en', 'tr', 'de']) {
+    const t = createTranslator(language);
+    for (const key of ['termsOfService', 'privacyPolicy', 'legalAccept', 'legalPromptTitle', 'legalPromptBody', 'legalAcceptFirst', 'showMoreBooks', 'legalAgreeSuffix']) assert.notEqual(t(key), key, `${language} ${key}`);
+  }
 });

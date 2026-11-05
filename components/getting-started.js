@@ -30,9 +30,10 @@ export default function GettingStarted({ userId, model, actions, t }) {
     </header>
     <div className="getting-started-bar" aria-hidden="true"><span style={{ width: `${(model.done / model.steps.length) * 100}%` }} /></div>
     <ol>
-      {model.steps.map((step) => <li key={step.id} className={step.done ? 'is-done' : ''}>
-        <button type="button" disabled={step.done} onClick={() => actions[step.id]?.()}>
-          <span className="getting-started-check" aria-hidden="true">{step.done && <Check size={13} />}</span>
+      {/* Numbered steps in order: the current one is the only one to act on; later ones wait. */}
+      {model.steps.map((step, index) => <li key={step.id} className={step.done ? 'is-done' : step.current ? 'is-current' : 'is-locked'} aria-current={step.current ? 'step' : undefined}>
+        <button type="button" disabled={!step.current} onClick={() => actions[step.id]?.()}>
+          <span className="getting-started-check" aria-hidden="true">{step.done ? <Check size={13} /> : index + 1}</span>
           <span>{t(labels[step.id])}</span>
         </button>
       </li>)}

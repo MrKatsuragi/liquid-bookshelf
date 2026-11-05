@@ -70,6 +70,29 @@
    fills the 7px gap up to the toolbar, so a tap there can't open or select the card behind. */
 .bulk-bar.glass, [data-resolved-theme] .bulk-bar.glass { background: var(--app-panel-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .bulk-bar::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 8px; }
+/* Sign-up agreement, the one-time Terms prompt, Show more and the footer. */
+.legal-accept { display: flex; align-items: flex-start; gap: 10px; font-size: .9rem; line-height: 1.45; cursor: pointer; }
+.legal-accept input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: #4f9a6a; }
+.legal-accept a, .legal-prompt-links a { color: inherit; font-weight: 700; }
+.legal-prompt-backdrop { z-index: calc(var(--z-tour) + 10); }
+.legal-prompt { display: grid; gap: 12px; width: min(420px, 100%); padding: 24px; border: 1px solid color-mix(in srgb, currentColor 14%, transparent); border-radius: 20px; background: var(--app-panel-surface); }
+.legal-prompt h2 { margin: 0; font-size: 1.25rem; }
+.legal-prompt p { margin: 0; line-height: 1.55; }
+.legal-prompt-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+.legal-prompt-actions button { min-height: 44px; padding: 0 18px; border-radius: 12px; }
+.library-more { display: flex; justify-content: center; margin: 18px 0 8px; }
+.library-more button { min-height: 44px; padding: 0 22px; border-radius: 12px; }
+.app-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin: 28px 0 calc(24px + env(safe-area-inset-bottom)); font-size: .85rem; opacity: .7; }
+.app-footer a { color: inherit; }
+/* Terms and Privacy pages: one readable column on the reading-room surface. */
+.legal-page { min-height: 100dvh; padding: clamp(16px, 4vw, 48px) 16px; }
+.legal-card { width: min(720px, 100%); margin: 0 auto; padding: clamp(20px, 4vw, 40px); border: 1px solid color-mix(in srgb, currentColor 12%, transparent); border-radius: 20px; background: var(--app-panel-surface); line-height: 1.65; }
+.legal-card h1 { margin: 12px 0 4px; font-family: Georgia, serif; font-size: clamp(1.7rem, 4vw, 2.3rem); }
+.legal-card h2 { margin: 28px 0 6px; font-size: 1.1rem; }
+.legal-card p { margin: 0 0 10px; }
+.legal-updated { opacity: .65; font-size: .9rem; }
+.legal-back, .legal-other a { color: inherit; font-weight: 600; }
+.legal-other { margin-top: 28px; }
 /* Crash screen: one short message and a Refresh button in the middle of the page. */
 .crash-screen { display: grid; place-items: center; min-height: 100dvh; padding: 24px; }
 .crash-card { display: grid; justify-items: center; gap: 12px; width: min(360px, 100%); padding: 28px 24px; border: 1px solid color-mix(in srgb, currentColor 14%, transparent); border-radius: 20px; background: var(--app-panel-surface); text-align: center; }
@@ -96,6 +119,10 @@
 .getting-started li button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 8px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; font-size: .9rem; text-align: left; cursor: pointer; }
 .getting-started li button:hover:not(:disabled) { background: color-mix(in srgb, currentColor 8%, transparent); }
 .getting-started li.is-done button { cursor: default; opacity: .6; text-decoration: line-through; }
+.getting-started li.is-current button { background: color-mix(in srgb, currentColor 8%, transparent); font-weight: 700; }
+.getting-started li.is-current .getting-started-check { border-color: currentColor; }
+.getting-started li.is-locked button { cursor: default; opacity: .45; }
+.getting-started-check { font-size: .72rem; font-weight: 700; }
 .getting-started-check { display: grid; place-items: center; flex: 0 0 20px; width: 20px; height: 20px; border: 1.5px solid color-mix(in srgb, currentColor 40%, transparent); border-radius: 50%; }
 .getting-started li.is-done .getting-started-check { border-color: #4f9a6a; background: #4f9a6a; color: #fff; }
 .getting-started.is-minimized { display: inline-flex; align-items: center; gap: 8px; width: auto; padding: 10px 14px; border-radius: 999px; color: inherit; font: inherit; cursor: pointer; }
@@ -105,7 +132,7 @@
    hidden label keeps the button's width, so nothing jumps. */
 .busy-dots { position: relative; display: inline-grid; place-items: center; }
 .busy-dots > * { grid-area: 1 / 1; }
-.busy-dots-label { visibility: hidden; }
+.busy-dots-label { display: inline-flex; align-items: center; gap: 6px; visibility: hidden; }
 .busy-dots-row { display: inline-flex; align-items: center; gap: 5px; }
 .busy-dots-row i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: busy-dot 1s ease-in-out infinite; }
 .busy-dots-row i:nth-child(2) { animation-delay: .15s; }

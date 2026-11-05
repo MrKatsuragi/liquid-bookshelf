@@ -21,6 +21,7 @@ import {
   Circle,
   Download,
   Eraser,
+  FileText,
   Eye,
   EyeOff,
   Globe2,
@@ -92,6 +93,7 @@ import { lockBodyScroll } from '@/lib/ui/body-scroll-lock';
 import { lightHaptic } from '@/lib/ui/haptic';
 import { friendlyErrorKey } from '@/lib/ui/friendly-error';
 import { onboardingDone, TOUR_REVISION_AT } from '@/lib/onboarding';
+import { LEGAL_VERSION } from '@/lib/legal';
 import { LibrarySkeleton } from '@/components/loading-skeleton';
 import { BusyLabel } from '@/components/busy-dots';
 import GettingStarted, { checklistModel, markChecklist, readChecklistState } from '@/components/getting-started';
@@ -261,6 +263,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const [loginError, setLoginError] = useState('');
   const [signInLoading, setSignInLoading] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [acceptLegal, setAcceptLegal] = useState(false);
+  const [legalSaving, setLegalSaving] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [showSigninPassword, setShowSigninPassword] = useState(false);
@@ -1452,6 +1456,10 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         showNotice(t('enterSignupFields'), 'warning');
         return;
       }
+      if (!acceptLegal) {
+        showNotice(t('legalAcceptFirst'), 'warning');
+        return;
+      }
       if (password !== confirmPassword) {
         showNotice(t('passwordsMustMatch'), 'warning');
         return;
@@ -1467,6 +1475,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             profileAvatarId: pickRandomDefaultAvatarId(),
             themePreference,
             appLanguage,
+            legal_version: LEGAL_VERSION,
+            legal_accepted_at: new Date().toISOString(),
           },
         },
       });
@@ -2383,6 +2393,19 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     }
   }
 
+  // Terms and Privacy: accounts that haven't accepted the current version are asked once.
+  async function acceptLegalTerms() {
+    if (!supabase || legalSaving) return;
+    setLegalSaving(true);
+    try {
+      const { data, error } = await supabase.auth.updateUser({ data: { legal_version: LEGAL_VERSION, legal_accepted_at: new Date().toISOString() } });
+      if (error) { showNotice(t(friendlyErrorKey(error)), 'error'); return; }
+      if (data?.user) setSession((current) => (current ? { ...current, user: data.user } : current));
+    } finally {
+      setLegalSaving(false);
+    }
+  }
+
   async function signOut() {
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
@@ -3035,7 +3058,15 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   useEffect(() => startDismissDebug(discoveryDemo), [discoveryDemo]);
   // Getting-started checklist (components/getting-started.js): steps the data can't show
   // (opened a book, changed the view) are remembered in this browser.
+  // Accounts that haven't accepted the current Terms and Privacy Policy are asked once.
+  const legalPending = Boolean(session?.user) && hydrationState === 'ready' && session.user.user_metadata?.legal_version !== LEGAL_VERSION;
   const [checklistTick, setChecklistTick] = useState(0);
+  // How many books the library shows before "Show more": a page per screen size, reset when
+  // the filter, search or sort changes.
+  const [bookLimit, setBookLimit] = useState(() => bookPageSize());
+  useEffect(() => { setBookLimit(bookPageSize()); }, [activeTab, searchText, sortBy]);
+  // Set once the account's saved tours and checklist state have loaded (see loadAccountTours).
+  const [toursLoadedFor, setToursLoadedFor] = useState('');
   const checklistUserId = session?.user?.id || '';
   function noteChecklist(field) {
     if (!checklistUserId || readChecklistState(checklistUserId)[field]) return;
@@ -3045,10 +3076,24 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const checklistSaved = useMemo(() => (checklistUserId ? readChecklistState(checklistUserId) : {}), [checklistUserId, checklistTick]);
   const gettingStarted = checklistModel({
     createdAt: session?.user?.created_at, forceShow: checklistPreview,
+    // Wait for the account's saved state and the friends list, so nothing flashes on refresh.
+    ready: toursLoadedFor === checklistUserId && (!social.live || Boolean(social.state?.loaded)),
+    completed: seenContextTours().has('getting-started'), remembered: checklistSaved.steps || {},
     hasBooks: books.length > 0, openedBook: Boolean(checklistSaved.opened), changedView: Boolean(checklistSaved.viewChanged),
     hasFriend: (social.state?.friends?.length || 0) + (social.state?.sentRequests?.length || 0) > 0,
     hasAvatar: Boolean(profileAvatarId || profileAvatarPath), socialEnabled: social.active,
   });
+  const checklistDoneIds = gettingStarted.steps.filter((step) => step.done).map((step) => step.id).join(',');
+  useEffect(() => {
+    if (!checklistUserId || toursLoadedFor !== checklistUserId) return;
+    const saved = readChecklistState(checklistUserId);
+    const steps = { ...(saved.steps || {}) };
+    let changed = false;
+    for (const id of checklistDoneIds.split(',').filter(Boolean)) if (!steps[id]) { steps[id] = true; changed = true; }
+    if (changed) { try { localStorage.setItem(`liquid-bookshelf:getting-started:${checklistUserId}`, JSON.stringify({ ...saved, steps })); } catch { /* Storage may be unavailable. */ } }
+    // Finished once means finished for good, on every device.
+    if (gettingStarted.allDone && !seenContextTours().has('getting-started')) markContextTourSeen('getting-started');
+  }, [checklistUserId, checklistDoneIds, gettingStarted.allDone, toursLoadedFor]);
   const checklistActions = {
     book: openAddBook,
     open: () => { if (books[0]) openBookDetail(books[0]); else openAddBook(); },
@@ -3056,7 +3101,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     friend: () => social.open({ kind: 'friends' }),
     avatar: () => setModal('profile'),
   };
-  const [toursLoadedFor, setToursLoadedFor] = useState('');
   useEffect(() => {
     const userId = session?.user?.id;
     if (!userId || !profileReady) return undefined;
@@ -3069,11 +3113,11 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       : modal === 'add' ? 'add'
         : ['friends', 'inbox'].includes(social.state.panel?.kind) ? social.state.panel.kind : null;
   useEffect(() => {
-    if (!contextTourKind || tourActive || contextTour || toursLoadedFor !== session?.user?.id || seenContextTours().has(contextTourKind)) return undefined;
+    if (!contextTourKind || tourActive || contextTour || legalPending || toursLoadedFor !== session?.user?.id || seenContextTours().has(contextTourKind)) return undefined;
     // Give the menu a moment to render its controls before the tour measures them.
     const timer = window.setTimeout(() => { setContextTourStep(0); setContextTour(contextTourKind); }, 450);
     return () => window.clearTimeout(timer);
-  }, [contextTourKind, tourActive, contextTour, toursLoadedFor, session?.user?.id]);
+  }, [contextTourKind, tourActive, contextTour, legalPending, toursLoadedFor, session?.user?.id]);
   // The menu closing ends its tour; it then counts as seen, like Skip or Finish.
   useEffect(() => { if (contextTour && contextTourKind !== contextTour) { markContextTourSeen(contextTour); setContextTour(null); } }, [contextTour, contextTourKind]);
   const finishContextTour = useCallback(() => { setContextTour((current) => { if (current) markContextTourSeen(current); return null; }); }, []);
@@ -3163,13 +3207,13 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   );
 
   useEffect(() => {
-    if (!session?.user || !profileReady || updateSplashOpen || tourActive) return;
+    if (!session?.user || !profileReady || updateSplashOpen || tourActive || legalPending) return;
     if (lastSeenRelease === currentReleaseId) return;
     setUpdateSplashOpen(true);
-  }, [lastSeenRelease, profileReady, session?.user, tourActive, updateSplashOpen]);
+  }, [lastSeenRelease, profileReady, session?.user, tourActive, updateSplashOpen, legalPending]);
 
   useEffect(() => {
-    if (!session?.user || !profileReady || updateSplashOpen || tourActive) return;
+    if (!session?.user || !profileReady || updateSplashOpen || tourActive || legalPending) return;
     if (lastSeenRelease !== currentReleaseId) return;
     if (onboardingCompleted) return;
     if (autoOnboardingHandledRef.current) return;
@@ -3177,7 +3221,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     setTourReplayMode(false);
     setTourActive(true);
     setTourStep(0);
-  }, [lastSeenRelease, onboardingCompleted, profileReady, session?.user, tourActive, updateSplashOpen]);
+  }, [lastSeenRelease, onboardingCompleted, profileReady, session?.user, tourActive, updateSplashOpen, legalPending]);
 
   async function acknowledgeReleaseSplash() {
     if (!supabase || !session?.user) return;
@@ -3343,6 +3387,10 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                       onToggle={() => setShowConfirmPassword((current) => !current)}
                       t={t}
                     />
+                  </label>
+                  <label className="legal-accept">
+                    <input type="checkbox" checked={acceptLegal} onChange={(event) => setAcceptLegal(event.target.checked)} />
+                    <span>{t('legalAgreePrefix')} <a href="/terms" target="_blank" rel="noopener">{t('termsOfService')}</a> {t('legalAnd')} <a href="/privacy" target="_blank" rel="noopener">{t('privacyPolicy')}</a>{t('legalAgreeSuffix')}</span>
                   </label>
                   <button type="submit" className="primary-button" disabled={signupBusy}><BusyLabel busy={signupBusy} label={t('createAccount')} /></button>
                 </form>
@@ -3671,7 +3719,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             )}
             {!loading &&
               !libraryLoadError &&
-              visibleBooks.map((book, index) => (
+              visibleBooks.slice(0, bookLimit).map((book, index) => (
                 <BookCard
                   key={book.id}
                   index={index}
@@ -3715,7 +3763,18 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
               )
             )}
           </section>
-          {!tourActive && !contextTour && <GettingStarted userId={checklistUserId} model={gettingStarted} actions={checklistActions} t={t} />}
+          {/* Long libraries show a page at a time, so the footer (Terms, Privacy) stays reachable. */}
+          {!loading && !libraryLoadError && visibleBooks.length > bookLimit && (
+            <div className="library-more">
+              <button type="button" className="soft-button" onClick={() => setBookLimit((limit) => limit + bookPageSize())}>{t('showMoreBooks', { count: visibleBooks.length - bookLimit })}</button>
+            </div>
+          )}
+          <footer className="app-footer">
+            <a href="/terms" target="_blank" rel="noopener">{t('termsOfService')}</a>
+            <a href="/privacy" target="_blank" rel="noopener">{t('privacyPolicy')}</a>
+            <span>© {new Date().getFullYear()} Liquid Bookshelf</span>
+          </footer>
+          {!tourActive && !contextTour && !legalPending && <GettingStarted userId={checklistUserId} model={gettingStarted} actions={checklistActions} t={t} />}
         </>
       )}
 
@@ -3872,6 +3931,20 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
           onContinue={acknowledgeReleaseSplash}
           t={t}
         />
+      )}
+
+      {legalPending && (
+        <div className="modal-backdrop legal-prompt-backdrop" role="dialog" aria-modal="true" aria-labelledby="legal-prompt-title">
+          <section className="legal-prompt">
+            <h2 id="legal-prompt-title">{t('legalPromptTitle')}</h2>
+            <p>{t('legalPromptBody')}</p>
+            <p className="legal-prompt-links"><a href="/terms" target="_blank" rel="noopener">{t('termsOfService')}</a> · <a href="/privacy" target="_blank" rel="noopener">{t('privacyPolicy')}</a></p>
+            <div className="legal-prompt-actions">
+              <button type="button" className="ghost-button" onClick={signOut} disabled={legalSaving}>{t('signOut')}</button>
+              <button type="button" className="primary-button" onClick={acceptLegalTerms} disabled={legalSaving}><BusyLabel busy={legalSaving} label={t('legalAccept')} /></button>
+            </div>
+          </section>
+        </div>
       )}
 
       {contextSteps && !tourActive && (
@@ -4293,6 +4366,11 @@ function AccountMenu({
       </div>
       <div className="account-menu-section"><span className="menu-section-label">{t('menuCached')}</span><button type="button" className="account-menu-row" role="menuitem" onClick={onClearCachedLibrary}><span><Eraser size={16}/> {t('menuClearCache')}</span></button></div>
       <FeedbackMenu isAdmin={isFeedbackAdmin} onOpenFeedback={onOpenFeedback} t={t} />
+      {/* Always within reach, however long the library is. */}
+      <div className="account-menu-section"><span className="menu-section-label">{t('legalMenuLabel')}</span>
+        <a className="account-menu-row" role="menuitem" href="/terms" target="_blank" rel="noopener"><span><FileText size={16} /> {t('termsOfService')}</span></a>
+        <a className="account-menu-row" role="menuitem" href="/privacy" target="_blank" rel="noopener"><span><LockKeyhole size={16} /> {t('privacyPolicy')}</span></a>
+      </div>
       <div className="account-menu-section danger-section">
         <span className="menu-section-label">{t('menuAccount')}</span>
         <button type="button" className="account-menu-row danger" onClick={onSignOut} role="menuitem">
@@ -4690,8 +4768,7 @@ export function BookModal({
             </div>
 
             <div className="editor-actions"><button type="button" className="soft-button" onClick={mode === 'edit' ? onCancelEdit : dismissOnce} disabled={saving}>{t('cancel')}</button><button type="submit" className="primary-button" disabled={saving}>
-              <Check size={18} />
-              <BusyLabel busy={saving} label={mode === 'add' ? t('saveBook') : t('saveChanges')} busyLabel={t('saving')} />
+              <BusyLabel busy={saving} busyLabel={t('saving')}><Check size={18} /> {mode === 'add' ? t('saveBook') : t('saveChanges')}</BusyLabel>
             </button></div>
           </div>
         </div>
@@ -5217,6 +5294,11 @@ function LendingDialog({ request, onClose, onConfirm, t }) {
 }
 
 
+// Books per page in the library: fewer on phones (memory and scrolling), more on computers.
+function bookPageSize() {
+  return typeof window !== 'undefined' && window.matchMedia?.('(max-width: 700px)').matches ? 120 : 240;
+}
+
 // Menu tours, shown once per menu (Skip, Finish or closing the menu all count). Seen tours
 // are saved in the account (profiles.seen_tours, so every device knows) and in the browser.
 // Bump the key's version to show every menu tour again to everyone (v2: v3.1.1).
@@ -5730,7 +5812,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
               </div>
               <div className="profile-save-row">
                 <button type="button" className="primary-button" onClick={saveChanges} disabled={!dirty || saving || !usernameCanSave}>
-                  <Check size={17} /> <BusyLabel busy={saving} label={t('saveChanges')} busyLabel={t('saving')} />
+                  <BusyLabel busy={saving} busyLabel={t('saving')}><Check size={17} /> {t('saveChanges')}</BusyLabel>
                 </button>
               </div>
             </div>
@@ -5788,7 +5870,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
             <div className="confirm-actions profile-child-actions">
               <button type="button" className="ghost-button" onClick={resetChildDraft}><ChevronLeft size={16} /> {t('back')}</button>
               <button type="button" className="primary-button" onClick={async () => { const saved = await saveChanges(); if (saved) setProfileView('main'); }} disabled={!avatarDirty || saving}>
-                <Check size={17} /> <BusyLabel busy={saving} label={t('saveChanges')} busyLabel={t('saving')} />
+                <BusyLabel busy={saving} busyLabel={t('saving')}><Check size={17} /> {t('saveChanges')}</BusyLabel>
               </button>
             </div>
           </div>

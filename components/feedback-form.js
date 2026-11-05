@@ -198,8 +198,7 @@ export default function FeedbackForm({ kind, onClose, onSuccess, dismissGuard, t
           {error && <p className="feedback-error" role="alert">{error}</p>}
           <button type="button" className="ghost-button" disabled={sending} onClick={requestClose}>{t("cancel")}</button>
           <button className="primary-button feedback-submit" type="submit" disabled={sending}>
-            <Send size={16} />
-            <BusyLabel busy={sending} label={bug ? t("feedbackSendBug") : t("feedbackSendIdea")} busyLabel={t("feedbackSending")} />
+            <BusyLabel busy={sending} busyLabel={t("feedbackSending")}><Send size={16} /> {bug ? t("feedbackSendBug") : t("feedbackSendIdea")}</BusyLabel>
           </button>
         </footer>
       </form>
