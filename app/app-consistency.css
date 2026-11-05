@@ -76,7 +76,9 @@
 @media (pointer: coarse) { .search-filter .search-clear { width: 36px; height: 36px; } }
 /* Book Detail: "Title – Author" on one line; a title too long for it slides (see .is-sliding). */
 .book-detail .detail-featured-header .sliding-title { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; overflow-wrap: normal; }
-.sliding-title > span { display: inline-block; }
+/* The trailing padding is the width of the right-edge fade, so at the end of its slide the
+   last letters stop clear of the fade (and the close button) instead of under it. */
+.sliding-title > span { display: inline-block; padding-right: 22px; }
 /* Not the small uppercase eyebrow that .modal-header span gives other headers. */
 .modal-header .sliding-title span { color: inherit; font-size: inherit; font-weight: inherit; text-transform: none; }
 .modal-header .sliding-title .sliding-title-author { font-weight: 500; color: #4d6662; }

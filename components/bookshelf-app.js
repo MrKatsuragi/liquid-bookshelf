@@ -4646,8 +4646,10 @@ function SlidingTitle({ title, author }) {
     const frame = frameRef.current, text = textRef.current;
     if (!frame || !text || typeof ResizeObserver === 'undefined') return undefined;
     const measure = () => {
+      // scrollWidth includes the span's 22px end padding (see .sliding-title in CSS): a title
+      // that only reaches into the padding still fits and doesn't slide.
       const travel = Math.ceil(text.scrollWidth - frame.clientWidth);
-      frame.classList.toggle('is-sliding', travel > 2);
+      frame.classList.toggle('is-sliding', travel > 22);
       frame.style.setProperty('--slide-travel', `${Math.max(0, travel)}px`);
       // About 28px per second each way, plus the pauses at both ends.
       frame.style.setProperty('--slide-duration', `${(2 * Math.max(0, travel)) / 28 + 4}s`);
