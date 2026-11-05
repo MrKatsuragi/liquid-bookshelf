@@ -80,14 +80,14 @@ export default function BookCommunity({ metadata, ratingExtra = null, notes = nu
   useEffect(() => { const input = composer.current; if (!input) return; input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 172)}px`; input.style.overflowY = input.scrollHeight > 172 ? 'auto' : 'hidden'; }, [body, data]);
   const onSelectRating = useCallback(value => write('rating', { rating: value }), [communityMode, data?.available, rating, key]);
   const summary = data?.summary;
-  return <><div className="book-details-column">{metadata}<section className="book-rating" aria-label={t('communityRatingAria')} data-community-mode={communityMode}>
+  return <><div className="book-details-column">{metadata}<section className="book-rating" data-tour="detail-rating" aria-label={t('communityRatingAria')} data-community-mode={communityMode}>
     {!key ? <div className="community-unmatched"><BookOpen size={32} /><h3>{t('communityUnavailableTitle')}</h3><p>{t('communityUnavailableBody')}</p></div> : <>
       {communityMode === 'demo' && <p className="community-demo">{t('communityDemoNote')}</p>}
       <div className="rating-row"><h3>{t('communityRatingTitle')}</h3>
         <div className="rating-average" aria-live="polite">{summary?.count ? <strong className="rating-average-value">{summary.average.toFixed(1)}</strong> : null}<span className="rating-average-count">{summary?.count ? t('communityRatingCount', { count: summary.count }) : t('communityNoRatings')}</span></div>
         <div className="rating-controls"><RatingControl rating={rating} disabled={busy || !data?.available} onSelect={onSelectRating} t={t} />
           {rating ? <p className="rating-own">{t('communityYourRating', { rating: rating.toFixed(1) })} · <button type="button" className="rating-clear" disabled={busy || !data?.available} onClick={() => onSelectRating(0)}>{t('communityClearRating')}</button></p> : null}</div></div>
-    </>}{ratingExtra}</section></div><aside className="book-community" aria-label={t('communityLabel')} data-community-mode={communityMode}>
+    </>}{ratingExtra}</section></div><aside className="book-community" data-tour="detail-community" aria-label={t('communityLabel')} data-community-mode={communityMode}>
       <h3>{t('communityCommentsTitle')}</h3><p className="muted">{t('communityCommentsPublic')}</p>
       <div className="community-conversation" ref={list}>{data?.comments?.map(comment => <article className={`community-message${comment.isOwn ? ' is-own' : comment.isFriend ? ' is-friend' : ''}`} key={comment.id}>
         <header className="message-byline"><span className="message-identity">{renderAvatar?.(comment.profile) || <span className="avatar fallback">{comment.profile.username[0]}</span>}<strong>{comment.profile.username}</strong>{comment.isFriend && <span className="friend-badge">{t('socialFriend')}</span>}</span><span className="message-meta"><time dateTime={comment.created_at}>{new Date(comment.created_at).toLocaleString([], { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' })}</time>{comment.isOwn && <button type="button" className="comment-delete" aria-label={t('communityDeleteComment')} title={t('communityDeleteComment')} onClick={() => setPendingDelete(comment.id)}><Trash2 size={15} /></button>}</span></header><p>{comment.body}</p>

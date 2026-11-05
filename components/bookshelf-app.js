@@ -308,6 +308,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const [profileLoadError, setProfileLoadError] = useState('');
   const [updateSplashOpen, setUpdateSplashOpen] = useState(false);
   const [tourActive, setTourActive] = useState(false);
+  // Menu tours: a short tour of one menu the first time it opens (see contextTourSteps).
+  const [contextTour, setContextTour] = useState(null);
+  const [contextTourStep, setContextTourStep] = useState(0);
   const [tourStep, setTourStep] = useState(0);
   const [tourReplayMode, setTourReplayMode] = useState(false);
   const [mobileTourLayout, setMobileTourLayout] = useState(false);
@@ -913,7 +916,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     }
     function closeOnEscape(event) {
       if (event.key === 'Escape') {
-        if (document.querySelector('.confirm-dialog, .dropdown-popover')) return;
+        if (document.querySelector('.confirm-dialog, .dropdown-popover, .tour-layer')) return;
         setOpenMenuId(null);
         setAccountMenuOpen(false);
         if (modal === 'add' || modal === 'edit' || modal === 'view') {
@@ -3013,6 +3016,21 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   }});
   const social = localSocialEnabled ? liveSocial : demoSocial;
   useEffect(() => startDismissDebug(discoveryDemo), [discoveryDemo]);
+  const contextTourKind = selectionMode ? 'selection'
+    : modal === 'view' && !draft.external ? 'detail'
+      : modal === 'add' ? 'add'
+        : ['friends', 'inbox'].includes(social.state.panel?.kind) ? social.state.panel.kind : null;
+  useEffect(() => {
+    if (!contextTourKind || tourActive || contextTour || seenContextTours().has(contextTourKind)) return undefined;
+    // Give the menu a moment to render its controls before the tour measures them.
+    const timer = window.setTimeout(() => { setContextTourStep(0); setContextTour(contextTourKind); }, 450);
+    return () => window.clearTimeout(timer);
+  }, [contextTourKind, tourActive, contextTour]);
+  // The menu closing ends its tour; it then counts as seen, like Skip or Finish.
+  useEffect(() => { if (contextTour && contextTourKind !== contextTour) { markContextTourSeen(contextTour); setContextTour(null); } }, [contextTour, contextTourKind]);
+  const finishContextTour = useCallback(() => { setContextTour((current) => { if (current) markContextTourSeen(current); return null; }); }, []);
+  const contextSteps = useMemo(() => (contextTour ? contextTourSteps(contextTour, mobileTourLayout, t) : null), [contextTour, mobileTourLayout, t]);
+
   useEffect(() => { recordDismissDebug('app-state', { modal, socialKind:social.state.panel?.kind || null, depth:social.state.panelStack.length, bookSelected:Boolean(draft.id), accountMenuOpen, filterMenuOpen, quickMenuOpen:Boolean(openMenuId), feedbackOpen:Boolean(feedbackModal) }); }, [modal, social.state.panel?.kind, social.state.panelStack.length, draft.id, accountMenuOpen, filterMenuOpen, openMenuId, feedbackModal]);
   useEffect(() => {
     if (!modal && !feedbackModal && !updateSplashOpen && !tourActive && !lendingRequest && !confirmRequest) return undefined;
@@ -3794,6 +3812,19 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         />
       )}
 
+      {contextSteps && !tourActive && (
+        <OnboardingTour
+          key={contextTour}
+          step={contextTourStep}
+          setStep={setContextTourStep}
+          onSkip={finishContextTour}
+          onFinish={finishContextTour}
+          mobileTargets={mobileTourLayout}
+          customSteps={contextSteps}
+          t={t}
+        />
+      )}
+
       {tourActive && (
         <OnboardingTour
           step={tourStep}
@@ -3912,12 +3943,12 @@ function BulkActionBar({
   }, [moreOpen]);
 
   return (
-    <section className="bulk-bar glass" aria-label={t('bulkActions')} ref={barRef}>
+    <section className="bulk-bar glass" data-tour="bulk-bar" aria-label={t('bulkActions')} ref={barRef}>
       {progress && <span className="bulk-progress">{progress}</span>}
       <div className="bulk-actions">
         <div className="bulk-action-group bulk-selection-group"><span className="bulk-section-label">Selection</span><strong>{selectedCount} {t('selected')}</strong><div><button type="button" onClick={onSelectAll} disabled={totalVisible === 0}><ListChecks size={15} /> <span className="bulk-button-label">{t('selectAllVisible')}</span></button><button type="button" className="clear-selection" onClick={onClear} aria-label={t('clearSelection')}><Eraser size={15} /> <span className="bulk-button-label">{t('clearSelection')}</span></button></div></div>
         <button type="button" className="bulk-more-button" aria-label={t('bulkActions')} aria-expanded={moreOpen} aria-controls="bulk-more-panel" onClick={() => setMoreOpen((open) => !open)}><MoreVertical size={18} /></button>
-        <div id="bulk-more-panel" className={`bulk-more-panel ${moreOpen ? 'open' : ''}`} onClick={(event) => { if (event.target.closest('button')) setMoreOpen(false); }}>
+        <div id="bulk-more-panel" data-tour="bulk-more" className={`bulk-more-panel ${moreOpen ? 'open' : ''}`} onClick={(event) => { if (event.target.closest('button')) setMoreOpen(false); }}>
           <div className="bulk-action-group"><span className="bulk-section-label">Reading status</span><div><button type="button" onClick={onMarkRead} disabled={disabled}><CheckCircle2 size={15} /> {t('markRead')}</button><button type="button" onClick={onMarkUnread} disabled={disabled}><Circle size={15} /> {t('markUnread')}</button></div></div>
           <div className="bulk-action-group"><span className="bulk-section-label">Actions</span><div><button type="button" onClick={onShare} disabled={disabled}><Share2 size={15} /> {t('socialShare')}</button><button type="button" onClick={onFindCovers} disabled={disabled}><WandSparkles size={15} /> {t('autoFindCovers')}</button><button type="button" onClick={onMarkLent} disabled={disabled}><UserRound size={15} /> {t('markLent')}</button></div></div>
           <div className="bulk-action-group bulk-danger-group"><div><button type="button" className="danger" onClick={onDelete} disabled={disabled}><Trash2 size={16} /> {t('delete')}</button></div></div>
@@ -4378,7 +4409,7 @@ export function BookModal({
         <div className="book-detail-cover"><Cover book={coverPreviewBook} large priority full /></div>
         <Badges detail book={{ ...draft, tags: draft.tags.map(name => ({ id: name, name })) }} t={t} />
         <dl className="detail-values">{detailValues.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-        <div className="detail-actions">{onAddToLibrary && <button type="button" className="soft-button detail-edit detail-add" onClick={onAddToLibrary}><BookPlus size={16} /> {t('addToLibrary')}</button>}{!readOnly && <button type="button" className="soft-button detail-edit" onClick={onEditMode}><Pencil size={16} /> {t('edit')}</button>}{onShare && <button type="button" className="soft-button detail-share" onClick={onShare}><Share2 size={16} /> {t('socialShare')}</button>}{onToggleRead && <button type="button" className="soft-button detail-read" aria-pressed={Boolean(draft.is_read)} onClick={onToggleRead}>{draft.is_read ? <Circle size={16} /> : <CheckCircle2 size={16} />} {draft.is_read ? t('markUnread') : t('markRead')}</button>}{onDelete && <button type="button" className="soft-button detail-delete danger" onClick={onDelete}><Trash2 size={16} /> {t('delete')}</button>}</div>
+        <div className="detail-actions" data-tour="detail-actions">{onAddToLibrary && <button type="button" className="soft-button detail-edit detail-add" onClick={onAddToLibrary}><BookPlus size={16} /> {t('addToLibrary')}</button>}{!readOnly && <button type="button" className="soft-button detail-edit" onClick={onEditMode}><Pencil size={16} /> {t('edit')}</button>}{onShare && <button type="button" className="soft-button detail-share" onClick={onShare}><Share2 size={16} /> {t('socialShare')}</button>}{onToggleRead && <button type="button" className="soft-button detail-read" aria-pressed={Boolean(draft.is_read)} onClick={onToggleRead}>{draft.is_read ? <Circle size={16} /> : <CheckCircle2 size={16} />} {draft.is_read ? t('markUnread') : t('markRead')}</button>}{onDelete && <button type="button" className="soft-button detail-delete danger" onClick={onDelete}><Trash2 size={16} /> {t('delete')}</button>}</div>
       </div>;
 
   if (mode === 'view') return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={draft.title}
@@ -4424,7 +4455,7 @@ export function BookModal({
         <div className="modal-layout book-experience-layout metadata-only-layout">
           <div className="edit-panel">
             <div className="selected-book-editor">
-              <div className="editable-cover">
+              <div className="editable-cover" data-tour="add-cover">
                 <Cover book={coverPreviewBook} large priority full />
                 <div className="cover-overlay-actions">
                   <button type="button" className="cover-overlay-button" title={t('findCover')} aria-label={t('findCover')} onClick={() => { setBookLookup(draft.isbn || draft.title); setSuggestionsOpen(true); }}><WandSparkles size={16} /><span className="cover-action-label">{t('findCover')}</span></button>
@@ -4450,7 +4481,7 @@ export function BookModal({
                   )}
                 </div>
               </div>
-              <div className="selected-book-fields">
+              <div className="selected-book-fields" data-tour="add-fields">
                 <BookFieldSearch field="title" label={t('title')} value={draft.title} locale={locale} language={searchLanguage} country={countryCode}
                   placeholder={t('titleSearchPlaceholder')} searchingText={t('fieldSearching')} noMatchesText={t('fieldNoMatches')}
                   inputAction={onSearchLanguageChange && (
@@ -5116,7 +5147,28 @@ function LendingDialog({ request, onClose, onConfirm, t }) {
 }
 
 
-function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false, hasBooks = false, socialEnabled = false, t }) {
+// Menu tours, shown once per menu per browser (Skip, Finish or closing the menu all count).
+const contextTourKey = 'liquid-bookshelf:context-tours-v1';
+function seenContextTours() {
+  try { return new Set(JSON.parse(localStorage.getItem(contextTourKey) || '[]')); } catch { return new Set(); }
+}
+function markContextTourSeen(kind) {
+  try { localStorage.setItem(contextTourKey, JSON.stringify([...seenContextTours().add(kind)])); } catch { /* Storage may be unavailable. */ }
+}
+function contextTourSteps(kind, mobile, t) {
+  const step = (target, key, fallbackTarget) => ({ target, fallbackTarget, title: t(`${key}Title`), body: t(key) });
+  switch (kind) {
+    case 'selection': return [step('bulk-bar', 'contextTourSelection'), step(mobile ? 'bulk-bar' : 'bulk-more', 'contextTourSelectionActions', 'bulk-bar')];
+    case 'detail': return [step('detail-actions', 'contextTourDetail'), step('detail-rating', 'contextTourDetailRating'), step('detail-community', 'contextTourDetailNotes')];
+    case 'add': return [step('add-fields', 'contextTourAdd'), step('add-cover', 'contextTourAddCover')];
+    case 'friends': return [step(null, 'contextTourFriends')];
+    case 'inbox': return [step(null, 'contextTourInbox')];
+    default: return null;
+  }
+}
+
+// The first-run tour, or (with customSteps) a short tour of one menu the first time it opens.
+function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false, hasBooks = false, socialEnabled = false, customSteps = null, t }) {
   const [targetRect, setTargetRect] = useState(null);
   const [targetCloneHtml, setTargetCloneHtml] = useState('');
   const [cardStyle, setCardStyle] = useState({});
@@ -5124,7 +5176,7 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
   const measurementRequestRef = useRef(0);
   const tourCardRef = useRef(null);
   const steps = useMemo(
-    () => [
+    () => customSteps || [
       { target: null, title: t('tourWelcomeTitle'), body: t('tourWelcome') },
       { target: 'filters', title: t('tourFiltersTitle'), body: t('tourFilters') },
       ...(!mobileTargets ? [{ target: 'search', title: t('tourSearchTitle'), body: t('tourSearch') }] : []),
@@ -5143,7 +5195,7 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
         : { target: 'empty-library', title: t('tourEmptyLibraryTitle'), body: t('tourEmptyLibrary') },
       ...(socialEnabled ? [{ target: hasBooks ? 'book-card' : 'social-friends', title: t('tourShareTitle'), body: t('tourShare') }] : []),
     ],
-    [hasBooks, socialEnabled, mobileTargets, t],
+    [customSteps, hasBooks, socialEnabled, mobileTargets, t],
   );
   const current = steps[step] || steps[0];
   const targetName =
@@ -5162,7 +5214,10 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
     let frameId = 0;
 
     const isCurrentRequest = () => measurementRequestRef.current === requestId;
-    const findTarget = () => document.querySelector(`[data-tour="${targetName}"]`) || (current.fallbackTarget ? document.querySelector(`[data-tour="${current.fallbackTarget}"]`) : null);
+    // The first of target and fallback that is on the page with a size (a wrapper can be
+    // display: contents, or hidden at this screen size).
+    const findTarget = () => [targetName, current.fallbackTarget].filter(Boolean).map((name) => document.querySelector(`[data-tour="${name}"]`))
+      .find((element) => { const rect = element?.getBoundingClientRect(); return rect?.width && rect?.height; }) || null;
 
     function applyPlacement(target) {
       if (!isCurrentRequest()) return;
@@ -5181,14 +5236,34 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
       const cardWidth = Math.min(390, window.innerWidth - 24);
       if (tourCardRef.current) tourCardRef.current.style.width = `${cardWidth}px`;
       const estimatedCardHeight = Math.min(tourCardRef.current?.offsetHeight || 230, window.innerHeight - 24);
-      const top = Math.max(12, window.innerHeight - estimatedCardHeight - 12);
+      // Bottom of the screen by default; when that would cover the highlighted control, sit
+      // above it, else below it, so the card never hides what it is describing.
+      const bottomTop = Math.max(12, window.innerHeight - estimatedCardHeight - 12);
+      const spotBottom = spotlight.top + spotlight.height;
+      const top = spotBottom + 12 <= bottomTop ? bottomTop
+        : spotlight.top - estimatedCardHeight - 12 >= 12 ? spotlight.top - estimatedCardHeight - 12
+          : Math.min(bottomTop, spotBottom + 12);
       const left = window.innerWidth >= 760 ? window.innerWidth - cardWidth - 12 : (window.innerWidth - cardWidth) / 2;
+
+      // Wide screens: a target too tall to clear vertically gets the card on its other side.
+      const overlapsVertically = top < spotBottom && top + estimatedCardHeight > spotlight.top;
+      const sideLeft = spotlight.left + spotlight.width / 2 > window.innerWidth / 2 ? 12 : window.innerWidth - cardWidth - 12;
+      const finalLeft = overlapsVertically && window.innerWidth >= 760 ? sideLeft : left;
 
       setTargetCloneHtml(target.outerHTML);
       setTargetRect(spotlight);
-      setCardStyle({ top, left, width: cardWidth, transform: 'none' });
+      setCardStyle({ top, left: finalLeft, width: cardWidth, transform: 'none' });
       setPlacementReady(true);
       return true;
+    }
+
+    // Nothing to highlight: the card still shows, centred, so the tour can't get stuck.
+    function placeCentered() {
+      if (!isCurrentRequest()) return;
+      setTargetRect(null);
+      setTargetCloneHtml('');
+      setCardStyle({ top: '50%', left: '50%', width: Math.min(390, window.innerWidth - 24), transform: 'translate(-50%, -50%)' });
+      setPlacementReady(true);
     }
 
     function measureTarget(shouldScroll, attempt = 0) {
@@ -5197,16 +5272,18 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
       if (!target) {
         if (attempt < 8) {
           frameId = window.requestAnimationFrame(() => measureTarget(shouldScroll, attempt + 1));
-        }
+        } else placeCentered();
         return;
       }
 
       if (shouldScroll) {
-        target.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'auto' });
+        // Centre, not start: at the top the pinned toolbar would cover the target.
+        target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' });
       }
       frameId = window.requestAnimationFrame(() => {
         if (!isCurrentRequest() || !applyPlacement(target)) {
           if (attempt < 8 && isCurrentRequest()) measureTarget(false, attempt + 1);
+          else placeCentered();
         }
       });
     }
@@ -5217,16 +5294,7 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
     setCardStyle({});
 
     if (!targetName) {
-      frameId = window.requestAnimationFrame(() => {
-        if (!isCurrentRequest()) return;
-        setCardStyle({
-          top: '50%',
-          left: '50%',
-          width: Math.min(390, window.innerWidth - 24),
-          transform: 'translate(-50%, -50%)',
-        });
-        setPlacementReady(true);
-      });
+      frameId = window.requestAnimationFrame(placeCentered);
     } else {
       frameId = window.requestAnimationFrame(() => measureTarget(true));
     }
@@ -5247,20 +5315,20 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
   }, [current.fallbackTarget, current.title, current.body, mobileTargets, step, targetName]);
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
+    // The shared counted lock: a menu tour can end after its menu has already unlocked.
+    const releaseScroll = lockBodyScroll();
     const appShell = document.querySelector('.app-shell');
     const surfaces = appShell ? [...appShell.children].filter((child) => !child.classList.contains('tour-layer')) : [];
     surfaces.forEach((surface) => {
       surface.inert = true;
       surface.setAttribute('aria-hidden', 'true');
     });
-    document.body.style.overflow = 'hidden';
     return () => {
       surfaces.forEach((surface) => {
         surface.inert = false;
         surface.removeAttribute('aria-hidden');
       });
-      document.body.style.overflow = previousOverflow;
+      releaseScroll();
     };
   }, []);
 
@@ -5324,7 +5392,7 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
               {t('back')}
             </button>
             <button type="button" className="primary-button tour-next-button" onClick={() => (isLast ? onFinish() : setStep((currentStep) => Math.min(steps.length - 1, currentStep + 1)))}>
-              {step === 0 ? t('startTour') : (isLast ? t('finish') : t('next'))}
+              {step === 0 && !customSteps ? t('startTour') : (isLast ? t('finish') : t('next'))}
             </button>
           </div>
         </section>
