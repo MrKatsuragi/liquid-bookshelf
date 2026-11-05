@@ -89,7 +89,12 @@ import { matchesCredentialSession } from '@/lib/auth/credential-session';
 import { isAuthSessionError, withAuthRetry } from '@/lib/supabase/session-recovery';
 import { createDismissInteractionGuard } from '@/lib/ui/dismiss-interaction-guard';
 import { lockBodyScroll } from '@/lib/ui/body-scroll-lock';
+import { lightHaptic } from '@/lib/ui/haptic';
+import { friendlyErrorKey } from '@/lib/ui/friendly-error';
 import { onboardingDone, TOUR_REVISION_AT } from '@/lib/onboarding';
+import { LibrarySkeleton } from '@/components/loading-skeleton';
+import { BusyLabel } from '@/components/busy-dots';
+import GettingStarted, { checklistModel, markChecklist, readChecklistState } from '@/components/getting-started';
 import { keepFocusedFieldVisible } from '@/lib/ui/keyboard-reveal';
 import { startDismissDebug, recordDismissDebug } from '@/lib/ui/dismiss-debug';
 import { APP_DISPLAY_VERSION, CURRENT_RELEASE_ID, RELEASE_NOTES_URL } from '@/lib/release';
@@ -234,7 +239,7 @@ function interactionDebugTarget(target) {
 
 export const PrivateCoverCacheContext = createContext(null);
 
-export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled = false, hostedSocial = false }) {
+export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled = false, hostedSocial = false, checklistPreview = false }) {
   const [session, setSession] = useState(null);
   const authWelcomeRef = useRef(null);
   const [books, setBooks] = useState([]);
@@ -260,7 +265,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [showSigninPassword, setShowSigninPassword] = useState(false);
   const [authMode, setAuthMode] = useState('signin');
-  const [signupStep, setSignupStep] = useState(1);
+  const [signupBusy, setSignupBusy] = useState(false);
   const [usernameAvailability, setUsernameAvailability] = useState('idle');
   const [username, setUsername] = useState('');
   const [notice, setNotice] = useState(null);
@@ -437,7 +442,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   }, [t]);
 
   useEffect(() => {
-    if (!configured || session || authMode !== 'signup' || signupStep !== 1) {
+    if (!configured || session || authMode !== 'signup') {
       setUsernameAvailability('idle');
       return undefined;
     }
@@ -472,7 +477,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [authMode, configured, session, signupStep, username]);
+  }, [authMode, configured, session, username]);
 
   useEffect(() => {
     let cancelled = false;
@@ -543,7 +548,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
           setSession(null);
           setAuthReady(true);
           setSignInLoading(false);
-          setLoginError(userResult?.authRecovery?.failed ? 'Username/email or password is incorrect.' : "Couldn't sign you in right now. Please try again.");
+          setLoginError(userResult?.authRecovery?.failed ? t('loginWrong') : t('loginUnavailable'));
           return;
         }
         resolvedUser = userResult.data.user;
@@ -906,7 +911,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         setCoverCandidates([]);
         setLookupDiagnostics(null);
         setDeepLookupAvailable(false);
-        showNotice(`${error.message}. You can still type the details manually.`, 'warning');
+        showNotice(t('searchUnavailableTypeIt'), 'warning');
       } finally {
         if (!controller.signal.aborted) setLookupLoading(false);
       }
@@ -1160,7 +1165,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       if(!isCurrentLoad()) return;
       setLoading(false);setBooksLoaded(true);setLibrarySynced(true);
       if(cached && !isAuthSessionError(error)) showNotice('Showing cached library. Sync will retry when you sign in again.','warning');
-      else setLibraryLoadError(isAuthSessionError(error)?t('sessionExpired'):(error.message||t('sessionExpired')));
+      else setLibraryLoadError(isAuthSessionError(error)?t('sessionExpired'):t(friendlyErrorKey(error, 'libraryLoadFailed')));
     }
   }
 
@@ -1274,7 +1279,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       setDeepLookupAvailable(false);
       enrichVisibleSuggestionCovers(data.results);
     } catch (error) {
-      if (error.name !== 'AbortError') showNotice(`${error.message}. Fast results are still available.`, 'warning');
+      if (error.name !== 'AbortError') showNotice(t('searchDeepUnavailable'), 'warning');
     } finally {
       if (!controller.signal.aborted) setLookupDeepLoading(false);
     }
@@ -1334,19 +1339,19 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         if (response.ok && result.session) {
           ({ data, error } = await supabase.auth.setSession(result.session));
         } else {
-          error = new Error(response.status === 401 ? 'Username/email or password is incorrect.' : "Couldn't sign you in right now. Please try again.");
+          error = new Error(response.status === 401 ? t('loginWrong') : t('loginUnavailable'));
           error.status = response.status === 401 ? 401 : 503;
         }
       }
       if (error) {
-        setLoginError(error.status >= 500 || error.status === 429 || error.name === 'AuthRetryableFetchError' || error.status === 0 ? "Couldn't sign you in right now. Please try again." : 'Username/email or password is incorrect.');
+        setLoginError(error.status >= 500 || error.status === 429 || error.name === 'AuthRetryableFetchError' || error.status === 0 ? t('loginUnavailable') : t('loginWrong'));
         return;
       }
       credentialSessionRef.current = { user: data.user, accessToken: data.session?.access_token, receivedAt: Date.now() };
       // Metadata cleanup already runs after the authenticated session settles.
-      showNotice('Signed in.', 'success');
+      showNotice(t('signedIn'), 'success');
     } catch {
-      setLoginError("Couldn't sign you in right now. Please try again.");
+      setLoginError(t('loginUnavailable'));
     } finally {
       signInPendingRef.current = false;
       setSignInLoading(false);
@@ -1429,63 +1434,67 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       'auth-metadata-sanitize',
     );
     if (error) {
-      showNotice(error.message, 'error');
+      showNotice(t(friendlyErrorKey(error)), 'error');
       return false;
     }
     if (data?.user) setSession((current) => (current ? { ...current, user: data.user } : current));
     return true;
   }
 
+  // One sign-up form: check the username and email, then the passwords, then create the account.
   async function signUp(event) {
     event.preventDefault();
-    if (!supabase || !email || !password) {
-      showNotice(t('enterSignupFields'), 'warning');
-      return;
-    }
-    if (!username.trim()) {
-      showNotice(t('chooseUsernameBeforeSignup'), 'warning');
-      return;
-    }
-    if (password !== confirmPassword) {
-      showNotice(t('passwordsMustMatch'), 'warning');
-      return;
-    }
+    if (signupBusy) return;
+    setSignupBusy(true);
+    try {
+      if (!(await checkSignupIdentity())) return;
+      if (!supabase || !password) {
+        showNotice(t('enterSignupFields'), 'warning');
+        return;
+      }
+      if (password !== confirmPassword) {
+        showNotice(t('passwordsMustMatch'), 'warning');
+        return;
+      }
 
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: `${window.location.origin}/auth/confirm`,
-        data: {
-          username: username.trim(),
-          profileAvatarId: pickRandomDefaultAvatarId(),
-          themePreference,
-          appLanguage,
+      const { error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/confirm`,
+          data: {
+            username: username.trim(),
+            profileAvatarId: pickRandomDefaultAvatarId(),
+            themePreference,
+            appLanguage,
+          },
         },
-      },
-    });
-    if (error) {
-      const duplicateUsername = /duplicate|unique|profiles_username_ci_key|already exists/i.test(error.message || '');
-      showNotice(duplicateUsername ? t('usernameTaken') : t('signupFailed'), 'error');
-      if (duplicateUsername) setSignupStep(1);
-      return;
+      });
+      if (error) {
+        const duplicateUsername = /duplicate|unique|profiles_username_ci_key|already exists/i.test(error.message || '');
+        showNotice(duplicateUsername ? t('usernameTaken') : t('signupFailed'), 'error');
+        if (duplicateUsername) setUsernameAvailability('taken');
+        return;
+      }
+      showNotice(t('accountCreated'), 'success');
+    } finally {
+      setSignupBusy(false);
     }
-    showNotice(t('accountCreated'), 'success');
   }
 
-  async function continueSignup(event) {
-    event.preventDefault();
+  // Checks the username (rules, then availability) and email before an account is created.
+  async function checkSignupIdentity() {
     if (!username.trim()) {
       showNotice(t('chooseUsername'), 'warning');
-      return;
+      return false;
     }
     if (!isValidUsernameValue(username)) {
       showNotice(t('usernameRules'), 'warning');
-      return;
+      return false;
     }
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
       showNotice(t('validEmail'), 'warning');
-      return;
+      return false;
     }
     if (usernameAvailability !== 'available') {
       setUsernameAvailability('checking');
@@ -1499,21 +1508,21 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         if (!response.ok || result.unavailable) {
           setUsernameAvailability('unavailable');
           showNotice(t('usernameAvailabilityUnavailable'), 'warning');
-          return;
+          return false;
         }
         if (!result.available) {
           setUsernameAvailability('taken');
           showNotice(t('usernameTaken'), 'warning');
-          return;
+          return false;
         }
         setUsernameAvailability('available');
       } catch {
         setUsernameAvailability('unavailable');
         showNotice(t('usernameAvailabilityUnavailable'), 'warning');
-        return;
+        return false;
       }
     }
-    setSignupStep(2);
+    return true;
   }
 
   function resetSignedOutState({ preserveCredentials = false } = {}) {
@@ -1705,7 +1714,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     );
     if (error) {
       pendingThemePreferenceRef.current = null;
-      showNotice(t('themeSaveFailed', { message: error.message }), 'warning');
+      showNotice(t('themeSaveFailed'), 'warning');
       return;
     }
     pendingThemePreferenceRef.current = null;
@@ -1733,7 +1742,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       return;
     }
     if (error) {
-      showNotice(error.message, 'warning');
+      showNotice(t(friendlyErrorKey(error)), 'warning');
       return;
     }
     await markLanguageInitialized();
@@ -1844,9 +1853,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     if (error && error.code !== 'PGRST116') {
       console.warn('[Bookshelf profile] Profile fetch failed', { userId: user.id, error });
       if (keepCurrentProfileVisible) {
-        if (!isAuthSessionError(error)) showNotice(`Profile could not refresh: ${error.message}`, 'warning');
+        if (!isAuthSessionError(error)) showNotice(t('profileRefreshFailed'), 'warning');
       } else {
-        setProfileLoadError(isAuthSessionError(error) ? t('sessionExpired') : `Profile could not load: ${error.message}`);
+        setProfileLoadError(isAuthSessionError(error) ? t('sessionExpired') : t(friendlyErrorKey(error, 'profileLoadFailed')));
         setProfileReady(false);
       }
       return;
@@ -1978,7 +1987,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       if (error) {
         if (isAuthSessionError(error)) return '';
         console.warn('[Bookshelf profile] Signed avatar URL failed', { path, error });
-        showNotice(`Profile picture could not load: ${error.message}`, 'warning');
+        showNotice(t('profilePictureLoadFailed'), 'warning');
         return '';
       }
       return data?.signedUrl || '';
@@ -2030,7 +2039,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         if (uploadError) throw uploadError;
       } catch (error) {
         console.warn('[Bookshelf profile] Custom avatar upload failed', { error });
-        showNotice(error.message || t('profilePictureUploadFailed'), 'error');
+        showNotice(t(friendlyErrorKey(error, 'profilePictureUploadFailed')), 'error');
         return false;
       }
     }
@@ -2077,7 +2086,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       }
       console.warn('[Bookshelf profile] Profile save failed', { error });
       const duplicateUsername = error.code === '23505' || /profiles_username_ci_key|duplicate|unique/i.test(error.message || '');
-      showNotice(duplicateUsername ? t('usernameTaken') : error.message, 'error');
+      showNotice(duplicateUsername ? t('usernameTaken') : t(friendlyErrorKey(error)), 'error');
       return false;
     }
 
@@ -2283,6 +2292,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   }
 
   function openBookDetail(book) {
+    noteChecklist('opened');
     initializeBookModal(book, 'view');
   }
 
@@ -2377,7 +2387,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
     if (error) {
-      showNotice(error.message, 'error');
+      showNotice(t(friendlyErrorKey(error)), 'error');
       return;
     }
     setAccountMenuOpen(false);
@@ -2403,7 +2413,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       'email-change-request',
     );
     if (error) {
-      showNotice(error.message, 'error');
+      showNotice(t(friendlyErrorKey(error)), 'error');
       return false;
     }
     if (data?.user) setSession((current) => (current ? { ...current, user: data.user } : current));
@@ -2481,7 +2491,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         if (uploadError) throw uploadError;
       nextCoverPath = uploadedCoverPath;
       } catch (error) {
-        showNotice(error.message || t('coverUploadFailed'), 'error');
+        showNotice(t(friendlyErrorKey(error, 'coverUploadFailed')), 'error');
         return false;
       }
     }
@@ -2569,7 +2579,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
 
     if (error) {
       if (uploadedCoverPath) await supabase.storage.from(bookCoverBucket).remove([uploadedCoverPath]);
-      showNotice(error.message, 'error');
+      showNotice(t(friendlyErrorKey(error)), 'error');
       return false;
     }
 
@@ -2676,7 +2686,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       'book-status-update',
     );
     if (error) {
-      showNotice(error.message, 'error');
+      showNotice(t(friendlyErrorKey(error)), 'error');
       return;
     }
     setOpenMenuId(null);
@@ -2694,7 +2704,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     );
     if (error) {
       updateBookInState(book.id, { is_read: book.is_read });
-      showNotice(error.message, 'error');
+      showNotice(t(friendlyErrorKey(error)), 'error');
       return false;
     }
     updateBookInState(book.id, { updated_at: versions?.[0]?.updated_at || book.updated_at });
@@ -2740,7 +2750,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         showNotice('No cover found for this book.', 'warning');
       }
     } catch (error) {
-      showNotice(error.message, 'error');
+      showNotice(t(friendlyErrorKey(error)), 'error');
     } finally {
       setBulkProgress('');
     }
@@ -2755,7 +2765,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       'books-read-status-bulk-update',
     );
     if (error) {
-      showNotice(error.message, 'error');
+      showNotice(t(friendlyErrorKey(error)), 'error');
       return;
     }
     showNotice(isRead ? 'Selected books marked read.' : 'Selected books marked unread.', 'success');
@@ -2783,7 +2793,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       'books-lending-update',
     );
     if (error) {
-      showNotice(error.message, 'error');
+      showNotice(t(friendlyErrorKey(error)), 'error');
       return;
     }
     if (lendingRequest.type === 'bulk') {
@@ -2861,7 +2871,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       'books-delete-bulk',
     );
     if (error) {
-      showNotice(error.message, 'error');
+      showNotice(t(friendlyErrorKey(error)), 'error');
       return;
     }
     await Promise.all(coverPaths.map((path) => removeBookCoverIfUnreferenced(path)));
@@ -2891,7 +2901,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       'book-delete',
     );
     if (error) {
-      showNotice(error.message, 'error');
+      showNotice(t(friendlyErrorKey(error)), 'error');
       return;
     }
     setOpenMenuId(null);
@@ -3006,7 +3016,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       window.setTimeout(() => revokeLocalObjectUrl(url), 1000);
       showNotice(t('excelExportReady'), 'success');
     } catch (error) {
-      showNotice(error.message || t('excelExportFailed'), 'error');
+      showNotice(t(friendlyErrorKey(error, 'excelExportFailed')), 'error');
     } finally {
       setBulkProgress('');
     }
@@ -3023,6 +3033,29 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   }});
   const social = localSocialEnabled ? liveSocial : demoSocial;
   useEffect(() => startDismissDebug(discoveryDemo), [discoveryDemo]);
+  // Getting-started checklist (components/getting-started.js): steps the data can't show
+  // (opened a book, changed the view) are remembered in this browser.
+  const [checklistTick, setChecklistTick] = useState(0);
+  const checklistUserId = session?.user?.id || '';
+  function noteChecklist(field) {
+    if (!checklistUserId || readChecklistState(checklistUserId)[field]) return;
+    markChecklist(checklistUserId, field);
+    setChecklistTick((tick) => tick + 1);
+  }
+  const checklistSaved = useMemo(() => (checklistUserId ? readChecklistState(checklistUserId) : {}), [checklistUserId, checklistTick]);
+  const gettingStarted = checklistModel({
+    createdAt: session?.user?.created_at, forceShow: checklistPreview,
+    hasBooks: books.length > 0, openedBook: Boolean(checklistSaved.opened), changedView: Boolean(checklistSaved.viewChanged),
+    hasFriend: (social.state?.friends?.length || 0) + (social.state?.sentRequests?.length || 0) > 0,
+    hasAvatar: Boolean(profileAvatarId || profileAvatarPath), socialEnabled: social.active,
+  });
+  const checklistActions = {
+    book: openAddBook,
+    open: () => { if (books[0]) openBookDetail(books[0]); else openAddBook(); },
+    view: () => { const order = viewOptions.map(([value]) => value); setViewMode(order[(order.indexOf(viewMode) + 1) % order.length]); noteChecklist('viewChanged'); },
+    friend: () => social.open({ kind: 'friends' }),
+    avatar: () => setModal('profile'),
+  };
   const [toursLoadedFor, setToursLoadedFor] = useState('');
   useEffect(() => {
     const userId = session?.user?.id;
@@ -3267,61 +3300,52 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             </div>
             {authMode === 'signup' ? (
               <>
-                {signupStep === 1 && <OAuthButtons onProvider={continueWithProvider} t={t} />}
-                {signupStep === 1 && <div className="oauth-divider"><span>{t('or')}</span></div>}
-                <div className="auth-step-heading">
-                  <span className="auth-step-indicator">{t(signupStep === 1 ? 'signupStepOne' : 'signupStepTwo')}</span>
-                </div>
-                {signupStep === 1 ? (
-                  <form onSubmit={continueSignup} className="auth-stack">
-                    <label className="auth-field" htmlFor="signup-username">
-                      {t('username')}
-                      <input id="signup-username" name="signup_username" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(event) => setUsername(event.target.value)} placeholder={t('username')} />
+                <OAuthButtons onProvider={continueWithProvider} t={t} />
+                <div className="oauth-divider"><span>{t('or')}</span></div>
+                {/* One form, all four fields at once. The username note sits on the label row,
+                    so it never pushes the next field down. */}
+                <form onSubmit={signUp} noValidate className="auth-stack">
+                  <label className="auth-field" htmlFor="signup-username">
+                    <span className="auth-label-row">{t('username')}
                       {usernameAvailability === 'available' && <small className="username-status available">{t('usernameAvailable')}</small>}
                       {usernameAvailability === 'taken' && <small className="username-status taken">{t('usernameTaken')}</small>}
-                    </label>
-                    <label className="auth-field" htmlFor="signup-email">
-                      {t('email')}
-                      <input id="signup-email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t('email')} type="email" />
-                    </label>
-                    <button type="submit" className="primary-button">{t('continue')}</button>
-                  </form>
-                ) : (
-                  <form onSubmit={signUp} className="auth-stack">
-                    <label className="auth-field" htmlFor="signup-password">
-                      {t('password')}
-                      <PasswordField
-                        id="signup-password"
-                        name="password"
-                        autoComplete="new-password"
-                        value={password}
-                        onValueChange={setPassword}
-                        placeholder={t('password')}
-                        visible={showPassword}
-                        onToggle={() => setShowPassword((current) => !current)}
-                        t={t}
-                      />
-                    </label>
-                    <label className="auth-field" htmlFor="signup-confirm-password">
-                      {t('confirmPassword')}
-                      <PasswordField
-                        id="signup-confirm-password"
-                        name="confirm_password"
-                        autoComplete="new-password"
-                        value={confirmPassword}
-                        onValueChange={setConfirmPassword}
-                        placeholder={t('confirmPassword')}
-                        visible={showConfirmPassword}
-                        onToggle={() => setShowConfirmPassword((current) => !current)}
-                        t={t}
-                      />
-                    </label>
-                    <div className="auth-step-actions">
-                      <button type="button" className="ghost-button" onClick={() => setSignupStep(1)}>{t('back')}</button>
-                      <button type="submit" className="primary-button">{t('createAccount')}</button>
-                    </div>
-                  </form>
-                )}
+                    </span>
+                    <input id="signup-username" name="signup_username" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(event) => setUsername(event.target.value)} placeholder={t('username')} />
+                  </label>
+                  <label className="auth-field" htmlFor="signup-email">
+                    {t('email')}
+                    <input id="signup-email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t('email')} type="email" />
+                  </label>
+                  <label className="auth-field" htmlFor="signup-password">
+                    {t('password')}
+                    <PasswordField
+                      id="signup-password"
+                      name="password"
+                      autoComplete="new-password"
+                      value={password}
+                      onValueChange={setPassword}
+                      placeholder={t('password')}
+                      visible={showPassword}
+                      onToggle={() => setShowPassword((current) => !current)}
+                      t={t}
+                    />
+                  </label>
+                  <label className="auth-field" htmlFor="signup-confirm-password">
+                    {t('confirmPassword')}
+                    <PasswordField
+                      id="signup-confirm-password"
+                      name="confirm_password"
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onValueChange={setConfirmPassword}
+                      placeholder={t('confirmPassword')}
+                      visible={showConfirmPassword}
+                      onToggle={() => setShowConfirmPassword((current) => !current)}
+                      t={t}
+                    />
+                  </label>
+                  <button type="submit" className="primary-button" disabled={signupBusy}><BusyLabel busy={signupBusy} label={t('createAccount')} /></button>
+                </form>
               </>
             ) : (
               <>
@@ -3360,7 +3384,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                 className="auth-footer-action"
                 onClick={() => {
                   setAuthMode(authMode === 'signup' ? 'signin' : 'signup');
-                  setSignupStep(1);
                 }}
               >
                 {t(authMode === 'signup' ? 'signIn' : 'createAccount')}
@@ -3371,11 +3394,11 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         </section>
       )}
 
-      {configured && session && hydrationState !== 'ready' && (
+      {configured && session && hydrationState === 'loading' && <LibrarySkeleton label={t('loadingLibrary')} />}
+      {configured && session && ['profile-error', 'books-error'].includes(hydrationState) && (
         <section className="empty-state library-hydration-state" aria-live="polite">
           {hydrationState === 'profile-error' && <p>{profileLoadError}</p>}
           {hydrationState === 'books-error' && <p>{libraryLoadError}</p>}
-          {hydrationState === 'loading' && <p>{t('loadingLibrary')}</p>}
         </section>
       )}
 
@@ -3461,7 +3484,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                     </div>
                     <div className="mobile-menu-label">{t('libraryViewMode')}</div>
                     <div className="mobile-tour-target mobile-view-dropdown" data-tour="mobile-view-switcher">
-                      <Dropdown menuSize="view" className="mobile-menu-dropdown" value={viewMode} options={localizedViewOptions.map(([value, label, Icon]) => ({ value, label, icon:<Icon size={16}/> }))} onChange={value => { setViewMode(value); setFilterMenuOpen(false); }} label={t('libraryViewMode')} leadingIcon={<ActiveViewIcon size={16}/>} dismissGuard={dismissInteractionGuardRef.current} onOpen={() => { setAccountMenuOpen(false); setOpenMenuId(null); }} />
+                      <Dropdown menuSize="view" className="mobile-menu-dropdown" value={viewMode} options={localizedViewOptions.map(([value, label, Icon]) => ({ value, label, icon:<Icon size={16}/> }))} onChange={value => { setViewMode(value); noteChecklist('viewChanged'); setFilterMenuOpen(false); }} label={t('libraryViewMode')} leadingIcon={<ActiveViewIcon size={16}/>} dismissGuard={dismissInteractionGuardRef.current} onOpen={() => { setAccountMenuOpen(false); setOpenMenuId(null); }} />
                     </div>
 
                   </div>
@@ -3489,7 +3512,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
               />
             </div>
             <div className="toolbar-view-wrapper" data-tour="view-switcher">
-              <Dropdown menuSize="view" className="view-control" value={viewMode} options={localizedViewOptions.map(([value, label, Icon]) => ({ value, label, icon:<Icon size={16}/> }))} onChange={setViewMode} label={t('libraryViewMode')} leadingIcon={<ActiveViewIcon size={16}/>} dismissGuard={dismissInteractionGuardRef.current} onOpen={() => { setFilterMenuOpen(false); setAccountMenuOpen(false); setOpenMenuId(null); }} />
+              <Dropdown menuSize="view" className="view-control" value={viewMode} options={localizedViewOptions.map(([value, label, Icon]) => ({ value, label, icon:<Icon size={16}/> }))} onChange={value => { setViewMode(value); noteChecklist('viewChanged'); }} label={t('libraryViewMode')} leadingIcon={<ActiveViewIcon size={16}/>} dismissGuard={dismissInteractionGuardRef.current} onOpen={() => { setFilterMenuOpen(false); setAccountMenuOpen(false); setOpenMenuId(null); }} />
             </div>
 
             </div>
@@ -3676,12 +3699,23 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                 />
               ))}
             {!loading && !libraryLoadError && visibleBooks.length === 0 && (
-              <div className="empty-state" data-tour={books.length === 0 ? 'empty-library' : undefined}>
-                <Library size={42} />
-                <p>{t('noBooksMatch')}</p>
-              </div>
+              books.length === 0 ? (
+                // A fully empty library: one clear place to start, in the middle of the page.
+                <div className="empty-state empty-library-start" data-tour="empty-library">
+                  <Library size={42} />
+                  <h2>{t('emptyLibraryTitle')}</h2>
+                  <p>{t('emptyLibraryBody')}</p>
+                  <button type="button" className="primary-button empty-library-add" onClick={openAddBook}><BookPlus size={18} /> {t('addBook')}</button>
+                </div>
+              ) : (
+                <div className="empty-state">
+                  <Library size={42} />
+                  <p>{t('noBooksMatch')}</p>
+                </div>
+              )
             )}
           </section>
+          {!tourActive && !contextTour && <GettingStarted userId={checklistUserId} model={gettingStarted} actions={checklistActions} t={t} />}
         </>
       )}
 
@@ -3806,7 +3840,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             }
             const { error } = await supabase.auth.updateUser({ password: nextPassword });
             if (error) {
-              showNotice(error.message, 'error');
+              showNotice(t(friendlyErrorKey(error)), 'error');
               return { ok: false, error: t('passwordChangeFailed') };
             }
             showNotice(t('passwordChanged'), 'success');
@@ -4657,7 +4691,7 @@ export function BookModal({
 
             <div className="editor-actions"><button type="button" className="soft-button" onClick={mode === 'edit' ? onCancelEdit : dismissOnce} disabled={saving}>{t('cancel')}</button><button type="submit" className="primary-button" disabled={saving}>
               <Check size={18} />
-              {mode === 'add' ? t('saveBook') : t('saveChanges')}
+              <BusyLabel busy={saving} label={mode === 'add' ? t('saveBook') : t('saveChanges')} busyLabel={t('saving')} />
             </button></div>
           </div>
         </div>
@@ -4799,6 +4833,7 @@ export function BookCard({
           return;
         }
         if (longPressRef.current) return;
+        lightHaptic();
         onOpen?.();
       }}
       onKeyDown={(event) => {
@@ -4860,13 +4895,13 @@ export function BookCard({
               <h2>{book.title}</h2>
               <span className="list-author">- {book.author}</span>
             </div>
-            <Badges book={book} compact onToggleRead={readOnly || selectionMode ? undefined : () => onReadStatus(!book.is_read)} t={t} />
+            <Badges book={book} compact t={t} />
           </>
         ) : (
           <>
             {viewMode === 'cover' ? <MarqueeBookTitle title={book.title} /> : <h2>{book.title}</h2>}
             <p>{book.author}</p>
-            <Badges book={book} onToggleRead={readOnly || selectionMode ? undefined : () => onReadStatus(!book.is_read)} t={t} />
+            <Badges book={book} t={t} />
           </>
         )}
       </div>
@@ -4920,7 +4955,7 @@ function BookMenu({ anchorRef, book, open, onToggle, onDelete, onStatus, onReadS
 
 const mediaTypeLabelKeys = { comic: 'mediaComic', graphic_novel: 'mediaGraphicNovel', manga: 'mediaManga' };
 
-function Badges({ book, compact = false, detail = false, onToggleRead, t }) {
+function Badges({ book, compact = false, detail = false, t }) {
   const visibleTags = (Array.isArray(book.tags) ? book.tags : []).map(tag => typeof tag === 'string' ? { name: tag } : tag).filter((tag) => tag?.name && !isMetadataTag(tag.name));
   const shownTags = compact ? [] : visibleTags.slice(0, 3);
   const extraTagCount = compact ? 0 : visibleTags.length - shownTags.length;
@@ -4928,14 +4963,9 @@ function Badges({ book, compact = false, detail = false, onToggleRead, t }) {
   const mediaLabelKey = mediaTypeLabelKeys[book.media_type];
   return (
     <div className="badges">
-      {/* On cards the read chip is a toggle; the card's own press and hold must not start from it,
-          but a right-click on it still opens the book's menu like anywhere else on the card. */}
-      {onToggleRead
-        ? <button type="button" className={`badge badge-toggle ${book.is_read ? 'read' : 'unread'}`} aria-pressed={Boolean(book.is_read)}
-            title={book.is_read ? t('markUnread') : t('markRead')}
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => { event.stopPropagation(); onToggleRead(); }}>{readLabel}</button>
-        : <span className={book.is_read ? 'badge read' : 'badge unread'}>{readLabel}</span>}
+      {/* A label only: tapping it used to switch Read/Unread, which was too easy to hit by
+          accident on phones. Read/Unread lives in the hold menu and Book Detail. */}
+      <span className={book.is_read ? 'badge read' : 'badge unread'}>{readLabel}</span>
       {mediaLabelKey && <span className="badge media">{t(mediaLabelKey).toUpperCase()}</span>}
       {(book.preview_suggested || book.status === 'suggested') && <span className="badge suggested">{t('socialSuggested')}</span>}
       {book.status === 'borrowed' && (
@@ -5132,7 +5162,7 @@ function EmailChangePanel({ currentEmail, onBack, onSubmit, t }) {
             <ChevronLeft size={16} /> {t('back')}
           </button>
           <button type="submit" className="primary-button" disabled={saving || !newEmail.trim()}>
-            {saving ? t('saving') : (confirming ? t('confirmEmailChange') : t('continue'))}
+            <BusyLabel busy={saving} label={confirming ? t('confirmEmailChange') : t('continue')} busyLabel={t('saving')} />
           </button>
         </div>
       </form>
@@ -5700,7 +5730,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
               </div>
               <div className="profile-save-row">
                 <button type="button" className="primary-button" onClick={saveChanges} disabled={!dirty || saving || !usernameCanSave}>
-                  <Check size={17} /> {saving ? t('saving') : t('saveChanges')}
+                  <Check size={17} /> <BusyLabel busy={saving} label={t('saveChanges')} busyLabel={t('saving')} />
                 </button>
               </div>
             </div>
@@ -5758,7 +5788,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
             <div className="confirm-actions profile-child-actions">
               <button type="button" className="ghost-button" onClick={resetChildDraft}><ChevronLeft size={16} /> {t('back')}</button>
               <button type="button" className="primary-button" onClick={async () => { const saved = await saveChanges(); if (saved) setProfileView('main'); }} disabled={!avatarDirty || saving}>
-                <Check size={17} /> {saving ? t('saving') : t('saveChanges')}
+                <Check size={17} /> <BusyLabel busy={saving} label={t('saveChanges')} busyLabel={t('saving')} />
               </button>
             </div>
           </div>
@@ -6028,7 +6058,7 @@ function PasswordChangePanel({ onBack, onSubmit, t }) {
             <ChevronLeft size={16} /> {t('back')}
           </button>
           <button type="submit" className="primary-button" disabled={saving || !currentPassword}>
-            {saving ? t('saving') : t('changePassword')}
+            <BusyLabel busy={saving} label={t('changePassword')} busyLabel={t('saving')} />
           </button>
         </div>
       </form>

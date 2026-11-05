@@ -1,4 +1,5 @@
 "use client";
+import { BusyLabel } from "@/components/busy-dots";
 import { useEffect, useRef, useState } from "react";
 import { Bug, ImagePlus, Lightbulb, Send, X } from "lucide-react";
 import ConfirmDialog from "@/components/confirm-dialog";
@@ -198,7 +199,7 @@ export default function FeedbackForm({ kind, onClose, onSuccess, dismissGuard, t
           <button type="button" className="ghost-button" disabled={sending} onClick={requestClose}>{t("cancel")}</button>
           <button className="primary-button feedback-submit" type="submit" disabled={sending}>
             <Send size={16} />
-            {sending ? t("feedbackSending") : bug ? t("feedbackSendBug") : t("feedbackSendIdea")}
+            <BusyLabel busy={sending} label={bug ? t("feedbackSendBug") : t("feedbackSendIdea")} busyLabel={t("feedbackSending")} />
           </button>
         </footer>
       </form>

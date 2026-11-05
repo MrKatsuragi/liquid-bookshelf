@@ -70,6 +70,77 @@
    fills the 7px gap up to the toolbar, so a tap there can't open or select the card behind. */
 .bulk-bar.glass, [data-resolved-theme] .bulk-bar.glass { background: var(--app-panel-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .bulk-bar::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 8px; }
+/* Crash screen: one short message and a Refresh button in the middle of the page. */
+.crash-screen { display: grid; place-items: center; min-height: 100dvh; padding: 24px; }
+.crash-card { display: grid; justify-items: center; gap: 12px; width: min(360px, 100%); padding: 28px 24px; border: 1px solid color-mix(in srgb, currentColor 14%, transparent); border-radius: 20px; background: var(--app-panel-surface); text-align: center; }
+.crash-card h1 { margin: 0; font-size: 1.3rem; }
+.crash-card p { margin: 0; opacity: .8; }
+.crash-card .primary-button { min-height: 46px; padding: 0 24px; margin-top: 6px; }
+/* Sign-up: the username note sits at the end of the label row, so every field keeps the same gap. */
+.auth-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.auth-label-row .username-status { margin: 0; font-size: .78rem; }
+/* Empty library: a centred start with one obvious Add Book button. */
+.empty-library-start { display: grid; justify-items: center; gap: 10px; min-height: 46vh; align-content: center; text-align: center; grid-column: 1 / -1; }
+.empty-library-start h2 { margin: 4px 0 0; font-size: 1.3rem; }
+.empty-library-start p { margin: 0; opacity: .8; }
+.empty-library-add { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; min-height: 48px; padding: 0 22px; border-radius: 14px; font-size: 1rem; }
+/* Getting-started checklist: a small card in the bottom corner, or a pill when shrunk. */
+.getting-started { position: fixed; z-index: calc(var(--z-toolbar) - 3); right: max(16px, env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); width: min(300px, calc(100vw - 32px)); display: grid; gap: 10px; padding: 14px; border: 1px solid color-mix(in srgb, currentColor 14%, transparent); border-radius: 16px; background: var(--app-panel-surface); box-shadow: 0 16px 40px rgba(0, 0, 0, .28); }
+.getting-started header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.getting-started h2 { margin: 0; font-size: 1rem; }
+.getting-started header small { font-size: .78rem; opacity: .7; }
+.getting-started header .icon-button { width: 36px; height: 36px; flex: 0 0 36px; }
+.getting-started-bar { height: 4px; border-radius: 999px; background: color-mix(in srgb, currentColor 12%, transparent); overflow: hidden; }
+.getting-started-bar span { display: block; height: 100%; border-radius: inherit; background: #4f9a6a; transition: width 300ms ease; }
+.getting-started ol { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.getting-started li button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 8px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; font-size: .9rem; text-align: left; cursor: pointer; }
+.getting-started li button:hover:not(:disabled) { background: color-mix(in srgb, currentColor 8%, transparent); }
+.getting-started li.is-done button { cursor: default; opacity: .6; text-decoration: line-through; }
+.getting-started-check { display: grid; place-items: center; flex: 0 0 20px; width: 20px; height: 20px; border: 1.5px solid color-mix(in srgb, currentColor 40%, transparent); border-radius: 50%; }
+.getting-started li.is-done .getting-started-check { border-color: #4f9a6a; background: #4f9a6a; color: #fff; }
+.getting-started.is-minimized { display: inline-flex; align-items: center; gap: 8px; width: auto; padding: 10px 14px; border-radius: 999px; color: inherit; font: inherit; cursor: pointer; }
+.getting-started.is-minimized small { opacity: .7; }
+[data-resolved-theme='light'] .getting-started { box-shadow: 0 16px 40px rgba(19, 40, 56, .18); }
+/* Busy buttons: the label is swapped for three pulsing dots after a second of work; the
+   hidden label keeps the button's width, so nothing jumps. */
+.busy-dots { position: relative; display: inline-grid; place-items: center; }
+.busy-dots > * { grid-area: 1 / 1; }
+.busy-dots-label { visibility: hidden; }
+.busy-dots-row { display: inline-flex; align-items: center; gap: 5px; }
+.busy-dots-row i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: busy-dot 1s ease-in-out infinite; }
+.busy-dots-row i:nth-child(2) { animation-delay: .15s; }
+.busy-dots-row i:nth-child(3) { animation-delay: .3s; }
+@keyframes busy-dot { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .busy-dots-row i { animation: busy-dot-fade 1.2s ease-in-out infinite; } @keyframes busy-dot-fade { 0%, 100% { opacity: .35; } 50% { opacity: 1; } } }
+/* Loading skeleton: the page's layout as soft blocks (toolbar, feed card, book cards) with
+   a slow pulse; nothing at all for the first second. */
+.library-skeleton { display: grid; gap: 16px; margin: 16px 0 24px; }
+.library-skeleton.is-waiting { min-height: 60vh; }
+.skeleton-block { display: block; border-radius: 8px; background: color-mix(in srgb, currentColor 9%, transparent); animation: skeleton-pulse 1.6s ease-in-out infinite; }
+.skeleton-toolbar { display: flex; align-items: center; gap: 8px; padding: 10px; border-radius: 18px; border: 1px solid color-mix(in srgb, currentColor 8%, transparent); }
+.skeleton-square { width: 44px; height: 44px; border-radius: 12px; }
+.skeleton-search { flex: 1 1 auto; height: 44px; border-radius: 12px; }
+.skeleton-pill { width: 110px; height: 44px; border-radius: 12px; }
+.skeleton-feed { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 24px; padding: clamp(16px, 3vw, 28px); border-radius: 20px; border: 1px solid color-mix(in srgb, currentColor 8%, transparent); }
+.skeleton-feed-copy { display: grid; gap: 10px; }
+.skeleton-line { height: 12px; width: 100%; max-width: 320px; }
+.skeleton-line.short { width: 40%; }
+.skeleton-line.medium { width: 70%; }
+.skeleton-line.title { height: 22px; width: 85%; }
+.skeleton-chip { width: 70px; height: 20px; border-radius: 999px; }
+.skeleton-cover { width: clamp(90px, 14vw, 150px); aspect-ratio: 2 / 3; border-radius: 6px; }
+.skeleton-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+.skeleton-card { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 12px; padding: 14px; border-radius: 16px; border: 1px solid color-mix(in srgb, currentColor 8%, transparent); }
+.skeleton-card > div { display: grid; align-content: start; gap: 8px; }
+.skeleton-card-cover { width: 82px; aspect-ratio: 2 / 3; border-radius: 6px; }
+@keyframes skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@media (max-width: 600px) {
+  .skeleton-pill { display: none; }
+  .skeleton-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .skeleton-card { grid-template-columns: 1fr; padding: 10px; }
+  .skeleton-card-cover { width: 56px; }
+}
+@media (prefers-reduced-motion: reduce) { .skeleton-block { animation: none; } }
 /* Filter menu: filters under small headings (Show, Reading, Lending, Type, Manage), each
    group after the first set off by a hairline, on every screen size. */
 .tabs .filter-group-label { display: block; margin: 0; padding: 10px 8px 4px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #60737b; }
