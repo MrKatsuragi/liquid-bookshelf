@@ -10,14 +10,16 @@ test('Find Cover is busy while searching and always says what happened', () => {
   assert.match(app, /if \(coverSearching\) return;/, 'repeated taps do nothing while a search runs');
   for (const key of ['coverFoundApplied', 'coverFoundPick', 'coverNotFound', 'coverNeedsTitle']) assert.ok(app.includes(`t('${key}')`), key);
   assert.match(app, /value === 'waiting' \? 'done' : value/, 'a cached search still settles');
+  assert.match(app, /<div className="editor-cover-column">[\s\S]{0,4000}cover-search-message/, 'the result sits under the cover');
 });
 
 test('forgot password sends a reset link without revealing whether the email has an account', () => {
   assert.match(app, /supabase\.auth\.resetPasswordForEmail\(address, \{ redirectTo: `\$\{window\.location\.origin\}\/auth\/confirm` \}\)/);
   assert.match(app, /setResetEmailState\('sent'\)/);
-  assert.match(app, /className="auth-forgot-link"/);
+  assert.match(app, /className="auth-footer-action auth-forgot-link"/, 'styled like Create account');
   assert.match(app, /get\('reset-password'\) !== '1'/);
   assert.match(app, /supabase\.auth\.updateUser\(\{ password: nextPassword \}\)/);
+  assert.match(app, /event === 'PASSWORD_RECOVERY' && incomingSession\) setPasswordResetOpen\(true\)/, 'a reset link landing on the app itself still asks for a new password');
 });
 
 test('reset links go to the new-password screen', () => {

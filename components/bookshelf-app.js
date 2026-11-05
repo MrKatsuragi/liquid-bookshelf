@@ -626,6 +626,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     }
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, incomingSession) => {
+      // A reset link that lands on the app itself (not /auth/confirm) still opens the
+      // new-password window.
+      if (event === 'PASSWORD_RECOVERY' && incomingSession) setPasswordResetOpen(true);
       if (event === 'INITIAL_SESSION') {
         if (!incomingSession) {
           authRecoveryNoticeRef.current = false;
@@ -3496,7 +3499,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                     enterKeyHint="go"
                   />
                 </label>
-                <button type="button" className="auth-forgot-link" onClick={() => { setLoginError(''); setResetEmailState(''); setAuthMode('forgot'); }}>{t('forgotPassword')}</button>
+                <button type="button" className="auth-footer-action auth-forgot-link" onClick={() => { setLoginError(''); setResetEmailState(''); setAuthMode('forgot'); }}>{t('forgotPassword')}</button>
                 <p className="login-error" role="alert">{loginError}</p><button type="submit" className="primary-button signin-submit" disabled={signInLoading || !authReady}>{(signInLoading || !authReady) && <LoaderCircle size={18} className="auth-spinner" aria-hidden="true" />}<span role={signInLoading || !authReady ? 'status' : undefined}>{t(!authReady ? 'preparingSignIn' : signInLoading ? 'signingIn' : 'signIn')}</span></button>
                 </form>
               </>
@@ -4762,6 +4765,8 @@ export function BookModal({
         <div className="modal-layout book-experience-layout metadata-only-layout">
           <div className="edit-panel">
             <div className="selected-book-editor">
+              {/* The cover, its buttons, and Find Cover's result right under them. */}
+              <div className="editor-cover-column">
               <div className="editable-cover" data-tour="add-cover">
                 <Cover book={coverPreviewBook} large priority full />
                 <div className="cover-overlay-actions">
@@ -4787,6 +4792,8 @@ export function BookModal({
                     </button>
                   )}
                 </div>
+              </div>
+              {coverSearchMessage && <p className={coverSearch === 'none' || coverSearch === 'needTitle' ? 'cover-search-message warning' : 'cover-search-message'} role="status">{coverSearchMessage}</p>}
               </div>
               <div className="selected-book-fields" data-tour="add-fields">
                 <BookFieldSearch field="title" label={t('title')} listLabel={t('fieldSuggestionsLabel', { label: t('title') })} value={draft.title} locale={locale} language={searchLanguage} country={countryCode}
@@ -4874,7 +4881,6 @@ export function BookModal({
               </div>
             )}
 
-            {coverSearchMessage && <p className={coverSearch === 'none' || coverSearch === 'needTitle' ? 'cover-search-message warning' : 'cover-search-message'} role="status">{coverSearchMessage}</p>}
             {coverUploadError && <p className="profile-error">{coverUploadError}</p>}
 
             {/* "Your copy": where the book is and whether it's read, as two labelled questions. */}
