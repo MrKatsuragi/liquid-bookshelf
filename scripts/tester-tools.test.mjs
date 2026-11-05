@@ -42,12 +42,12 @@ test('shared items copy the same fields as the database send function', () => {
   assert.equal(clampCount('abc', 300), 0);
 });
 
-test('tester tools never run for the owner, test friends or other accounts', async () => {
+test('tester tools never run for test friends or other accounts (the owner gets safe mode)', async () => {
   const source = await readFile(new URL('../lib/server/tester.js', import.meta.url), 'utf8');
   assert.match(source, /app_metadata\?\.tester === true && !user\.app_metadata\?\.test_friend_of && user\.id !== adminId/);
   assert.match(source, /if \(request\.method !== 'GET' && !sameCommunityOrigin\(request\)\)/);
   assert.match(source, /owner\?\.app_metadata\?\.test_friend_of !== userId/, 'a username someone else owns is never used as a test friend');
   assert.match(source, /delete\(\)\.eq\('user_id', userId\)\.in\('id'/, 'deletes are limited to the tester\'s own books');
   const app = await readFile(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
-  assert.ok(app.includes("onOpenTesterTools={session?.user?.app_metadata?.tester === true ?"));
+  assert.ok(app.includes("onOpenTesterTools={session?.user?.app_metadata?.tester === true || isFeedbackAdmin ?"));
 });

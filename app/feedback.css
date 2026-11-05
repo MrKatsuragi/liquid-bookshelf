@@ -4,6 +4,12 @@
   margin: 0 auto;
   padding: 28px 0 64px;
 }
+/* The owner page uses the whole window, with a small gutter. */
+.feedback-admin-shell {
+  width: auto;
+  margin: 0;
+  padding: 24px clamp(16px, 2.5vw, 32px) 64px;
+}
 .feedback-back {
   display: inline-flex;
   align-items: center;

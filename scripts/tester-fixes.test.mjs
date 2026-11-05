@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { SEED_BOOKS, isSampleBook, pickSampleBooks } from '../lib/tester/sample.js';
+
+const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+
+test('the server role may compute books.social_canonical_key', async () => {
+  const sql = await read('supabase/migrations/20261106000000_service_role_book_key.sql');
+  assert.match(sql, /grant execute on function social_private\.book_text\(text\),\s*social_private\.book_key\(text,text,text,text,text,text,text,text,text\) to service_role;/);
+});
+
+test('sample books are recognised, real books never are', () => {
+  const rows = pickSampleBooks({ userId: 'u', existingKeys: [], count: SEED_BOOKS.length + 3 });
+  assert.ok(rows.every(isSampleBook), 'every sample row, numbered copies too');
+  const seed = SEED_BOOKS[0];
+  assert.equal(isSampleBook({ title: seed.title, author: seed.author, cover_url: 'https://example.com/mine.jpg' }), false, 'same title, own cover');
+  assert.equal(isSampleBook({ title: 'My own book', author: seed.author, cover_url: seed.cover_url }), false);
+});
+
+test('owner gets tester tools in safe mode; test friends never do', async () => {
+  const server = await read('lib/server/tester.js');
+  assert.match(server, /if \(adminId && user\.id === adminId\) return 'owner';/);
+  assert.match(server, /if \(safe\) rows = rows\.filter\(isSampleBook\);/);
+  assert.match(server, /if \(!safe\) \{\s*must\(await admin\.from\('tags'\)\.delete\(\)/, 'safe reset keeps tags, settings and Terms');
+  assert.match(server, /library_visible: true[\s\S]*addSampleBooks\(admin, friendId, TEST_FRIEND_BOOKS/, 'test friend libraries are open and filled');
+  const app = await read('components/bookshelf-app.js');
+  assert.ok(app.includes('app_metadata?.tester === true || isFeedbackAdmin ? () => {'));
+});
+
+test('the checklist animates out and is removed on a timer, not animationend', async () => {
+  const card = await read('components/getting-started.js');
+  const css = await read('app/app-consistency.css');
+  assert.ok(!card.includes("addEventListener('animationend'") && !card.includes('onAnimationEnd'));
+  assert.match(card, /setTimeout\(\(\) => setLeaving\(null\)/);
+  assert.match(css, /\.getting-started\.is-leaving \{ animation: getting-started-out/);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{\s*\.getting-started \{ animation: getting-started-fade-in/);
+});
+
+test('the owner page uses the whole window', async () => {
+  const css = await read('app/feedback.css');
+  assert.match(css, /\.feedback-admin-shell \{\s*width: auto;\s*margin: 0;/);
+});

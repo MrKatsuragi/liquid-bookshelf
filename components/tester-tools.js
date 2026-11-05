@@ -4,7 +4,8 @@ import { BookPlus, BookX, FlaskConical, Inbox, RotateCcw, UserPlus, Users, X } f
 import { BusyLabel } from "@/components/busy-dots";
 
 // Tester tools (account menu, tester accounts only; see lib/server/tester.js). Each button
-// does one thing on the server, then the library and Friends reload so the result shows.
+// does one thing on the server, then only what it changed reloads (the library, or Friends
+// and the Inbox). On the owner's own account the server runs in safe mode (sample books only).
 const addAmounts = [10, 50, 100, 300];
 const removeAmounts = [10, 50];
 const relationKeys = { none: "testerNotFriends", pending: "testerSentRequest", friends: "testerFriendsLabel" };
@@ -33,11 +34,12 @@ export default function TesterTools({ onClose, onChanged, onReset, t }) {
     }
   }
 
-  async function act(body, key, describe) {
+  async function act(body, key, describe, changed) {
     const value = await request(body, key);
     if (!value) return;
     setMessage(describe(value));
-    await onChanged?.();
+    // Not awaited: the buttons are free again while the app catches up.
+    void onChanged?.(changed);
   }
 
   useEffect(() => {
@@ -68,21 +70,22 @@ export default function TesterTools({ onClose, onChanged, onReset, t }) {
           <section className="tester-tools-section">
             <h3><BookPlus size={16} /> {t("testerLibrary")}</h3>
             <p className="tester-tools-hint">{status ? t("testerBookCount", { count: status.books, max: status.maxBooks }) : t("testerLoading")} {t("testerSampleNote")}</p>
+            {status?.safe && <p className="tester-tools-hint tester-tools-safe">{t("testerOwnerNote")}</p>}
             <div className="tester-tools-row">
               {addAmounts.map((count) => (
-                <button key={count} type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "add-books", count }, `add-${count}`, (value) => t("testerAdded", { count: value.added }))}>{label(`add-${count}`, `+ ${count}`)}</button>
+                <button key={count} type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "add-books", count }, `add-${count}`, (value) => t("testerAdded", { count: value.added }), "library")}>{label(`add-${count}`, `+ ${count}`)}</button>
               ))}
             </div>
             <div className="tester-tools-row">
               {removeAmounts.map((count) => (
-                <button key={count} type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "remove-books", count }, `remove-${count}`, (value) => t("testerRemoved", { count: value.removed }))}>{label(`remove-${count}`, `− ${count}`)}</button>
+                <button key={count} type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "remove-books", count }, `remove-${count}`, (value) => t("testerRemoved", { count: value.removed }), "library")}>{label(`remove-${count}`, `− ${count}`)}</button>
               ))}
-              <button type="button" className="ghost-button danger" disabled={disabled || !status?.books} onClick={() => act({ action: "remove-books", count: "all" }, "remove-all", (value) => t("testerRemovedAll", { count: value.removed }))}><BookX size={15} /> {label("remove-all", t("testerRemoveAll"))}</button>
+              <button type="button" className="ghost-button danger" disabled={disabled || !status?.books} onClick={() => act({ action: "remove-books", count: "all" }, "remove-all", (value) => t("testerRemovedAll", { count: value.removed }), "library")}><BookX size={15} /> {label("remove-all", t("testerRemoveAll"))}</button>
             </div>
             <div className="tester-tools-row tester-tools-custom">
               <input type="number" inputMode="numeric" min="1" max="300" value={custom} onChange={(event) => setCustom(event.target.value)} aria-label={t("testerNumberOfBooks")} />
-              <button type="button" className="ghost-button" disabled={disabled || !customValid} onClick={() => act({ action: "add-books", count: customCount }, "add-custom", (value) => t("testerAdded", { count: value.added }))}>{label("add-custom", t("testerAdd"))}</button>
-              <button type="button" className="ghost-button" disabled={disabled || !customValid} onClick={() => act({ action: "remove-books", count: customCount }, "remove-custom", (value) => t("testerRemoved", { count: value.removed }))}>{label("remove-custom", t("testerRemove"))}</button>
+              <button type="button" className="ghost-button" disabled={disabled || !customValid} onClick={() => act({ action: "add-books", count: customCount }, "add-custom", (value) => t("testerAdded", { count: value.added }), "library")}>{label("add-custom", t("testerAdd"))}</button>
+              <button type="button" className="ghost-button" disabled={disabled || !customValid} onClick={() => act({ action: "remove-books", count: customCount }, "remove-custom", (value) => t("testerRemoved", { count: value.removed }), "library")}>{label("remove-custom", t("testerRemove"))}</button>
             </div>
           </section>
 
@@ -94,22 +97,22 @@ export default function TesterTools({ onClose, onChanged, onReset, t }) {
                 <li key={friend.slot}>
                   <span className="tester-tools-friend"><strong>{friend.missing ? friend.username : friend.username.split("_")[0]}</strong><small>{t(relationKeys[friend.relation])}</small></span>
                   <span className="tester-tools-row">
-                    <button type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "friend-request", slot: friend.slot }, `request-${friend.slot}`, () => t("testerRequestSent"))}><UserPlus size={15} /> {label(`request-${friend.slot}`, t("testerRequest"))}</button>
-                    <button type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "share-books", slot: friend.slot, count: 1 }, `share1-${friend.slot}`, () => t("testerShared1"))}><Inbox size={15} /> {label(`share1-${friend.slot}`, t("testerShare1"))}</button>
-                    <button type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "share-books", slot: friend.slot, count: 4 }, `share4-${friend.slot}`, () => t("testerShared4"))}>{label(`share4-${friend.slot}`, t("testerShare4"))}</button>
+                    <button type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "friend-request", slot: friend.slot }, `request-${friend.slot}`, () => t("testerRequestSent"), "social")}><UserPlus size={15} /> {label(`request-${friend.slot}`, t("testerRequest"))}</button>
+                    <button type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "share-books", slot: friend.slot, count: 1 }, `share1-${friend.slot}`, () => t("testerShared1"), "social")}><Inbox size={15} /> {label(`share1-${friend.slot}`, t("testerShare1"))}</button>
+                    <button type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "share-books", slot: friend.slot, count: 4 }, `share4-${friend.slot}`, () => t("testerShared4"), "social")}>{label(`share4-${friend.slot}`, t("testerShare4"))}</button>
                   </span>
                 </li>
               ))}
             </ul>
             <div className="tester-tools-row">
-              <button type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "make-friends" }, "friends", () => t("testerMadeFriends"))}>{label("friends", t("testerMakeFriends"))}</button>
-              <button type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "clear-friends" }, "clear", () => t("testerFriendsCleared"))}>{label("clear", t("testerClearFriends"))}</button>
+              <button type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "make-friends" }, "friends", () => t("testerMadeFriends"), "social")}>{label("friends", t("testerMakeFriends"))}</button>
+              <button type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "clear-friends" }, "clear", () => t("testerFriendsCleared"), "social")}>{label("clear", t("testerClearFriends"))}</button>
             </div>
           </section>
 
           <section className="tester-tools-section">
             <h3><RotateCcw size={16} /> {t("testerStartOver")}</h3>
-            <p className="tester-tools-hint">{t("testerStartOverHint")}</p>
+            <p className="tester-tools-hint">{t(status?.safe ? "testerOwnerStartOverHint" : "testerStartOverHint")}</p>
             {confirmReset ? (
               <div className="tester-tools-row">
                 <button type="button" className="ghost-button danger" disabled={disabled} onClick={async () => { const value = await request({ action: "reset" }, "reset"); if (value) await onReset?.(); }}>{label("reset", t("testerResetYes"))}</button>

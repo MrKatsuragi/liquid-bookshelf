@@ -3718,7 +3718,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                   setAccountMenuView('main');
                   exportLibraryToExcel();
                 }}
-                onOpenTesterTools={session?.user?.app_metadata?.tester === true ? () => {
+                onOpenTesterTools={session?.user?.app_metadata?.tester === true || isFeedbackAdmin ? () => {
                   setAccountMenuOpen(false);
                   setAccountMenuView('main');
                   setModal('tester');
@@ -3858,7 +3858,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             <a href="/privacy" target="_blank" rel="noopener">{t('privacyPolicy')}</a>
             <span>© {new Date().getFullYear()} Liquid Bookshelf</span>
           </footer>
-          {!tourActive && !contextTour && !legalPending && <GettingStarted userId={checklistUserId} model={gettingStarted} actions={checklistActions} t={t} />}
+          <GettingStarted userId={checklistUserId} model={gettingStarted} actions={checklistActions} t={t} suspended={tourActive || Boolean(contextTour) || legalPending} />
         </>
       )}
 
@@ -3976,9 +3976,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         <TesterTools
           t={t}
           onClose={() => setModal(null)}
-          onChanged={async () => {
-            await refreshLibrary();
-            social.refresh?.();
+          onChanged={async (changed) => {
+            if (changed !== 'social') await refreshLibrary();
+            if (changed !== 'library') social.refresh?.();
           }}
           onReset={async () => {
             // The server reset the account; clear this browser's copies too, then start the

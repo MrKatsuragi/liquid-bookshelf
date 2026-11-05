@@ -128,6 +128,19 @@
 .getting-started.is-minimized { display: inline-flex; align-items: center; gap: 8px; width: auto; padding: 10px 14px; border-radius: 999px; color: inherit; font: inherit; cursor: pointer; }
 .getting-started.is-minimized small { opacity: .7; }
 [data-resolved-theme='light'] .getting-started { box-shadow: 0 16px 40px rgba(19, 40, 56, .18); }
+/* Arriving and leaving (components/getting-started.js removes the card on a timer, so these
+   never have to finish). A finished list glows green before it slides away. */
+.getting-started { animation: getting-started-in 320ms cubic-bezier(.2, .8, .2, 1) both; transform-origin: bottom right; }
+.getting-started.is-finished { border-color: color-mix(in srgb, #4f9a6a 55%, transparent); }
+.getting-started.is-leaving { animation: getting-started-out 420ms cubic-bezier(.4, 0, 1, 1) both; pointer-events: none; }
+@keyframes getting-started-in { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+@keyframes getting-started-out { to { opacity: 0; transform: translateY(18px) scale(.95); } }
+@media (prefers-reduced-motion: reduce) {
+  .getting-started { animation: getting-started-fade-in 200ms ease-out both; }
+  .getting-started.is-leaving { animation: getting-started-fade-out 300ms ease-in both; }
+  @keyframes getting-started-fade-in { from { opacity: 0; } }
+  @keyframes getting-started-fade-out { to { opacity: 0; } }
+}
 /* Busy buttons: the label is swapped for three pulsing dots after a second of work; the
    hidden label keeps the button's width, so nothing jumps. */
 .busy-dots { position: relative; display: inline-grid; place-items: center; }
