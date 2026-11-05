@@ -22,6 +22,12 @@ test('forgot password sends a reset link without revealing whether the email has
   assert.match(app, /event === 'PASSWORD_RECOVERY' && incomingSession\) setPasswordResetOpen\(true\)/, 'a reset link landing on the app itself still asks for a new password');
 });
 
+test('link-style auth buttons are not painted as solid form buttons', async () => {
+  const css = await readFile(new URL('../app/globals.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('.auth-stack button:not(.auth-footer-action),'));
+  assert.ok(css.includes("[data-resolved-theme='dark'] .auth-stack button:not(.auth-footer-action),"));
+});
+
 test('reset links go to the new-password screen', () => {
   assert.match(confirm, /const recovery = type === 'recovery' \|\| signedInBy\(verified\?\.session\?\.access_token\)\.includes\('recovery'\)/);
   assert.match(confirm, /new URL\('\/\?reset-password=1', appUrl\)/);

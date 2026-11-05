@@ -3470,7 +3470,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                   </label>
                   <p className="login-error" role="alert">{loginError}</p>
                   <button type="submit" className="primary-button" disabled={resetEmailState === 'sending'}><BusyLabel busy={resetEmailState === 'sending'} label={t('sendResetLink')} /></button>
-                  <button type="button" className="ghost-button auth-back-button" onClick={() => { setLoginError(''); setAuthMode('signin'); }}><ChevronLeft size={16} /> {t('backToSignIn')}</button>
+                  <button type="button" className="auth-footer-action auth-back-button" onClick={() => { setLoginError(''); setAuthMode('signin'); }}><ChevronLeft size={16} /> {t('backToSignIn')}</button>
                 </form>
               )
             ) : (

@@ -978,7 +978,7 @@ select {
 }
 
 .auth-form button,
-.auth-stack button,
+.auth-stack button:not(.auth-footer-action),
 .category-form button,
 .primary-button,
 .secondary-button,
@@ -3417,7 +3417,7 @@ html.no-text-select * {
 [data-resolved-theme='dark'] .primary-button,
 [data-resolved-theme='dark'] .add-button,
 [data-resolved-theme='dark'] .auth-form button,
-[data-resolved-theme='dark'] .auth-stack button,
+[data-resolved-theme='dark'] .auth-stack button:not(.auth-footer-action),
 [data-resolved-theme='dark'] .category-form button {
   background: #cddce0;
   color: #142027;
