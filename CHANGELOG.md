@@ -4,6 +4,16 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
+## v3.1.1 — Fresh Tutorials
+
+### Changed
+
+- Everyone sees the updated welcome tour once more, and every menu tour
+  (Select mode, Book Detail, Add Book, Friends, Inbox) shows again the next
+  time that menu opens. Skip or finish them as usual; they won't repeat.
+
+---
+
 ## v3.1.0 — Search, Comics & a New Book Detail
 
 ### Added

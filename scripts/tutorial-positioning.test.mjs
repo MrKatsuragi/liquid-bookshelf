@@ -21,7 +21,7 @@ test('menu tours: once per menu, every step has a target that exists and copy in
   const { createTranslator } = await import('../lib/i18n.js');
   const app = readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
   const community = readFileSync(new URL('../components/book-community.js', import.meta.url), 'utf8');
-  assert.ok(app.includes("const contextTourKey = 'liquid-bookshelf:context-tours-v1';"));
+  assert.ok(app.includes("const contextTourKey = 'liquid-bookshelf:context-tours-v2';"));
   for (const target of ['bulk-bar', 'bulk-more', 'detail-actions', 'add-cover', 'add-fields']) assert.ok(app.includes(`data-tour="${target}"`), target);
   for (const target of ['detail-rating', 'detail-community']) assert.ok(community.includes(`data-tour="${target}"`), target);
   for (const language of ['en', 'tr', 'de']) {

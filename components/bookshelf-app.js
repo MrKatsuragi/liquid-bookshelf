@@ -89,6 +89,7 @@ import { matchesCredentialSession } from '@/lib/auth/credential-session';
 import { isAuthSessionError, withAuthRetry } from '@/lib/supabase/session-recovery';
 import { createDismissInteractionGuard } from '@/lib/ui/dismiss-interaction-guard';
 import { lockBodyScroll } from '@/lib/ui/body-scroll-lock';
+import { onboardingDone } from '@/lib/onboarding';
 import { keepFocusedFieldVisible } from '@/lib/ui/keyboard-reveal';
 import { startDismissDebug, recordDismissDebug } from '@/lib/ui/dismiss-debug';
 import { APP_DISPLAY_VERSION, CURRENT_RELEASE_ID, RELEASE_NOTES_URL } from '@/lib/release';
@@ -1926,7 +1927,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     const pendingLanguage = pendingAuthLanguageRef.current;
     const resolvedAppLanguage = pendingLanguage || normalizeAppLanguage(profile.app_language || 'en');
     setAppLanguage(resolvedAppLanguage);
-    setOnboardingCompleted(Boolean(profile.onboarding_completed_at));
+    setOnboardingCompleted(onboardingDone(profile.onboarding_completed_at));
     setOnboardingCompletedAt(profile.onboarding_completed_at || '');
     setOnboardingSkippedAt('');
     setLastSeenRelease(profile.last_seen_release || '');
@@ -3185,7 +3186,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       showNotice(formatSupabaseProfileSyncError(error, t), 'warning');
       return false;
     }
-    setOnboardingCompleted(Boolean(data?.onboarding_completed_at));
+    setOnboardingCompleted(onboardingDone(data?.onboarding_completed_at));
     setOnboardingCompletedAt(data?.onboarding_completed_at || timestamp);
     setOnboardingSkippedAt(kind === 'skipped' ? timestamp : '');
     return true;
@@ -5178,7 +5179,8 @@ function LendingDialog({ request, onClose, onConfirm, t }) {
 
 
 // Menu tours, shown once per menu per browser (Skip, Finish or closing the menu all count).
-const contextTourKey = 'liquid-bookshelf:context-tours-v1';
+// Bump the key's version to show every menu tour again to everyone (v2: v3.1.1).
+const contextTourKey = 'liquid-bookshelf:context-tours-v2';
 function seenContextTours() {
   try { return new Set(JSON.parse(localStorage.getItem(contextTourKey) || '[]')); } catch { return new Set(); }
 }
