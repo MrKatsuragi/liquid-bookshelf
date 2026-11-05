@@ -269,8 +269,9 @@ html,body{overflow-x:clip}
 .shelf-book[data-state='open'] .shelf-book-cover { opacity:1; pointer-events:auto; transform:rotateY(0deg); }
 .shelf-book-cover .book-cover { width:100%; height:100%; border-radius:0; }
 .shelf-book-cover .book-cover img { width:100%; height:100%; object-fit:cover; }
-/* Fixed rows: a one-line title or description never moves the arrows. */
-.shelf-feed-details { display:grid; grid-template-rows:auto calc(2 * 1.15 * clamp(1.35rem,2.3vw,1.9rem)) auto auto calc(2 * 1.5em) auto; gap:6px; align-content:center; justify-items:start; min-width:0; overflow:hidden; animation:shelf-details-in 420ms cubic-bezier(.22,1,.36,1); }
+/* Fixed rows: a one-line title, a missing badge row (Hot Topics) or a short description never
+   moves the arrows. The badge row keeps one chip height even when empty. */
+.shelf-feed-details { display:grid; grid-template-rows:auto calc(2 * 1.15 * clamp(1.35rem,2.3vw,1.9rem)) auto 26px calc(2 * 1.5em) auto; gap:6px; align-content:center; justify-items:start; min-width:0; overflow:hidden; animation:shelf-details-in 420ms cubic-bezier(.22,1,.36,1); }
 .shelf-feed-title { align-self:start; }
 .shelf-feed-label { display:inline-flex; align-items:center; gap:7px; margin:0; font-size:.875rem; font-weight:700; }
 .shelf-feed-label svg { color:#3e7468; }
@@ -279,12 +280,14 @@ html,body{overflow-x:clip}
 .shelf-feed-title:hover { text-decoration:underline; text-underline-offset:4px; text-decoration-thickness:1px; }
 .shelf-feed-author { max-width:100%; min-height:1.5em; margin:0; overflow:hidden; font-weight:600; opacity:.82; text-overflow:ellipsis; white-space:nowrap; }
 .shelf-feed-copy { display:-webkit-box; max-width:46ch; margin:4px 0 0; overflow:hidden; line-height:1.5; opacity:.78; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+.shelf-feed-status { display:flex; align-items:center; min-width:0; max-width:100%; overflow:hidden; }
+.shelf-feed-status .badges { flex-wrap:nowrap; }
 .shelf-feed-nav { display:flex; align-items:center; gap:10px; margin-top:8px; }
 .shelf-feed-nav span { min-width:3ch; font-size:.85rem; font-variant-numeric:tabular-nums; text-align:center; opacity:.72; }
 @keyframes shelf-details-in { from { opacity:0; transform:translateY(6px); } }
 /* Stacked layout: the details rows are fixed-size, so the panel height stays constant without clipping. */
 @media(max-width:900px){.shelf-feed{grid-template-columns:1fr;height:auto}.shelf-feed-details{align-content:start}}
-@media(max-width:600px){.shelf-feed{--spine:28px;--gap:5px;--cover:112px;--h:168px;margin:8px 0 16px;padding:14px}.shelf-feed-details{grid-template-rows:auto calc(2 * 1.15 * 1.3rem) auto auto calc(2 * 1.45em) auto;gap:5px}.shelf-feed-title{font-size:1.3rem}.shelf-feed-copy{font-size:.95rem;line-height:1.45}}
+@media(max-width:600px){.shelf-feed{--spine:28px;--gap:5px;--cover:112px;--h:168px;margin:8px 0 16px;padding:14px}.shelf-feed-details{grid-template-rows:auto calc(2 * 1.15 * 1.3rem) auto 26px calc(2 * 1.45em) auto;gap:5px}.shelf-feed-title{font-size:1.3rem}.shelf-feed-copy{font-size:.95rem;line-height:1.45}}
 @media(prefers-reduced-motion:reduce){.shelf-book,.shelf-book-cover,.shelf-book-spine{transition-duration:160ms}.shelf-book-cover,.shelf-book[data-state='open'] .shelf-book-cover,.shelf-book[data-state='open'] .shelf-book-spine{transform:none}.shelf-feed-details{animation-duration:160ms}}
 
 /* Reading-room spacing and themed privacy control. */

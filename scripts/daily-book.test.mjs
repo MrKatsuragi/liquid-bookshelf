@@ -93,3 +93,10 @@ test('Today’s Pick performs no query, write, or navigation', () => {
   assert.deepEqual(highlight.match(/fetch\([^)]*\)/g), ["fetch('/api/hot-topics', { signal: controller.signal })"]);
   assert.ok(!highlight.includes('href='));
 });
+
+test('feed arrows stay put: every details row has a fixed size, including an empty badge row', () => {
+  const css = readFileSync(new URL('../app/social-preview.css', import.meta.url), 'utf8');
+  const rows = css.match(/\.shelf-feed-details ?\{[^}]*grid-template-rows:([^;]*);/g) || [];
+  assert.ok(rows.length >= 2);
+  for (const rule of rows) assert.ok(/auto 26px calc/.test(rule), rule);
+});
