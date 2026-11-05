@@ -71,7 +71,7 @@ try{
     await page.setViewportSize({width:nextWidth,height});await measure('Resized view picker','.dropdown-popover');await page.waitForTimeout(650);await measure('Settled view picker','.dropdown-popover');
    }
    await page.locator('.dropdown-popover button').filter({hasText:'Grid'}).click();
-   results.push({engine,theme,width,height,name:'Runtime',errors,path:await page.evaluate(()=>location.pathname),locked:await page.evaluate(()=>document.body.style.position==='fixed'),overflow:await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1)});
+   results.push({engine,theme,width,height,name:'Runtime',errors,path:await page.evaluate(()=>location.pathname),locked:await page.evaluate(()=>document.documentElement.style.overflow==='hidden'),overflow:await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1)});
    await context.close();console.log('Responsive menu checks complete:',engine,width);continue;
   }
 
@@ -101,7 +101,7 @@ try{
   await page.locator('.menu-trigger').last().click();await measure('Last card actions','.menu-popover');await page.setViewportSize({width:Math.max(700,width-32),height});await page.waitForTimeout(150);await measure('Resized card actions','.menu-popover');await page.setViewportSize({width,height});await page.waitForTimeout(150);await page.keyboard.press('Escape');await page.waitForTimeout(400);
   await page.locator('.profile-button').click();await page.locator('.feedback-menu button').filter({hasText:'Report a Bug'}).click();await measure('Feedback','.feedback-compose-dialog');await page.locator('.feedback-compose-dialog').evaluate(n=>n.scrollTo(0,n.scrollHeight));const closeVisible=await page.locator('.feedback-close').evaluate(n=>{const b=n.getBoundingClientRect(),d=n.closest('dialog').getBoundingClientRect();return b.top>=d.top&&b.bottom<=d.bottom});assert.ok(closeVisible,'Feedback close remains visible after scroll');await page.locator('.feedback-close').click();await page.waitForTimeout(400);
   await page.locator('.profile-button').click();await page.locator('.account-menu-row.danger').click();await measure('Confirmation','.confirm-dialog');await page.locator('.confirm-dialog .ghost-button').click();await page.waitForTimeout(400);
-  results.push({engine,theme,width,height,name:'Runtime',errors,path:await page.evaluate(()=>location.pathname),locked:await page.evaluate(()=>document.body.style.position==='fixed'),overflow:await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1)});
+  results.push({engine,theme,width,height,name:'Runtime',errors,path:await page.evaluate(()=>location.pathname),locked:await page.evaluate(()=>document.documentElement.style.overflow==='hidden'),overflow:await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1)});
   // Owner-only UI is rendered in a local harness; hosted authorization is never bypassed.
   await page.addInitScript(()=>window.__auditAdmin=true);
   const report={id:'local-report',title:'A long layout report for the reading room and library panels',description:'A neutral synthetic report. '.repeat(30),status:'new',submitter_label:'Demo Reader',created_at:'2026-10-01T12:00:00Z',app_version:'2.3.2',page_path:'/',device_info:'Synthetic phone',browser_info:'Local test',archived:false,admin_notes:''};

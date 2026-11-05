@@ -56,7 +56,7 @@ try {
   const openFriends=async()=>{if(width<=600){await tap('.social-toolbar-compact');await page.locator('.social-hub-card').filter({hasText:'Friends'}).tap()}else await tap('.social-toolbar-friends')};
   let gestureStart = null;
   const spam=async(selector,count)=>{gestureStart=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('liquid-bookshelf:dismiss-debug-v1')||'null')?.events.at(-1)?.seq||0);const box=await page.locator(selector).first().boundingBox();for(let i=0;i<count;i++)await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2)};
-  const state=()=>page.evaluate(()=>({social:document.querySelector('#social-panel-title')?.textContent||null,book:!!document.querySelector('.book-detail'),add:!!document.querySelector('[data-interaction-debug="add-backdrop"]'),account:!!document.querySelector('.account-menu'),filter:!!document.querySelector('.tabs.open'),locked:document.body.style.position==='fixed',review:!!document.querySelector('.social-send-review'),bookPicker:!!document.querySelector('.social-book-list')}));
+  const state=()=>page.evaluate(()=>({social:document.querySelector('#social-panel-title')?.textContent||null,book:!!document.querySelector('.book-detail'),add:!!document.querySelector('[data-interaction-debug="add-backdrop"]'),account:!!document.querySelector('.account-menu'),filter:!!document.querySelector('.tabs.open'),locked:document.documentElement.style.overflow==='hidden',review:!!document.querySelector('.social-send-review'),bookPicker:!!document.querySelector('.social-book-list')}));
   const clear=async()=>{await page.waitForTimeout(400);for(let i=0;i<6&&await page.locator('.modal-backdrop,.account-menu,.tabs.open').count();i++){await page.keyboard.press('Escape');await page.waitForTimeout(400)}};
   const check=async(name,expected)=>{
    await page.waitForTimeout(80);const actual=await state();
@@ -83,7 +83,7 @@ try {
   await tap('.filter-menu-button');await tap('.profile-button');await check('Hamburger to profile',value=>value.account&&!value.filter&&!value.social);await clear();
   await openFriends();const rect=await page.locator('.social-panel').boundingBox();const point={x:Math.max(1,rect.x-3),y:Math.min(height-2,rect.y+rect.height/2)};await page.touchscreen.tap(point.x,point.y);
   await check('Backdrop single tap',value=>!value.social&&!value.book&&!value.add&&!value.account&&!value.locked);await clear();
-  await page.waitForTimeout(500);const invariants=await page.evaluate(()=>({documentToken:window.__dismissDocumentToken,listeners:window.__listenerCount(),unsafeFocus:window.__unsafeFocus,unhandled:window.__unhandled,locked:document.body.style.position==='fixed'}));
+  await page.waitForTimeout(500);const invariants=await page.evaluate(()=>({documentToken:window.__dismissDocumentToken,listeners:window.__listenerCount(),unsafeFocus:window.__unsafeFocus,unhandled:window.__unhandled,locked:document.documentElement.style.overflow==='hidden'}));
   results.push({width,name:'Listener/focus/reload/error invariants',passed:invariants.listeners===baselineListeners&&!invariants.unsafeFocus.length&&!invariants.unhandled.length&&!invariants.locked&&!errors.length&&invariants.documentToken===initialDocumentToken,baselineListeners,initialDocumentToken,invariants,documents,errors});
   console.log(JSON.stringify({width,checks:results.filter(row=>row.width===width).length,failures:results.filter(row=>row.width===width&&!row.passed).length,invariants,baselineListeners,documents,errors}));await context.close();
  }
