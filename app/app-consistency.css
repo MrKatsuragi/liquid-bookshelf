@@ -639,3 +639,16 @@
 .tester-admin-message { margin: 0; }
 .tester-admin-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .tester-admin-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+/* Forgot password: a quiet link under the password field, the email step and the new-password
+   window opened from the reset link. */
+.auth-forgot-link { justify-self: end; margin: -4px 0 0; padding: 4px 0; border: 0; background: transparent; color: #216f7f; font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; }
+[data-resolved-theme='dark'] .auth-forgot-link { color: #9ddce8; }
+.auth-reset-hint, .auth-reset-sent { margin: 0; line-height: 1.5; }
+.auth-reset-sent { padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, #4f9a6a 16%, transparent); }
+.auth-back-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.new-password-modal { display: grid; gap: 14px; width: min(420px, 100%); }
+/* Find Cover's result, right under the cover. */
+.cover-search-message { margin: 8px 0 0; font-size: .9rem; line-height: 1.45; }
+.cover-search-message.warning { color: #a3562f; }
+[data-resolved-theme='dark'] .cover-search-message.warning { color: #f0b48a; }

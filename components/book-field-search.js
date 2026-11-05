@@ -25,7 +25,7 @@ async function searchField(field, query, locale, language, country) {
   pending.set(key, promise);
   try { return await promise; } finally { pending.delete(key); }
 }
-export default function BookFieldSearch({ field, value, onChange, onSelect, locale = 'en', language = 'all', country = '', label, placeholder = '', inputAction = null, searchingText = 'Searching…', noMatchesText = 'No matches yet. Keep typing to add it manually.', requiredText = '', error: fieldError = '' }) {
+export default function BookFieldSearch({ field, value, onChange, onSelect, locale = 'en', language = 'all', country = '', label, placeholder = '', inputAction = null, searchingText = 'Searching…', noMatchesText = 'No matches yet. Keep typing to add it manually.', requiredText = '', listLabel = '', unavailableText = 'Search is unavailable. You can still type manually.', error: fieldError = '' }) {
   const [query, setQuery] = useState(''); const [open, setOpen] = useState(false);
   const [rows, setRows] = useState([]); const [loading, setLoading] = useState(false); const [error, setError] = useState('');
   const generation = useRef(0);
@@ -43,7 +43,7 @@ export default function BookFieldSearch({ field, value, onChange, onSelect, loca
           onCover: (book, cover) => setRows(current => current.map(row => row === book ? withEnrichedCover(row, cover) : row)),
         });
       }
-      catch (failure) { if (generation.current === version) setError(failure.message); }
+      catch { if (generation.current === version) setError(unavailableText); }
       finally { if (generation.current === version) setLoading(false); }
     }, 350);
     return () => { clearTimeout(timer); generation.current++; };
@@ -79,7 +79,7 @@ export default function BookFieldSearch({ field, value, onChange, onSelect, loca
       onChange={event => { onChange(event.target.value); setQuery(event.target.value); setOpen(true); }}
       onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); } if (event.key === 'Enter' && open) { event.preventDefault(); if (rows[0]) choose(rows[0]); } }}
       onBlur={closeOnBlur} />}{fieldError && <p id={`book-${field}-error`} className="field-error" role="alert">{fieldError}</p>}</div>
-    {listVisible && <div id={`book-${field}-suggestions`} ref={listRef} className="field-suggestions" aria-label={`${label} suggestions`}>
+    {listVisible && <div id={`book-${field}-suggestions`} ref={listRef} className="field-suggestions" aria-label={listLabel || `${label} suggestions`}>
       {loading ? <p>{searchingText}</p> : error ? <p role="status">{error}</p> : rows.length === 0 ? <p>{noMatchesText}</p> : rows.map((row, index) => <button type="button" key={row.id || index}
         // Keep focus in the input. Not on pointerdown: WebKit drops the tap's click when a touch pointerdown is cancelled.
         onMouseDown={event => event.preventDefault()}

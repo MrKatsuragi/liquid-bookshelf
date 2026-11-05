@@ -7,9 +7,9 @@ import { BusyLabel } from "@/components/busy-dots";
 // does one thing on the server, then the library and Friends reload so the result shows.
 const addAmounts = [10, 50, 100, 300];
 const removeAmounts = [10, 50];
-const relationLabels = { none: "Not friends", pending: "Sent you a request", friends: "Friends" };
+const relationKeys = { none: "testerNotFriends", pending: "testerSentRequest", friends: "testerFriendsLabel" };
 
-export default function TesterTools({ onClose, onChanged, onReset }) {
+export default function TesterTools({ onClose, onChanged, onReset, t }) {
   const [status, setStatus] = useState(null);
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
@@ -22,7 +22,7 @@ export default function TesterTools({ onClose, onChanged, onReset }) {
     try {
       const response = await fetch("/api/tester", body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
       const value = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(value.error || "That didn’t work. Try again.");
+      if (!response.ok) throw new Error(value.error || t("errorGeneric"));
       setStatus(body ? value.status : value);
       return value;
     } catch (error) {
@@ -59,64 +59,64 @@ export default function TesterTools({ onClose, onChanged, onReset }) {
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="tester-tools-title" onPointerDown={onClose}>
       <section className="profile-modal tester-tools glass" onPointerDown={(event) => event.stopPropagation()}>
         <div className="modal-header editor-header">
-          <h2 id="tester-tools-title"><FlaskConical size={18} /> Tester tools</h2>
-          <button type="button" className="icon-button soft" onClick={onClose} title="Close" aria-label="Close"><X size={18} /></button>
+          <h2 id="tester-tools-title"><FlaskConical size={18} /> {t("testerTools")}</h2>
+          <button type="button" className="icon-button soft" onClick={onClose} title={t("close")} aria-label={t("close")}><X size={18} /></button>
         </div>
         <div className="tester-tools-body">
           {message && <p className="tester-tools-message" role="status">{message}</p>}
 
           <section className="tester-tools-section">
-            <h3><BookPlus size={16} /> Library</h3>
-            <p className="tester-tools-hint">{status ? `${status.books} of up to ${status.maxBooks} books.` : "Loading…"} Sample books have real covers, Turkish, German, manga and comics, some read, lent or borrowed, and a few tags.</p>
+            <h3><BookPlus size={16} /> {t("testerLibrary")}</h3>
+            <p className="tester-tools-hint">{status ? t("testerBookCount", { count: status.books, max: status.maxBooks }) : t("testerLoading")} {t("testerSampleNote")}</p>
             <div className="tester-tools-row">
               {addAmounts.map((count) => (
-                <button key={count} type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "add-books", count }, `add-${count}`, (value) => `Added ${value.added} books.`)}>{label(`add-${count}`, `+ ${count}`)}</button>
+                <button key={count} type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "add-books", count }, `add-${count}`, (value) => t("testerAdded", { count: value.added }))}>{label(`add-${count}`, `+ ${count}`)}</button>
               ))}
             </div>
             <div className="tester-tools-row">
               {removeAmounts.map((count) => (
-                <button key={count} type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "remove-books", count }, `remove-${count}`, (value) => `Removed ${value.removed} books.`)}>{label(`remove-${count}`, `− ${count}`)}</button>
+                <button key={count} type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "remove-books", count }, `remove-${count}`, (value) => t("testerRemoved", { count: value.removed }))}>{label(`remove-${count}`, `− ${count}`)}</button>
               ))}
-              <button type="button" className="ghost-button danger" disabled={disabled || !status?.books} onClick={() => act({ action: "remove-books", count: "all" }, "remove-all", (value) => `Removed all ${value.removed} books. This is the empty library.`)}><BookX size={15} /> {label("remove-all", "Remove all")}</button>
+              <button type="button" className="ghost-button danger" disabled={disabled || !status?.books} onClick={() => act({ action: "remove-books", count: "all" }, "remove-all", (value) => t("testerRemovedAll", { count: value.removed }))}><BookX size={15} /> {label("remove-all", t("testerRemoveAll"))}</button>
             </div>
             <div className="tester-tools-row tester-tools-custom">
-              <input type="number" inputMode="numeric" min="1" max="300" value={custom} onChange={(event) => setCustom(event.target.value)} aria-label="Number of books" />
-              <button type="button" className="ghost-button" disabled={disabled || !customValid} onClick={() => act({ action: "add-books", count: customCount }, "add-custom", (value) => `Added ${value.added} books.`)}>{label("add-custom", "Add")}</button>
-              <button type="button" className="ghost-button" disabled={disabled || !customValid} onClick={() => act({ action: "remove-books", count: customCount }, "remove-custom", (value) => `Removed ${value.removed} books.`)}>{label("remove-custom", "Remove")}</button>
+              <input type="number" inputMode="numeric" min="1" max="300" value={custom} onChange={(event) => setCustom(event.target.value)} aria-label={t("testerNumberOfBooks")} />
+              <button type="button" className="ghost-button" disabled={disabled || !customValid} onClick={() => act({ action: "add-books", count: customCount }, "add-custom", (value) => t("testerAdded", { count: value.added }))}>{label("add-custom", t("testerAdd"))}</button>
+              <button type="button" className="ghost-button" disabled={disabled || !customValid} onClick={() => act({ action: "remove-books", count: customCount }, "remove-custom", (value) => t("testerRemoved", { count: value.removed }))}>{label("remove-custom", t("testerRemove"))}</button>
             </div>
           </section>
 
           <section className="tester-tools-section">
-            <h3><Users size={16} /> Test friends</h3>
-            <p className="tester-tools-hint">Three made-up readers with their own libraries. They can send you a friend request or share books, which arrive in Friends and Inbox like real ones.</p>
+            <h3><Users size={16} /> {t("testerTestFriends")}</h3>
+            <p className="tester-tools-hint">{t("testerFriendsHint")}</p>
             <ul className="tester-tools-friends">
               {friendRows.map((friend) => (
                 <li key={friend.slot}>
-                  <span className="tester-tools-friend"><strong>{friend.missing ? friend.username : friend.username.split("_")[0]}</strong><small>{relationLabels[friend.relation]}</small></span>
+                  <span className="tester-tools-friend"><strong>{friend.missing ? friend.username : friend.username.split("_")[0]}</strong><small>{t(relationKeys[friend.relation])}</small></span>
                   <span className="tester-tools-row">
-                    <button type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "friend-request", slot: friend.slot }, `request-${friend.slot}`, () => "Friend request sent. Open Inbox or Friends to answer it.")}><UserPlus size={15} /> {label(`request-${friend.slot}`, "Request")}</button>
-                    <button type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "share-books", slot: friend.slot, count: 1 }, `share1-${friend.slot}`, () => "1 book shared. Look in Inbox.")}><Inbox size={15} /> {label(`share1-${friend.slot}`, "Share 1")}</button>
-                    <button type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "share-books", slot: friend.slot, count: 4 }, `share4-${friend.slot}`, () => "4 books shared. Look in Inbox.")}>{label(`share4-${friend.slot}`, "Share 4")}</button>
+                    <button type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "friend-request", slot: friend.slot }, `request-${friend.slot}`, () => t("testerRequestSent"))}><UserPlus size={15} /> {label(`request-${friend.slot}`, t("testerRequest"))}</button>
+                    <button type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "share-books", slot: friend.slot, count: 1 }, `share1-${friend.slot}`, () => t("testerShared1"))}><Inbox size={15} /> {label(`share1-${friend.slot}`, t("testerShare1"))}</button>
+                    <button type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "share-books", slot: friend.slot, count: 4 }, `share4-${friend.slot}`, () => t("testerShared4"))}>{label(`share4-${friend.slot}`, t("testerShare4"))}</button>
                   </span>
                 </li>
               ))}
             </ul>
             <div className="tester-tools-row">
-              <button type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "make-friends" }, "friends", () => "All three are your friends now, with their libraries open to you.")}>{label("friends", "Make all three friends")}</button>
-              <button type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "clear-friends" }, "clear", () => "Test friends, requests and shared books are cleared.")}>{label("clear", "Clear friends and shares")}</button>
+              <button type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "make-friends" }, "friends", () => t("testerMadeFriends"))}>{label("friends", t("testerMakeFriends"))}</button>
+              <button type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "clear-friends" }, "clear", () => t("testerFriendsCleared"))}>{label("clear", t("testerClearFriends"))}</button>
             </div>
           </section>
 
           <section className="tester-tools-section">
-            <h3><RotateCcw size={16} /> Start over</h3>
-            <p className="tester-tools-hint">Back to a brand-new account: no books, no friends, every tutorial, the getting-started list and the Terms prompt again.</p>
+            <h3><RotateCcw size={16} /> {t("testerStartOver")}</h3>
+            <p className="tester-tools-hint">{t("testerStartOverHint")}</p>
             {confirmReset ? (
               <div className="tester-tools-row">
-                <button type="button" className="ghost-button danger" disabled={disabled} onClick={async () => { const value = await request({ action: "reset" }, "reset"); if (value) await onReset?.(); }}>{label("reset", "Yes, reset everything")}</button>
-                <button type="button" className="ghost-button" disabled={disabled} onClick={() => setConfirmReset(false)}>Cancel</button>
+                <button type="button" className="ghost-button danger" disabled={disabled} onClick={async () => { const value = await request({ action: "reset" }, "reset"); if (value) await onReset?.(); }}>{label("reset", t("testerResetYes"))}</button>
+                <button type="button" className="ghost-button" disabled={disabled} onClick={() => setConfirmReset(false)}>{t("cancel")}</button>
               </div>
             ) : (
-              <div className="tester-tools-row"><button type="button" className="ghost-button danger" disabled={disabled} onClick={() => setConfirmReset(true)}>Reset to a new account</button></div>
+              <div className="tester-tools-row"><button type="button" className="ghost-button danger" disabled={disabled} onClick={() => setConfirmReset(true)}>{t("testerResetNew")}</button></div>
             )}
           </section>
         </div>

@@ -171,6 +171,16 @@ function renderConfirmPage({ appUrl, status, title, message, detail = '', redire
 </html>`;
 }
 
+// The sign-in methods (amr) in a fresh access token, which Supabase just issued.
+function signedInBy(accessToken) {
+  try {
+    const payload = JSON.parse(Buffer.from(String(accessToken).split('.')[1], 'base64url').toString('utf8'));
+    return (payload.amr || []).map((entry) => entry?.method);
+  } catch {
+    return [];
+  }
+}
+
 function htmlResponse(body, status = 200, cookiesToSet = []) {
   const response = new NextResponse(body, {
     status,
@@ -238,7 +248,7 @@ export async function GET(request) {
     },
   );
 
-  const { error } = tokenHash
+  const { data: verified, error } = tokenHash
     ? await supabase.auth.verifyOtp({
         token_hash: tokenHash,
         type,
@@ -257,6 +267,16 @@ export async function GET(request) {
       400,
       cookiesToSet,
     );
+  }
+
+  // A password-reset link signs the reader in for the recovery; send them straight to the
+  // app's new-password screen instead of the confirmation page.
+  const recovery = type === 'recovery' || signedInBy(verified?.session?.access_token).includes('recovery');
+  if (recovery) {
+    const response = NextResponse.redirect(new URL('/?reset-password=1', appUrl));
+    response.headers.set('cache-control', 'no-store');
+    cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+    return response;
   }
 
   return htmlResponse(

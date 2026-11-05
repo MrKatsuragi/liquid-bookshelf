@@ -187,6 +187,10 @@ const releaseProfileCutoff = '2026-08-11T00:00:00.000Z';
 const releaseNotesUrl = RELEASE_NOTES_URL;
 const largeMetadataKeyPattern = /(profile_?image|image|avatar|photo|picture|pfp)/i;
 const mobileTourMenuSteps = new Set([2, 3]);
+const avatarLabelKeys = {
+  'male-1': 'avatarMale1', 'male-2': 'avatarMale2', 'male-3': 'avatarMale3', 'male-4': 'avatarMale4',
+  'female-1': 'avatarFemale1', 'female-2': 'avatarFemale2', 'female-3': 'avatarFemale3', 'female-4': 'avatarFemale4',
+};
 const defaultAvatarOptions = [
   { id: 'male-1', label: 'Blonde man avatar', bg: '#dceeff', hair: '#d6a63a', shirt: '#315a7c', skin: '#f1c9a7', variant: 'short' },
   { id: 'male-2', label: 'Dark-haired man avatar', bg: '#edf2f7', hair: '#1f2933', shirt: '#52606d', skin: '#c88f65', variant: 'beard' },
@@ -264,6 +268,10 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [signInLoading, setSignInLoading] = useState(false);
+  // Forgot password: the reset email's link lands on /?reset-password=1 (via /auth/confirm),
+  // signed in for the recovery, where the reader picks a new password.
+  const [resetEmailState, setResetEmailState] = useState('');
+  const [passwordResetOpen, setPasswordResetOpen] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState('');
   const [acceptLegal, setAcceptLegal] = useState(false);
   const [editFromDetail, setEditFromDetail] = useState(false);
@@ -422,7 +430,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     () =>
       sortOptions.map(([value, label]) => [
         value,
-        value === 'recent' ? t('recentlyAdded') : label,
+        { recent: t('recentlyAdded'), 'title-asc': t('sortTitleAsc'), 'title-desc': t('sortTitleDesc'), 'author-asc': t('sortAuthorAsc'), 'author-desc': t('sortAuthorDesc') }[value] || label,
       ]),
     [t],
   );
@@ -453,6 +461,29 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     setAppLanguage(normalizedLanguage);
     localStorage.setItem(preAuthLanguageKey, normalizedLanguage);
     if (!session?.user) pendingAuthLanguageRef.current = normalizedLanguage;
+  }
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('reset-password') !== '1') return;
+    window.history.replaceState({}, '', window.location.pathname);
+    setPasswordResetOpen(true);
+  }, []);
+
+  async function requestPasswordReset(event) {
+    event.preventDefault();
+    const address = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) { setLoginError(t('resetNeedsEmail')); return; }
+    if (!supabase || resetEmailState === 'sending') return;
+    setLoginError('');
+    setResetEmailState('sending');
+    const { error } = await supabase.auth.resetPasswordForEmail(address, { redirectTo: `${window.location.origin}/auth/confirm` });
+    if (error && error.status !== 400 && error.status !== 404) {
+      setResetEmailState('');
+      setLoginError(t(error.status === 429 ? 'resetTooMany' : friendlyErrorKey(error)));
+      return;
+    }
+    // Same answer whether or not the address has an account, so it can't be used to look them up.
+    setResetEmailState('sent');
   }
 
   useEffect(() => {
@@ -1185,7 +1216,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     } catch(error) {
       if(!isCurrentLoad()) return;
       setLoading(false);setBooksLoaded(true);setLibrarySynced(true);
-      if(cached && !isAuthSessionError(error)) showNotice('Showing cached library. Sync will retry when you sign in again.','warning');
+      if(cached && !isAuthSessionError(error)) showNotice(t('cachedLibraryShown'),'warning');
       else setLibraryLoadError(isAuthSessionError(error)?t('sessionExpired'):t(friendlyErrorKey(error, 'libraryLoadFailed')));
     }
   }
@@ -1201,11 +1232,11 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
 
   async function clearCachedLibrary() {
     const cache=await ensureLocalCache();
-    if(!cache) {showNotice('Browser cache is unavailable on this device.','warning');return;}
+    if(!cache) {showNotice(t('cacheUnavailable'),'warning');return;}
     cacheClearBaselineRef.current={books,tags,categories};
     await cacheSaveChainRef.current;
     const cleared=await cache.clearLibrary();
-    showNotice(cleared?'Cached library data cleared. Your library is still safe on the server.':'Browser cache could not be cleared.','info');
+    showNotice(cleared?t('cacheCleared'):t('cacheClearFailed'),'info');
   }
 
   async function getBookCoverSignedUrl(path) {
@@ -1251,7 +1282,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     });
     const response = await fetch(`/api/book-search?${params}`, { signal });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'Book search failed');
+    if (!response.ok) throw new Error(data.error || t('bookSearchFailed'));
     return {
       results: data.results || [],
       coverCandidates: data.coverCandidates || [],
@@ -1335,7 +1366,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     const identifier = String(form.get('signin_identifier') || email).trim();
     const submittedPassword = String(form.get('password') || password);
     if (!identifier || !submittedPassword) {
-      setLoginError(!identifier ? 'Enter your username or email.' : 'Enter your password.');
+      setLoginError(!identifier ? t('enterUsernameOrEmail') : t('enterPassword'));
       event.currentTarget.querySelector(!identifier ? '#signin-identifier' : '#signin-password')?.focus();
       return;
     }
@@ -1926,9 +1957,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       if (insertError) {
         console.warn('[Bookshelf profile] Profile creation failed', { userId: user.id, error: insertError });
         if (keepCurrentProfileVisible) {
-          showNotice(`Profile could not refresh: ${insertError.message}`, 'warning');
+          showNotice(t('profileRefreshFailed'), 'warning');
         } else {
-          setProfileLoadError(`Profile could not be created: ${insertError.message}`);
+          setProfileLoadError(t(friendlyErrorKey(insertError, 'profileLoadFailed')));
           setProfileReady(false);
         }
         return;
@@ -1981,7 +2012,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
           'profile-language-sync',
         );
         if (languageSyncError && !isMissingColumnError(languageSyncError, 'app_language')) {
-          showNotice(languageSyncError.message, 'warning');
+          showNotice(t('profileRefreshFailed'), 'warning');
         }
       }
     }
@@ -2242,7 +2273,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       };
       image.onerror = () => {
         revokeLocalObjectUrl(objectUrl);
-        reject(new Error('That image could not be opened.'));
+        reject(new Error(t('imageOpenFailed')));
       };
       if (canUseObjectUrls()) {
         objectUrl = createLocalObjectUrl(file);
@@ -2252,7 +2283,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         reader.onload = () => {
           image.src = String(reader.result || '');
         };
-        reader.onerror = () => reject(new Error('That image could not be opened.'));
+        reader.onerror = () => reject(new Error(t('imageOpenFailed')));
         reader.readAsDataURL(file);
       }
     });
@@ -2647,7 +2678,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     try {
       nextTags = await syncBookTags(book.id, draft.tags);
     } catch (syncError) {
-      showNotice(syncError.message, 'error');
+      showNotice(t(friendlyErrorKey(syncError)), 'error');
       return false;
     }
 
@@ -2739,7 +2770,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       return;
     }
     setOpenMenuId(null);
-    showNotice(status === 'lent' ? 'Book marked as lent.' : 'Book status updated.', 'success');
+    showNotice(status === 'lent' ? t('bookMarkedLent') : t('bookStatusUpdated'), 'success');
     updateBookInState(book.id, { status, lent_to: null, updated_at: versions?.[0]?.updated_at || book.updated_at });
   }
 
@@ -2770,7 +2801,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     });
     const response = await fetch(`/api/book-search?${params}`);
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'Cover search failed');
+    if (!response.ok) throw new Error(data.error || t('coverSearchFailed'));
     return (data.results || []).find((result) => result.cover_url)?.cover_url || '';
   }
 
@@ -2789,14 +2820,14 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
 
   async function findSingleCover(book) {
     setOpenMenuId(null);
-    setBulkProgress(`Finding cover for ${book.title}...`);
+    setBulkProgress(t('findingCoverFor', { title: book.title }));
     try {
       const result = await findAndSaveCover(book);
       if (result.status === 'found') {
-        showNotice('Cover found.', 'success');
+        showNotice(t('coverFound'), 'success');
         updateBookInState(book.id, { cover_url: result.cover, updated_at: result.updated_at });
       } else if (result.status === 'not-found') {
-        showNotice('No cover found for this book.', 'warning');
+        showNotice(t('coverNotFoundShort'), 'warning');
       }
     } catch (error) {
       showNotice(t(friendlyErrorKey(error)), 'error');
@@ -2817,7 +2848,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       showNotice(t(friendlyErrorKey(error)), 'error');
       return;
     }
-    showNotice(isRead ? 'Selected books marked read.' : 'Selected books marked unread.', 'success');
+    showNotice(isRead ? t('selectedBooksMarkedRead') : t('selectedBooksMarkedUnread'), 'success');
     setBooks((currentBooks) => currentBooks.map((book) => (ids.includes(book.id) ? { ...book, is_read: isRead, updated_at: versions?.find(row=>row.id===book.id)?.updated_at || book.updated_at } : book)));
     clearSelection();
   }
@@ -2825,7 +2856,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   async function bulkMarkLent() {
     const lendableBooks = selectedVisibleBooks.filter((book) => book.status !== 'borrowed');
     if (lendableBooks.length === 0) {
-      showNotice('Borrowed books cannot be marked lent.', 'warning');
+      showNotice(t('borrowedCannotLend'), 'warning');
       return;
     }
     setLendingRequest({ type: 'bulk', books: lendableBooks, defaultName: '' });
@@ -2847,10 +2878,10 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     }
     if (lendingRequest.type === 'bulk') {
       const skipped = selectedVisibleBooks.length - lendingRequest.books.length;
-      showNotice(skipped ? `Books marked lent. ${skipped} borrowed skipped.` : 'Selected books marked lent.', 'success');
+      showNotice(skipped ? t('booksMarkedLentWithSkipped', { count: skipped }) : t('selectedBooksMarkedLent'), 'success');
       clearSelection();
     } else {
-      showNotice('Book marked as lent.', 'success');
+      showNotice(t('bookMarkedLent'), 'success');
     }
     setBooks((currentBooks) =>
       currentBooks.map((book) =>
@@ -2865,7 +2896,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   async function bulkFindCovers() {
     const candidates = selectedVisibleBooks.filter((book) => !book.cover_display_url && !book.cover_url);
     if (candidates.length === 0) {
-      showNotice('Selected books already have covers.', 'info');
+      showNotice(t('selectedAlreadyHaveCovers'), 'info');
       return;
     }
 
@@ -3365,7 +3396,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             </div>
             <div className="glass auth-card">
             <div className="auth-page-heading">
-              <h1>{t(authMode === 'signup' ? 'createLibrary' : 'welcomeBack')}</h1>
+              <h1>{t(authMode === 'signup' ? 'createLibrary' : authMode === 'forgot' ? 'resetPasswordTitle' : 'welcomeBack')}</h1>
               <p>{t('privateLibraryDescription')}</p>
             </div>
             {authMode === 'signup' ? (
@@ -3421,6 +3452,24 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                   <button type="submit" className="primary-button" disabled={signupBusy}><BusyLabel busy={signupBusy} label={t('createAccount')} /></button>
                 </form>
               </>
+            ) : authMode === 'forgot' ? (
+              resetEmailState === 'sent' ? (
+                <div className="auth-stack">
+                  <p className="auth-reset-sent" role="status">{t('resetLinkSent')}</p>
+                  <button type="button" className="primary-button" onClick={() => { setResetEmailState(''); setAuthMode('signin'); }}>{t('backToSignIn')}</button>
+                </div>
+              ) : (
+                <form onSubmit={requestPasswordReset} noValidate className="auth-stack">
+                  <p className="auth-reset-hint">{t('resetPasswordHint')}</p>
+                  <label className="auth-field" htmlFor="reset-email">
+                    {t('email')}
+                    <input id="reset-email" name="email" autoComplete="email" autoCapitalize="none" spellCheck={false} inputMode="email" enterKeyHint="send" value={email.includes('@') ? email : ''} onChange={(event) => setEmail(event.target.value)} placeholder={t('email')} type="email" />
+                  </label>
+                  <p className="login-error" role="alert">{loginError}</p>
+                  <button type="submit" className="primary-button" disabled={resetEmailState === 'sending'}><BusyLabel busy={resetEmailState === 'sending'} label={t('sendResetLink')} /></button>
+                  <button type="button" className="ghost-button auth-back-button" onClick={() => { setLoginError(''); setAuthMode('signin'); }}><ChevronLeft size={16} /> {t('backToSignIn')}</button>
+                </form>
+              )
             ) : (
               <>
                 <OAuthButtons onProvider={continueWithProvider} t={t} />
@@ -3447,11 +3496,12 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                     enterKeyHint="go"
                   />
                 </label>
+                <button type="button" className="auth-forgot-link" onClick={() => { setLoginError(''); setResetEmailState(''); setAuthMode('forgot'); }}>{t('forgotPassword')}</button>
                 <p className="login-error" role="alert">{loginError}</p><button type="submit" className="primary-button signin-submit" disabled={signInLoading || !authReady}>{(signInLoading || !authReady) && <LoaderCircle size={18} className="auth-spinner" aria-hidden="true" />}<span role={signInLoading || !authReady ? 'status' : undefined}>{t(!authReady ? 'preparingSignIn' : signInLoading ? 'signingIn' : 'signIn')}</span></button>
                 </form>
               </>
             )}
-            <div className="auth-footer">
+            {authMode !== 'forgot' && <div className="auth-footer">
               <span>{t(authMode === 'signup' ? 'alreadyHaveAccount' : 'dontHaveAccount')}</span>
               <button
                 type="button"
@@ -3462,7 +3512,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
               >
                 {t(authMode === 'signup' ? 'signIn' : 'createAccount')}
               </button>
-            </div>
+            </div>}
             </div>
           </div>
         </section>
@@ -3636,7 +3686,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                 }}
                 onClearCachedLibrary={() => {
                   setAccountMenuOpen(false);
-                  setConfirmRequest({title:'Clear cached library data?',message:'Removes book information and cached images for your account from this device. Your server library is unchanged.',confirmLabel:'Clear cache',danger:true,onConfirm:async()=>{setConfirmRequest(null);await clearCachedLibrary();}});
+                  setConfirmRequest({title:t('clearCacheTitle'),message:t('clearCacheMessage'),confirmLabel:t('clearCacheConfirm'),danger:true,onConfirm:async()=>{setConfirmRequest(null);await clearCachedLibrary();}});
                 }}
                 isFeedbackAdmin={isFeedbackAdmin}
                 refObject={accountMenuRef}
@@ -3906,8 +3956,22 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       {social.active && social.state.panel && createPortal(<PreviewSocialPanel t={t} dismissGuard={dismissInteractionGuardRef.current} social={social} books={displayBooks} renderCover={book => <Cover book={book} large />} renderAvatar={person => <SocialAvatar person={person} />} />, document.body)}
       {social.active && social.state.notice && !social.state.panel && <div className="social-toast" role="status">{socialNoticeText(social.state,t)}</div>}
 
+      {passwordResetOpen && session?.user && (
+        <NewPasswordModal
+          t={t}
+          onClose={() => setPasswordResetOpen(false)}
+          onSubmit={async (nextPassword) => {
+            const { error } = await protectedRequest(() => supabase.auth.updateUser({ password: nextPassword }), 'password-reset');
+            if (error) return { ok: false, error: t(friendlyErrorKey(error)) };
+            showNotice(t('passwordChanged'), 'success');
+            setPasswordResetOpen(false);
+            return { ok: true };
+          }}
+        />
+      )}
       {modal === 'tester' && (
         <TesterTools
+          t={t}
           onClose={() => setModal(null)}
           onChanged={async () => {
             await refreshLibrary();
@@ -4135,11 +4199,11 @@ function BulkActionBar({
     <section className="bulk-bar glass" data-tour="bulk-bar" aria-label={t('bulkActions')} ref={barRef}>
       {progress && <span className="bulk-progress">{progress}</span>}
       <div className="bulk-actions">
-        <div className="bulk-action-group bulk-selection-group"><span className="bulk-section-label">Selection</span><strong>{selectedCount} {t('selected')}</strong><div><button type="button" onClick={onSelectAll} disabled={totalVisible === 0}><ListChecks size={15} /> <span className="bulk-button-label">{t('selectAllVisible')}</span></button><button type="button" className="clear-selection" onClick={onClear} aria-label={t('clearSelection')}><Eraser size={15} /> <span className="bulk-button-label">{t('clearSelection')}</span></button></div></div>
+        <div className="bulk-action-group bulk-selection-group"><span className="bulk-section-label">{t('bulkSelection')}</span><strong>{selectedCount} {t('selected')}</strong><div><button type="button" onClick={onSelectAll} disabled={totalVisible === 0}><ListChecks size={15} /> <span className="bulk-button-label">{t('selectAllVisible')}</span></button><button type="button" className="clear-selection" onClick={onClear} aria-label={t('clearSelection')}><Eraser size={15} /> <span className="bulk-button-label">{t('clearSelection')}</span></button></div></div>
         <button type="button" className="bulk-more-button" aria-label={t('bulkActions')} aria-expanded={moreOpen} aria-controls="bulk-more-panel" onClick={() => setMoreOpen((open) => !open)}><MoreVertical size={18} /></button>
         <div id="bulk-more-panel" data-tour="bulk-more" className={`bulk-more-panel ${moreOpen ? 'open' : ''}`} onClick={(event) => { if (event.target.closest('button')) setMoreOpen(false); }}>
-          <div className="bulk-action-group"><span className="bulk-section-label">Reading status</span><div><button type="button" onClick={onMarkRead} disabled={disabled}><CheckCircle2 size={15} /> {t('markRead')}</button><button type="button" onClick={onMarkUnread} disabled={disabled}><Circle size={15} /> {t('markUnread')}</button></div></div>
-          <div className="bulk-action-group"><span className="bulk-section-label">Actions</span><div><button type="button" onClick={onShare} disabled={disabled}><Share2 size={15} /> {t('socialShare')}</button><button type="button" onClick={onFindCovers} disabled={disabled}><WandSparkles size={15} /> {t('autoFindCovers')}</button><button type="button" onClick={onMarkLent} disabled={disabled}><UserRound size={15} /> {t('markLent')}</button></div></div>
+          <div className="bulk-action-group"><span className="bulk-section-label">{t('bulkReadingStatus')}</span><div><button type="button" onClick={onMarkRead} disabled={disabled}><CheckCircle2 size={15} /> {t('markRead')}</button><button type="button" onClick={onMarkUnread} disabled={disabled}><Circle size={15} /> {t('markUnread')}</button></div></div>
+          <div className="bulk-action-group"><span className="bulk-section-label">{t('bulkActionsGroup')}</span><div><button type="button" onClick={onShare} disabled={disabled}><Share2 size={15} /> {t('socialShare')}</button><button type="button" onClick={onFindCovers} disabled={disabled}><WandSparkles size={15} /> {t('autoFindCovers')}</button><button type="button" onClick={onMarkLent} disabled={disabled}><UserRound size={15} /> {t('markLent')}</button></div></div>
           <div className="bulk-action-group bulk-danger-group"><div><button type="button" className="danger" onClick={onDelete} disabled={disabled}><Trash2 size={16} /> {t('delete')}</button></div></div>
         </div>
       </div>
@@ -4420,7 +4484,7 @@ function AccountMenu({
         )}
         {onOpenTesterTools && (
           <button type="button" className="account-menu-row" onClick={onOpenTesterTools} role="menuitem" aria-haspopup="dialog">
-            <span><FlaskConical size={16} /> Tester tools</span>
+            <span><FlaskConical size={16} /> {t('testerTools')}</span>
           </button>
         )}
       </div>
@@ -4465,6 +4529,7 @@ export function BookModal({
   setSuggestionsOpen,
   suggestions,
   coverCandidates,
+  lookupLoading,
   onLookupIdentifier,
   onSelectSuggestion,
   dismissGuard,
@@ -4605,6 +4670,40 @@ export function BookModal({
   }
 
   const hasVisibleCover = Boolean(coverPreviewBook.cover_url || draft.cover_path) && !draft.removeCover;
+  // Find Cover: the button is busy while the search runs, then says what it found. A book
+  // without a cover takes the first one found; the others stay below to choose from.
+  // waiting → loading → done → picked | found | none. A cached search never shows loading,
+  // so "waiting" settles on its own.
+  const [coverSearch, setCoverSearch] = useState('');
+  useEffect(() => {
+    if (coverSearch === 'waiting' && lookupLoading) setCoverSearch('loading');
+    else if (coverSearch === 'loading' && !lookupLoading) setCoverSearch('done');
+  }, [coverSearch, lookupLoading]);
+  useEffect(() => {
+    if (coverSearch !== 'waiting') return undefined;
+    const timer = window.setTimeout(() => setCoverSearch((value) => (value === 'waiting' ? 'done' : value)), 700);
+    return () => window.clearTimeout(timer);
+  }, [coverSearch]);
+  useEffect(() => {
+    if (coverSearch !== 'done') return;
+    const first = orderedCoverCandidates[0];
+    const firstUrl = first?.displayCover || first?.cover_url;
+    if (!firstUrl) { setCoverSearch('none'); return; }
+    if (hasVisibleCover) { setCoverSearch('found'); return; }
+    preloadCoverUrl(firstUrl);
+    setDraft({ ...draft, cover_url: firstUrl, cover_path: '', cover_display_url: '', coverFile: null, coverPreviewUrl: '', removeCover: false });
+    setCoverSearch('picked');
+  }, [coverSearch, orderedCoverCandidates, hasVisibleCover, draft, setDraft]);
+  const coverSearching = coverSearch === 'waiting' || coverSearch === 'loading' || coverSearch === 'done';
+  function findCover() {
+    if (coverSearching) return;
+    const query = (draft.isbn || draft.title || '').trim();
+    if (!isBookLookupReady(detectIdentifier(query))) { setCoverSearch('needTitle'); return; }
+    setCoverSearch('waiting');
+    setBookLookup(query);
+    setSuggestionsOpen(true);
+  }
+  const coverSearchMessage = { picked: t('coverFoundApplied'), found: t('coverFoundPick'), none: t('coverNotFound'), needTitle: t('coverNeedsTitle') }[coverSearch] || '';
 
   const externalRating = mode === 'view' ? <ExternalRating isbn={draft.isbn} t={t} /> : null;
   // Title and author live in the header; the body shows the cover, facts and one row of actions.
@@ -4666,7 +4765,7 @@ export function BookModal({
               <div className="editable-cover" data-tour="add-cover">
                 <Cover book={coverPreviewBook} large priority full />
                 <div className="cover-overlay-actions">
-                  <button type="button" className="cover-overlay-button" title={t('findCover')} aria-label={t('findCover')} onClick={() => { setBookLookup(draft.isbn || draft.title); setSuggestionsOpen(true); }}><WandSparkles size={16} /><span className="cover-action-label">{t('findCover')}</span></button>
+                  <button type="button" className="cover-overlay-button" title={t('findCover')} aria-label={t('findCover')} aria-busy={coverSearching} disabled={coverSearching} onClick={findCover}><WandSparkles size={16} /><span className="cover-action-label"><BusyLabel busy={coverSearching} label={t('findCover')} busyLabel={t('coverSearching')} /></span></button>
                   <label className="cover-overlay-button" title={t('uploadCover')} aria-label={t('uploadCover')}>
                     <Upload size={16} />
                     <span className="cover-action-label">{t('uploadCover')}</span>
@@ -4690,8 +4789,8 @@ export function BookModal({
                 </div>
               </div>
               <div className="selected-book-fields" data-tour="add-fields">
-                <BookFieldSearch field="title" label={t('title')} value={draft.title} locale={locale} language={searchLanguage} country={countryCode}
-                  placeholder={t('titleSearchPlaceholder')} searchingText={t('fieldSearching')} noMatchesText={t('fieldNoMatches')}
+                <BookFieldSearch field="title" label={t('title')} listLabel={t('fieldSuggestionsLabel', { label: t('title') })} value={draft.title} locale={locale} language={searchLanguage} country={countryCode}
+                  placeholder={t('titleSearchPlaceholder')} searchingText={t('fieldSearching')} noMatchesText={t('fieldNoMatches')} unavailableText={t('fieldSearchUnavailable')}
                   requiredText={t('fieldRequired')} error={titleMissing ? t('titleRequiredError') : ''}
                   inputAction={onSearchLanguageChange && (
                     <Dropdown
@@ -4705,8 +4804,8 @@ export function BookModal({
                     />
                   )}
                   onChange={title => { setSuggestionsOpen(false); setDraft(current => ({ ...current, title })); }} onSelect={onSelectSuggestion} />
-                <BookFieldSearch field="author" label={t('author')} value={draft.author} locale={locale} language={searchLanguage} country={countryCode}
-                  placeholder={t('authorSearchPlaceholder')} searchingText={t('fieldSearching')} noMatchesText={t('fieldNoMatches')}
+                <BookFieldSearch field="author" label={t('author')} listLabel={t('fieldSuggestionsLabel', { label: t('author') })} value={draft.author} locale={locale} language={searchLanguage} country={countryCode}
+                  placeholder={t('authorSearchPlaceholder')} searchingText={t('fieldSearching')} noMatchesText={t('fieldNoMatches')} unavailableText={t('fieldSearchUnavailable')}
                   requiredText={t('fieldRequired')} error={authorMissing ? t('authorRequiredError') : ''}
                   onChange={author => setDraft(current => ({ ...current, author }))} onSelect={onSelectSuggestion} />
 
@@ -4775,6 +4874,7 @@ export function BookModal({
               </div>
             )}
 
+            {coverSearchMessage && <p className={coverSearch === 'none' || coverSearch === 'needTitle' ? 'cover-search-message warning' : 'cover-search-message'} role="status">{coverSearchMessage}</p>}
             {coverUploadError && <p className="profile-error">{coverUploadError}</p>}
 
             {/* "Your copy": where the book is and whether it's read, as two labelled questions. */}
@@ -5225,7 +5325,7 @@ function TagEditor({ tags, inputValue, onChange, t = (key) => key }) {
       {tags.map((tag) => (
         <span className="tag-chip" key={tag}>
           {tag}
-          <button type="button" onClick={() => removeTag(tag)} title={`Remove ${tag}`}>
+          <button type="button" onClick={() => removeTag(tag)} title={t('removeTagTitle', { tag })}>
             <X size={13} />
           </button>
         </span>
@@ -5754,7 +5854,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
     setServerSaveState('idle');
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      setProfileError('Choose a real image file.');
+      setProfileError(t('chooseImageFile'));
       return;
     }
     try {
@@ -5765,7 +5865,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
       setDraftAvatarId('');
       setDraftAvatarPath('');
     } catch {
-      setProfileError('Choose a real image file.');
+      setProfileError(t('chooseImageFile'));
     }
   }
 
@@ -5859,8 +5959,8 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
                   <span className="profile-avatar-camera"><Camera size={15} /></span>
                 </button>
               </span>
-              <strong>{draftUsername || 'Reader'}</strong>
-              <span>{email || 'Not signed in'}</span>
+              <strong>{draftUsername || t('readerFallback')}</strong>
+              <span>{email || t('notSignedIn')}</span>
             </div>
             {renderConnectedAccounts()}
             <div className="profile-edit-section">
@@ -5901,7 +6001,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
         {profileView === 'avatar' && (
           <div className="profile-edit-section">
             <div className="profile-picture-preview"><Avatar email={email} src={draftImage} avatarId={draftAvatarId} username={draftUsername} large /></div>
-            <div className="avatar-picker" aria-label="Default profile pictures">
+            <div className="avatar-picker" aria-label={t('defaultProfilePictures')}>
             {defaultAvatarOptions.map((avatar) => (
               <button
                 key={avatar.id}
@@ -5916,7 +6016,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
                   setProfileError('');
                   setServerSaveState('idle');
                 }}
-                title={avatar.label}
+                title={t(avatarLabelKeys[avatar.id] || 'defaultProfilePictures')}
               >
                 <Avatar email={email} username={draftUsername} avatarId={avatar.id} />
               </button>
@@ -5978,7 +6078,7 @@ function Avatar({ email, username, src, avatarId, large = false }) {
       <span className={large ? 'avatar large' : 'avatar'}>
         <img
           src={src}
-          alt="Profile"
+          alt=""
           onError={() => {
             setFailedSrc(src);
             console.warn('[Bookshelf profile] Avatar image failed to load', { hasSignedUrl: src.includes('/storage/v1/object/sign/') });
@@ -6158,6 +6258,48 @@ function preloadCoverUrl(url = '') {
   const image = new window.Image();
   image.decoding = 'async';
   image.src = url;
+}
+
+// After a password-reset link: the reader is signed in for the recovery and picks a new password.
+function NewPasswordModal({ onClose, onSubmit, t }) {
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [visible, setVisible] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  async function submit(event) {
+    event.preventDefault();
+    if (newPassword.length < 8 || newPassword !== confirmPassword) {
+      setError(newPassword.length < 8 ? t('passwordRules') : t('passwordsMustMatch'));
+      return;
+    }
+    setSaving(true);
+    const result = await onSubmit(newPassword);
+    setSaving(false);
+    if (!result?.ok) setError(result?.error || t('passwordChangeFailed'));
+  }
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="new-password-title">
+      <form className="profile-modal glass new-password-modal" onSubmit={submit}>
+        <div className="modal-header editor-header">
+          <h2 id="new-password-title">{t('chooseNewPassword')}</h2>
+          <button type="button" className="icon-button soft" onClick={onClose} title={t('close')} aria-label={t('close')}><X size={18} /></button>
+        </div>
+        <label className="auth-field">
+          {t('newPassword')}
+          <PasswordField value={newPassword} onValueChange={setNewPassword} autoComplete="new-password" visible={visible} onToggle={() => setVisible((current) => !current)} t={t} />
+        </label>
+        <label className="auth-field">
+          {t('confirmPassword')}
+          <PasswordField value={confirmPassword} onValueChange={setConfirmPassword} autoComplete="new-password" visible={visible} onToggle={() => setVisible((current) => !current)} t={t} />
+        </label>
+        {error && <p className="profile-error">{error}</p>}
+        <div className="confirm-actions">
+          <button type="submit" className="primary-button" disabled={saving || !newPassword}><BusyLabel busy={saving} label={t('saveNewPassword')} busyLabel={t('saving')} /></button>
+        </div>
+      </form>
+    </div>
+  );
 }
 
 function PasswordChangePanel({ onBack, onSubmit, t }) {

@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+
+const app = await readFile(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+const confirm = await readFile(new URL('../app/auth/confirm/route.js', import.meta.url), 'utf8');
+
+test('Find Cover is busy while searching and always says what happened', () => {
+  assert.match(app, /aria-busy=\{coverSearching\} disabled=\{coverSearching\} onClick=\{findCover\}/);
+  assert.match(app, /if \(coverSearching\) return;/, 'repeated taps do nothing while a search runs');
+  for (const key of ['coverFoundApplied', 'coverFoundPick', 'coverNotFound', 'coverNeedsTitle']) assert.ok(app.includes(`t('${key}')`), key);
+  assert.match(app, /value === 'waiting' \? 'done' : value/, 'a cached search still settles');
+});
+
+test('forgot password sends a reset link without revealing whether the email has an account', () => {
+  assert.match(app, /supabase\.auth\.resetPasswordForEmail\(address, \{ redirectTo: `\$\{window\.location\.origin\}\/auth\/confirm` \}\)/);
+  assert.match(app, /setResetEmailState\('sent'\)/);
+  assert.match(app, /className="auth-forgot-link"/);
+  assert.match(app, /get\('reset-password'\) !== '1'/);
+  assert.match(app, /supabase\.auth\.updateUser\(\{ password: nextPassword \}\)/);
+});
+
+test('reset links go to the new-password screen', () => {
+  assert.match(confirm, /const recovery = type === 'recovery' \|\| signedInBy\(verified\?\.session\?\.access_token\)\.includes\('recovery'\)/);
+  assert.match(confirm, /new URL\('\/\?reset-password=1', appUrl\)/);
+});
