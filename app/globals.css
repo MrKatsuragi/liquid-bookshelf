@@ -1194,18 +1194,19 @@ select {
   stroke-width: 2.5;
 }
 
-/* Rests and sticks 14px under the pinned toolbar (toolbar top 14px + its measured height +
-   14px), the same gap the feed has. The gap stays see-through but not clickable: see
-   .bulk-bar::before in app-consistency.css. */
+/* Rests and sticks 7px under the pinned toolbar (toolbar top 14px + its measured height +
+   7px). At rest the dock ends 2px under the toolbar with a 12px margin; the -7px top margin
+   collapses with it to 5px, giving the same 7px. The gap stays see-through but not
+   clickable: see .bulk-bar::before in app-consistency.css. */
 .bulk-bar {
   position: sticky;
-  top: calc(env(safe-area-inset-top) + 28px + var(--toolbar-height, 62px));
+  top: calc(env(safe-area-inset-top) + 21px + var(--toolbar-height, 62px));
   /* Above card controls (select button is 21), below the toolbar strips. */
   z-index: calc(var(--z-toolbar) - 2);
   display: grid;
   gap: 9px;
   border-radius: 8px;
-  margin: 12px 0;
+  margin: -7px 0 12px;
   padding: 13px;
 }
 
