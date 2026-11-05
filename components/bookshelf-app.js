@@ -3588,6 +3588,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             badges={dailyBook ? <Badges book={dailyBook} compact t={t} /> : null}
             onOpen={book => openBookDetail(book || dailyBook)}
             languageLabel={code => localizeBookLanguageLabel(code, t)}
+            searching={Boolean(searchText.trim())}
             t={t}
           />
 
@@ -3898,6 +3899,16 @@ function BulkActionBar({
   // Phones show one row; the action groups move into a small menu behind ⋯.
   const [moreOpen, setMoreOpen] = useState(false);
   const barRef = useRef(null);
+  // The strip that hides cards between the toolbar and this bar only shows once the page has
+  // scrolled: at the top it would be a band of solid colour on the gradient page background.
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return undefined;
+    const update = () => bar.toggleAttribute('data-scrolled', window.scrollY > 0);
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, []);
   useEffect(() => {
     if (!moreOpen) return undefined;
     const closeOutside = (event) => { if (!barRef.current?.contains(event.target)) setMoreOpen(false); };
@@ -3940,7 +3951,8 @@ function PinnedToolbar({ children }) {
     const node = dock.current;
     const toolbar = node?.firstElementChild;
     if (!toolbar) return undefined;
-    const measure = () => node.style.setProperty('--toolbar-height', `${toolbar.offsetHeight}px`);
+    // Set on the root: the dock and the sticky selection bar both size from it.
+    const measure = () => document.documentElement.style.setProperty('--toolbar-height', `${toolbar.offsetHeight}px`);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(toolbar);

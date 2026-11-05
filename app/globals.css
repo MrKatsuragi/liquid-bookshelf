@@ -1187,15 +1187,17 @@ select {
   stroke-width: 2.5;
 }
 
+/* Rests and sticks in the same place: 14px under the pinned toolbar (toolbar top 14px +
+   its measured height + 14px), the same gap the feed has, so it never jumps or leaves a band. */
 .bulk-bar {
   position: sticky;
-  top: calc(env(safe-area-inset-top) + 92px);
+  top: calc(env(safe-area-inset-top) + 28px + var(--toolbar-height, 62px));
   /* Above card controls (select button is 21), below the toolbar strips. */
   z-index: calc(var(--z-toolbar) - 2);
   display: grid;
   gap: 9px;
   border-radius: 8px;
-  margin: 27px 0 12px;
+  margin: 12px 0;
   padding: 13px;
 }
 
@@ -3687,9 +3689,6 @@ select {
     padding: 0;
   }
 
-  .bulk-bar {
-    top: calc(env(safe-area-inset-top) + 79px);
-  }
 
   .category-tools {
     display: grid;
@@ -4020,9 +4019,6 @@ select {
   }
 
   .bulk-bar {
-    position: sticky;
-    top: calc(env(safe-area-inset-top) + 86px);
-    margin-top: 27px;
     margin-bottom: 10px;
     padding: 9px;
   }

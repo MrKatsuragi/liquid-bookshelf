@@ -97,7 +97,7 @@ export default function LibraryHighlights(props) {
   return props.dailyBook ? <Discovery key={props.dailyBook.id} {...props} /> : null;
 }
 
-function Discovery({ dailyBook, books = [], renderCover, renderBadges, onOpen, languageLabel, t }) {
+function Discovery({ dailyBook, books = [], renderCover, renderBadges, onOpen, languageLabel, searching = false, t }) {
   const dateKey = useMemo(() => localDateKey(), []);
   const hotBooks = useHotTopics(dateKey);
   const cards = useMemo(() => discoveryModules({ dailyBook, books, dateKey, hotBooks }).map(({ id, book }) => ({ id, book, cover: renderCover?.(book), ...moduleCopy[id],
@@ -168,7 +168,7 @@ function Discovery({ dailyBook, books = [], renderCover, renderBadges, onOpen, l
   const open = (book) => { if (!suppressOpen.current && !busy.current) onOpen(book); };
   const { Icon } = current;
 
-  return <section className="library-highlights shelf-feed" data-tour="discovery" aria-label={t('libraryHighlights')} onKeyDown={onKeyDown}
+  return <section className="library-highlights shelf-feed" data-searching={searching || undefined} data-tour="discovery" aria-label={t('libraryHighlights')} onKeyDown={onKeyDown}
     onPointerDown={startGesture} onPointerUp={finishGesture} onPointerCancel={() => { gesture.current = null; }}>
     <div className="shelf-feed-shelf" ref={shelf}>
       <div className="shelf-feed-row">

@@ -100,3 +100,13 @@ test('feed arrows stay put: every details row has a fixed size, including an emp
   assert.ok(rows.length >= 2);
   for (const rule of rows) assert.ok(/auto 26px calc/.test(rule), rule);
 });
+
+test('phones hide the feed while searching; the selection bar rests where it sticks', () => {
+  const css = readFileSync(new URL('../app/social-preview.css', import.meta.url), 'utf8');
+  const globals = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+  assert.ok(css.includes('@media(max-width:600px){.shelf-feed[data-searching]{display:none}}'));
+  assert.ok(app.includes('searching={Boolean(searchText.trim())}'));
+  assert.ok(globals.includes('top: calc(env(safe-area-inset-top) + 28px + var(--toolbar-height, 62px));'));
+  assert.ok(app.includes("document.documentElement.style.setProperty('--toolbar-height'"));
+});

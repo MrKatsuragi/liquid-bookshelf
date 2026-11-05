@@ -287,6 +287,8 @@ html,body{overflow-x:clip}
 @keyframes shelf-details-in { from { opacity:0; transform:translateY(6px); } }
 /* Stacked layout: the details rows are fixed-size, so the panel height stays constant without clipping. */
 @media(max-width:900px){.shelf-feed{grid-template-columns:1fr;height:auto}.shelf-feed-details{align-content:start}}
+/* Phones: while searching, the results come first and the feed steps aside (desktop keeps it). */
+@media(max-width:600px){.shelf-feed[data-searching]{display:none}}
 @media(max-width:600px){.shelf-feed{--spine:28px;--gap:5px;--cover:112px;--h:168px;margin:8px 0 16px;padding:14px}.shelf-feed-details{grid-template-rows:auto calc(2 * 1.15 * 1.3rem) auto 26px calc(2 * 1.45em) auto;gap:5px}.shelf-feed-title{font-size:1.3rem}.shelf-feed-copy{font-size:.95rem;line-height:1.45}}
 @media(prefers-reduced-motion:reduce){.shelf-book,.shelf-book-cover,.shelf-book-spine{transition-duration:160ms}.shelf-book-cover,.shelf-book[data-state='open'] .shelf-book-cover,.shelf-book[data-state='open'] .shelf-book-spine{transform:none}.shelf-feed-details{animation-duration:160ms}}
 

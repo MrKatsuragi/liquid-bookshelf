@@ -69,7 +69,8 @@
 /* Sticky selection bar: solid, with a strip of page colour filling the gap up to the pinned
    toolbar (as .toolbar::before does above it), so scrolled cards never show around it. */
 .bulk-bar.glass, [data-resolved-theme] .bulk-bar.glass { background: var(--app-panel-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.bulk-bar::before { content: ''; position: absolute; z-index: -1; left: -50vw; right: -50vw; bottom: 100%; height: 16px; background: #e3eae7; pointer-events: none; }
+.bulk-bar:not([data-scrolled])::before { content: none; }
+.bulk-bar::before { content: ''; position: absolute; z-index: -1; left: -50vw; right: -50vw; bottom: 100%; height: 14px; background: #e3eae7; pointer-events: none; }
 [data-resolved-theme='dark'] .bulk-bar::before { background: #1b2024; }
 /* Toolbar search: a clear button at the right end once something is typed. */
 .search-filter .search-clear { flex: 0 0 auto; display: grid; place-items: center; width: 30px; height: 30px; margin-right: -4px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; opacity: .7; cursor: pointer; }
@@ -359,7 +360,9 @@
 /* A viewport-pinned toolbar avoids mobile sticky/overflow inconsistencies. */
 :root { --app-shell-width:min(1680px,calc(100% - clamp(28px,4vw,72px))); }
 .app-shell { width:var(--app-shell-width); }
-.toolbar-dock { min-height:var(--toolbar-height,66px); margin:16px 0 12px; }
+/* Reserves the pinned toolbar's space: the shell's 16px top padding already lines it up with
+   the toolbar (fixed at 14px), so content starts 12-14px under it, where the selection bar sticks. */
+.toolbar-dock { min-height:var(--toolbar-height,66px); margin:0 0 12px; }
 .toolbar { position:fixed; top:calc(14px + env(safe-area-inset-top)); left:calc((100% - var(--app-shell-width)) / 2); transform:none; width:var(--app-shell-width); margin:0; }
 /* A solid strip behind the pinned bar so scrolled content never shows above it. */
 .toolbar::before { content:''; position:absolute; z-index:-1; left:-50vw; right:-50vw; top:calc(-15px - env(safe-area-inset-top)); height:calc(14px + env(safe-area-inset-top)); background:#e3eae7; pointer-events:none; }
