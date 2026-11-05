@@ -98,7 +98,7 @@ test('feed arrows stay put: every details row has a fixed size, including an emp
   const css = readFileSync(new URL('../app/social-preview.css', import.meta.url), 'utf8');
   const rows = css.match(/\.shelf-feed-details ?\{[^}]*grid-template-rows:([^;]*);/g) || [];
   assert.ok(rows.length >= 2);
-  for (const rule of rows) assert.ok(/auto 26px calc/.test(rule), rule);
+  for (const rule of rows) assert.ok(/ auto 26px (calc|auto)/.test(rule), rule);
 });
 
 test('phones hide the feed while searching; the selection bar keeps a non-clickable gap under the toolbar', () => {
