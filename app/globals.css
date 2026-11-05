@@ -391,7 +391,7 @@ select {
 }
 
 .account-menu-row.danger {
-  color: #9f2430;
+  color: #9a3324;
 }
 
 .account-back-row {
@@ -1250,8 +1250,8 @@ select {
 }
 
 .bulk-actions .danger {
-  background: rgba(142, 38, 48, 0.12);
-  color: #8f2630;
+  background: rgba(154, 51, 36, 0.12);
+  color: #9a3324;
 }
 
 .bulk-danger-group { justify-content:flex-end; }
@@ -1762,15 +1762,15 @@ select {
   color: #0b6150;
 }
 
-/* Read is green, Unread is orange: neither should look like the pink/red Delete. */
+/* Read is green, Unread is magenta and Delete is brick red, so no two of them look alike. */
 .read {
   background: #d3f5dc;
   color: #08642c;
 }
 
 .unread {
-  background: #ffe6c7;
-  color: #8a4708;
+  background: #fbe0f5;
+  color: #8f1f78;
 }
 
 .tag {
@@ -1876,7 +1876,7 @@ select {
 }
 
 .menu-popover .danger {
-  color: #8f2630;
+  color: #9a3324;
 }
 
 .empty-state {
@@ -2303,7 +2303,7 @@ select {
 }
 
 .cover-overlay-button.danger {
-  color: #9f2430;
+  color: #9a3324;
 }
 
 .cover-overlay-button input {
@@ -2528,8 +2528,8 @@ select {
 }
 
 .read-row .unread-choice.selected {
-  background: #ffe6c7;
-  color: #8a4708;
+  background: #fbe0f5;
+  color: #8f1f78;
 }
 
 .tag-editor {
@@ -2611,8 +2611,8 @@ select {
   gap: 8px;
   border: 0;
   border-radius: 8px;
-  background: rgba(142, 38, 48, 0.12);
-  color: #8f2630;
+  background: rgba(154, 51, 36, 0.12);
+  color: #9a3324;
   padding: 0 12px;
   font-weight: 900;
 }
@@ -3135,7 +3135,7 @@ select {
 }
 
 [data-resolved-theme='dark'] .cover-overlay-button.danger {
-  color: #ffb5bd;
+  color: #f4a690;
 }
 
 [data-resolved-theme='dark'] .dropdown-popover button {
@@ -3189,7 +3189,7 @@ select {
 [data-resolved-theme='dark'] .country-options button.selected { background: rgba(120, 196, 221, 0.16); }
 
 [data-resolved-theme='dark'] .account-menu-row.danger {
-  color: #ffb5bd;
+  color: #f4a690;
 }
 
 [data-resolved-theme='dark'] .appearance-icon-grid button.selected {
@@ -3566,8 +3566,8 @@ select {
 
 [data-resolved-theme='dark'] .unread,
 [data-resolved-theme='dark'] .read-row .unread-choice.selected {
-  background: rgba(232, 140, 48, 0.22);
-  color: #ffc07a;
+  background: rgba(214, 64, 190, 0.24);
+  color: #f59ae3;
 }
 
 [data-resolved-theme='dark'] .tag,
@@ -3584,8 +3584,8 @@ select {
 [data-resolved-theme='dark'] .danger-button,
 [data-resolved-theme='dark'] .bulk-actions .danger,
 [data-resolved-theme='dark'] .menu-popover .danger {
-  background: rgba(219, 91, 103, 0.16);
-  color: #ffb5bd;
+  background: rgba(170, 62, 40, 0.26);
+  color: #f4a690;
 }
 
 [data-resolved-theme='dark'] .notice.success,

@@ -112,14 +112,14 @@
 .book-card.cover { padding:8px 8px 12px; grid-template-rows:auto auto; gap:10px; }.book-card.cover .book-info { min-height:0; }
 /* Community: rating clear control and own-comment delete */
 .rating-stars { touch-action:pan-y; }
-.rating-clear { margin:0; padding:0; border:0; background:transparent; color:#8f2630; font-size:12px; font-weight:800; text-decoration:underline; text-underline-offset:3px; }
+.rating-clear { margin:0; padding:0; border:0; background:transparent; color:#9a3324; font-size:12px; font-weight:800; text-decoration:underline; text-underline-offset:3px; }
 .rating-clear:disabled { opacity:.5; }
 .message-meta { display:flex; align-items:center; gap:4px; min-width:0; }
-.comment-delete { display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; width:30px; height:30px; border:0; border-radius:8px; background:transparent; color:#8f2630; opacity:.75; }
+.comment-delete { display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; width:30px; height:30px; border:0; border-radius:8px; background:transparent; color:#9a3324; opacity:.75; }
 .comment-delete:hover,.comment-delete:focus-visible { background:rgba(142,38,48,.12); opacity:1; }
 @media (pointer:coarse) { .comment-delete { width:38px; height:38px; } }
-[data-resolved-theme='dark'] .rating-clear,[data-resolved-theme='dark'] .comment-delete { color:#e6a5ac; }
-[data-resolved-theme='dark'] .comment-delete:hover,[data-resolved-theme='dark'] .comment-delete:focus-visible { background:rgba(230,165,172,.14); }
+[data-resolved-theme='dark'] .rating-clear,[data-resolved-theme='dark'] .comment-delete { color:#f0a090; }
+[data-resolved-theme='dark'] .comment-delete:hover,[data-resolved-theme='dark'] .comment-delete:focus-visible { background:rgba(240,160,144,.14); }
 
 /* Book Detail: fixed height like Friends/Inbox. Header stays put, each column scrolls on its own.
    .book-modal.book-detail (0,2,0) beats the shared :is(.book-modal,…) height:auto rule in app-consistency.css. */

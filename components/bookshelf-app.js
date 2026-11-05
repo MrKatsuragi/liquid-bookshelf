@@ -4853,11 +4853,12 @@ function Badges({ book, compact = false, detail = false, onToggleRead, t }) {
   const mediaLabelKey = mediaTypeLabelKeys[book.media_type];
   return (
     <div className="badges">
-      {/* On cards the read chip is a toggle; the card's own press and hold must not start from it. */}
+      {/* On cards the read chip is a toggle; the card's own press and hold must not start from it,
+          but a right-click on it still opens the book's menu like anywhere else on the card. */}
       {onToggleRead
         ? <button type="button" className={`badge badge-toggle ${book.is_read ? 'read' : 'unread'}`} aria-pressed={Boolean(book.is_read)}
             title={book.is_read ? t('markUnread') : t('markRead')}
-            onPointerDown={(event) => event.stopPropagation()} onContextMenu={(event) => event.stopPropagation()}
+            onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => { event.stopPropagation(); onToggleRead(); }}>{readLabel}</button>
         : <span className={book.is_read ? 'badge read' : 'badge unread'}>{readLabel}</span>}
       {mediaLabelKey && <span className="badge media">{t(mediaLabelKey).toUpperCase()}</span>}

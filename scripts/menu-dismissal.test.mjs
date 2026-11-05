@@ -222,3 +222,10 @@ test('right-clicking another book while a quick menu is open switches the menu, 
   assert.ok(handler.includes(".library-view .book-card[data-book-id]"));
   assert.ok(handler.includes('setOpenMenuId(card?.dataset.bookId || null)'));
 });
+
+test('right-clicking the read chip on a card opens the book menu (the chip does not swallow it)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const app = await readFile(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+  const chip = app.slice(app.indexOf('className={`badge badge-toggle'), app.indexOf('{readLabel}</button>'));
+  assert.ok(!chip.includes('onContextMenu'));
+});
