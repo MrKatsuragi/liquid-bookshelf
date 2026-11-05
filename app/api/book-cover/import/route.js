@@ -9,10 +9,16 @@ import {
   fetchTrustedCover,
   isUuid,
 } from '@/lib/server/cover-import';
+import { createRateLimiter, overIpLimit } from '@/lib/server/rate-limit';
 
 export const runtime = 'nodejs';
 
+// Each import downloads and re-encodes an image, so it has the tightest limit.
+const perIp = createRateLimiter({ limit: 30, windowMs: 60 * 1000 });
+
 export async function POST(request) {
+  const limited = overIpLimit(perIp, request);
+  if (limited) return limited;
   const cookiesToSet = [];
   const respond = (body, status) => {
     const response = NextResponse.json(body, { status });

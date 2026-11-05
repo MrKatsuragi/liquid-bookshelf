@@ -2,15 +2,18 @@ import { NextResponse } from 'next/server';
 import { findGoogleBooksCover } from '@/lib/book-search/google-cover';
 import { isbnParts } from '@/lib/book-search/isbn';
 import { normalizeSearchText } from '@/lib/book-search/text';
-import { capMap } from '@/lib/server/rate-limit';
+import { capMap, createRateLimiter, overIpLimit } from '@/lib/server/rate-limit';
 
 export const runtime = 'nodejs';
 
 const successCache = new Map();
 const inFlight = new Map();
 const successTtl = 7 * 24 * 60 * 60 * 1000;
+const perIp = createRateLimiter({ limit: 90, windowMs: 60 * 1000 });
 
 export async function GET(request) {
+  const limited = overIpLimit(perIp, request);
+  if (limited) return limited;
   const { searchParams } = new URL(request.url);
   const title = searchParams.get('title')?.trim().slice(0, 200) || '';
   const author = searchParams.get('author')?.trim().slice(0, 200) || '';

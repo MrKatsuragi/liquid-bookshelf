@@ -16,7 +16,7 @@ import { canCacheDiscovery, discoverBooks } from '@/lib/book-search/search-servi
 import { normalizeSearchText } from '@/lib/book-search/text';
 import { authorSuggestions, fieldSearchUnavailable, titleSuggestions } from '@/lib/book-search/field-adapters';
 import { readBookMetadataCache, writeBookMetadataCache } from '@/lib/server/book-metadata-cache';
-import { capMap } from '@/lib/server/rate-limit';
+import { capMap, createRateLimiter, overIpLimit } from '@/lib/server/rate-limit';
 
 export const runtime = 'nodejs';
 
@@ -27,8 +27,12 @@ const resultLimits = { fast: 18, deep: 40 };
 // Longest search text accepted; longer input is cut (no real title or author is this long).
 const maxInputLength = 200;
 const maxMemoryEntries = 300;
+// Typing in the title and author boxes searches as you go, so this leaves plenty of room.
+const perIp = createRateLimiter({ limit: 90, windowMs: 60 * 1000 });
 
 export async function GET(request) {
+  const limited = overIpLimit(perIp, request);
+  if (limited) return limited;
   const startedAt = Date.now();
   const { searchParams } = new URL(request.url);
   const query = searchParams.get('q')?.trim().slice(0, maxInputLength) || '';

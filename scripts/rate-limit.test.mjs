@@ -60,3 +60,18 @@ test('search, cover and rating APIs need a session on Vercel', async () => {
   assert.equal(requiresSignIn('/api/auth/username-login'), false);
   assert.equal(requiresSignIn('/api/book-searching'), false);
 });
+
+test('overIpLimit answers 429 with Retry-After once an IP is over the limit', async () => {
+  const { overIpLimit } = await import('../lib/server/rate-limit.js');
+  const limiter = createRateLimiter({ limit: 2, windowMs: 60000 });
+  const request = new Request('https://example.test', { headers: { 'x-forwarded-for': '198.51.100.4' } });
+  assert.equal(overIpLimit(limiter, request), null);
+  assert.equal(overIpLimit(limiter, request), null);
+  const limited = overIpLimit(limiter, request);
+  assert.equal(limited.status, 429);
+  assert.ok(Number(limited.headers.get('retry-after')) > 0);
+  for (const route of ['book-search/route.js', 'book-cover/route.js', 'book-rating/route.js', 'book-cover/import/route.js']) {
+    const source = await readFile(new URL(`../app/api/${route}`, import.meta.url), 'utf8');
+    assert.match(source, /overIpLimit\(perIp, request\)/, route);
+  }
+});
