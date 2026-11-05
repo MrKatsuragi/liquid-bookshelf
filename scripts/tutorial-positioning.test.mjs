@@ -42,3 +42,15 @@ test('a tour step with nothing measurable still shows its card, centred', async 
   // The tour uses the shared counted scroll lock, so a menu closing first can't leave the page frozen.
   assert.ok(tour.includes('const releaseScroll = lockBodyScroll();'));
 });
+
+test('highlights show the real control (no offset copy) and Reset clears every menu tour', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { createTranslator } = await import('../lib/i18n.js');
+  const app = readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+  const tour = app.slice(app.indexOf('function OnboardingTour('), app.indexOf('function ProfileModal'));
+  assert.ok(!tour.includes('tour-target-clone'));
+  assert.ok(tour.includes('{!targetRect && <div className="tour-dim" />}'));
+  assert.ok(app.includes('localStorage.removeItem(contextTourKey)'));
+  assert.ok(app.includes('resetContextTours();'));
+  assert.equal(createTranslator('en')('replayTutorial'), 'Reset Tutorials');
+});

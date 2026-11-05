@@ -2935,7 +2935,7 @@ select {
   border: 2px solid rgba(172, 232, 244, 0.96);
   border-radius: 12px;
   box-shadow:
-    0 0 0 9999px rgba(12, 23, 32, 0.46),
+    0 0 0 9999px rgba(12, 23, 32, 0.62),
     0 14px 40px rgba(0, 0, 0, 0.26);
   pointer-events: none;
 }
@@ -3957,7 +3957,7 @@ select {
     border-width: 1px;
     border-radius: 10px;
     box-shadow:
-      0 0 0 9999px rgba(12, 23, 32, 0.42),
+      0 0 0 9999px rgba(12, 23, 32, 0.62),
       0 10px 24px rgba(0, 0, 0, 0.2);
   }
 

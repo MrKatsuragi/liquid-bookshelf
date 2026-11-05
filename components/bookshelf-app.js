@@ -3543,9 +3543,12 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                   setAccountMenuView('main');
                   exportLibraryToExcel();
                 }}
-                onReplayTutorial={
-                  () => restartOnboarding({ replay: true })
-                }
+                onReplayTutorial={() => {
+                  // Reset Tutorials: every menu tour shows again, and the main tour starts now.
+                  resetContextTours();
+                  setContextTour(null);
+                  restartOnboarding({ replay: true });
+                }}
                 onSignOut={() => {
                   setAccountMenuOpen(false);
                   setAccountMenuView('main');
@@ -5155,6 +5158,9 @@ function seenContextTours() {
 function markContextTourSeen(kind) {
   try { localStorage.setItem(contextTourKey, JSON.stringify([...seenContextTours().add(kind)])); } catch { /* Storage may be unavailable. */ }
 }
+function resetContextTours() {
+  try { localStorage.removeItem(contextTourKey); } catch { /* Storage may be unavailable. */ }
+}
 function contextTourSteps(kind, mobile, t) {
   const step = (target, key, fallbackTarget) => ({ target, fallbackTarget, title: t(`${key}Title`), body: t(key) });
   switch (kind) {
@@ -5170,7 +5176,6 @@ function contextTourSteps(kind, mobile, t) {
 // The first-run tour, or (with customSteps) a short tour of one menu the first time it opens.
 function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false, hasBooks = false, socialEnabled = false, customSteps = null, t }) {
   const [targetRect, setTargetRect] = useState(null);
-  const [targetCloneHtml, setTargetCloneHtml] = useState('');
   const [cardStyle, setCardStyle] = useState({});
   const [placementReady, setPlacementReady] = useState(false);
   const measurementRequestRef = useRef(0);
@@ -5231,7 +5236,6 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
         left: Math.max(8, rect.left - targetPadding),
         width: Math.min(window.innerWidth - 16, rect.width + targetPadding * 2),
         height: rect.height + targetPadding * 2,
-        clone: { top: rect.top, left: rect.left, width: rect.width, height: rect.height },
       };
       const cardWidth = Math.min(390, window.innerWidth - 24);
       if (tourCardRef.current) tourCardRef.current.style.width = `${cardWidth}px`;
@@ -5250,7 +5254,6 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
       const sideLeft = spotlight.left + spotlight.width / 2 > window.innerWidth / 2 ? 12 : window.innerWidth - cardWidth - 12;
       const finalLeft = overlapsVertically && window.innerWidth >= 760 ? sideLeft : left;
 
-      setTargetCloneHtml(target.outerHTML);
       setTargetRect(spotlight);
       setCardStyle({ top, left: finalLeft, width: cardWidth, transform: 'none' });
       setPlacementReady(true);
@@ -5261,7 +5264,6 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
     function placeCentered() {
       if (!isCurrentRequest()) return;
       setTargetRect(null);
-      setTargetCloneHtml('');
       setCardStyle({ top: '50%', left: '50%', width: Math.min(390, window.innerWidth - 24), transform: 'translate(-50%, -50%)' });
       setPlacementReady(true);
     }
@@ -5290,7 +5292,6 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
 
     setPlacementReady(false);
     setTargetRect(null);
-    setTargetCloneHtml('');
     setCardStyle({});
 
     if (!targetName) {
@@ -5352,7 +5353,10 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
 
   return (
     <div className="tour-layer" role="dialog" aria-modal="true" aria-label={t('onboardingTour')}>
-      <div className="tour-dim" />
+      {/* With a target, the spotlight's own shadow dims everything around it and the real
+          control shows through, sharp and exactly in place. (A copy drawn over a dimmed page
+          sat a few pixels off and looked doubled.) Without one, a plain dim. */}
+      {!targetRect && <div className="tour-dim" />}
       {targetRect && (
         <>
           <div
@@ -5364,20 +5368,6 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
               height: targetRect.height,
             }}
           />
-          {targetCloneHtml && (
-            <div
-              className="tour-target-clone"
-              inert
-              aria-hidden="true"
-              style={{
-                top: targetRect.clone.top,
-                left: targetRect.clone.left,
-                width: targetRect.clone.width,
-                height: targetRect.clone.height,
-              }}
-              dangerouslySetInnerHTML={{ __html: targetCloneHtml }}
-            />
-          )}
         </>
       )}
       {(
