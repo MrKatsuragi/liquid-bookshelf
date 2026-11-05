@@ -79,3 +79,11 @@ test('Terms and Privacy: pages exist, sign-up requires the agreement, existing a
     for (const key of ['termsOfService', 'privacyPolicy', 'legalAccept', 'legalPromptTitle', 'legalPromptBody', 'legalAcceptFirst', 'showMoreBooks', 'legalAgreeSuffix']) assert.notEqual(t(key), key, `${language} ${key}`);
   }
 });
+
+test('stylesheet order survives the build: only the root layout imports the app CSS', () => {
+  const globalError = readFileSync(new URL('../app/global-error.js', import.meta.url), 'utf8');
+  assert.ok(!/import\s+['"][^'"]+\.css['"]/.test(globalError));
+  const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
+  const cover = css.slice(css.indexOf('.book-card.cover {'), css.indexOf('}', css.indexOf('.book-card.cover {')));
+  assert.ok(!cover.includes('background'));
+});
