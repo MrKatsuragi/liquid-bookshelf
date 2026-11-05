@@ -70,6 +70,29 @@
    fills the 7px gap up to the toolbar, so a tap there can't open or select the card behind. */
 .bulk-bar.glass, [data-resolved-theme] .bulk-bar.glass { background: var(--app-panel-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .bulk-bar::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 8px; }
+/* Filter menu: filters under small headings (Show, Reading, Lending, Type, Manage), each
+   group after the first set off by a hairline, on every screen size. */
+.tabs .filter-group-label { display: block; margin: 0; padding: 10px 8px 4px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #60737b; }
+.tabs .filter-group-label:first-child { padding-top: 4px; }
+.tabs .filter-group-label:not(:first-child) { margin-top: 6px; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+[data-resolved-theme='dark'] .tabs .filter-group-label { color: #9fb3ad; }
+/* Add/Edit Book "Your copy": one card with two labelled questions (where the book is, and
+   whether it's read), styled like the editor's other fields, with a hint for the choice. */
+.editor-status-section { display: grid; gap: 14px; margin: 4px 0; padding: 14px; border: 1px solid color-mix(in srgb, currentColor 12%, transparent); border-radius: 14px; background: color-mix(in srgb, currentColor 4%, transparent); }
+.editor-status-section > h3 { margin: 0; font-size: 1rem; }
+.editor-status-group { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.editor-status-group > legend { padding: 0; margin-bottom: 8px; font-size: .9rem; font-weight: 700; color: inherit; opacity: 1; }
+.editor-status-group .status-row, .editor-status-group .read-row { margin: 0; }
+.editor-status-hint { font-size: .8rem; line-height: 1.4; color: color-mix(in srgb, currentColor 62%, transparent); }
+/* Add/Edit Book: pale example text that disappears as you type, a quiet Required tag, and a
+   themed message under an empty required field (never the browser's validation bubble). */
+.book-editor input::placeholder { color: color-mix(in srgb, currentColor 40%, transparent); font-weight: 500; opacity: 1; }
+.book-editor .editor-field > span { display: inline-flex; align-items: baseline; gap: 8px; }
+.field-required { font-size: .72rem; font-weight: 600; letter-spacing: .02em; color: color-mix(in srgb, currentColor 55%, transparent); }
+.field-error { margin: 6px 0 0; font-size: .8rem; font-weight: 600; color: #9a3324; }
+[data-resolved-theme='dark'] .field-error { color: #f4a690; }
+.book-editor input[aria-invalid='true'] { border-color: #9a3324; box-shadow: 0 0 0 1px #9a332455; }
+[data-resolved-theme='dark'] .book-editor input[aria-invalid='true'] { border-color: #f4a690; box-shadow: 0 0 0 1px #f4a69055; }
 /* Toolbar search: a clear button at the right end once something is typed. */
 .search-filter .search-clear { flex: 0 0 auto; display: grid; place-items: center; width: 30px; height: 30px; margin-right: -4px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; opacity: .7; cursor: pointer; }
 .search-filter .search-clear:hover, .search-filter .search-clear:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
@@ -96,14 +119,28 @@
 .profile-modal > :not(.modal-header) { max-width: none; margin-inline: 0; }
 .social-content-grid { min-width: 0; }
 .social-panel .social-heading { margin-bottom: 0; }
+/* Share footer: a flat bar pinned to the bottom of the sheet, closed off by a hairline like
+   the headers (not a floating card), in the app's own type and button size. The share flow
+   fills the sheet so the bar sits at the bottom even when the step is short. */
+.social-content-grid:has(> .social-share-flow) { display: flex; flex-direction: column; min-height: 100%; }
+.social-share-flow { flex: 1 0 auto; display: flex; flex-direction: column; gap: var(--app-space); }
+/* The flow's gap spaces its parts; their old margins would double it. */
+.social-share-flow > .social-steps { margin-bottom: 0; }
+.social-share-content > :first-child { margin-top: 0; }
 .social-share-footer {
+  position: sticky;
   bottom: calc(-1 * var(--app-panel-padding));
-  margin: var(--app-space) 0 0;
-  padding: clamp(.75rem, 1.5vw, 1.25rem);
+  margin: auto calc(-1 * var(--app-panel-padding)) calc(-1 * var(--app-panel-padding));
+  padding: 12px var(--app-panel-padding) calc(12px + env(safe-area-inset-bottom));
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  border-radius: 0;
+  box-shadow: none;
   background: var(--app-panel-surface);
   -webkit-backdrop-filter:none; backdrop-filter:none;
 }
-.social-share-footer strong { max-width: none; }
+.social-share-footer strong { max-width: none; font-family: inherit; font-size: 15px; font-weight: 700; }
+.social-share-footer button { min-height: 44px; padding: 0 18px; border-radius: 12px; font-size: 15px; }
 .social-share-content { padding-bottom: 12px; }
 :is(.confirm-dialog, .social-confirm-dialog, .feedback-discard-popup, .update-splash) {
   width: min(420px, 100%);
@@ -222,7 +259,7 @@
   .menu-popover { top: auto !important; left: 12px !important; right: 12px; bottom: calc(8px + env(safe-area-inset-bottom)); width: auto; max-height: min(70dvh, 580px); }
   .menu-popover .menu-popover-book { display: flex; align-items: center; gap: 12px; margin: 2px 4px 6px; padding: 4px 4px 12px; border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
   .account-menu { left: 12px; right: 12px; bottom: calc(8px + env(safe-area-inset-bottom)); width: auto; border-radius: 16px; }
-  .social-share-footer { gap: .625rem; padding: clamp(.75rem, 3vw, 1rem); }
+  .social-share-footer { gap: .625rem; }
   .social-share-footer button { min-width: 104px; }
   .metadata-only-layout .metadata-grid { grid-template-columns: 1fr; }
 }
@@ -236,7 +273,6 @@
 .cover-title-marquee:not(.is-title-visible) > span { animation: none !important; }
 
 .account-menu { max-height: calc(100dvh - 24px); overflow-y: auto; }
-.social-share-footer { bottom: 0; }
 .social-friend .social-row-actions .social-remove-friend { flex: 0 0 44px; width: 44px; min-height: 44px; padding: 0; }
 
 .app-floating-menu { position: fixed; left: clamp(var(--app-menu-edge), var(--app-menu-left, var(--app-menu-edge)), calc(100vw - var(--app-menu-width) - var(--app-menu-edge))); top: clamp(var(--app-menu-edge), var(--app-menu-top, var(--app-menu-edge)), calc(100dvh - var(--app-menu-height, 260px) - var(--app-menu-edge))); right: auto; z-index: 150; max-height: calc(100dvh - 24px); overflow-y: auto; }
@@ -303,7 +339,6 @@
 .account-menu { left: clamp(var(--app-menu-edge), var(--app-menu-left, var(--app-menu-edge)), calc(100vw - var(--app-menu-width) - var(--app-menu-edge))); top: clamp(var(--app-menu-edge), var(--app-menu-top, var(--app-menu-edge)), calc(100dvh - var(--app-menu-height, 260px) - var(--app-menu-edge))); right: auto; }
 :is(.social-content-grid,.profile-edit-section,.connected-accounts,.profile-auth-panel) { gap: var(--app-space); }
 .social-content-grid > :not(.social-heading) { min-width: 0; width: 100%; box-sizing: border-box; }
-.social-share-footer { border-radius: 1rem; }
 .book-detail .book-community { margin-top: var(--app-space); }
 :is(.library-view, .tour-target-clone) .book-card.medium .badges { gap: .3rem; align-items: flex-start; }
 :is(.library-view, .tour-target-clone) .book-card.medium .badge { padding: .25rem .375rem; line-height: 1.35; border-radius: .45rem; font-size: clamp(.625rem, .75vw, .75rem); }

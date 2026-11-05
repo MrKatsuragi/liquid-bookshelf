@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createTranslator } from '../lib/i18n.js';
+
+const app = readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+
+test('Add/Edit Book requires title and author with themed messages, never the browser bubble', () => {
+  assert.ok(app.includes("if (!draft.title?.trim() || !draft.author?.trim()) return;"));
+  assert.ok(app.includes("error={titleMissing ? t('titleRequiredError') : ''}"));
+  assert.ok(app.includes("error={authorMissing ? t('authorRequiredError') : ''}"));
+  assert.ok(app.includes("showNotice(t('addBookAuthorFirst'), 'warning');"));
+  assert.ok(!/<input[^>]*\srequired[\s>]/.test(app));
+});
+
+test('editor fields carry example text and translated labels; Your copy groups status and reading', () => {
+  for (const key of ['publisherPlaceholder', 'isbnPlaceholder', 'yearPlaceholder', 'barcodePlaceholder', 'seriesPlaceholder', 'issuePlaceholder']) assert.ok(app.includes(`placeholder={t('${key}')}`), key);
+  assert.ok(!app.includes('<div className="editor-field">Year<'));
+  assert.ok(app.includes('className="editor-status-section"'));
+  for (const language of ['en', 'tr', 'de']) {
+    const t = createTranslator(language);
+    for (const key of ['statusSectionTitle', 'statusWhereLabel', 'statusReadingLabel', 'statusHintOwned', 'statusHintBorrowed', 'statusHintLent', 'statusHintSuggested', 'fieldRequired', 'filterGroupShow', 'filterGroupReading', 'filterGroupLending', 'filterGroupType', 'filterGroupManage']) assert.notEqual(t(key), key, `${language} ${key}`);
+  }
+});
+
+test('the filter menu lists filters under headings, with Select Books under Manage', () => {
+  assert.ok(app.includes("const filterGroups = [['show', 'filterGroupShow'], ['reading', 'filterGroupReading'], ['lending', 'filterGroupLending'], ['type', 'filterGroupType']];"));
+  assert.ok(app.includes("{t('filterGroupManage')}"));
+});

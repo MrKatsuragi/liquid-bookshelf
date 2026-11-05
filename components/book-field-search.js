@@ -25,7 +25,7 @@ async function searchField(field, query, locale, language, country) {
   pending.set(key, promise);
   try { return await promise; } finally { pending.delete(key); }
 }
-export default function BookFieldSearch({ field, value, onChange, onSelect, locale = 'en', language = 'all', country = '', label, placeholder = '', inputAction = null, searchingText = 'Searching…', noMatchesText = 'No matches yet. Keep typing to add it manually.' }) {
+export default function BookFieldSearch({ field, value, onChange, onSelect, locale = 'en', language = 'all', country = '', label, placeholder = '', inputAction = null, searchingText = 'Searching…', noMatchesText = 'No matches yet. Keep typing to add it manually.', requiredText = '', error: fieldError = '' }) {
   const [query, setQuery] = useState(''); const [open, setOpen] = useState(false);
   const [rows, setRows] = useState([]); const [loading, setLoading] = useState(false); const [error, setError] = useState('');
   const generation = useRef(0);
@@ -68,15 +68,17 @@ export default function BookFieldSearch({ field, value, onChange, onSelect, loca
   const closeOnBlur = event => { if (event.relatedTarget && !rootRef.current?.contains(event.relatedTarget)) setOpen(false); };
   const choose = row => { onSelect(row); setOpen(false); };
   return <div className="book-field-search" ref={rootRef}>
-    <div className="editor-field"><span>{label}</span>{inputAction ? <div className="isbn-control"><input aria-label={label} value={value} autoComplete="off" placeholder={placeholder}
+    <div className="editor-field"><span>{label}{requiredText && <small className="field-required">{requiredText}</small>}</span>{inputAction ? <div className="isbn-control"><input aria-label={label} value={value} autoComplete="off" placeholder={placeholder}
+      aria-required={Boolean(requiredText) || undefined} aria-invalid={Boolean(fieldError) || undefined} aria-describedby={fieldError ? `book-${field}-error` : undefined}
       aria-expanded={open} aria-controls={`book-${field}-suggestions`}
       onChange={event => { onChange(event.target.value); setQuery(event.target.value); setOpen(true); }}
       onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); } if (event.key === 'Enter' && open) { event.preventDefault(); if (rows[0]) choose(rows[0]); } }}
       onBlur={closeOnBlur} /><div className="isbn-actions">{inputAction}</div></div> : <input aria-label={label} value={value} autoComplete="off" placeholder={placeholder}
+      aria-required={Boolean(requiredText) || undefined} aria-invalid={Boolean(fieldError) || undefined} aria-describedby={fieldError ? `book-${field}-error` : undefined}
       aria-expanded={open} aria-controls={`book-${field}-suggestions`}
       onChange={event => { onChange(event.target.value); setQuery(event.target.value); setOpen(true); }}
       onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); } if (event.key === 'Enter' && open) { event.preventDefault(); if (rows[0]) choose(rows[0]); } }}
-      onBlur={closeOnBlur} />}</div>
+      onBlur={closeOnBlur} />}{fieldError && <p id={`book-${field}-error`} className="field-error" role="alert">{fieldError}</p>}</div>
     {listVisible && <div id={`book-${field}-suggestions`} ref={listRef} className="field-suggestions" aria-label={`${label} suggestions`}>
       {loading ? <p>{searchingText}</p> : error ? <p role="status">{error}</p> : rows.length === 0 ? <p>{noMatchesText}</p> : rows.map((row, index) => <button type="button" key={row.id || index}
         // Keep focus in the input. Not on pointerdown: WebKit drops the tap's click when a touch pointerdown is cancelled.

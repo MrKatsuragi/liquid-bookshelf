@@ -81,7 +81,7 @@ test('Add Book embeds search in metadata fields and retains ISBN scanning', asyn
   assert.ok(source.includes("t('saveBook')"));
 });
 
-test('Add Book manual metadata form shows only the simplified fields in order', async () => {
+test('Add Book metadata fields appear in order with translated labels', async () => {
   const source = await readFile(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
   const gridStart = source.indexOf('<div className="metadata-grid">');
   const gridEnd = source.indexOf('{orderedCoverCandidates', gridStart);
@@ -93,9 +93,8 @@ test('Add Book manual metadata form shows only the simplified fields in order', 
   assert.ok(fieldPositions.every((position) => position >= 0));
   assert.deepEqual(fieldPositions, [...fieldPositions].sort((a, b) => a - b));
 
-  for (const hiddenField of ['barcode', 'series', 'issueNumber', 'year']) {
-    assert.equal(metadataGrid.includes(`t('${hiddenField}')`), false);
-  }
+  // Year, Barcode, Series and Issue number are shown too; their labels used to be hard-coded English.
+  for (const field of ['year', 'barcode', 'series', 'issueNumber']) assert.ok(source.includes(`{t('${field}')}<input aria-label={t('${field}')}`), field);
 });
 
 test('scanner results populate the universal input, start lookup, and ignore duplicate callbacks', async () => {

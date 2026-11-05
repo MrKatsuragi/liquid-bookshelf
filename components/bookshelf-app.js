@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { observeTitleVisibility } from '@/lib/ui/viewport-observer';
 import { createLocalObjectUrl, revokeLocalObjectUrl } from '@/lib/ui/local-object-urls';
@@ -95,16 +95,18 @@ import { APP_DISPLAY_VERSION, CURRENT_RELEASE_ID, RELEASE_NOTES_URL } from '@/li
 
 const supabase = createSupabaseBrowserClient();
 const baseTabs = [
-  { id: 'all', name: 'All', icon: Library, kind: 'system' },
-  { id: 'library', name: 'My Library', icon: BookMarked, kind: 'system' },
-  { id: 'lent', name: 'Lent', icon: UserRound, kind: 'system' },
-  { id: 'borrowed', name: 'Borrowed', icon: BookOpen, kind: 'system' },
-  { id: 'read', name: 'Read', icon: CheckCircle2, kind: 'system' },
-  { id: 'unread', name: 'Unread', icon: Circle, kind: 'system' },
+  { id: 'all', name: 'All', icon: Library, kind: 'system', group: 'show' },
+  { id: 'library', name: 'My Library', icon: BookMarked, kind: 'system', group: 'show' },
+  { id: 'lent', name: 'Lent', icon: UserRound, kind: 'system', group: 'lending' },
+  { id: 'borrowed', name: 'Borrowed', icon: BookOpen, kind: 'system', group: 'lending' },
+  { id: 'read', name: 'Read', icon: CheckCircle2, kind: 'system', group: 'reading' },
+  { id: 'unread', name: 'Unread', icon: Circle, kind: 'system', group: 'reading' },
   // Shown only when the library holds that kind (see visibleTabs).
-  { id: 'comics', name: 'Comics', icon: PanelsTopLeft, kind: 'media', media: ['comic', 'graphic_novel'] },
-  { id: 'manga', name: 'Manga', icon: Layers, kind: 'media', media: ['manga'] },
+  { id: 'comics', name: 'Comics', icon: PanelsTopLeft, kind: 'media', media: ['comic', 'graphic_novel'], group: 'type' },
+  { id: 'manga', name: 'Manga', icon: Layers, kind: 'media', media: ['manga'], group: 'type' },
 ];
+// The filter menu lists its filters under these headings, then Select Books under Manage.
+const filterGroups = [['show', 'filterGroupShow'], ['reading', 'filterGroupReading'], ['lending', 'filterGroupLending'], ['type', 'filterGroupType']];
 const emptyDraft = {
   id: null,
   title: '',
@@ -2438,6 +2440,10 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       showNotice(t('addBookTitleFirst'), 'warning');
       return false;
     }
+    if (!draft.author?.trim()) {
+      showNotice(t('addBookAuthorFirst'), 'warning');
+      return false;
+    }
     if (draft.status === 'lent' && !draft.lent_to.trim()) {
       showNotice(t('lentNeedsName'), 'warning');
       return false;
@@ -3401,23 +3407,32 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                   aria-label={t('libraryFilters')}
                   data-interaction-debug="filter-menu"
                 >
-                  <div className="mobile-menu-label">{t('libraryFilters')}</div>
-                  {allTabs.map((tab) => {
-                    const TabIcon = tab.icon || Tag;
+                  {filterGroups.map(([group, labelKey]) => {
+                    const groupTabs = allTabs.filter((tab) => (tab.group || 'show') === group);
+                    if (!groupTabs.length) return null;
                     return (
-                      <button
-                        key={tab.id}
-                        className={tab.id === activeTab ? 'active' : ''}
-                        onClick={() => {
-                          setActiveTab(tab.id);
-                          setFilterMenuOpen(false);
-                        }}
-                      >
-                        <TabIcon size={15} />
-                        {tab.name}
-                      </button>
+                      <Fragment key={group}>
+                        <div className="mobile-menu-label filter-group-label">{t(labelKey)}</div>
+                        {groupTabs.map((tab) => {
+                          const TabIcon = tab.icon || Tag;
+                          return (
+                            <button
+                              key={tab.id}
+                              className={tab.id === activeTab ? 'active' : ''}
+                              onClick={() => {
+                                setActiveTab(tab.id);
+                                setFilterMenuOpen(false);
+                              }}
+                            >
+                              <TabIcon size={15} />
+                              {tab.name}
+                            </button>
+                          );
+                        })}
+                      </Fragment>
                     );
                   })}
+                  <div className="mobile-menu-label filter-group-label">{t('filterGroupManage')}</div>
                   <button type="button" className="filter-menu-action" onClick={() => { setFilterMenuOpen(false); setOpenMenuId(null); setSelectionMode(true); setSelectedIds(new Set()); }}>
                     <CheckSquare size={15} />
                     {t('selectBooks')}
@@ -4278,6 +4293,10 @@ export function BookModal({
   const [coverUploadError, setCoverUploadError] = useState('');
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  // Title and author are required: after a save attempt, empty ones show a themed message.
+  const [triedSave, setTriedSave] = useState(false);
+  const titleMissing = triedSave && !draft.title?.trim();
+  const authorMissing = triedSave && !draft.author?.trim();
   const [scannerOpen, setScannerOpen] = useState(false);
   const [identifierLookupLoading, setIdentifierLookupLoading] = useState(false);
   const [identifierMessage, setIdentifierMessage] = useState('');
@@ -4443,6 +4462,8 @@ export function BookModal({
         onSubmit={async event => {
           event.preventDefault();
           if (savingRef.current) return;
+          setTriedSave(true);
+          if (!draft.title?.trim() || !draft.author?.trim()) return;
           savingRef.current = true; setSaving(true);
           try { await onSubmit(event); } finally { savingRef.current = false; setSaving(false); }
         }}
@@ -4487,6 +4508,7 @@ export function BookModal({
               <div className="selected-book-fields" data-tour="add-fields">
                 <BookFieldSearch field="title" label={t('title')} value={draft.title} locale={locale} language={searchLanguage} country={countryCode}
                   placeholder={t('titleSearchPlaceholder')} searchingText={t('fieldSearching')} noMatchesText={t('fieldNoMatches')}
+                  requiredText={t('fieldRequired')} error={titleMissing ? t('titleRequiredError') : ''}
                   inputAction={onSearchLanguageChange && (
                     <Dropdown
                       className="search-language-control"
@@ -4501,16 +4523,17 @@ export function BookModal({
                   onChange={title => { setSuggestionsOpen(false); setDraft(current => ({ ...current, title })); }} onSelect={onSelectSuggestion} />
                 <BookFieldSearch field="author" label={t('author')} value={draft.author} locale={locale} language={searchLanguage} country={countryCode}
                   placeholder={t('authorSearchPlaceholder')} searchingText={t('fieldSearching')} noMatchesText={t('fieldNoMatches')}
+                  requiredText={t('fieldRequired')} error={authorMissing ? t('authorRequiredError') : ''}
                   onChange={author => setDraft(current => ({ ...current, author }))} onSelect={onSelectSuggestion} />
 
             <div className="metadata-grid">
               <div className="editor-field">
                 {t('publisher')}
-                <input aria-label={t('publisher')} value={draft.publisher || ''} onChange={(event) => setDraft({ ...draft, publisher: event.target.value })} />
+                <input aria-label={t('publisher')} placeholder={t('publisherPlaceholder')} value={draft.publisher || ''} onChange={(event) => setDraft({ ...draft, publisher: event.target.value })} />
               </div>
               <div className="editor-field">
                 {t('isbn')}
-                <div className="isbn-control"><input aria-label={t('isbn')} value={draft.isbn || ''} onChange={(event) => setDraft({ ...draft, isbn: event.target.value })} inputMode="numeric" /><div className="isbn-actions"><button type="button" className="icon-button soft" aria-label={t('scanBarcode')} onClick={() => { lastScannedIdentifierRef.current = ''; setScannerOpen(!scannerOpen); }}><Camera size={18} /></button></div></div>
+                <div className="isbn-control"><input aria-label={t('isbn')} placeholder={t('isbnPlaceholder')} value={draft.isbn || ''} onChange={(event) => setDraft({ ...draft, isbn: event.target.value })} inputMode="numeric" /><div className="isbn-actions"><button type="button" className="icon-button soft" aria-label={t('scanBarcode')} onClick={() => { lastScannedIdentifierRef.current = ''; setScannerOpen(!scannerOpen); }}><Camera size={18} /></button></div></div>
               </div>
               <div className="editor-field">
                 {t('language')}
@@ -4522,7 +4545,7 @@ export function BookModal({
                   dismissGuard={dismissGuard}
                 />
               </div>
-              <div className="editor-field">Year<input aria-label="Year" value={draft.publication_year || ''} onChange={event => setDraft({ ...draft, publication_year: event.target.value })} /></div>
+              <div className="editor-field">{t('year')}<input aria-label={t('year')} placeholder={t('yearPlaceholder')} inputMode="numeric" value={draft.publication_year || ''} onChange={event => setDraft({ ...draft, publication_year: event.target.value })} /></div>
             </div>
 
               </div>
@@ -4539,7 +4562,7 @@ export function BookModal({
                   label={t('mediaType')}
                   dismissGuard={dismissGuard}
                 />
-              </div><div className="editor-field">Barcode<input aria-label="Barcode" value={draft.barcode || ''} onChange={event => setDraft({ ...draft, barcode: event.target.value })} /></div><div className="editor-field">Series<input aria-label="Series" value={draft.series || ''} onChange={event => setDraft({ ...draft, series: event.target.value })} /></div><div className="editor-field">Issue number<input aria-label="Issue number" value={draft.issue_number || ''} onChange={event => setDraft({ ...draft, issue_number: event.target.value })} /></div></div>
+              </div><div className="editor-field">{t('barcode')}<input aria-label={t('barcode')} placeholder={t('barcodePlaceholder')} value={draft.barcode || ''} onChange={event => setDraft({ ...draft, barcode: event.target.value })} /></div><div className="editor-field">{t('series')}<input aria-label={t('series')} placeholder={t('seriesPlaceholder')} value={draft.series || ''} onChange={event => setDraft({ ...draft, series: event.target.value })} /></div><div className="editor-field">{t('issueNumber')}<input aria-label={t('issueNumber')} placeholder={t('issuePlaceholder')} value={draft.issue_number || ''} onChange={event => setDraft({ ...draft, issue_number: event.target.value })} /></div></div>
             {orderedCoverCandidates.length > 0 && (
               <div className="cover-picker">
                 <span>{t('otherCovers')}</span>
@@ -4569,14 +4592,26 @@ export function BookModal({
 
             {coverUploadError && <p className="profile-error">{coverUploadError}</p>}
 
-            <fieldset className="shelf-status-field"><legend>Shelf status</legend><div className="status-row" aria-label="Shelf status">
+            {/* "Your copy": where the book is and whether it's read, as two labelled questions. */}
+            <section className="editor-status-section" aria-labelledby="editor-status-title">
+              <h3 id="editor-status-title">{t('statusSectionTitle')}</h3>
+              <fieldset className="shelf-status-field editor-status-group"><legend>{t('statusWhereLabel')}</legend><div className="status-row">
               <StatusChoice draft={draft} setDraft={setDraft} value="owned" icon={<Library size={17} />} label={t('owned')} />
               <StatusChoice draft={draft} setDraft={setDraft} value="borrowed" icon={<BookOpen size={17} />} label={t('borrowed')} />
               <StatusChoice draft={draft} setDraft={setDraft} value="lent" icon={<UserRound size={17} />} label={t('lent')} />
               <StatusChoice draft={draft} setDraft={setDraft} value="suggested" icon={<Sparkles size={17} />} label={t('socialSuggested')} />
-            </div></fieldset>
+            </div><small className="editor-status-hint">{t({ owned: 'statusHintOwned', borrowed: 'statusHintBorrowed', lent: 'statusHintLent', suggested: 'statusHintSuggested' }[draft.status] || 'statusHintOwned')}</small>
+            {draft.status === 'lent' && (
+              <input
+                className="full-input"
+                value={draft.lent_to}
+                onChange={(event) => setDraft({ ...draft, lent_to: event.target.value })}
+                placeholder={t('lentToQuestionOne')}
+              />
+            )}</fieldset>
 
-            <div className="read-row" aria-label="Reading status">
+            <fieldset className="editor-status-group"><legend>{t('statusReadingLabel')}</legend>
+            <div className="read-row">
               <button
                 type="button"
                 className={!draft.is_read ? 'selected unread-choice' : 'unread-choice'}
@@ -4593,16 +4628,8 @@ export function BookModal({
                 <CheckCircle2 size={16} />
                 {t('read')}
               </button>
-            </div>
-
-            {draft.status === 'lent' && (
-              <input
-                className="full-input"
-                value={draft.lent_to}
-                onChange={(event) => setDraft({ ...draft, lent_to: event.target.value })}
-                placeholder={t('lentToQuestionOne')}
-              />
-            )}
+            </div></fieldset>
+            </section>
 
             <div className="editor-field">
               <span className="label-with-icon">
@@ -4618,7 +4645,7 @@ export function BookModal({
               />
             </div>
 
-            <div className="editor-actions"><button type="button" className="soft-button" onClick={mode === 'edit' ? onCancelEdit : dismissOnce} disabled={saving}>Cancel</button><button className="primary-button" disabled={saving}>
+            <div className="editor-actions"><button type="button" className="soft-button" onClick={mode === 'edit' ? onCancelEdit : dismissOnce} disabled={saving}>{t('cancel')}</button><button type="submit" className="primary-button" disabled={saving}>
               <Check size={18} />
               {mode === 'add' ? t('saveBook') : t('saveChanges')}
             </button></div>
