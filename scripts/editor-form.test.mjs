@@ -14,7 +14,7 @@ test('Add/Edit Book requires title and author with themed messages, never the br
 });
 
 test('editor fields carry example text and translated labels; Your copy groups status and reading', () => {
-  for (const key of ['publisherPlaceholder', 'isbnPlaceholder', 'yearPlaceholder', 'barcodePlaceholder', 'seriesPlaceholder', 'issuePlaceholder']) assert.ok(app.includes(`placeholder={t('${key}')}`), key);
+  for (const key of ['publisherPlaceholder', 'isbnPlaceholder', 'yearPlaceholder', 'seriesPlaceholder', 'issuePlaceholder']) assert.ok(app.includes(`placeholder={t('${key}')}`), key);
   assert.ok(!app.includes('<div className="editor-field">Year<'));
   assert.ok(app.includes('className="editor-status-section"'));
   for (const language of ['en', 'tr', 'de']) {

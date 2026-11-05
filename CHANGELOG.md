@@ -4,6 +4,45 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
+## v3.1.0 — Search, Comics & a New Book Detail
+
+### Added
+
+- Comics and manga: detected from search results and shown as a type chip,
+  with Comics and Manga filters when your library has them.
+- Book Detail: a bigger cover, a one-line title that slides when it is long,
+  Google Books ratings next to community ratings, and private personal notes.
+- Feed: Today's Pick, Read Again and three popular new releases (English,
+  Turkish, German); compact on phones.
+- Per-friend library sharing: choose for each friend whether they can see
+  your library. Friend requests now arrive in the Inbox.
+- Short tutorials the first time you open Select mode, Book Detail, Add Book,
+  Friends and Inbox; Reset Tutorials in the account menu shows them again.
+- Search bar clear button.
+
+### Changed
+
+- Cards: tap the Read/Unread chip to switch it; press and hold (or
+  right-click) a book for quick actions. The ⋯ button is gone.
+- Read is green, Unread is magenta and Delete is brick red.
+- Add Book: example text in every field, Title and Author required, a
+  "Your copy" section for status and reading, and no separate Barcode field
+  (the camera stores it; ISBN covers the rest).
+- Grouped filter menu (Show, Reading, Lending, Type, Manage), matching
+  sheet headers and heights, vintage book spines in the feed, flat Share
+  footer.
+
+### Fixed
+
+- Search finds many more books, including Turkish titles, typos and title +
+  author searches.
+- iPhone crashes when opening and closing sheets quickly or scrolling a large
+  library: lighter background scroll lock, small cover thumbnails, and covers
+  far off screen are released.
+- Tutorial highlights are sharp and no longer cover what they point at.
+
+---
+
 ## v3.0.1 — Mobile Quick Fixes
 
 ### Fixed

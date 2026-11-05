@@ -93,8 +93,10 @@ test('Add Book metadata fields appear in order with translated labels', async ()
   assert.ok(fieldPositions.every((position) => position >= 0));
   assert.deepEqual(fieldPositions, [...fieldPositions].sort((a, b) => a - b));
 
-  // Year, Barcode, Series and Issue number are shown too; their labels used to be hard-coded English.
-  for (const field of ['year', 'barcode', 'series', 'issueNumber']) assert.ok(source.includes(`{t('${field}')}<input aria-label={t('${field}')}`), field);
+  // Year, Series and Issue number are shown too (translated). Barcode has no field: the camera scan
+  // stores a non-ISBN barcode by itself, and ISBN covers the rest.
+  assert.ok(!source.includes("aria-label={t('barcode')}"));
+  for (const field of ['year', 'series', 'issueNumber']) assert.ok(source.includes(`{t('${field}')}<input aria-label={t('${field}')}`), field);
 });
 
 test('scanner results populate the universal input, start lookup, and ignore duplicate callbacks', async () => {

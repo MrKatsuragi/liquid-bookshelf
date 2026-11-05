@@ -4562,7 +4562,7 @@ export function BookModal({
                   label={t('mediaType')}
                   dismissGuard={dismissGuard}
                 />
-              </div><div className="editor-field">{t('barcode')}<input aria-label={t('barcode')} placeholder={t('barcodePlaceholder')} value={draft.barcode || ''} onChange={event => setDraft({ ...draft, barcode: event.target.value })} /></div><div className="editor-field">{t('series')}<input aria-label={t('series')} placeholder={t('seriesPlaceholder')} value={draft.series || ''} onChange={event => setDraft({ ...draft, series: event.target.value })} /></div><div className="editor-field">{t('issueNumber')}<input aria-label={t('issueNumber')} placeholder={t('issuePlaceholder')} value={draft.issue_number || ''} onChange={event => setDraft({ ...draft, issue_number: event.target.value })} /></div></div>
+              </div><div className="editor-field">{t('series')}<input aria-label={t('series')} placeholder={t('seriesPlaceholder')} value={draft.series || ''} onChange={event => setDraft({ ...draft, series: event.target.value })} /></div><div className="editor-field">{t('issueNumber')}<input aria-label={t('issueNumber')} placeholder={t('issuePlaceholder')} value={draft.issue_number || ''} onChange={event => setDraft({ ...draft, issue_number: event.target.value })} /></div></div>
             {orderedCoverCandidates.length > 0 && (
               <div className="cover-picker">
                 <span>{t('otherCovers')}</span>
