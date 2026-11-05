@@ -156,29 +156,73 @@
   align-items: center;
   gap: 12px;
 }
-.feedback-tabs {
-  display: flex;
-  gap: 8px;
-  margin: 8px 0 18px;
+/* Owner page: a left sidebar like a video site's — grouped rows, the open one filled. */
+.admin-layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  margin-top: 8px;
 }
-.feedback-tabs button {
+.admin-nav {
+  position: sticky;
+  top: 20px;
+  display: grid;
+  gap: 4px;
+}
+.admin-nav-group {
+  display: grid;
+  gap: 2px;
+  padding-bottom: 10px;
+}
+.admin-nav-group + .admin-nav-group {
+  padding-top: 12px;
+  border-top: 1px solid rgba(70, 95, 110, 0.22);
+}
+.admin-nav-title {
+  margin: 0 0 6px;
+  padding: 0 12px;
+  font-size: 15px;
+  font-weight: 750;
+}
+.admin-nav button {
   display: flex;
   align-items: center;
-  gap: 10px;
-  border: 1px solid rgba(70, 95, 110, 0.18);
-  border-radius: 14px;
-  padding: 14px 18px;
+  gap: 16px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
   background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
 }
-.feedback-tabs button[aria-selected="true"] {
-  background: rgba(255, 255, 255, 0.8);
-  box-shadow: 0 5px 20px #244c5b12;
+.admin-nav button svg {
+  flex: none;
 }
-.feedback-tabs span {
+.admin-nav-label {
+  flex: 1;
+  min-width: 0;
+}
+.admin-nav-count {
   font-size: 12px;
-  padding: 3px 7px;
+  padding: 2px 7px;
   border-radius: 7px;
   background: #8faeb324;
+}
+.admin-nav button:hover {
+  background: rgba(143, 174, 179, 0.12);
+}
+.admin-nav button[aria-current="page"] {
+  background: rgba(255, 255, 255, 0.8);
+  font-weight: 700;
+}
+.admin-content > .tester-admin {
+  margin-top: 0;
 }
 .feedback-filters {
   display: flex;
@@ -330,7 +374,7 @@
   border-color: #526472;
 }
 [data-resolved-theme="dark"] .feedback-card,
-[data-resolved-theme="dark"] .feedback-tabs button[aria-selected="true"] {
+[data-resolved-theme="dark"] .admin-nav button[aria-current="page"] {
   background: #253743;
 }
 [data-resolved-theme="dark"] .feedback-dialog {
@@ -340,17 +384,43 @@
   background: #532e30;
   color: #ffd2ca;
 }
+/* Phones and narrow tablets: the sidebar becomes one scrolling row of chips above the box. */
+@media (max-width: 760px) {
+  .admin-layout {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .admin-nav {
+    position: static;
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .admin-nav-group,
+  .admin-nav-group + .admin-nav-group {
+    display: flex;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+  }
+  .admin-nav-title {
+    display: none;
+  }
+  .admin-nav button {
+    width: auto;
+    flex: none;
+    gap: 8px;
+    border: 1px solid rgba(70, 95, 110, 0.22);
+    white-space: nowrap;
+  }
+}
 @media (max-width: 600px) {
   .feedback-shell {
     padding-top: 18px;
   }
   .feedback-panel {
     border-radius: 18px;
-  }
-  .feedback-tabs button {
-    flex: 1;
-    padding: 13px 10px;
-    font-size: 14px;
   }
   .feedback-detail-metadata {
     grid-template-columns: 1fr;

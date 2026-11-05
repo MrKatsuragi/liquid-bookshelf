@@ -1,7 +1,7 @@
 "use client";
 import TesterAdmin from "@/components/tester-admin";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Archive, Bug, Lightbulb, RefreshCw, X } from "lucide-react";
+import { ArrowLeft, Archive, Bug, FlaskConical, Lightbulb, RefreshCw, X } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import Dropdown from "@/components/dropdown";
 
@@ -35,6 +35,8 @@ async function api(url, options) {
 export default function FeedbackAdmin() {
   const [accessLost, setAccessLost] = useState(false);
   const [kind, setKind] = useState("bugs");
+  // Sidebar choice: a feedback box, or the Testers page.
+  const [section, setSection] = useState("feedback");
   const [counts, setCounts] = useState({ bugs: null, ideas: null });
   const [status, setStatus] = useState("");
   const [category, setCategory] = useState("");
@@ -132,6 +134,7 @@ export default function FeedbackAdmin() {
     setPage(0);
   }
   function chooseBox(box) {
+    setSection("feedback");
     if (box === kind) return;
     request.current++;
     setSelected(null);
@@ -185,31 +188,30 @@ export default function FeedbackAdmin() {
           <RefreshCw size={18} />
         </button>
       </header>
-      <div className="feedback-tabs" role="tablist" aria-label="Feedback boxes">
-        <button
-          id="bug-tab"
-          role="tab"
-          aria-selected={kind === "bugs"}
-          aria-controls="feedback-box"
-          onClick={() => chooseBox("bugs")}
-        >
-          <Bug size={19} /> Bug Box <span>{counts.bugs ?? "—"}</span>
-        </button>
-        <button
-          id="idea-tab"
-          role="tab"
-          aria-selected={kind === "ideas"}
-          aria-controls="feedback-box"
-          onClick={() => chooseBox("ideas")}
-        >
-          <Lightbulb size={19} /> Idea Box <span>{counts.ideas ?? "—"}</span>
-        </button>
-      </div>
+      <div className="admin-layout">
+      <nav className="admin-nav" aria-label="Control Room">
+        <div className="admin-nav-group">
+          <p className="admin-nav-title">Feedback</p>
+          <button type="button" aria-current={section === "feedback" && kind === "bugs" ? "page" : undefined} onClick={() => chooseBox("bugs")}>
+            <Bug size={19} /> <span className="admin-nav-label">Bug Box</span> <span className="admin-nav-count">{counts.bugs ?? "—"}</span>
+          </button>
+          <button type="button" aria-current={section === "feedback" && kind === "ideas" ? "page" : undefined} onClick={() => chooseBox("ideas")}>
+            <Lightbulb size={19} /> <span className="admin-nav-label">Idea Box</span> <span className="admin-nav-count">{counts.ideas ?? "—"}</span>
+          </button>
+        </div>
+        <div className="admin-nav-group">
+          <p className="admin-nav-title">People</p>
+          <button type="button" aria-current={section === "testers" ? "page" : undefined} onClick={() => setSection("testers")}>
+            <FlaskConical size={19} /> <span className="admin-nav-label">Testers</span>
+          </button>
+        </div>
+      </nav>
+      <div className="admin-content">
+      {section === "testers" ? <TesterAdmin /> : (
       <section
         className="glass feedback-panel"
         id="feedback-box"
-        role="tabpanel"
-        aria-labelledby={kind === "bugs" ? "bug-tab" : "idea-tab"}
+        aria-label={kind === "bugs" ? "Bug Box" : "Idea Box"}
       >
         <div className="feedback-filters">
           <label>
@@ -299,7 +301,9 @@ export default function FeedbackAdmin() {
           </div>
         )}
       </section>
-      <TesterAdmin />
+      )}
+      </div>
+      </div>
       {selected && (
         <FeedbackDetail
           key={selected.row.id}
