@@ -41,3 +41,20 @@ test('the owner page uses the whole window', async () => {
   const css = await read('app/feedback.css');
   assert.match(css, /\.feedback-admin-shell \{\s*width: auto;\s*margin: 0;/);
 });
+
+test('first-run tour opens the filter menu and keeps the desktop card centred', async () => {
+  const app = await read('components/bookshelf-app.js');
+  assert.match(app, /tourStep === FILTERS_TOUR_STEP \|\| \(mobileTourLayout && mobileTourMenuSteps\.has\(tourStep\)\)/);
+  assert.ok(app.includes("{ target: 'filters-menu', fallbackTarget: 'filters'"));
+  assert.ok(app.includes('data-tour="filters-menu"'));
+  assert.ok(app.includes('const left = (window.innerWidth - cardWidth) / 2;'), 'never pinned to the right edge');
+  assert.ok(app.includes("menu.style.setProperty('--menu-room'"), 'filter menu fills the room below it');
+});
+
+test('checklist celebrates with a centred tick before leaving', async () => {
+  const card = await read('components/getting-started.js');
+  const css = await read('app/app-consistency.css');
+  assert.ok(card.includes('className="getting-started-celebrate"'));
+  assert.match(css, /\.getting-started-tick \{[^}]*border-radius: 50%; background: #4f9a6a/);
+  assert.match(css, /prefers-reduced-motion: reduce\)[\s\S]*\.getting-started-burst \{ display: none; \}/);
+});

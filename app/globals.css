@@ -1287,7 +1287,7 @@ select {
   z-index: var(--z-popover);
   display: none;
   width: min(230px, calc(100vw - 20px));
-  max-height: min(70vh, 420px);
+  max-height: var(--menu-room, min(70vh, 420px));
   flex-direction: column;
   gap: 5px;
   overflow-y: auto;
@@ -3891,7 +3891,7 @@ html.no-text-select * {
 
   .tabs {
     width: min(320px, calc(100vw - 16px));
-    max-height: min(74dvh, 560px);
+    max-height: var(--menu-room, min(74dvh, 560px));
     padding: 9px;
   }
 

@@ -186,7 +186,8 @@ const currentReleaseId = CURRENT_RELEASE_ID;
 const releaseProfileCutoff = '2026-08-11T00:00:00.000Z';
 const releaseNotesUrl = RELEASE_NOTES_URL;
 const largeMetadataKeyPattern = /(profile_?image|image|avatar|photo|picture|pfp)/i;
-const mobileTourMenuSteps = new Set([2, 3]);
+const FILTERS_TOUR_STEP = 1;
+const mobileTourMenuSteps = new Set([FILTERS_TOUR_STEP, 2, 3]);
 const avatarLabelKeys = {
   'male-1': 'avatarMale1', 'male-2': 'avatarMale2', 'male-3': 'avatarMale3', 'male-4': 'avatarMale4',
   'female-1': 'avatarFemale1', 'female-2': 'avatarFemale2', 'female-3': 'avatarFemale3', 'female-4': 'avatarFemale4',
@@ -723,8 +724,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   }, []);
 
   useEffect(() => {
-    const needsMobileMenu = tourActive && mobileTourLayout && mobileTourMenuSteps.has(tourStep);
-    if (needsMobileMenu) {
+    const needsMenu = tourActive && (tourStep === FILTERS_TOUR_STEP || (mobileTourLayout && mobileTourMenuSteps.has(tourStep)));
+    if (needsMenu) {
       if (!filterMenuOpen) {
         tourOpenedFilterMenu.current = true;
         setFilterMenuOpen(true);
@@ -737,6 +738,16 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       setFilterMenuOpen(false);
     }
   }, [filterMenuOpen, mobileTourLayout, tourActive, tourStep]);
+
+  // The filter menu reaches down to the bottom of the screen when its rows need the room.
+  useLayoutEffect(() => {
+    const menu = filterMenuRef.current;
+    if (!filterMenuOpen || !menu) return undefined;
+    const fit = () => menu.style.setProperty('--menu-room', `${Math.max(160, Math.floor(window.innerHeight - menu.getBoundingClientRect().top - 12))}px`);
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [filterMenuOpen]);
 
   useEffect(() => {
     if (!filterMenuOpen) return undefined;
@@ -3139,7 +3150,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     // Wait for the account's saved state and the friends list, so nothing flashes on refresh.
     ready: toursLoadedFor === checklistUserId && (!social.live || Boolean(social.state?.loaded)),
     completed: seenContextTours().has('getting-started'), remembered: checklistSaved.steps || {},
-    hasBooks: books.length > 0, openedBook: Boolean(checklistSaved.opened), changedView: Boolean(checklistSaved.viewChanged),
+    hasBooks: books.length > 0, openedBook: Boolean(checklistSaved.opened),
     hasFriend: (social.state?.friends?.length || 0) + (social.state?.sentRequests?.length || 0) > 0,
     hasAvatar: Boolean(profileAvatarId || profileAvatarPath), socialEnabled: social.active,
   });
@@ -3157,7 +3168,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const checklistActions = {
     book: openAddBook,
     open: () => { if (books[0]) openBookDetail(books[0]); else openAddBook(); },
-    view: () => { const order = viewOptions.map(([value]) => value); setViewMode(order[(order.indexOf(viewMode) + 1) % order.length]); noteChecklist('viewChanged'); },
     friend: () => social.open({ kind: 'friends' }),
     avatar: () => setModal('profile'),
   };
@@ -3564,6 +3574,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                   ref={filterMenuRef}
                   id="library-filter-tabs"
                   className="tabs open"
+                  data-tour="filters-menu"
                   aria-label={t('libraryFilters')}
                   data-interaction-debug="filter-menu"
                 >
@@ -3611,7 +3622,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                     </div>
                     <div className="mobile-menu-label">{t('libraryViewMode')}</div>
                     <div className="mobile-tour-target mobile-view-dropdown" data-tour="mobile-view-switcher">
-                      <Dropdown menuSize="view" className="mobile-menu-dropdown" value={viewMode} options={localizedViewOptions.map(([value, label, Icon]) => ({ value, label, icon:<Icon size={16}/> }))} onChange={value => { setViewMode(value); noteChecklist('viewChanged'); setFilterMenuOpen(false); }} label={t('libraryViewMode')} leadingIcon={<ActiveViewIcon size={16}/>} dismissGuard={dismissInteractionGuardRef.current} onOpen={() => { setAccountMenuOpen(false); setOpenMenuId(null); }} />
+                      <Dropdown menuSize="view" className="mobile-menu-dropdown" value={viewMode} options={localizedViewOptions.map(([value, label, Icon]) => ({ value, label, icon:<Icon size={16}/> }))} onChange={value => { setViewMode(value); setFilterMenuOpen(false); }} label={t('libraryViewMode')} leadingIcon={<ActiveViewIcon size={16}/>} dismissGuard={dismissInteractionGuardRef.current} onOpen={() => { setAccountMenuOpen(false); setOpenMenuId(null); }} />
                     </div>
 
                   </div>
@@ -3639,7 +3650,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
               />
             </div>
             <div className="toolbar-view-wrapper" data-tour="view-switcher">
-              <Dropdown menuSize="view" className="view-control" value={viewMode} options={localizedViewOptions.map(([value, label, Icon]) => ({ value, label, icon:<Icon size={16}/> }))} onChange={value => { setViewMode(value); noteChecklist('viewChanged'); }} label={t('libraryViewMode')} leadingIcon={<ActiveViewIcon size={16}/>} dismissGuard={dismissInteractionGuardRef.current} onOpen={() => { setFilterMenuOpen(false); setAccountMenuOpen(false); setOpenMenuId(null); }} />
+              <Dropdown menuSize="view" className="view-control" value={viewMode} options={localizedViewOptions.map(([value, label, Icon]) => ({ value, label, icon:<Icon size={16}/> }))} onChange={value => setViewMode(value)} label={t('libraryViewMode')} leadingIcon={<ActiveViewIcon size={16}/>} dismissGuard={dismissInteractionGuardRef.current} onOpen={() => { setFilterMenuOpen(false); setAccountMenuOpen(false); setOpenMenuId(null); }} />
             </div>
 
             </div>
@@ -5524,7 +5535,7 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
   const steps = useMemo(
     () => customSteps || [
       { target: null, title: t('tourWelcomeTitle'), body: t('tourWelcome') },
-      { target: 'filters', title: t('tourFiltersTitle'), body: t('tourFilters') },
+      { target: 'filters-menu', fallbackTarget: 'filters', title: t('tourFiltersTitle'), body: t('tourFilters') },
       ...(!mobileTargets ? [{ target: 'search', title: t('tourSearchTitle'), body: t('tourSearch') }] : []),
       { target: 'sort', title: t('tourSortTitle'), body: t('tourSort') },
       { target: 'view-switcher', title: t('tourViewTitle'), body: t('tourView') },
@@ -5562,7 +5573,7 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
     const isCurrentRequest = () => measurementRequestRef.current === requestId;
     // The first of target and fallback that is on the page with a size (a wrapper can be
     // display: contents, or hidden at this screen size).
-    const findTarget = () => [targetName, current.fallbackTarget].filter(Boolean).map((name) => document.querySelector(`[data-tour="${name}"]`))
+    const findTarget = (attempt = 8) => [targetName, attempt >= 4 && current.fallbackTarget].filter(Boolean).map((name) => document.querySelector(`[data-tour="${name}"]`))
       .find((element) => { const rect = element?.getBoundingClientRect(); return rect?.width && rect?.height; }) || null;
 
     function applyPlacement(target) {
@@ -5585,15 +5596,23 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
       // above it, else below it, so the card never hides what it is describing.
       const bottomTop = Math.max(12, window.innerHeight - estimatedCardHeight - 12);
       const spotBottom = spotlight.top + spotlight.height;
-      const top = spotBottom + 12 <= bottomTop ? bottomTop
-        : spotlight.top - estimatedCardHeight - 12 >= 12 ? spotlight.top - estimatedCardHeight - 12
-          : Math.min(bottomTop, spotBottom + 12);
-      const left = window.innerWidth >= 760 ? window.innerWidth - cardWidth - 12 : (window.innerWidth - cardWidth) / 2;
+      const wide = window.innerWidth >= 760;
+      const below = spotBottom + 16;
+      const above = spotlight.top - estimatedCardHeight - 16;
+      // Wide screens: horizontally centred, right under the highlighted control (or above it
+      // when there's no room), so it is close to every target yet never jumps side to side;
+      // the toolbar steps all share one spot. Phones: the bottom of the screen.
+      const top = wide
+        ? (below + estimatedCardHeight <= window.innerHeight - 12 ? below : above >= 12 ? above : bottomTop)
+        : spotBottom + 12 <= bottomTop ? bottomTop
+          : above + 4 >= 12 ? above + 4
+            : Math.min(bottomTop, spotBottom + 12);
+      const left = (window.innerWidth - cardWidth) / 2;
 
       // Wide screens: a target too tall to clear vertically gets the card on its other side.
       const overlapsVertically = top < spotBottom && top + estimatedCardHeight > spotlight.top;
       const sideLeft = spotlight.left + spotlight.width / 2 > window.innerWidth / 2 ? 12 : window.innerWidth - cardWidth - 12;
-      const finalLeft = overlapsVertically && window.innerWidth >= 760 ? sideLeft : left;
+      const finalLeft = overlapsVertically && wide ? sideLeft : left;
 
       setTargetRect(spotlight);
       setCardStyle({ top, left: finalLeft, width: cardWidth, transform: 'none' });
@@ -5611,7 +5630,7 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
 
     function measureTarget(shouldScroll, attempt = 0) {
       if (!isCurrentRequest()) return;
-      const target = findTarget();
+      const target = findTarget(attempt);
       if (!target) {
         if (attempt < 8) {
           frameId = window.requestAnimationFrame(() => measureTarget(shouldScroll, attempt + 1));

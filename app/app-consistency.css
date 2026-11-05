@@ -135,11 +135,28 @@
 .getting-started.is-leaving { animation: getting-started-out 420ms cubic-bezier(.4, 0, 1, 1) both; pointer-events: none; }
 @keyframes getting-started-in { from { opacity: 0; transform: translateY(14px) scale(.97); } }
 @keyframes getting-started-out { to { opacity: 0; transform: translateY(18px) scale(.95); } }
+/* Finished: the card fills with one big green tick, a ring pulses out and confetti bursts
+   from behind it; then the card slides away (see getting-started.js for the timing). */
+.getting-started-celebrate { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; border-radius: inherit; background: var(--app-panel-surface); animation: getting-started-fade-in 240ms ease-out both; }
+.getting-started-celebrate strong { font-size: 1.05rem; animation: getting-started-rise 420ms 380ms cubic-bezier(.2, .8, .2, 1) both; }
+.getting-started-tick { position: relative; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: #4f9a6a; color: #fff; animation: getting-started-pop 560ms cubic-bezier(.2, 1.5, .4, 1) both, getting-started-ring 1100ms 260ms ease-out both; }
+.getting-started-tick svg { stroke-dasharray: 26; stroke-dashoffset: 26; animation: getting-started-draw 380ms 300ms ease-out forwards; }
+.getting-started-burst { position: absolute; top: calc(50% - 16px); left: 50%; width: 0; height: 0; }
+.getting-started-burst i { position: absolute; top: -4px; left: -4px; width: 8px; height: 8px; border-radius: 2px; background: var(--color); opacity: 0; animation: getting-started-confetti 900ms 220ms cubic-bezier(.15, .7, .3, 1) both; }
+.getting-started-burst i:nth-child(odd) { border-radius: 50%; }
+@keyframes getting-started-fade-in { from { opacity: 0; } }
+@keyframes getting-started-fade-out { to { opacity: 0; } }
+@keyframes getting-started-rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes getting-started-pop { from { transform: scale(.2); opacity: 0; } 70% { opacity: 1; } }
+@keyframes getting-started-ring { from { box-shadow: 0 0 0 0 rgba(79, 154, 106, .55); } to { box-shadow: 0 0 0 26px rgba(79, 154, 106, 0); } }
+@keyframes getting-started-draw { to { stroke-dashoffset: 0; } }
+@keyframes getting-started-confetti { 0% { opacity: 1; transform: rotate(var(--angle)) translateY(0) scale(.4); } 70% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--angle)) translateY(calc(var(--distance) * -1)) rotate(200deg) scale(1); } }
 @media (prefers-reduced-motion: reduce) {
   .getting-started { animation: getting-started-fade-in 200ms ease-out both; }
   .getting-started.is-leaving { animation: getting-started-fade-out 300ms ease-in both; }
-  @keyframes getting-started-fade-in { from { opacity: 0; } }
-  @keyframes getting-started-fade-out { to { opacity: 0; } }
+  .getting-started-celebrate strong, .getting-started-tick { animation: getting-started-fade-in 300ms ease-out both; }
+  .getting-started-tick svg { stroke-dashoffset: 0; animation: none; }
+  .getting-started-burst { display: none; }
 }
 /* Busy buttons: the label is swapped for three pulsing dots after a second of work; the
    hidden label keeps the button's width, so nothing jumps. */

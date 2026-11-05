@@ -27,19 +27,19 @@ test('errors become one short plain message, never the raw text', () => {
 
 test('getting-started checklist: shows for a week or on Preview, hides when done', () => {
   const now = Date.parse('2026-11-05T12:00:00Z');
-  const base = { now, hasBooks: false, openedBook: false, changedView: false, hasFriend: false, hasAvatar: false, socialEnabled: true };
+  const base = { now, hasBooks: false, openedBook: false, hasFriend: false, hasAvatar: false, socialEnabled: true };
   assert.equal(checklistModel({ ...base, createdAt: '2026-11-03T12:00:00Z' }).visible, true);
   assert.equal(checklistModel({ ...base, createdAt: '2026-10-20T12:00:00Z' }).visible, false);
   assert.equal(checklistModel({ ...base, createdAt: '2026-10-20T12:00:00Z', forceShow: true }).visible, true);
-  const done = checklistModel({ ...base, createdAt: '2026-11-03T12:00:00Z', hasBooks: true, openedBook: true, changedView: true, hasFriend: true, hasAvatar: true });
+  const done = checklistModel({ ...base, createdAt: '2026-11-03T12:00:00Z', hasBooks: true, openedBook: true, hasFriend: true, hasAvatar: true });
   assert.equal(done.visible, false);
-  assert.equal(checklistModel({ ...base, socialEnabled: false, createdAt: '2026-11-04T00:00:00Z' }).steps.length, 4);
+  assert.equal(checklistModel({ ...base, socialEnabled: false, createdAt: '2026-11-04T00:00:00Z' }).steps.length, 3);
   // Never shown before the data is ready, or again once completed.
   assert.equal(checklistModel({ ...base, createdAt: '2026-11-03T12:00:00Z', ready: false }).visible, false);
   assert.equal(checklistModel({ ...base, createdAt: '2026-11-03T12:00:00Z', completed: true }).visible, false);
   // A step done once stays done; steps go in order.
   const model = checklistModel({ ...base, createdAt: '2026-11-03T12:00:00Z', hasBooks: true, remembered: { open: true } });
-  assert.deepEqual(model.steps.map((step) => [step.id, step.done, step.current, step.locked]), [['book', true, false, false], ['open', true, false, false], ['view', false, true, false], ['friend', false, false, true], ['avatar', false, false, true]]);
+  assert.deepEqual(model.steps.map((step) => [step.id, step.done, step.current, step.locked]), [['book', true, false, false], ['open', true, false, false], ['avatar', false, true, false], ['friend', false, false, true]]);
 });
 
 test('sign-up is one form with all four fields; the empty library offers Add Book; crashes show a Refresh screen', () => {
