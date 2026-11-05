@@ -4557,7 +4557,7 @@ export function BookModal({
   const searchLanguageDropdownOptions = searchLanguageOptions.map(([value, label, shortLabel]) => ({
     value,
     label: value === 'all' ? t('allEditions') : localizeBookLanguageLabel(value, t) || label,
-    shortLabel,
+    shortLabel: value === 'all' ? t('allShort') : shortLabel,
   }));
   const bookLanguageDropdownOptions = bookLanguageOptions.map(([value]) => ({
     value,

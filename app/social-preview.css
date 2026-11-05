@@ -31,7 +31,9 @@
 .community-conversation { min-width:0; overflow-x:hidden; }
 .detail-actions { display:flex; justify-content:center; gap:8px; margin-top:10px; flex-wrap:wrap; }
 .detail-actions .detail-edit { position:static; margin:0; -webkit-backdrop-filter:none; backdrop-filter:none; }
-.detail-actions button { font-size:13px; padding:8px 10px; }
+/* Every Book Detail action lays out the same way: icon and label centred on one line. */
+.detail-actions button { display:inline-flex; align-items:center; justify-content:center; gap:6px; font-size:13px; line-height:1.2; padding:8px 10px; }
+.detail-actions button svg { width:16px; height:16px; flex:none; }
 /* All four share the soft surface. Delete is muted destructive; the read button is coloured
    by what it does: green marks as read, magenta marks as unread (the chip colours). */
 .detail-actions .detail-delete { color:#9a3324; border-color:rgba(154,51,36,.32); }
@@ -103,6 +105,8 @@
 .social-inbox .danger-button { width:auto; flex:0 0 auto; }
 .social-share-message { margin:0; padding:13px 15px; border-left:3px solid var(--room-accent,#527b74); border-radius:4px 12px 12px 4px; background:#ffffffa3; color:#405b56; font:italic 17px/1.5 Georgia,serif; overflow-wrap:anywhere; }
 .social-empty { text-align:center; padding:28px 10px; color:#637d77; }
+/* An empty inbox: just the message, centred in the sheet. */
+.social-inbox.is-empty { display:grid; place-items:center; min-height:min(60vh,520px); }
 .social-picker { width:100%; background:none; color:inherit; border:0; border-bottom:1px solid #dbe4df; cursor:pointer; }
 .social-picker:hover,.social-book-choice:hover { background:#e6eeea; }
 .social-book-choice { display:flex; align-items:center; width:100%; gap:12px; padding:16px 8px; border:0; border-bottom:1px solid #dbe4df; background:none; color:inherit; text-align:left; }

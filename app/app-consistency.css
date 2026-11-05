@@ -243,7 +243,8 @@
 .social-share-flow > .social-steps li.current > span { border-color: var(--room-accent, #527b74); background: var(--room-accent, #527b74); color: var(--app-panel-surface); }
 .social-share-flow > .social-steps li.current { font-weight: 700; }
 /* Each step's title sits close to its own summary line, such as the selected-books count. */
-.social-share-content > h3 { margin: 0 0 4px; }
+.social-share-content > h3,
+.social-send-review > h3 { margin: 0 0 4px; }
 .social-share-content > .social-selected-count { margin: 0 0 12px; }
 .social-share-footer {
   position: sticky;
