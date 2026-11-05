@@ -182,6 +182,13 @@
 .editor-status-group > legend { padding: 0; margin-bottom: 8px; font-size: .9rem; font-weight: 700; color: inherit; opacity: 1; }
 .editor-status-group .status-row, .editor-status-group .read-row { margin: 0; }
 .editor-status-hint { font-size: .8rem; line-height: 1.4; color: color-mix(in srgb, currentColor 62%, transparent); }
+/* Fields that appear on demand (Series, Issue number) ease in instead of popping up. */
+.editor-reveal { animation: editor-reveal 260ms cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes editor-reveal { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .editor-reveal { animation-duration: 120ms; } @keyframes editor-reveal { from { opacity: 0; } } }
+/* Edit opened from Book Detail: a back button before the title. */
+.editor-header .editor-back { flex: 0 0 44px; }
+.editor-header h2 { flex: 1 1 auto; min-width: 0; }
 /* Add/Edit Book: pale example text that disappears as you type, a quiet Required tag, and a
    themed message under an empty required field (never the browser's validation bubble). */
 .book-editor input::placeholder { color: color-mix(in srgb, currentColor 40%, transparent); font-weight: 500; opacity: 1; }
@@ -225,6 +232,19 @@
 /* The flow's gap spaces its parts; their old margins would double it. */
 .social-share-flow > .social-steps { margin-bottom: 0; }
 .social-share-content > :first-child { margin-top: 0; }
+/* Share steps read as a stepper: circles joined by a line that fills in as steps finish, the
+   current step filled. More room below it sets it apart from the step's own title. */
+.social-share-flow > .social-steps { display: flex; justify-content: space-between; gap: 0; margin: 4px 0 10px; padding: 0; list-style: none; }
+.social-share-flow > .social-steps li { position: relative; flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: .78rem; text-align: center; }
+.social-share-flow > .social-steps li > span { position: relative; z-index: 1; display: grid; place-items: center; width: 30px; height: 30px; border: 1.5px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 50%; background: var(--app-panel-surface); font-size: .8rem; font-weight: 700; }
+.social-share-flow > .social-steps li:not(:last-child)::after { content: ''; position: absolute; top: 15px; left: calc(50% + 19px); right: calc(-50% + 19px); height: 2px; border-radius: 2px; background: color-mix(in srgb, currentColor 18%, transparent); }
+.social-share-flow > .social-steps li.complete:not(:last-child)::after { background: #4f9a6a; }
+.social-share-flow > .social-steps li.complete > span { border-color: #4f9a6a; background: #4f9a6a; color: #fff; }
+.social-share-flow > .social-steps li.current > span { border-color: var(--room-accent, #527b74); background: var(--room-accent, #527b74); color: var(--app-panel-surface); }
+.social-share-flow > .social-steps li.current { font-weight: 700; }
+/* Each step's title sits close to its own summary line, such as the selected-books count. */
+.social-share-content > h3 { margin: 0 0 4px; }
+.social-share-content > .social-selected-count { margin: 0 0 12px; }
 .social-share-footer {
   position: sticky;
   bottom: calc(-1 * var(--app-panel-padding));

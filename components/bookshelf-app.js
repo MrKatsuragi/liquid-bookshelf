@@ -264,6 +264,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const [signInLoading, setSignInLoading] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState('');
   const [acceptLegal, setAcceptLegal] = useState(false);
+  const [editFromDetail, setEditFromDetail] = useState(false);
   const [legalSaving, setLegalSaving] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -2314,15 +2315,24 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     setBookLookup(title);
   }
 
-  function openBookEditor(book) {
+  function openBookEditor(book, { fromDetail = false } = {}) {
+    setEditFromDetail(fromDetail);
     initializeBookModal(book, 'edit');
+  }
+
+  // Edit opened from Book Detail: Back returns there (asking first if there are unsaved changes).
+  function backToBookDetail() {
+    if (isBookDraftDirty(draft, draftBaseline)) { requestCloseBookModal(); return; }
+    revokeLocalObjectUrl(draft.coverPreviewUrl);
+    const original = books.find((book) => book.id === draft.id);
+    if (original) openBookDetail(original); else closeBookModal(true);
   }
 
   function requestCloseBookModal() {
     if (modal !== 'view' && isBookDraftDirty(draft, draftBaseline)) {
       setConfirmRequest({
-        title: 'Discard unsaved changes?',
-        message: 'Your unsaved changes will be lost.',
+        title: t('discardChanges'),
+        message: t('discardChangesMessage'),
         confirmLabel: t('discard'),
         danger: true,
         onConfirm: () => {
@@ -3827,8 +3837,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
           locale={appLanguage}
           onEditMode={draft.preview_suggested || draft.external ? undefined : () => {
             const original = books.find(book => book.id === draft.id);
-            if (original) openBookEditor(original);
+            if (original) openBookEditor(original, { fromDetail: true });
           }}
+          onBack={modal === 'edit' && editFromDetail ? backToBookDetail : undefined}
           readOnly={Boolean(draft.preview_suggested || draft.external)}
           onAddToLibrary={draft.external ? () => addExternalBook(draft) : undefined}
           onToggleRead={draft.preview_suggested || draft.external ? undefined : async () => {
@@ -4395,6 +4406,7 @@ export function BookModal({
   viewerProfile,
   onEditMode,
   onCancelEdit,
+  onBack,
   draft,
   setDraft,
   setBookLookup,
@@ -4592,6 +4604,7 @@ export function BookModal({
         onPointerDown={(event) => event.stopPropagation()}
       >
         <div className="modal-header editor-header">
+          {onBack && <button type="button" className="icon-button soft editor-back" onClick={onBack} aria-label={t('back')} title={t('back')}><ChevronLeft size={18} /></button>}
           <h2>{mode === 'add' ? t('addBook') : t('editBook')}</h2>
           <button type="button" className="icon-button soft" onClick={dismissOnce} title={t('close')}>
             <X size={18} />
@@ -4684,7 +4697,8 @@ export function BookModal({
                   label={t('mediaType')}
                   dismissGuard={dismissGuard}
                 />
-              </div><div className="editor-field">{t('series')}<input aria-label={t('series')} placeholder={t('seriesPlaceholder')} value={draft.series || ''} onChange={event => setDraft({ ...draft, series: event.target.value })} /></div><div className="editor-field">{t('issueNumber')}<input aria-label={t('issueNumber')} placeholder={t('issuePlaceholder')} value={draft.issue_number || ''} onChange={event => setDraft({ ...draft, issue_number: event.target.value })} /></div></div>
+              </div>{/* Series and issue only matter for comics and manga; they ease in when chosen. */}
+              {['comic', 'graphic_novel', 'manga'].includes(draft.media_type) && <><div className="editor-field editor-reveal">{t('series')}<input aria-label={t('series')} placeholder={t('seriesPlaceholder')} value={draft.series || ''} onChange={event => setDraft({ ...draft, series: event.target.value })} /></div><div className="editor-field editor-reveal">{t('issueNumber')}<input aria-label={t('issueNumber')} placeholder={t('issuePlaceholder')} value={draft.issue_number || ''} onChange={event => setDraft({ ...draft, issue_number: event.target.value })} /></div></>}</div>
             {orderedCoverCandidates.length > 0 && (
               <div className="cover-picker">
                 <span>{t('otherCovers')}</span>

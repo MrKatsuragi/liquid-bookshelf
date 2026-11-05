@@ -87,3 +87,12 @@ test('stylesheet order survives the build: only the root layout imports the app 
   const cover = css.slice(css.indexOf('.book-card.cover {'), css.indexOf('}', css.indexOf('.book-card.cover {')));
   assert.ok(!cover.includes('background'));
 });
+
+test('Series and Issue only for comics and manga (eased in); Edit from Book Detail has Back', () => {
+  assert.ok(app.includes("{['comic', 'graphic_novel', 'manga'].includes(draft.media_type) && <><div className=\"editor-field editor-reveal\">"));
+  assert.ok(app.includes("onBack={modal === 'edit' && editFromDetail ? backToBookDetail : undefined}"));
+  assert.ok(app.includes("if (original) openBookEditor(original, { fromDetail: true });"));
+  const css = readFileSync(new URL('../app/app-consistency.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('.editor-reveal { animation: editor-reveal'));
+  assert.ok(css.includes('.social-share-flow > .social-steps li:not(:last-child)::after'));
+});
