@@ -1806,12 +1806,23 @@ select {
   scale: 0.985;
 }
 
-/* Cards open their quick menu on press-and-hold: no iOS callout or text selection. */
+/* Cards open their quick menu on press-and-hold: no iOS callout or text selection. Safari
+   needs it on the card's text and image too, or a hold still selects the title (blue). */
 .library-view .book-card {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
   transition: scale 0.18s ease;
+}
+
+.library-view .book-card * {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.library-view .book-card img {
+  -webkit-user-drag: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

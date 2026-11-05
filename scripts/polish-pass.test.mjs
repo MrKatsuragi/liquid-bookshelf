@@ -96,3 +96,10 @@ test('Series and Issue only for comics and manga (eased in); Edit from Book Deta
   assert.ok(css.includes('.editor-reveal { animation: editor-reveal'));
   assert.ok(css.includes('.social-share-flow > .social-steps li:not(:last-child)::after'));
 });
+
+test('holding a card never selects its text; the Share send step has no outer box', () => {
+  const globals = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
+  assert.ok(globals.includes('.library-view .book-card * {\n  -webkit-touch-callout: none;\n  -webkit-user-select: none;') || globals.includes('.library-view .book-card * {\r\n  -webkit-touch-callout: none;\r\n  -webkit-user-select: none;'));
+  const social = readFileSync(new URL('../app/social-preview.css', import.meta.url), 'utf8');
+  assert.ok(social.includes('.social-send-review { padding:0; border:0; border-radius:0; background:none; }'));
+});
