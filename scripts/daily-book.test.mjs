@@ -94,11 +94,13 @@ test('Today’s Pick performs no query, write, or navigation', () => {
   assert.ok(!highlight.includes('href='));
 });
 
-test('feed arrows stay put: every details row has a fixed size, including an empty badge row', () => {
+test('feed arrows stay put: every details row has a fixed size, with or without a chip', () => {
   const css = readFileSync(new URL('../app/social-preview.css', import.meta.url), 'utf8');
   const rows = css.match(/\.shelf-feed-details ?\{[^}]*grid-template-rows:([^;]*);/g) || [];
   assert.ok(rows.length >= 2);
-  for (const rule of rows) assert.ok(/ auto 26px (calc|auto)/.test(rule), rule);
+  // A fixed-height block with the arrows in the last, flexible row; row 1 (label + chip) is one chip high.
+  for (const rule of rows) assert.ok(/grid-template-rows: ?26px .*minmax(0,1fr)/.test(rule), rule);
+  assert.ok(css.includes('.shelf-feed-details > .shelf-feed-nav { align-self:end; }'));
 });
 
 test('phones hide the feed while searching; the selection bar keeps a non-clickable gap under the toolbar', () => {

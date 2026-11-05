@@ -182,10 +182,16 @@ function Discovery({ dailyBook, books = [], renderCover, renderBadges, onOpen, l
       </div>
     </div>
     <div className="shelf-feed-details" key={`${current.id}-${current.book.id}`} aria-live="polite">
-      <p className="shelf-feed-label"><Icon size={15} aria-hidden="true" />{t(current.label, current.params)}</p>
-      <button type="button" className="shelf-feed-title" onClick={() => open(current.book)}>{current.book.title}</button>
-      <p className="shelf-feed-author">{current.book.author}</p>
-      <div className="shelf-feed-status">{!current.book.external && renderBadges?.(current.book)}</div>
+      {/* The Read/Unread chip sits beside the label, so every card has the same rows. */}
+      <div className="shelf-feed-head">
+        <p className="shelf-feed-label"><Icon size={15} aria-hidden="true" />{t(current.label, current.params)}</p>
+        {!current.book.external && <div className="shelf-feed-status">{renderBadges?.(current.book)}</div>}
+      </div>
+      {/* Title and author stay together; spare room (a one-line title) goes below them. */}
+      <div className="shelf-feed-heading">
+        <button type="button" className="shelf-feed-title" onClick={() => open(current.book)}>{current.book.title}</button>
+        <p className="shelf-feed-author">{current.book.author}</p>
+      </div>
       <p className="shelf-feed-copy">{t(current.copy, current.params)}</p>
       {cards.length > 1 && <nav className="shelf-feed-nav" aria-label={t('discoveryCards')}>
         <button type="button" className="icon-button soft" aria-label={t('discoveryPrevious', { title: cards[(state.active - 1 + cards.length) % cards.length].book.title })} onClick={() => go(state.active - 1)}><ChevronLeft size={18} /></button>
