@@ -5919,49 +5919,55 @@ function PasswordChangePanel({ onBack, onSubmit, t }) {
 
 // Cards, spines and menus get the cached small copy; `full` is for covers shown big
 // (Book Detail, the editor, the feed's open book). See lib/ui/cover-thumbnail.js.
+// Small covers also unload once they are far off screen and load again on the way back,
+// so decoded-image memory follows what is near the viewport, not the library's size
+// (iPhone Safari kills the page at about 2 GB; see the JetsamEvent of 2026-11-04).
+const coverUnloadMargin = '1500px 0px';
 export function Cover({ book, large = false, priority = false, full = false }) {
   const [failedUrl, setFailedUrl] = useState('');
   const context=useContext(PrivateCoverCacheContext);
   const element=useRef(null);
   const [localImage,setLocalImage]=useState(null);
+  const [near,setNear]=useState(Boolean(priority || full));
+  useEffect(()=>{
+    if(full) return undefined;
+    const node=element.current;
+    if(!node || typeof IntersectionObserver==='undefined'){setNear(true);return undefined;}
+    const observer=new IntersectionObserver(entries=>setNear(entries[entries.length-1].isIntersecting),{rootMargin:coverUnloadMargin});
+    observer.observe(node);
+    return()=>observer.disconnect();
+  },[full]);
   const version=coverVersion(book);
   const image=bookImageIdentity(book);
   const imageBucket=image?.bucket,path=image?.path;
   const privateImage=Boolean(context && !book.preview_suggested && image && (book.cover_path || book.id));
   const imageKey=`${imageBucket}:${path}:${version}:${full ? 'full' : 'thumb'}`;
   const coverUrl = privateImage ? (localImage?.key===imageKey?localImage.url:'') : book.cover_display_url || book.cover_url || '';
+  // Resolves when the cover comes near; coming back is instant (the cache keeps its URL).
   useEffect(()=>{
-    if(!privateImage) return;
+    if(!privateImage || !near) return undefined;
     let cancelled=false;
-    const resolve=async()=>{const url=await context.cache.resolveImage(imageBucket,path,version,()=>imageBucket==='book-covers'?context.resolveCover(path):Promise.resolve(path),{thumbnail:!full});if(!cancelled)setLocalImage({key:imageKey,url});};
-    if(priority || typeof IntersectionObserver==='undefined'){resolve();return()=>{cancelled=true;};}
-    const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();resolve();}},{rootMargin:'200px'});
-    if(element.current)observer.observe(element.current);
-    return()=>{cancelled=true;observer.disconnect();};
-  },[privateImage,context,imageBucket,path,version,imageKey,priority,full]);
+    context.cache.resolveImage(imageBucket,path,version,()=>imageBucket==='book-covers'?context.resolveCover(path):Promise.resolve(path),{thumbnail:!full})
+      .then(url=>{if(!cancelled)setLocalImage({key:imageKey,url});});
+    return()=>{cancelled=true;};
+  },[privateImage,near,context,imageBucket,path,version,imageKey,full]);
 
   useEffect(() => {
     setFailedUrl('');
   }, [coverUrl]);
 
-  if (coverUrl && failedUrl !== coverUrl) {
-    return (
-      <span ref={element} className={large ? 'book-cover large' : 'book-cover'}>
-        <img
+  // One element in both states, so the observer keeps watching the same node.
+  const showImage = Boolean(coverUrl) && failedUrl !== coverUrl && (full || near);
+  return (
+    <span ref={element} className={`book-cover${large ? ' large' : ''}${showImage ? '' : ' placeholder'}`}>
+      {showImage ? <img
           src={coverUrl}
           alt={`${book.title || 'Book'} cover`}
           loading={priority ? 'eager' : 'lazy'}
           decoding="async"
           fetchPriority={priority ? 'high' : 'auto'}
           onError={() => setFailedUrl(coverUrl)}
-        />
-      </span>
-    );
-  }
-
-  return (
-    <span ref={element} className={large ? 'book-cover large placeholder' : 'book-cover placeholder'}>
-      <BookOpen size={large ? 34 : 22} />
+        /> : <BookOpen size={large ? 34 : 22} />}
     </span>
   );
 }
