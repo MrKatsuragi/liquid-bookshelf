@@ -89,7 +89,7 @@ import { matchesCredentialSession } from '@/lib/auth/credential-session';
 import { isAuthSessionError, withAuthRetry } from '@/lib/supabase/session-recovery';
 import { createDismissInteractionGuard } from '@/lib/ui/dismiss-interaction-guard';
 import { lockBodyScroll } from '@/lib/ui/body-scroll-lock';
-import { onboardingDone } from '@/lib/onboarding';
+import { onboardingDone, TOUR_REVISION_AT } from '@/lib/onboarding';
 import { keepFocusedFieldVisible } from '@/lib/ui/keyboard-reveal';
 import { startDismissDebug, recordDismissDebug } from '@/lib/ui/dismiss-debug';
 import { APP_DISPLAY_VERSION, CURRENT_RELEASE_ID, RELEASE_NOTES_URL } from '@/lib/release';
@@ -3023,16 +3023,24 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   }});
   const social = localSocialEnabled ? liveSocial : demoSocial;
   useEffect(() => startDismissDebug(discoveryDemo), [discoveryDemo]);
+  const [toursLoadedFor, setToursLoadedFor] = useState('');
+  useEffect(() => {
+    const userId = session?.user?.id;
+    if (!userId || !profileReady) return undefined;
+    let active = true;
+    loadAccountTours(userId).then(() => { if (active) setToursLoadedFor(userId); });
+    return () => { active = false; };
+  }, [session?.user?.id, profileReady]);
   const contextTourKind = selectionMode ? 'selection'
     : modal === 'view' && !draft.external ? 'detail'
       : modal === 'add' ? 'add'
         : ['friends', 'inbox'].includes(social.state.panel?.kind) ? social.state.panel.kind : null;
   useEffect(() => {
-    if (!contextTourKind || tourActive || contextTour || seenContextTours().has(contextTourKind)) return undefined;
+    if (!contextTourKind || tourActive || contextTour || toursLoadedFor !== session?.user?.id || seenContextTours().has(contextTourKind)) return undefined;
     // Give the menu a moment to render its controls before the tour measures them.
     const timer = window.setTimeout(() => { setContextTourStep(0); setContextTour(contextTourKind); }, 450);
     return () => window.clearTimeout(timer);
-  }, [contextTourKind, tourActive, contextTour]);
+  }, [contextTourKind, tourActive, contextTour, toursLoadedFor, session?.user?.id]);
   // The menu closing ends its tour; it then counts as seen, like Skip or Finish.
   useEffect(() => { if (contextTour && contextTourKind !== contextTour) { markContextTourSeen(contextTour); setContextTour(null); } }, [contextTour, contextTourKind]);
   const finishContextTour = useCallback(() => { setContextTour((current) => { if (current) markContextTourSeen(current); return null; }); }, []);
@@ -3168,7 +3176,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
 
   async function persistOnboardingState(kind) {
     if (!supabase || !session?.user) return false;
-    const timestamp = new Date().toISOString();
+    // Never before the tour's revision, so a device clock running behind can't make it repeat.
+    const timestamp = new Date(Math.max(Date.now(), Date.parse(TOUR_REVISION_AT))).toISOString();
     const payload = { onboarding_completed_at: timestamp };
     const { data, error } = await protectedRequest(
       () => supabase
@@ -5178,17 +5187,39 @@ function LendingDialog({ request, onClose, onConfirm, t }) {
 }
 
 
-// Menu tours, shown once per menu per browser (Skip, Finish or closing the menu all count).
+// Menu tours, shown once per menu (Skip, Finish or closing the menu all count). Seen tours
+// are saved in the account (profiles.seen_tours, so every device knows) and in the browser.
 // Bump the key's version to show every menu tour again to everyone (v2: v3.1.1).
 const contextTourKey = 'liquid-bookshelf:context-tours-v2';
-function seenContextTours() {
+// The signed-in account's seen tours, or null while unknown or when the column is missing
+// (an older database): then the browser copy alone decides, as before.
+let accountTours = null;
+let accountToursUser = '';
+function localContextTours() {
   try { return new Set(JSON.parse(localStorage.getItem(contextTourKey) || '[]')); } catch { return new Set(); }
 }
+function seenContextTours() {
+  return new Set([...localContextTours(), ...(accountTours || [])]);
+}
+async function loadAccountTours(userId) {
+  accountTours = null;
+  accountToursUser = userId;
+  try {
+    const { data, error } = await supabase.from('profiles').select('seen_tours').eq('user_id', userId).maybeSingle();
+    if (!error && accountToursUser === userId) accountTours = new Set(Array.isArray(data?.seen_tours) ? data.seen_tours : []);
+  } catch { /* Offline or older database: the browser copy decides. */ }
+}
+function saveAccountTours() {
+  if (!accountTours || !accountToursUser) return;
+  supabase.from('profiles').update({ seen_tours: [...accountTours] }).eq('user_id', accountToursUser).then(() => {}, () => {});
+}
 function markContextTourSeen(kind) {
-  try { localStorage.setItem(contextTourKey, JSON.stringify([...seenContextTours().add(kind)])); } catch { /* Storage may be unavailable. */ }
+  try { localStorage.setItem(contextTourKey, JSON.stringify([...localContextTours().add(kind)])); } catch { /* Storage may be unavailable. */ }
+  if (accountTours && !accountTours.has(kind)) { accountTours.add(kind); saveAccountTours(); }
 }
 function resetContextTours() {
   try { localStorage.removeItem(contextTourKey); } catch { /* Storage may be unavailable. */ }
+  if (accountTours) { accountTours.clear(); saveAccountTours(); }
 }
 function contextTourSteps(kind, mobile, t) {
   const step = (target, key, fallbackTarget) => ({ target, fallbackTarget, title: t(`${key}Title`), body: t(key) });
