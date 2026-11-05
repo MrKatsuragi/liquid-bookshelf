@@ -4,6 +4,17 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
+## v3.1.2 — Tutorials Remembered
+
+### Fixed
+
+- Menu tours are remembered in your account, so once you've seen one it
+  stays dismissed on every device and browser, not just the one you used.
+- The welcome tour can no longer come back because a device clock runs
+  behind.
+
+---
+
 ## v3.1.1 — Fresh Tutorials
 
 ### Changed
