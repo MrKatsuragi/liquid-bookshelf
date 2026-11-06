@@ -312,14 +312,7 @@
   background: #10222c70;
   backdrop-filter: blur(7px);
 }
-.feedback-dialog header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 14px;
-}
 .feedback-dialog h2 {
-  margin: 0 0 24px;
   overflow-wrap: anywhere;
 }
 .feedback-detail-metadata {

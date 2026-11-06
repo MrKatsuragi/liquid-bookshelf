@@ -58,3 +58,31 @@ test('checklist celebrates with a centred tick before leaving', async () => {
   assert.match(css, /\.getting-started-tick \{[^}]*border-radius: 50%; background: #4f9a6a/);
   assert.match(css, /prefers-reduced-motion: reduce\)[\s\S]*\.getting-started-burst \{ display: none; \}/);
 });
+
+test('nested social views have a back button; X always closes', async () => {
+  const social = await read('components/preview-social.js');
+  assert.ok(social.includes('{(phone||nested)&&<button type="button" className="icon-button soft social-heading-back"'));
+  assert.ok(social.includes("aria-label={t('socialClose')} onClick={closePanel}><X size={19}/>"));
+});
+
+test('owner detail window uses the app flat header', async () => {
+  const admin = await read('components/feedback-admin.js');
+  const css = await read('app/app-consistency.css');
+  assert.ok(admin.includes('<div className="modal-header editor-header">'));
+  assert.ok(css.includes(':is(.book-editor, .profile-modal, .feedback-dialog) > .modal-header.editor-header { position:sticky;'));
+  assert.ok(!css.includes('.feedback-dialog > header'));
+});
+
+test('tour card sits beside a tall target', async () => {
+  const app = await read('components/bookshelf-app.js');
+  assert.match(app, /const finalTop = beside && fitsBeside \? besideTop : top;/);
+});
+
+test('startup: Supabase preconnect, cached profile, country loaded in parallel', async () => {
+  const layout = await read('app/layout.js');
+  const app = await read('components/bookshelf-app.js');
+  assert.ok(layout.includes('<link rel="preconnect" href={supabaseOrigin} crossOrigin="anonymous" />'));
+  assert.match(app, /const snapshot = !keepCurrentProfileVisible && !pendingAuthLanguageRef\.current \? readProfileSnapshot\(userId\) : null;/);
+  assert.match(app, /return value\?\.onboarding_completed_at \? value : null;/, 'never for accounts still in onboarding');
+  assert.match(app, /const countryResult = await \(countryPromise \|\|/);
+});

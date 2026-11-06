@@ -367,22 +367,19 @@ function FeedbackDetail({ detail, onClose, onSaved }) {
       }}
       aria-labelledby="feedback-detail-title"
     >
-      <header>
-        <div>
-          <p className="feedback-eyebrow">
-            {kind === "bugs" ? "BUG DETAILS" : "IDEA DETAILS"}
-          </p>
-          <h2 id="feedback-detail-title">{row.title}</h2>
-        </div>
+      {/* The app's own flat modal header (title, close), as in Add Book and Profile. */}
+      <div className="modal-header editor-header">
+        <h2 id="feedback-detail-title">{row.title}</h2>
         <button
-          className="ghost-button"
+          type="button"
+          className="icon-button soft"
           aria-label="Close details"
           disabled={sending}
           onClick={onClose}
         >
-          <X size={20} />
+          <X size={18} />
         </button>
-      </header>
+      </div>
       <dl className="feedback-detail-metadata">
         <dt>Submitted by</dt>
         <dd>{row.submitter_label}</dd>

@@ -447,18 +447,6 @@
   margin: auto;
   background: var(--app-panel-surface);
 }
-.feedback-dialog > header {
-  position: sticky;
-  top: var(--app-panel-padding);
-  z-index: 12;
-  padding: clamp(.75rem, 1.4vw, 1.25rem);
-  margin-bottom: var(--app-space);
-  border-radius: 18px;
-  background: var(--app-header-surface);
-}
-.feedback-dialog > header > div { min-width: 0; }
-.feedback-dialog > header h2 { overflow-wrap: anywhere; }
-.feedback-dialog > header > button { flex: 0 0 44px; width: 44px; height: 44px; padding: 0; }
 @media(max-width:600px) {
   .feedback-dialog { width: calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
 }/* The toolbar collapses at tablet widths, so its replacement controls must too. */
@@ -514,7 +502,6 @@
 
 /* Compact cards and tutorial clones use the same cover, text and action placements. */
 :is(.library-view, .tour-target-clone) .book-card.medium .book-info { min-height:0; }
-.feedback-dialog > header { top:0; }
 @media(min-width:601px) {
  /* Book Detail: a large cover beside the facts, then one row of actions. */
  /* The cover is as large as the panel height allows, so the column has no empty band above the rating. */
@@ -566,11 +553,11 @@
 .tour-target-clone > :is(.social-toolbar-friends,.social-toolbar-inbox,.social-toolbar-compact) { border-radius:12px; position:relative; }
 .tour-target-clone > .social-toolbar-compact .social-count { position:absolute; top:-4px; right:-4px; }
 
-:is(.modal-header,.social-heading,.feedback-dialog > header) :is(.community-eyebrow,div > span) { color:#54685f; }
-[data-resolved-theme='dark'] :is(.modal-header,.social-heading,.feedback-dialog > header) :is(.community-eyebrow,div > span) { color:#c2d5dd; }
+:is(.modal-header,.social-heading) :is(.community-eyebrow,div > span) { color:#54685f; }
+[data-resolved-theme='dark'] :is(.modal-header,.social-heading) :is(.community-eyebrow,div > span) { color:#c2d5dd; }
 /* The editor header is a flat bar flush with the panel top: nothing scrolls past or behind it. */
-:is(.book-editor, .profile-modal) > .modal-header.editor-header { top:calc(-1 * var(--app-panel-padding)); margin:calc(-1 * var(--app-panel-padding)) calc(-1 * var(--app-panel-padding)) var(--app-space); padding:10px var(--app-panel-padding); align-items:center; border:0; border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent); border-radius:0; box-shadow:none; background:inherit; }
-:is(.book-editor, .profile-modal) > .modal-header.editor-header h2 { margin:0; font-size:clamp(1.15rem,2vw,1.35rem); }
+:is(.book-editor, .profile-modal, .feedback-dialog) > .modal-header.editor-header { position:sticky; z-index:12; top:calc(-1 * var(--app-panel-padding)); margin:calc(-1 * var(--app-panel-padding)) calc(-1 * var(--app-panel-padding)) var(--app-space); padding:10px var(--app-panel-padding); align-items:center; border:0; border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent); border-radius:0; box-shadow:none; background:inherit; }
+:is(.book-editor, .profile-modal, .feedback-dialog) > .modal-header.editor-header h2 { margin:0; font-size:clamp(1.15rem,2vw,1.35rem); }
 /* Profile: labelled fields, navigation rows that open a sub-view, and a compact save. */
 .profile-modal .profile-edit-section { gap:14px; margin-top:14px; }
 .profile-modal .profile-edit-section > label { display:grid; gap:8px; font-weight:650; }

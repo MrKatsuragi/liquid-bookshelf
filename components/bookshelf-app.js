@@ -1250,6 +1250,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     cacheClearBaselineRef.current={books,tags,categories};
     await cacheSaveChainRef.current;
     const cleared=await cache.clearLibrary();
+    try { localStorage.removeItem(profileSnapshotKey(currentUserIdRef.current)); } catch { /* Storage may be unavailable. */ }
     showNotice(cleared?t('cacheCleared'):t('cacheClearFailed'),'info');
   }
 
@@ -1875,13 +1876,31 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     return true;
   }
 
+  // This browser's copy of the reader's profile, shown at once on the next visit (after the
+  // account is validated) while the server copy loads. Only for accounts past onboarding, so a
+  // stale copy can never start or skip the welcome tour.
+  const profileSnapshotKey = (userId) => `liquid-bookshelf:profile:${userId}`;
+  function readProfileSnapshot(userId) {
+    try { const value = JSON.parse(localStorage.getItem(profileSnapshotKey(userId)) || 'null'); return value?.onboarding_completed_at ? value : null; } catch { return null; }
+  }
+  function applyProfileFields(profile, fallbackUsername, fallbackAvatarId, appLanguageOverride) {
+    setUsername(profile.username || fallbackUsername);
+    setAppLanguage(appLanguageOverride || normalizeAppLanguage(profile.app_language || 'en'));
+    setOnboardingCompleted(onboardingDone(profile.onboarding_completed_at));
+    setOnboardingCompletedAt(profile.onboarding_completed_at || '');
+    setOnboardingSkippedAt('');
+    setLastSeenRelease(profile.last_seen_release || '');
+    setProfileAvatarPath(profile.avatar_path || '');
+    setProfileAvatarId(profile.avatar_path ? '' : (profile.profile_avatar_id || fallbackAvatarId));
+  }
+
   async function loadUserProfile(user = session?.user) {
     if (!supabase || !user) return;
     const loadId = profileLoadRef.current + 1;
     profileLoadRef.current = loadId;
     const userId = user.id;
     const sessionGeneration = authGenerationRef.current;
-    const keepCurrentProfileVisible = profileReady && currentUserIdRef.current === userId;
+    let keepCurrentProfileVisible = profileReady && currentUserIdRef.current === userId;
     const isCurrentProfileLoad = () => loadId === profileLoadRef.current
       && isCurrentUserRequest({
         requestUserId: userId,
@@ -1896,7 +1915,18 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     const fallbackUsername = user.user_metadata?.username || '';
     const fallbackAvatarId = user.user_metadata?.profileAvatarId || user.user_metadata?.profile_avatar_id || pickRandomDefaultAvatarId();
     const initialLastSeenRelease = isPostReleaseAccount(user) ? currentReleaseId : null;
+    const snapshot = !keepCurrentProfileVisible && !pendingAuthLanguageRef.current ? readProfileSnapshot(userId) : null;
+    if (snapshot) {
+      applyProfileFields(snapshot, fallbackUsername, fallbackAvatarId);
+      if (snapshot.country_code) setCountryCode(normalizeCountryCode(snapshot.country_code));
+      setProfileReady(true);
+      keepCurrentProfileVisible = true;
+    }
 
+    // The optional country fields load alongside the profile, not after it.
+    const countryPromise = profileCountryColumnsAvailableRef.current !== false
+      ? protectedRequest(() => supabase.from('profiles').select(PROFILE_COUNTRY_SELECT).eq('user_id', userId).maybeSingle(), 'profile-country-load')
+      : null;
     let { data: profile, error } = await protectedRequest(
       () => supabase
         .from('profiles')
@@ -1983,10 +2013,10 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
 
     if (profile && profileCountryColumnsAvailableRef.current !== false) {
       // Country fields are optional and loaded separately so a missing column never blocks the profile.
-      const countryResult = await protectedRequest(
+      const countryResult = await (countryPromise || protectedRequest(
         () => supabase.from('profiles').select(PROFILE_COUNTRY_SELECT).eq('user_id', userId).maybeSingle(),
         'profile-country-load',
-      );
+      ));
       if (!isCurrentProfileLoad()) return;
       if (isMissingCountryColumnError(countryResult.error)) {
         profileCountryColumnsAvailableRef.current = false;
@@ -2004,18 +2034,11 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     }
 
     if (!profile || !isCurrentProfileLoad()) return;
-    setUsername(profile.username || fallbackUsername);
     const pendingLanguage = pendingAuthLanguageRef.current;
-    const resolvedAppLanguage = pendingLanguage || normalizeAppLanguage(profile.app_language || 'en');
-    setAppLanguage(resolvedAppLanguage);
-    setOnboardingCompleted(onboardingDone(profile.onboarding_completed_at));
-    setOnboardingCompletedAt(profile.onboarding_completed_at || '');
-    setOnboardingSkippedAt('');
-    setLastSeenRelease(profile.last_seen_release || '');
-    setProfileAvatarPath(profile.avatar_path || '');
-    setProfileAvatarId(profile.avatar_path ? '' : (profile.profile_avatar_id || fallbackAvatarId));
+    applyProfileFields(profile, fallbackUsername, fallbackAvatarId, pendingLanguage);
     setProfileLoadError('');
     setProfileReady(true);
+    try { localStorage.setItem(profileSnapshotKey(userId), JSON.stringify({ username: profile.username || fallbackUsername, app_language: profile.app_language || '', onboarding_completed_at: profile.onboarding_completed_at || '', last_seen_release: profile.last_seen_release || '', avatar_path: profile.avatar_path || '', profile_avatar_id: profile.profile_avatar_id || '', country_code: profile.country_code || '' })); } catch { /* Storage may be unavailable. */ }
 
     if (pendingLanguage) {
       pendingAuthLanguageRef.current = null;
@@ -5609,13 +5632,20 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
             : Math.min(bottomTop, spotBottom + 12);
       const left = (window.innerWidth - cardWidth) / 2;
 
-      // Wide screens: a target too tall to clear vertically gets the card on its other side.
+      // Wide screens: a target too tall to clear (a whole panel) gets the card right beside it,
+      // level with its middle, on whichever side has more room.
       const overlapsVertically = top < spotBottom && top + estimatedCardHeight > spotlight.top;
+      const roomLeft = spotlight.left - 16, roomRight = window.innerWidth - (spotlight.left + spotlight.width) - 16;
+      const besideLeft = roomLeft >= roomRight ? spotlight.left - 16 - cardWidth : spotlight.left + spotlight.width + 16;
+      const fitsBeside = Math.max(roomLeft, roomRight) >= cardWidth + 12;
+      const besideTop = Math.min(Math.max(12, spotlight.top + spotlight.height / 2 - estimatedCardHeight / 2), window.innerHeight - estimatedCardHeight - 12);
       const sideLeft = spotlight.left + spotlight.width / 2 > window.innerWidth / 2 ? 12 : window.innerWidth - cardWidth - 12;
-      const finalLeft = overlapsVertically && wide ? sideLeft : left;
+      const beside = overlapsVertically && wide;
+      const finalLeft = beside ? (fitsBeside ? besideLeft : sideLeft) : left;
+      const finalTop = beside && fitsBeside ? besideTop : top;
 
       setTargetRect(spotlight);
-      setCardStyle({ top, left: finalLeft, width: cardWidth, transform: 'none' });
+      setCardStyle({ top: finalTop, left: finalLeft, width: cardWidth, transform: 'none' });
       setPlacementReady(true);
       return true;
     }
