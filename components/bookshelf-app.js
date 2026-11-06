@@ -1533,7 +1533,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         return;
       }
 
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
@@ -1552,6 +1552,13 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         const duplicateUsername = /duplicate|unique|profiles_username_ci_key|already exists/i.test(error.message || '');
         showNotice(duplicateUsername ? t('usernameTaken') : t('signupFailed'), 'error');
         if (duplicateUsername) setUsernameAvailability('taken');
+        return;
+      }
+      // An email that already has an account (Google included) gets no email and a user with no
+      // identities back, so say so instead of "check your email".
+      if (data?.user && !data.user.identities?.length) {
+        showNotice(t('emailAlreadyRegistered'), 'warning');
+        setAuthMode('signin');
         return;
       }
       showNotice(t('accountCreated'), 'success');
@@ -3563,6 +3570,13 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                 type="button"
                 className="auth-footer-action"
                 onClick={() => {
+                  // The sign-in box takes a username or an email: carry it to the matching sign-up field, and back.
+                  if (authMode === 'signup') {
+                    if (!email.trim() && username.trim()) setEmail(username.trim());
+                  } else if (email.trim() && !email.includes('@')) {
+                    if (!username.trim()) setUsername(email.trim());
+                    setEmail('');
+                  }
                   setAuthMode(authMode === 'signup' ? 'signin' : 'signup');
                 }}
               >
