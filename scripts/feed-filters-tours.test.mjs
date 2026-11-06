@@ -55,3 +55,16 @@ test('Share keeps every step; a chosen friend or book is preselected, never skip
   assert.ok(social.includes("shareStages=['book','friend','message'],shareStageIndex"));
   assert.ok(social.includes("setSelectedFriend(panel.friendId||'');setShareMessage('');setShareStage(booksLocked?'friend':'book')"));
 });
+
+test('an empty Friends list or Inbox shows an example row (not pressable) while its tour runs', () => {
+  assert.ok(app.includes("tourExample={['friends', 'inbox'].includes(contextTour) ? contextTour : null}"));
+  assert.ok(social.includes("friendsExample?<div className=\"social-tour-example\" inert>{friendRow(exampleReader)}</div>:friends.map(friendRow)"));
+  assert.ok(social.includes("shownRequests=tourExample==='inbox'&&!state.requests.length?[EXAMPLE_READER]:state.requests"));
+  assert.ok(social.includes("inert={item.example||undefined}") && social.includes("inert={id===EXAMPLE_READER||undefined}"));
+  // Real lists win: the example only fills an empty one.
+  assert.ok(social.includes("inboxExample=tourExample==='inbox'&&!state.inbox.length"));
+  for (const language of ['en', 'tr', 'de']) {
+    const t = createTranslator(language);
+    for (const key of ['tourExampleReader', 'tourExampleNote']) assert.notEqual(t(key), key, `${language} ${key}`);
+  }
+});

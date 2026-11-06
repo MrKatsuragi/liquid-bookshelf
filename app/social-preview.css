@@ -56,6 +56,7 @@
 .preview-recommendation-note { padding:18px; border-radius:16px; background:#edf0e9; align-self:start; line-height:1.6; }
 [data-resolved-theme='dark'] .preview-recommendation-note { background:#2c3d3d; }
 .social-count { display:inline-grid; place-items:center; min-width:21px; height:21px; padding:0 5px; border-radius:20px; background:#345c62; color:#fff; font-size:11px; font-weight:800; }
+.social-tour-example { display:contents; }
 .social-backdrop { z-index:1600; padding:24px; overflow:hidden; overscroll-behavior:none; touch-action:pan-y; }
 .social-panel { width:min(720px,100%); max-height:calc(100dvh - 48px); overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; -webkit-overflow-scrolling:touch; padding:26px; border-radius:24px; color:#203d45; background:#f6f7f0; box-shadow:0 28px 90px #142a3c30; }
 .social-heading { position:sticky; top:-16px; z-index:12; display:flex; align-items:center; justify-content:flex-start; gap:12px; }
