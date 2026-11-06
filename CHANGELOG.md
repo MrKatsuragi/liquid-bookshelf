@@ -4,6 +4,49 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
+## v3.2.0 — A Smoother Start
+
+### Added
+
+- Getting-started checklist for new accounts (add a book, open a book, add a
+  profile picture, add a friend), with a small celebration when it's done.
+- Forgot password? on the sign-in page sends a reset link; the link opens a
+  window for the new password.
+- Terms of Service and Privacy Policy pages. New accounts agree to them when
+  signing up; existing accounts are asked once.
+- Loading shows the shape of the page instead of a message, and buttons that
+  save show three jumping dots while they work.
+- Long libraries show the first books with Show more, so the page footer is
+  always reachable.
+- Back buttons in Friends, Inbox and Share whenever there is a previous step;
+  X always closes.
+- Edit opened from Book Detail has a Back button that returns there.
+
+### Changed
+
+- Every screen is translated into Turkish and German, worded like native app
+  text with one term per idea.
+- The app starts faster for returning readers: your profile shows at once
+  while it refreshes, and the first requests run in parallel.
+- Tutorials sit next to what they point at, stay in one place between
+  toolbar steps and open the menu they explain.
+- The filter menu uses the full height of the screen when it needs to.
+- Series and issue number only show for comics, graphic novels and manga.
+- Share shows its three steps as a stepper.
+- Find Cover shows when it is searching and says when nothing was found.
+- Errors are short plain messages instead of technical text; a crash shows a
+  "Something went wrong" page with a Refresh button.
+
+### Fixed
+
+- Safari no longer selects text when you press and hold a book.
+- Covers view, Book Detail and headers look the same as the rest of the app
+  again in the live build.
+- Limits on sign-in attempts and on search, cover and rating requests protect
+  accounts and keep the app within its free-plan limits.
+
+---
+
 ## v3.1.2 — Tutorials Remembered
 
 ### Fixed

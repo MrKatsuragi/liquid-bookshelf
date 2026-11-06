@@ -1,7 +1,7 @@
 # 📚 Liquid Bookshelf
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-3.1.2-blue" alt="Version 3.1.2">
+  <img src="https://img.shields.io/badge/version-3.2.0-blue" alt="Version 3.2.0">
   <img src="https://img.shields.io/badge/status-stable-brightgreen" alt="Status: Stable">
   <img src="https://img.shields.io/badge/languages-EN%20%7C%20TR%20%7C%20DE-orange" alt="Languages: EN, TR, DE">
 </p>
@@ -22,7 +22,7 @@ Liquid Bookshelf is a modern personal library for keeping your books organized a
 
 Search for books and editions, choose the cover you want, track what you have read, manage lending and borrowing, organize everything with tags, and make your bookshelf feel like your own.
 
-**Current release: `v3.1.2`**
+**Current release: `v3.2.0`**
 
 ---
 
@@ -138,6 +138,12 @@ The interface adapts to smaller screens while keeping the core library tools eas
 ---
 
 ## 📦 Releases
+
+### `v3.2.0` — A Smoother Start
+
+A getting-started checklist, Forgot password, Terms and Privacy pages, every
+screen in Turkish and German, a faster start, tutorials that open the menus
+they explain, and back buttons in Friends and Share.
 
 ### `v3.1.2` — Tutorials Remembered
 

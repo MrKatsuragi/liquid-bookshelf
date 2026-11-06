@@ -12,13 +12,13 @@ test('the welcome tour shows again to accounts that finished it before the curre
   assert.equal(onboardingDone('2026-11-06T10:00:00Z'), true);
 });
 
-test('the app reads the tour state through the revision check, and v3.1.1 keeps the 3.1 splash', () => {
+test('the app reads the tour state through the revision check, and 3.2 shows its own splash', () => {
   const app = readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
   assert.ok(app.includes('setOnboardingCompleted(onboardingDone(profile.onboarding_completed_at));'));
   assert.ok(app.includes('setOnboardingCompleted(onboardingDone(data?.onboarding_completed_at));'));
   assert.ok(!app.includes('setOnboardingCompleted(Boolean('));
-  assert.equal(APP_VERSION, '3.1.2');
-  assert.equal(CURRENT_RELEASE_ID, '3.1.0');
+  assert.equal(APP_VERSION, '3.2.0');
+  assert.equal(CURRENT_RELEASE_ID, '3.2.0');
 });
 
 test('menu tours are saved in the account (with the browser copy) and the welcome tour time never predates its revision', () => {
