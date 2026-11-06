@@ -24,6 +24,13 @@ All notable Liquid Bookshelf updates are documented here.
 
 ### Changed
 
+- Filters: All is now My Library, and a new Ownership section has Owned (without
+  borrowed or suggested books), Lent and Borrowed.
+- The feed shows only Read or Unread and never picks a lent or borrowed book.
+- The Friends and Inbox tours walk through each part in three short steps; on
+  phones the welcome tour opens Reading together to show where they are.
+- Share keeps the friend step when you start from a friend, with that friend
+  already selected.
 - Every screen is translated into Turkish and German, worded like native app
   text with one term per idea.
 - The app starts faster for returning readers: your profile shows at once
@@ -39,6 +46,7 @@ All notable Liquid Bookshelf updates are documented here.
 
 ### Fixed
 
+- Covers in a friend's library load again (Open Library covers were blocked).
 - Safari no longer selects text when you press and hold a book.
 - Covers view, Book Detail and headers look the same as the rest of the app
   again in the live build.
