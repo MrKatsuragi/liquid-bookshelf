@@ -69,8 +69,8 @@ test('Terms and Privacy: pages exist, sign-up requires the agreement, existing a
   assert.ok(app.includes("if (!acceptLegal) {"));
   assert.ok(app.includes('legal_version: LEGAL_VERSION,'));
   assert.ok(app.includes("session.user.user_metadata?.legal_version !== LEGAL_VERSION"));
-  // What's New and the welcome tour wait until the Terms are accepted.
-  assert.equal(app.split('|| tourActive || legalPending) return;').length - 1, 2);
+  // What's New and the welcome tour wait until the Terms are accepted and a username is chosen.
+  assert.equal(app.split('|| tourActive || accountSetupPending) return;').length - 1, 2);
   // Always reachable: account menu and a footer below a paged library.
   assert.ok(app.includes('href="/terms"') && app.includes('href="/privacy"'));
   assert.ok(app.includes('visibleBooks.slice(0, bookLimit).map('));

@@ -17,3 +17,26 @@ test('sign-up for an email that already has an account says so instead of "check
 test('a sign-in identifier without @ moves to Username on Create account, not Email', () => {
   assert.ok(app.includes("} else if (email.trim() && !email.includes('@')) {\n                    if (!username.trim()) setUsername(email.trim());\n                    setEmail('');"));
 });
+
+test('sign-up outlines missing or wrong fields in red after the first press, Terms text included', () => {
+  assert.ok(app.includes('setSignupTried(true);'));
+  for (const field of ['username', 'email', 'password', 'confirm', 'legal']) assert.ok(app.includes(`signupInvalid.${field}`), field);
+  const css = readFileSync(new URL('../app/app-consistency.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('.auth-field.invalid input, .legal-accept.invalid input { box-shadow: 0 0 0 2px #c4554a; }'));
+  assert.ok(css.includes('.legal-accept.invalid, .legal-accept.invalid a { color: #c4554a; }'));
+});
+
+test('username availability is a check or a cross inside the box, not a sentence', () => {
+  assert.ok(app.includes('{bad ? <XCircle size={20} /> : <CheckCircle2 size={20} />}'));
+  assert.ok(!app.includes("<small className=\"username-status available\">"));
+});
+
+test('accounts without a username (Google sign-ups) choose one before anything else', () => {
+  assert.ok(app.includes("const usernamePending = Boolean(session?.user) && hydrationState === 'ready' && profileReady && !username.trim();"));
+  assert.ok(app.includes('{legalPending && !usernamePending && ('));
+  assert.ok(app.includes('suspended={tourActive || Boolean(contextTour) || accountSetupPending}'));
+  for (const language of ['en', 'tr', 'de']) {
+    const t = createTranslator(language);
+    for (const key of ['usernameSetupTitle', 'usernameSetupBody']) assert.notEqual(t(key), key, `${language} ${key}`);
+  }
+});

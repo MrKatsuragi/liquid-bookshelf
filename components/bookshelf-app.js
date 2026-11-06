@@ -14,6 +14,7 @@ import {
   Camera,
   Check,
   CheckCircle2,
+  XCircle,
   CheckSquare,
   ChevronDown,
   ChevronLeft,
@@ -277,6 +278,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const [passwordResetOpen, setPasswordResetOpen] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState('');
   const [acceptLegal, setAcceptLegal] = useState(false);
+  // Set by the first Create Account press: from then on, missing or wrong fields are outlined in red.
+  const [signupTried, setSignupTried] = useState(false);
   const [editFromDetail, setEditFromDetail] = useState(false);
   const [legalSaving, setLegalSaving] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -1517,6 +1520,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   async function signUp(event) {
     event.preventDefault();
     if (signupBusy) return;
+    setSignupTried(true);
     setSignupBusy(true);
     try {
       if (!(await checkSignupIdentity())) return;
@@ -2513,6 +2517,12 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     }
   }
 
+  // The username step saved the profile (and, if asked, the Terms acceptance).
+  function finishUsernameSetup(nextUsername, nextUser) {
+    setUsername(nextUsername);
+    if (nextUser) setSession((current) => (current ? { ...current, user: nextUser } : current));
+  }
+
   async function signOut() {
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
@@ -3182,6 +3192,17 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   // (opened a book, changed the view) are remembered in this browser.
   // Accounts that haven't accepted the current Terms and Privacy Policy are asked once.
   const legalPending = Boolean(session?.user) && hydrationState === 'ready' && session.user.user_metadata?.legal_version !== LEGAL_VERSION;
+  // Accounts without a username (Google sign-ups) choose one before anything else.
+  const usernamePending = Boolean(session?.user) && hydrationState === 'ready' && profileReady && !username.trim();
+  const accountSetupPending = legalPending || usernamePending;
+  // Sign-up fields outlined in red once Create Account was pressed; each clears as soon as it's fixed.
+  const signupInvalid = {
+    username: signupTried && (!isValidUsernameValue(username) || usernameAvailability === 'taken'),
+    email: signupTried && !/^\S+@\S+\.\S+$/.test(email.trim()),
+    password: signupTried && !password,
+    confirm: signupTried && (!confirmPassword || confirmPassword !== password),
+    legal: signupTried && !acceptLegal,
+  };
   const [checklistTick, setChecklistTick] = useState(0);
   // How many books the library shows before "Show more": a page per screen size, reset when
   // the filter, search or sort changes.
@@ -3234,11 +3255,11 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       : modal === 'add' ? 'add'
         : ['friends', 'inbox'].includes(social.state.panel?.kind) ? social.state.panel.kind : null;
   useEffect(() => {
-    if (!contextTourKind || tourActive || contextTour || legalPending || toursLoadedFor !== session?.user?.id || seenContextTours().has(contextTourKind)) return undefined;
+    if (!contextTourKind || tourActive || contextTour || accountSetupPending || toursLoadedFor !== session?.user?.id || seenContextTours().has(contextTourKind)) return undefined;
     // Give the menu a moment to render its controls before the tour measures them.
     const timer = window.setTimeout(() => { setContextTourStep(0); setContextTour(contextTourKind); }, 450);
     return () => window.clearTimeout(timer);
-  }, [contextTourKind, tourActive, contextTour, legalPending, toursLoadedFor, session?.user?.id]);
+  }, [contextTourKind, tourActive, contextTour, accountSetupPending, toursLoadedFor, session?.user?.id]);
   // The menu closing ends its tour; it then counts as seen, like Skip or Finish.
   useEffect(() => { if (contextTour && contextTourKind !== contextTour) { markContextTourSeen(contextTour); setContextTour(null); } }, [contextTour, contextTourKind]);
   const finishContextTour = useCallback(() => { setContextTour((current) => { if (current) markContextTourSeen(current); return null; }); }, []);
@@ -3328,13 +3349,13 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   );
 
   useEffect(() => {
-    if (!session?.user || !profileReady || updateSplashOpen || tourActive || legalPending) return;
+    if (!session?.user || !profileReady || updateSplashOpen || tourActive || accountSetupPending) return;
     if (lastSeenRelease === currentReleaseId) return;
     setUpdateSplashOpen(true);
-  }, [lastSeenRelease, profileReady, session?.user, tourActive, updateSplashOpen, legalPending]);
+  }, [lastSeenRelease, profileReady, session?.user, tourActive, updateSplashOpen, accountSetupPending]);
 
   useEffect(() => {
-    if (!session?.user || !profileReady || updateSplashOpen || tourActive || legalPending) return;
+    if (!session?.user || !profileReady || updateSplashOpen || tourActive || accountSetupPending) return;
     if (lastSeenRelease !== currentReleaseId) return;
     if (onboardingCompleted) return;
     if (autoOnboardingHandledRef.current) return;
@@ -3342,7 +3363,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     setTourReplayMode(false);
     setTourActive(true);
     setTourStep(0);
-  }, [lastSeenRelease, onboardingCompleted, profileReady, session?.user, tourActive, updateSplashOpen, legalPending]);
+  }, [lastSeenRelease, onboardingCompleted, profileReady, session?.user, tourActive, updateSplashOpen, accountSetupPending]);
 
   async function acknowledgeReleaseSplash() {
     if (!supabase || !session?.user) return;
@@ -3470,18 +3491,15 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                 {/* One form, all four fields at once. The username note sits on the label row,
                     so it never pushes the next field down. */}
                 <form onSubmit={signUp} noValidate className="auth-stack">
-                  <label className="auth-field" htmlFor="signup-username">
-                    <span className="auth-label-row">{t('username')}
-                      {usernameAvailability === 'available' && <small className="username-status available">{t('usernameAvailable')}</small>}
-                      {usernameAvailability === 'taken' && <small className="username-status taken">{t('usernameTaken')}</small>}
-                    </span>
-                    <input id="signup-username" name="signup_username" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(event) => setUsername(event.target.value)} placeholder={t('username')} />
+                  <label className={`auth-field${signupInvalid.username ? ' invalid' : ''}`} htmlFor="signup-username">
+                    {t('username')}
+                    <UsernameInput id="signup-username" name="signup_username" value={username} onChange={setUsername} status={usernameAvailability} invalid={signupInvalid.username} t={t} />
                   </label>
-                  <label className="auth-field" htmlFor="signup-email">
+                  <label className={`auth-field${signupInvalid.email ? ' invalid' : ''}`} htmlFor="signup-email">
                     {t('email')}
-                    <input id="signup-email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t('email')} type="email" />
+                    <input id="signup-email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t('email')} type="email" aria-invalid={signupInvalid.email || undefined} />
                   </label>
-                  <label className="auth-field" htmlFor="signup-password">
+                  <label className={`auth-field${signupInvalid.password ? ' invalid' : ''}`} htmlFor="signup-password">
                     {t('password')}
                     <PasswordField
                       id="signup-password"
@@ -3492,10 +3510,11 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                       placeholder={t('password')}
                       visible={showPassword}
                       onToggle={() => setShowPassword((current) => !current)}
+                      invalid={signupInvalid.password}
                       t={t}
                     />
                   </label>
-                  <label className="auth-field" htmlFor="signup-confirm-password">
+                  <label className={`auth-field${signupInvalid.confirm ? ' invalid' : ''}`} htmlFor="signup-confirm-password">
                     {t('confirmPassword')}
                     <PasswordField
                       id="signup-confirm-password"
@@ -3506,11 +3525,12 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                       placeholder={t('confirmPassword')}
                       visible={showConfirmPassword}
                       onToggle={() => setShowConfirmPassword((current) => !current)}
+                      invalid={signupInvalid.confirm}
                       t={t}
                     />
                   </label>
-                  <label className="legal-accept">
-                    <input type="checkbox" checked={acceptLegal} onChange={(event) => setAcceptLegal(event.target.checked)} />
+                  <label className={`legal-accept${signupInvalid.legal ? ' invalid' : ''}`}>
+                    <input type="checkbox" checked={acceptLegal} onChange={(event) => setAcceptLegal(event.target.checked)} aria-invalid={signupInvalid.legal || undefined} />
                     <span>{t('legalAgreePrefix')} <a href="/terms" target="_blank" rel="noopener">{t('termsOfService')}</a> {t('legalAnd')} <a href="/privacy" target="_blank" rel="noopener">{t('privacyPolicy')}</a>{t('legalAgreeSuffix')}</span>
                   </label>
                   <button type="submit" className="primary-button" disabled={signupBusy}><BusyLabel busy={signupBusy} label={t('createAccount')} /></button>
@@ -3571,6 +3591,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                 type="button"
                 className="auth-footer-action"
                 onClick={() => {
+                  setSignupTried(false);
                   // The sign-in box takes a username or an email: carry it to the matching sign-up field, and back.
                   if (authMode === 'signup') {
                     if (!email.trim() && username.trim()) setEmail(username.trim());
@@ -3927,7 +3948,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             <a href="/privacy" target="_blank" rel="noopener">{t('privacyPolicy')}</a>
             <span>© {new Date().getFullYear()} Liquid Bookshelf</span>
           </footer>
-          <GettingStarted userId={checklistUserId} model={gettingStarted} actions={checklistActions} t={t} suspended={tourActive || Boolean(contextTour) || legalPending} />
+          <GettingStarted userId={checklistUserId} model={gettingStarted} actions={checklistActions} t={t} suspended={tourActive || Boolean(contextTour) || accountSetupPending} />
         </>
       )}
 
@@ -4123,7 +4144,11 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         />
       )}
 
-      {legalPending && (
+      {usernamePending && (
+        <UsernameSetupPrompt supabase={supabase} userId={session.user.id} legalPending={legalPending} onDone={finishUsernameSetup} onSignOut={signOut} t={t} />
+      )}
+
+      {legalPending && !usernamePending && (
         <div className="modal-backdrop legal-prompt-backdrop" role="dialog" aria-modal="true" aria-labelledby="legal-prompt-title">
           <section className="legal-prompt">
             <h2 id="legal-prompt-title">{t('legalPromptTitle')}</h2>
@@ -4309,7 +4334,114 @@ function PinnedToolbar({ children }) {
 }
 
 
-function PasswordField({ id, name, autoComplete, value, onValueChange, placeholder, visible, onToggle, t, required = false, inputRef: providedInputRef, enterKeyHint }) {
+// A username box with its availability shown inside it: a green check when it's free, a red cross
+// when it's taken or breaks the rules.
+function UsernameInput({ id, name, value, onChange, status, invalid = false, autoFocus = false, t }) {
+  const bad = status === 'taken' || status === 'invalid';
+  const label = status === 'available' ? t('usernameAvailable') : status === 'taken' ? t('usernameTaken') : status === 'invalid' ? t('usernameRules') : '';
+  return (
+    <span className="username-field">
+      <input id={id} name={name} autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus={autoFocus} value={value} onChange={(event) => onChange(event.target.value)} placeholder={t('username')} aria-invalid={invalid || bad || undefined} aria-describedby={label ? `${id}-status` : undefined} />
+      {label && (
+        <span id={`${id}-status`} className={`username-status-icon ${bad ? 'taken' : 'available'}`} role="img" aria-label={label} title={label}>
+          {bad ? <XCircle size={20} /> : <CheckCircle2 size={20} />}
+        </span>
+      )}
+    </span>
+  );
+}
+
+// Checks a username against the server while it's being typed (debounced).
+function useUsernameAvailability(value, enabled = true) {
+  const [status, setStatus] = useState('idle');
+  useEffect(() => {
+    const trimmed = value.trim();
+    if (!enabled || !trimmed) { setStatus('idle'); return undefined; }
+    if (!isValidUsernameValue(trimmed)) { setStatus('invalid'); return undefined; }
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setStatus('checking');
+      try {
+        const response = await fetch('/api/auth/username-availability', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: trimmed }), signal: controller.signal });
+        const result = await response.json();
+        setStatus(result.available ? 'available' : (result.invalid ? 'invalid' : (result.unavailable || !response.ok ? 'unavailable' : 'taken')));
+      } catch (error) {
+        if (error?.name !== 'AbortError') setStatus('unavailable');
+      }
+    }, 350);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [value, enabled]);
+  return [status, setStatus];
+}
+
+// First step for accounts without a username (Google sign-ups): choose one before anything else,
+// and accept the Terms in the same step when they haven't yet.
+function UsernameSetupPrompt({ supabase, userId, legalPending, onDone, onSignOut, t }) {
+  const [value, setValue] = useState('');
+  const [accept, setAccept] = useState(false);
+  const [tried, setTried] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [status, setStatus] = useUsernameAvailability(value);
+  const usernameInvalid = tried && (!isValidUsernameValue(value) || status === 'taken');
+  const legalInvalid = tried && legalPending && !accept;
+
+  async function save(event) {
+    event.preventDefault();
+    if (saving || !supabase) return;
+    setTried(true);
+    setError('');
+    const nextUsername = value.trim();
+    if (!isValidUsernameValue(nextUsername)) { setError(t('usernameRules')); return; }
+    if (status === 'taken') { setError(t('usernameTaken')); return; }
+    if (legalPending && !accept) { setError(t('legalAcceptFirst')); return; }
+    setSaving(true);
+    try {
+      const { error: saveError } = await supabase.from('profiles').upsert({ user_id: userId, username: nextUsername }).select('username').single();
+      if (saveError) {
+        const taken = saveError.code === '23505' || /profiles_username_ci_key|duplicate|unique/i.test(saveError.message || '');
+        if (taken) setStatus('taken');
+        setError(taken ? t('usernameTaken') : t(friendlyErrorKey(saveError)));
+        return;
+      }
+      let nextUser = null;
+      if (legalPending) {
+        const { data, error: legalError } = await supabase.auth.updateUser({ data: { username: nextUsername, legal_version: LEGAL_VERSION, legal_accepted_at: new Date().toISOString() } });
+        if (legalError) { setError(t(friendlyErrorKey(legalError))); return; }
+        nextUser = data?.user || null;
+      }
+      onDone(nextUsername, nextUser);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="modal-backdrop legal-prompt-backdrop" role="dialog" aria-modal="true" aria-labelledby="username-setup-title">
+      <form className="legal-prompt username-setup auth-stack" onSubmit={save} noValidate>
+        <h2 id="username-setup-title">{t('usernameSetupTitle')}</h2>
+        <p>{t('usernameSetupBody')}</p>
+        <label className={`auth-field${usernameInvalid ? ' invalid' : ''}`} htmlFor="username-setup-input">
+          {t('username')}
+          <UsernameInput id="username-setup-input" name="username" value={value} onChange={setValue} status={status} invalid={usernameInvalid} autoFocus t={t} />
+        </label>
+        {legalPending && (
+          <label className={`legal-accept${legalInvalid ? ' invalid' : ''}`}>
+            <input type="checkbox" checked={accept} onChange={(event) => setAccept(event.target.checked)} aria-invalid={legalInvalid || undefined} />
+            <span>{t('legalAgreePrefix')} <a href="/terms" target="_blank" rel="noopener">{t('termsOfService')}</a> {t('legalAnd')} <a href="/privacy" target="_blank" rel="noopener">{t('privacyPolicy')}</a>{t('legalAgreeSuffix')}</span>
+          </label>
+        )}
+        {error && <p className="login-error" role="alert">{error}</p>}
+        <div className="legal-prompt-actions">
+          <button type="button" className="ghost-button" onClick={onSignOut} disabled={saving}>{t('signOut')}</button>
+          <button type="submit" className="primary-button" disabled={saving}><BusyLabel busy={saving} label={t('continue')} /></button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function PasswordField({ id, name, autoComplete, value, onValueChange, placeholder, visible, onToggle, t, invalid = false, required = false, inputRef: providedInputRef, enterKeyHint }) {
   const [capsLock, setCapsLock] = useState(false);
   const generatedId = useId();
   const warningId = `${id || generatedId}-caps-lock`;
@@ -4354,6 +4486,7 @@ function PasswordField({ id, name, autoComplete, value, onValueChange, placehold
         onKeyUp={updateCapsLock}
         onBlur={() => setCapsLock(false)}
         aria-describedby={capsLock ? warningId : undefined}
+        aria-invalid={invalid || undefined}
       />
       <button
         type="button"
