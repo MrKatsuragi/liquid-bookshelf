@@ -833,7 +833,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     window.clearTimeout(noticeTimer.current);
     if (!notice?.message) return undefined;
 
-    const duration = notice.type === 'error' || notice.type === 'warning' ? 3600 : 1500;
+    const duration = notice.duration || (notice.type === 'error' || notice.type === 'warning' ? 3600 : 1500);
     noticeTimer.current = window.setTimeout(() => setNotice(null), duration);
     return () => window.clearTimeout(noticeTimer.current);
   }, [notice]);
@@ -1557,7 +1557,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       // An email that already has an account (Google included) gets no email and a user with no
       // identities back, so say so instead of "check your email".
       if (data?.user && !data.user.identities?.length) {
-        showNotice(t('emailAlreadyRegistered'), 'warning');
+        // Long enough to read the whole thing; tapping it still closes it.
+        showNotice(t('emailAlreadyRegistered'), 'warning', { duration: 10000 });
         setAuthMode('signin');
         return;
       }
@@ -1694,8 +1695,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     setUsername('');
   }
 
-  function showNotice(message, type = 'info') {
-    setNotice({ message, type, id: Date.now() });
+  function showNotice(message, type = 'info', { duration } = {}) {
+    setNotice({ message, type, duration, id: Date.now() });
   }
 
   async function resolveInitialAuthSession() {
