@@ -38,7 +38,7 @@ test('share, inbox and detail polish', async () => {
   const css = await readFile(new URL('../app/social-preview.css', import.meta.url), 'utf8');
   assert.ok(!social.includes('social-reading-state'), 'share list shows no read/unread line');
   assert.ok(social.includes("<h3>{t('socialReviewSend')}</h3>"), 'step 3 has a title like the other steps');
-  assert.ok(social.includes("{state.inbox.length>0&&<h3>{t('socialThoughtOfYou')}"), 'no empty recommendations heading');
+  assert.ok(social.includes("{shownInbox.length>0&&<h3>{t('socialThoughtOfYou')}"), 'no empty recommendations heading');
   assert.ok(social.includes("'socialNotificationsOne':'socialNotifications'"), 'hub counts notifications');
   assert.match(css, /\.detail-actions button \{ display:inline-flex; align-items:center; justify-content:center;/);
   assert.ok(app.includes("shortLabel: value === 'all' ? t('allShort') : shortLabel"));
