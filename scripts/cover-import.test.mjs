@@ -77,3 +77,16 @@ test('same book and source produce an idempotent Storage path', () => {
   assert.equal(first, second);
   assert.match(first, /^user-a\/books\/11111111-1111-4111-8111-111111111111\/cover-[a-f0-9]{20}\.jpg$/);
 });
+
+test('Open Library covers follow their archive.org redirects, which are never trusted as a start URL', async () => {
+  const hops = new Map([
+    ['https://covers.openlibrary.org/b/id/9267242-L.jpg', response(null, { status: 302, location: 'https://archive.org/download/l_covers_0009/l_covers_0009_26.zip/0009267242-L.jpg' })],
+    ['https://archive.org/download/l_covers_0009/l_covers_0009_26.zip/0009267242-L.jpg', response(null, { status: 302, location: 'https://ia800507.us.archive.org/view_archive.php?archive=x&file=0009267242-L.jpg' })],
+    ['https://ia800507.us.archive.org/view_archive.php?archive=x&file=0009267242-L.jpg', response(new Uint8Array([1, 2, 3]))],
+  ]);
+  const cover = await fetchTrustedCover('https://covers.openlibrary.org/b/id/9267242-L.jpg', { lookupImpl: publicLookup, fetchImpl: async (url) => hops.get(String(url)) });
+  assert.equal(cover.body.length, 3);
+  assert.match(cover.sourceUrl, /^https:\/\/ia800507\.us\.archive\.org\//);
+  assert.throws(() => normalizeTrustedCoverUrl('https://archive.org/download/x.jpg'), /not allowed/);
+  assert.throws(() => normalizeTrustedCoverUrl('https://evil.us.archive.org.example.com/x.jpg', { redirect: true }), /not allowed/);
+});

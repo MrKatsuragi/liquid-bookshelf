@@ -19,11 +19,11 @@ test('editor fields carry example text and translated labels; Your copy groups s
   assert.ok(app.includes('className="editor-status-section"'));
   for (const language of ['en', 'tr', 'de']) {
     const t = createTranslator(language);
-    for (const key of ['statusSectionTitle', 'statusWhereLabel', 'statusReadingLabel', 'statusHintOwned', 'statusHintBorrowed', 'statusHintLent', 'statusHintSuggested', 'fieldRequired', 'filterGroupShow', 'filterGroupReading', 'filterGroupLending', 'filterGroupType', 'filterGroupManage']) assert.notEqual(t(key), key, `${language} ${key}`);
+    for (const key of ['statusSectionTitle', 'statusWhereLabel', 'statusReadingLabel', 'statusHintOwned', 'statusHintBorrowed', 'statusHintLent', 'statusHintSuggested', 'fieldRequired', 'filterGroupShow', 'filterGroupReading', 'filterGroupOwnership', 'filterOwned', 'filterGroupType', 'filterGroupManage']) assert.notEqual(t(key), key, `${language} ${key}`);
   }
 });
 
 test('the filter menu lists filters under headings, with Select Books under Manage', () => {
-  assert.ok(app.includes("const filterGroups = [['show', 'filterGroupShow'], ['reading', 'filterGroupReading'], ['lending', 'filterGroupLending'], ['type', 'filterGroupType']];"));
+  assert.ok(app.includes("const filterGroups = [['show', 'filterGroupShow'], ['reading', 'filterGroupReading'], ['ownership', 'filterGroupOwnership'], ['type', 'filterGroupType']];"));
   assert.ok(app.includes("{t('filterGroupManage')}"));
 });

@@ -105,10 +105,12 @@ import { APP_DISPLAY_VERSION, CURRENT_RELEASE_ID, RELEASE_NOTES_URL } from '@/li
 
 const supabase = createSupabaseBrowserClient();
 const baseTabs = [
-  { id: 'all', name: 'All', icon: Library, kind: 'system', group: 'show' },
-  { id: 'library', name: 'My Library', icon: BookMarked, kind: 'system', group: 'show' },
-  { id: 'lent', name: 'Lent', icon: UserRound, kind: 'system', group: 'lending' },
-  { id: 'borrowed', name: 'Borrowed', icon: BookOpen, kind: 'system', group: 'lending' },
+  // My Library is every book: owned, lent, borrowed and suggested.
+  { id: 'all', name: 'My Library', icon: Library, kind: 'system', group: 'show' },
+  // Owned leaves out borrowed copies and friends' suggestions; a lent book is still yours.
+  { id: 'owned', name: 'Owned', icon: BookMarked, kind: 'system', group: 'ownership' },
+  { id: 'lent', name: 'Lent', icon: UserRound, kind: 'system', group: 'ownership' },
+  { id: 'borrowed', name: 'Borrowed', icon: BookOpen, kind: 'system', group: 'ownership' },
   { id: 'read', name: 'Read', icon: CheckCircle2, kind: 'system', group: 'reading' },
   { id: 'unread', name: 'Unread', icon: Circle, kind: 'system', group: 'reading' },
   // Shown only when the library holds that kind (see visibleTabs).
@@ -116,7 +118,7 @@ const baseTabs = [
   { id: 'manga', name: 'Manga', icon: Layers, kind: 'media', media: ['manga'], group: 'type' },
 ];
 // The filter menu lists its filters under these headings, then Select Books under Manage.
-const filterGroups = [['show', 'filterGroupShow'], ['reading', 'filterGroupReading'], ['lending', 'filterGroupLending'], ['type', 'filterGroupType']];
+const filterGroups = [['show', 'filterGroupShow'], ['reading', 'filterGroupReading'], ['ownership', 'filterGroupOwnership'], ['type', 'filterGroupType']];
 const emptyDraft = {
   id: null,
   title: '',
@@ -374,6 +376,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const accountButtonRef = useRef(null);
   const accountMenuRef = useRef(null);
   const tourOpenedFilterMenu = useRef(false);
+  // The first-run tour's current target, so it can open Reading together on phones.
+  const [tourTarget, setTourTarget] = useState(null);
+  const tourOpenedHub = useRef(false);
   const autoOnboardingHandledRef = useRef(false);
   const metadataSanitizeRef = useRef(new Set());
   const profileLoadRef = useRef(0);
@@ -415,8 +420,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       baseTabs.map((tab) => ({
         ...tab,
         name: {
-          all: t('all'),
-          library: t('myLibrary'),
+          all: t('myLibrary'),
+          owned: t('filterOwned'),
           lent: t('lent'),
           borrowed: t('borrowed'),
           read: t('read'),
@@ -3149,6 +3154,21 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     setBooks(current => [...new Map([...added, ...current].map(book=>[book.id,book])).values()]);
   }});
   const social = localSocialEnabled ? liveSocial : demoSocial;
+  // Phones: while the tour points at Friends or Inbox, Reading together is open behind it,
+  // and it closes again afterwards if the tour opened it.
+  const socialPanelKind = social.state.panel?.kind || null;
+  useEffect(() => {
+    const needsHub = tourActive && mobileTourLayout && ['hub-friends', 'hub-inbox'].includes(tourTarget);
+    if (needsHub) {
+      if (socialPanelKind !== 'hub') { tourOpenedHub.current = true; setFilterMenuOpen(false); social.open({ kind: 'hub' }); }
+      return;
+    }
+    if (tourOpenedHub.current) {
+      tourOpenedHub.current = false;
+      if (socialPanelKind === 'hub') social.close();
+    }
+  }, [mobileTourLayout, social, socialPanelKind, tourActive, tourTarget]);
+
   useEffect(() => startDismissDebug(discoveryDemo), [discoveryDemo]);
   // Getting-started checklist (components/getting-started.js): steps the data can't show
   // (opened a book, changed the view) are remembered in this browser.
@@ -3248,7 +3268,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         (activeTab === 'unread' && !book.is_read) ||
         (activeTab === 'comics' && ['comic', 'graphic_novel'].includes(book.media_type)) ||
         (activeTab === 'manga' && book.media_type === 'manga') ||
-        (activeTab === 'library' && book.status !== 'borrowed');
+        (activeTab === 'owned' && book.status !== 'borrowed' && book.status !== 'suggested' && !book.preview_suggested);
       return matchesSearch && matchesTab;
     });
 
@@ -3818,9 +3838,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             dailyBook={dailyBook}
             books={books}
             renderCover={(book, options) => <Cover book={book} large priority full={Boolean(options?.full)} />}
-            renderBadges={book => <Badges book={book} compact t={t} />}
+            renderBadges={book => <Badges book={book} compact readOnly t={t} />}
             cover={dailyBook ? <Cover book={dailyBook} large priority /> : null}
-            badges={dailyBook ? <Badges book={dailyBook} compact t={t} /> : null}
+            badges={dailyBook ? <Badges book={dailyBook} compact readOnly t={t} /> : null}
             onOpen={book => openBookDetail(book || dailyBook)}
             languageLabel={code => localizeBookLanguageLabel(code, t)}
             searching={Boolean(searchText.trim())}
@@ -4124,6 +4144,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
           mobileTargets={mobileTourLayout}
           hasBooks={books.length > 0}
           socialEnabled={social.active}
+          onTargetChange={setTourTarget}
           t={t}
         />
       )}
@@ -5235,7 +5256,7 @@ function BookMenu({ anchorRef, book, open, onToggle, onDelete, onStatus, onReadS
 
 const mediaTypeLabelKeys = { comic: 'mediaComic', graphic_novel: 'mediaGraphicNovel', manga: 'mediaManga' };
 
-function Badges({ book, compact = false, detail = false, t }) {
+function Badges({ book, compact = false, detail = false, readOnly = false, t }) {
   const visibleTags = (Array.isArray(book.tags) ? book.tags : []).map(tag => typeof tag === 'string' ? { name: tag } : tag).filter((tag) => tag?.name && !isMetadataTag(tag.name));
   const shownTags = compact ? [] : visibleTags.slice(0, 3);
   const extraTagCount = compact ? 0 : visibleTags.length - shownTags.length;
@@ -5246,6 +5267,7 @@ function Badges({ book, compact = false, detail = false, t }) {
       {/* A label only: tapping it used to switch Read/Unread, which was too easy to hit by
           accident on phones. Read/Unread lives in the hold menu and Book Detail. */}
       <span className={book.is_read ? 'badge read' : 'badge unread'}>{readLabel}</span>
+      {readOnly ? null : <>
       {mediaLabelKey && <span className="badge media">{t(mediaLabelKey).toUpperCase()}</span>}
       {(book.preview_suggested || book.status === 'suggested') && <span className="badge suggested">{t('socialSuggested')}</span>}
       {book.status === 'borrowed' && (
@@ -5264,6 +5286,7 @@ function Badges({ book, compact = false, detail = false, t }) {
         </span>
       ))}
       {extraTagCount > 0 && <span className="badge tag">+{extraTagCount}</span>}
+      </>}
     </div>
   );
 }
@@ -5542,14 +5565,14 @@ function contextTourSteps(kind, mobile, t) {
     case 'selection': return [step('bulk-bar', 'contextTourSelection'), step(mobile ? 'bulk-bar' : 'bulk-more', 'contextTourSelectionActions', 'bulk-bar')];
     case 'detail': return [step('detail-actions', 'contextTourDetail'), step('detail-rating', 'contextTourDetailRating'), step('detail-community', 'contextTourDetailNotes')];
     case 'add': return [step('add-fields', 'contextTourAdd'), step('add-cover', 'contextTourAddCover')];
-    case 'friends': return [step(null, 'contextTourFriends')];
-    case 'inbox': return [step(null, 'contextTourInbox')];
+    case 'friends': return [step('friends-search', 'contextTourFriends'), step('friends-visibility', 'contextTourFriendsVisibility', 'friends-list'), step('friends-actions', 'contextTourFriendsActions', 'friends-list')];
+    case 'inbox': return [step('inbox-requests', 'contextTourInbox', 'inbox-feed'), step('inbox-feed', 'contextTourInboxBooks'), step('inbox-actions', 'contextTourInboxAdd', 'inbox-feed')];
     default: return null;
   }
 }
 
 // The first-run tour, or (with customSteps) a short tour of one menu the first time it opens.
-function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false, hasBooks = false, socialEnabled = false, customSteps = null, t }) {
+function OnboardingTour({ step, setStep, onSkip, onFinish, onTargetChange, mobileTargets = false, hasBooks = false, socialEnabled = false, customSteps = null, t }) {
   const [targetRect, setTargetRect] = useState(null);
   const [cardStyle, setCardStyle] = useState({});
   const [placementReady, setPlacementReady] = useState(false);
@@ -5564,8 +5587,9 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
       { target: 'view-switcher', title: t('tourViewTitle'), body: t('tourView') },
       ...(mobileTargets ? [{ target: 'search', title: t('tourSearchTitle'), body: t('tourSearch') }] : []),
       ...(socialEnabled ? [
-        { target: 'social-friends', title: t('tourFriendsTitle'), body: t('tourFriends') },
-        { target: 'social-inbox', title: t('tourInboxTitle'), body: t('tourInbox') },
+        ...(mobileTargets ? [{ target: 'social-hub', title: t('tourHubTitle'), body: t('tourHub') }] : []),
+        { target: mobileTargets ? 'hub-friends' : 'social-friends', title: t('tourFriendsTitle'), body: t('tourFriends') },
+        { target: mobileTargets ? 'hub-inbox' : 'social-inbox', title: t('tourInboxTitle'), body: t('tourInbox') },
       ] : []),
       { target: 'add-book', title: t('tourAddBookTitle'), body: t('tourAddBook') },
       { target: 'profile', title: t('tourProfileTitle'), body: t('tourProfile') },
@@ -5573,7 +5597,7 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
       hasBooks
         ? { target: 'book-card', fallbackTarget: 'controls', title: t('tourBookCardTitle'), body: t('tourBookCard') }
         : { target: 'empty-library', title: t('tourEmptyLibraryTitle'), body: t('tourEmptyLibrary') },
-      ...(socialEnabled ? [{ target: hasBooks ? 'book-card' : 'social-friends', title: t('tourShareTitle'), body: t('tourShare') }] : []),
+      ...(socialEnabled ? [{ target: hasBooks ? 'book-card' : mobileTargets ? 'social-hub' : 'social-friends', title: t('tourShareTitle'), body: t('tourShare') }] : []),
     ],
     [customSteps, hasBooks, socialEnabled, mobileTargets, t],
   );
@@ -5583,10 +5607,9 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, mobileTargets = false
       ? 'mobile-sort'
       : mobileTargets && current.target === 'view-switcher'
         ? 'mobile-view-switcher'
-        : mobileTargets && ['social-friends','social-inbox'].includes(current.target)
-          ? 'social-hub'
-          : current.target;
+        : current.target;
   const isLast = step >= steps.length - 1;
+  useEffect(() => { onTargetChange?.(current.target); }, [current.target, onTargetChange]);
 
   useLayoutEffect(() => {
     const requestId = measurementRequestRef.current + 1;

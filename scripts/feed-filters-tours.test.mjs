@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { eligibleDailyBooks, lockDailyBook } from '../lib/daily-book.js';
+import { discoveryModules } from '../lib/discovery-modules.js';
+import { createTranslator } from '../lib/i18n.js';
+
+const app = readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+const social = readFileSync(new URL('../components/preview-social.js', import.meta.url), 'utf8');
+const book = (id, extra = {}) => ({ id, title: `Book ${id}`, author: 'Author', is_read: false, status: 'owned', ...extra });
+
+test('the feed never picks a lent or borrowed book', () => {
+  const books = [book('a', { status: 'lent' }), book('b', { status: 'borrowed' }), book('c')];
+  assert.deepEqual(eligibleDailyBooks(books).map((item) => item.id), ['c']);
+  // A pick that has since been lent is replaced.
+  const lock = lockDailyBook(books, 'u', '2026-11-06', { user_id: 'u', local_date: '2026-11-06', selected_book_id: 'a' }, null);
+  assert.equal(lock.selected_book_id, 'c');
+  const modules = discoveryModules({ dailyBook: books[2], books: [...books, book('d', { is_read: true, status: 'lent' })], dateKey: '2026-11-06' });
+  assert.deepEqual(modules.map((item) => item.id), ['today']);
+});
+
+test('the feed shows only Read or Unread', () => {
+  assert.ok(app.includes('renderBadges={book => <Badges book={book} compact readOnly t={t} />}'));
+  assert.ok(app.includes('badges={dailyBook ? <Badges book={dailyBook} compact readOnly t={t} /> : null}'));
+});
+
+test('filters: My Library is every book, Ownership has Owned, Lent and Borrowed', () => {
+  assert.ok(app.includes("{ id: 'all', name: 'My Library', icon: Library, kind: 'system', group: 'show' },"));
+  assert.ok(!app.includes("{ id: 'library', name: 'My Library'"));
+  assert.ok(app.includes("(activeTab === 'owned' && book.status !== 'borrowed' && book.status !== 'suggested' && !book.preview_suggested)"));
+  for (const language of ['en', 'tr', 'de']) {
+    const t = createTranslator(language);
+    for (const key of ['filterOwned', 'filterGroupOwnership', 'myLibrary']) assert.notEqual(t(key), key, `${language} ${key}`);
+  }
+});
+
+test('phones: the tour shows the Reading together button, then opens it for Friends and Inbox', () => {
+  assert.ok(app.includes("...(mobileTargets ? [{ target: 'social-hub', title: t('tourHubTitle'), body: t('tourHub') }] : []),"));
+  assert.ok(app.includes("{ target: mobileTargets ? 'hub-friends' : 'social-friends'"));
+  assert.ok(app.includes("['hub-friends', 'hub-inbox'].includes(tourTarget)"));
+  assert.ok(social.includes('data-tour="hub-friends"') && social.includes('data-tour="hub-inbox"'));
+});
+
+test('Friends and Inbox tours have three steps each, every target on the page', () => {
+  assert.ok(app.includes("case 'friends': return [step('friends-search', 'contextTourFriends'), step('friends-visibility', 'contextTourFriendsVisibility', 'friends-list'), step('friends-actions', 'contextTourFriendsActions', 'friends-list')];"));
+  assert.ok(app.includes("case 'inbox': return [step('inbox-requests', 'contextTourInbox', 'inbox-feed'), step('inbox-feed', 'contextTourInboxBooks'), step('inbox-actions', 'contextTourInboxAdd', 'inbox-feed')];"));
+  for (const target of ['friends-search', 'friends-list', 'friends-visibility', 'friends-actions', 'inbox-requests', 'inbox-feed', 'inbox-actions']) assert.ok(social.includes(`data-tour="${target}"`), target);
+  for (const language of ['en', 'tr', 'de']) {
+    const t = createTranslator(language);
+    for (const key of ['contextTourFriendsVisibility', 'contextTourFriendsActions', 'contextTourInboxBooks', 'contextTourInboxAdd', 'tourHub']) assert.notEqual(t(key), key, `${language} ${key}`);
+  }
+});
+
+test('Share keeps every step; a chosen friend or book is preselected, never skipped', () => {
+  assert.ok(social.includes("shareStages=['book','friend','message'],shareStageIndex"));
+  assert.ok(social.includes("setSelectedFriend(panel.friendId||'');setShareMessage('');setShareStage(booksLocked?'friend':'book')"));
+});
