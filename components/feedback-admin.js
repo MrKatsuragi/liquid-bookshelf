@@ -1,7 +1,8 @@
 "use client";
 import TesterAdmin from "@/components/tester-admin";
+import CoverMaintenance from "@/components/cover-maintenance";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Archive, Bug, FlaskConical, Lightbulb, RefreshCw, X } from "lucide-react";
+import { ArrowLeft, Archive, Bug, FlaskConical, HardDrive, Lightbulb, RefreshCw, X } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import Dropdown from "@/components/dropdown";
 
@@ -35,7 +36,7 @@ async function api(url, options) {
 export default function FeedbackAdmin() {
   const [accessLost, setAccessLost] = useState(false);
   const [kind, setKind] = useState("bugs");
-  // Sidebar choice: a feedback box, or the Testers page.
+  // Sidebar choice: a feedback box, the Testers page or Storage.
   const [section, setSection] = useState("feedback");
   const [counts, setCounts] = useState({ bugs: null, ideas: null });
   const [status, setStatus] = useState("");
@@ -205,9 +206,15 @@ export default function FeedbackAdmin() {
             <FlaskConical size={19} /> <span className="admin-nav-label">Testers</span>
           </button>
         </div>
+        <div className="admin-nav-group">
+          <p className="admin-nav-title">Maintenance</p>
+          <button type="button" aria-current={section === "storage" ? "page" : undefined} onClick={() => setSection("storage")}>
+            <HardDrive size={19} /> <span className="admin-nav-label">Storage</span>
+          </button>
+        </div>
       </nav>
       <div className="admin-content">
-      {section === "testers" ? <TesterAdmin /> : (
+      {section === "testers" ? <TesterAdmin /> : section === "storage" ? <CoverMaintenance /> : (
       <section
         className="glass feedback-panel"
         id="feedback-box"
