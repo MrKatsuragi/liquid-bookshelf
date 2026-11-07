@@ -5065,14 +5065,8 @@ export function BookModal({
                 />
               </div>
               <div className="editor-field">{t('year')}<input aria-label={t('year')} placeholder={t('yearPlaceholder')} inputMode="numeric" value={draft.publication_year || ''} onChange={event => setDraft({ ...draft, publication_year: event.target.value })} /></div>
-            </div>
-
-              </div>
-            </div>
-
-            {identifierMessage && <p role="status">{identifierMessage}</p>}
-            {scannerOpen && <BarcodeScanner onDetected={handleScannedIdentifier} onClose={() => setScannerOpen(false)} t={t} />}
-            <div className="metadata-grid">              <div className="editor-field">
+              {/* Media type sits with the other details, beside the cover column. */}
+              <div className="editor-field">
                 {t('mediaType')}
                 <Dropdown
                   value={draft.media_type || 'book'}
@@ -5082,7 +5076,14 @@ export function BookModal({
                   dismissGuard={dismissGuard}
                 />
               </div>{/* Series and issue only matter for comics and manga; they ease in when chosen. */}
-              {['comic', 'graphic_novel', 'manga'].includes(draft.media_type) && <><div className="editor-field editor-reveal">{t('series')}<input aria-label={t('series')} placeholder={t('seriesPlaceholder')} value={draft.series || ''} onChange={event => setDraft({ ...draft, series: event.target.value })} /></div><div className="editor-field editor-reveal">{t('issueNumber')}<input aria-label={t('issueNumber')} placeholder={t('issuePlaceholder')} value={draft.issue_number || ''} onChange={event => setDraft({ ...draft, issue_number: event.target.value })} /></div></>}</div>
+              {['comic', 'graphic_novel', 'manga'].includes(draft.media_type) && <><div className="editor-field editor-reveal">{t('series')}<input aria-label={t('series')} placeholder={t('seriesPlaceholder')} value={draft.series || ''} onChange={event => setDraft({ ...draft, series: event.target.value })} /></div><div className="editor-field editor-reveal">{t('issueNumber')}<input aria-label={t('issueNumber')} placeholder={t('issuePlaceholder')} value={draft.issue_number || ''} onChange={event => setDraft({ ...draft, issue_number: event.target.value })} /></div></>}
+            </div>
+
+              </div>
+            </div>
+
+            {identifierMessage && <p role="status">{identifierMessage}</p>}
+            {scannerOpen && <BarcodeScanner onDetected={handleScannedIdentifier} onClose={() => setScannerOpen(false)} t={t} />}
 
             {coverUploadError && <p className="profile-error">{coverUploadError}</p>}
 

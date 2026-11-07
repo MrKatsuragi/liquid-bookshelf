@@ -36,7 +36,10 @@ test('Ignore has an icon like Accept, and Inbox actions use the Book Detail butt
 
 test('waiting requests and books show a red badge, the hub Inbox card included', () => {
   assert.ok(css.includes('background:#c4554a; color:#fff;'));
-  assert.ok(social.includes("<strong>{t('socialInbox')}{social.count>0&&<span className=\"social-count\">{social.count}</span>}</strong>"));
+  assert.ok(social.includes("<Bell/><strong>{t('socialInbox')}{social.count>0&&<span className=\"social-count\">{socialBadgeText(social.count)}</span>}</strong>"));
+  // The toolbar Inbox is a bell only, with the count in its corner (9+ past nine).
+  assert.ok(social.includes("<Bell size={19}/>{count>0&&<span className=\"social-count\" aria-hidden=\"true\">{socialBadgeText(count)}</span>}"));
+  assert.ok(social.includes("export function socialBadgeText(count){return count>9?'9+':String(count)}"));
 });
 
 test('Share: circles open earlier or filled-in steps; Previous steps back, the header back leaves Share', () => {
@@ -51,4 +54,20 @@ test('other covers sit in the cover column, and a book without a cover gets a ti
   const picker = app.indexOf('<div className="cover-picker">', column);
   assert.ok(column > 0 && picker > column && picker < fields);
   assert.ok(app.includes("const titled = full && !showImage && Boolean(book.title) && (coverUrl ? failedUrl === coverUrl : !image);"));
+});
+
+test('editor: media type sits with the details; phones show about 2.5 cover choices', () => {
+  const grid = app.slice(app.indexOf('<div className="metadata-grid">'), app.indexOf('{identifierMessage &&'));
+  assert.ok(grid.includes("{t('year')}") && grid.includes("{t('mediaType')}"));
+  assert.ok(grid.indexOf("{t('year')}") < grid.indexOf("{t('mediaType')}"));
+  const consistency = readFileSync(new URL('../app/app-consistency.css', import.meta.url), 'utf8');
+  assert.ok(consistency.includes('.editor-cover-column .cover-strip button { flex: 0 0 min(140px, calc((100% - 20px) / 2.5)); scroll-snap-align: start; }'));
+});
+
+test('one heading style and one top-bar button style everywhere', () => {
+  const consistency = readFileSync(new URL('../app/app-consistency.css', import.meta.url), 'utf8');
+  assert.ok(consistency.includes(':where(h1, h2, h3, h4) { font-family: inherit; font-weight: 700; }'));
+  assert.ok(consistency.includes(':is(.toolbar, .profile-topbar) :is(button, a) { font-family: inherit; font-weight: 700; }'));
+  assert.ok(!/legal-card h1[^}]*Georgia/.test(consistency));
+  assert.ok(!/font-weight:800/.test(consistency.slice(consistency.indexOf('/* Reader profile page'))));
 });

@@ -57,6 +57,9 @@
 [data-resolved-theme='dark'] .preview-recommendation-note { background:#2c3d3d; }
 /* Something waits in the Inbox: a red badge, the same wherever it shows. */
 .social-count { display:inline-grid; place-items:center; min-width:19px; height:19px; padding:0 5px; border-radius:20px; background:#c4554a; color:#fff; font-size:10px; font-weight:800; box-shadow:0 0 0 2px var(--room-surface, #fff); }
+/* Inbox is a bell-only button; the badge sits on its top-right corner, as on the phone hub button. */
+.social-toolbar :is(.social-toolbar-inbox, .social-toolbar-compact) { position:relative; justify-content:center; width:44px; min-width:44px; padding:0; }
+.social-toolbar :is(.social-toolbar-inbox, .social-toolbar-compact) .social-count { position:absolute; top:-6px; right:-6px; min-width:20px; height:20px; font-size:11px; box-shadow:0 0 0 2px var(--app-panel-surface, #1e242a); }
 .social-tour-example { display:contents; }
 .social-backdrop { z-index:1600; padding:24px; overflow:hidden; overscroll-behavior:none; touch-action:pan-y; }
 .social-panel { width:min(720px,100%); max-height:calc(100dvh - 48px); overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; -webkit-overflow-scrolling:touch; padding:26px; border-radius:24px; color:#203d45; background:#f6f7f0; box-shadow:0 28px 90px #142a3c30; }
@@ -162,7 +165,7 @@
 .social-steps li { display:flex; align-items:center; gap:7px; font-size:12px; color:var(--room-muted); }
 .social-steps li > .social-step-dot { display:grid; place-items:center; border:1px solid var(--room-edge); border-radius:50%; width:23px; height:23px; }
 .social-steps .current { font-weight:800; color:var(--room-accent); }.social-steps :is(.current,.complete) > .social-step-dot { background:var(--room-surface); border-color:var(--room-accent); }
-.social-share-flow > h3 { margin-top:18px; font-family:Georgia,serif; font-size:22px; }
+.social-share-flow > h3 { margin-top:18px; font-size:22px; }
 .social-book-choice { position:relative; display:grid; grid-template-columns:54px minmax(0,1fr) 34px; align-items:center; gap:13px; border:1px solid var(--room-edge); background:var(--room-surface); border-radius:16px; padding:12px; margin:9px 0; min-height:100px; overflow:hidden; transition:border-color 180ms ease,background 180ms ease,box-shadow 180ms ease; }
 .social-book-choice .book-cover.large { width:48px; flex:0 0 48px; border-radius:6px; }.social-book-choice strong { font-family:Georgia,serif; font-size:17px; line-height:1.3; }.social-book-choice small { font-size:12px; line-height:1.4; }
 .social-book-choice .social-reading-state { color:var(--room-muted); font-size:11px; }
@@ -207,7 +210,7 @@ html,body{overflow-x:clip}
 /* Correction pass: confirmations float above stable friend rows. */
 .social-friend{min-width:0}.social-friend>.social-person{flex:1 1 auto}.social-person strong{overflow-wrap:normal;word-break:normal;white-space:nowrap}.social-friend>.social-row-actions{flex:0 0 auto;flex-wrap:nowrap}.social-friend>.social-row-actions button{white-space:nowrap}
 .social-confirm-backdrop{position:fixed;inset:0;z-index:1710;display:grid;place-items:center;padding:18px;background:rgba(17,35,43,.48);backdrop-filter:blur(4px)}
-.social-confirm-dialog{width:min(420px,100%);padding:24px;border:1px solid var(--room-edge);border-radius:20px;background:#f6f7f0;box-shadow:0 24px 70px #10273555}.social-confirm-dialog h3{margin:0;font:700 24px/1.25 Georgia,serif}.social-confirm-dialog p{margin:12px 0 22px;color:var(--room-muted);line-height:1.55}.social-confirm-dialog>div{display:flex;align-items:center;gap:10px}.social-confirm-dialog button{min-height:42px;padding:9px 14px;border-radius:12px}.social-confirm-dialog .danger-button{order:0}.social-confirm-dialog .soft-button{order:1}
+.social-confirm-dialog{width:min(420px,100%);padding:24px;border:1px solid var(--room-edge);border-radius:20px;background:#f6f7f0;box-shadow:0 24px 70px #10273555}.social-confirm-dialog h3{margin:0;font-size:24px;font-weight:700;line-height:1.25}.social-confirm-dialog p{margin:12px 0 22px;color:var(--room-muted);line-height:1.55}.social-confirm-dialog>div{display:flex;align-items:center;gap:10px}.social-confirm-dialog button{min-height:42px;padding:9px 14px;border-radius:12px}.social-confirm-dialog .danger-button{order:0}.social-confirm-dialog .soft-button{order:1}
 [data-resolved-theme='dark'] .social-confirm-dialog{background:#22343b;color:#e5edec}
 
 
