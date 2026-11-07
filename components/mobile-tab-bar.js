@@ -7,9 +7,11 @@ import { socialBadgeText } from '@/components/preview-social';
 // Other parts of a page (the profile page's own account menu) ask the app to open one of its
 // windows with this event; the app cancels the event when it handled it.
 export const SHELL_OPEN_EVENT = 'liquid-bookshelf:open';
-export function requestShellWindow(kind) {
+// Sent after the app ends a friendship, so an open profile page can show the new state.
+export const FRIENDSHIP_CHANGED_EVENT = 'liquid-bookshelf:friendship-changed';
+export function requestShellWindow(kind, extra = {}) {
   if (typeof window === 'undefined') return false;
-  return !window.dispatchEvent(new CustomEvent(SHELL_OPEN_EVENT, { detail: { kind }, cancelable: true }));
+  return !window.dispatchEvent(new CustomEvent(SHELL_OPEN_EVENT, { detail: { ...extra, kind }, cancelable: true }));
 }
 
 // Phones: Home, Friends, a round Add Book button in the middle, Inbox and your picture.

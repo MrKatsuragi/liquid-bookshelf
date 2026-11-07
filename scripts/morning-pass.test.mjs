@@ -152,3 +152,16 @@ test('a broken %-escape in the address cannot crash the app; profile pages respe
   assert.ok(!app.includes('decodeURIComponent(pathname)') && app.includes('function safeDecodePath('));
   assert.ok(app.includes("if (!embedded || !session?.user || hydrationState !== 'ready' || accountSetupPending) return undefined;"));
 });
+
+test('friend cards and the profile menu: open profile, Shared/Hidden, View Library, share a book, QR image, unfriend; eight favourites', () => {
+  assert.ok(social.includes('<Link className="social-friend-main" href={profilePath(user.username)}'));
+  assert.ok(social.includes("act({type:'confirm-remove',id:user.id})") && social.includes("openPanel({kind:'pick-book',friendId:user.id})"));
+  const profile = read('components/reader-profile.js');
+  const order = ["'profileShareBook'", "'profileShareLinkItem'", "'profileShareQrItem'", "t('profileUnfriend')"].map((needle) => profile.indexOf(needle));
+  assert.ok(order.every((index, i) => index > 0 && (i === 0 || index > order[i - 1])), 'Share a book, link, QR, Unfriend');
+  assert.ok(profile.includes('navigator.share({ files: [file], title: document.title })'));
+  assert.ok(app.includes("else if (kind === 'unfriend' && social.active && event.detail.userId) {"));
+  assert.ok(read('components/reader-profile-editor.js').includes('export const FAVORITES_LIMIT = 8;'));
+  assert.ok(read('supabase/migrations/20261107000400_profile_favorites_eight.sql').includes('check (cardinality(favorite_book_ids) <= 8)'));
+  assert.ok(consistency.includes('text-box:trim-both cap alphabetic;') && consistency.includes('.profile-stats { grid-column:3; grid-row:2; align-self:end;'));
+});

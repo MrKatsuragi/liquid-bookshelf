@@ -13,6 +13,9 @@ import { ProfileCover } from '@/components/reader-profile';
 
 export const PROFILE_EDIT_EVENT = 'liquid-bookshelf:profile-edit';
 
+// Favourite books on a profile; the database allows the same number (profiles_favorites_limit).
+export const FAVORITES_LIMIT = 8;
+
 // A stable 32-hex cache key for a cover in the owner's own storage (the image route only
 // needs it to change when the cover does).
 function coverVersion(text) {
@@ -161,14 +164,14 @@ function ProfileEditorDialog({ profile, supabase, t, onClose, onSaved }) {
             <span className="profile-field-label">{t('profileFavorites')}</span>
             <small>{t('profileFavoritesHint')}</small>
             <ol className="profile-favorite-slots">
-              {[0, 1, 2, 3].map((index) => {
+              {Array.from({ length: FAVORITES_LIMIT }, (_, index) => index).map((index) => {
                 const book = favorites[index];
                 return <li key={book?.id || `empty-${index}`} className={book ? '' : 'empty'}>{book ? <><ProfileCover book={book} owner={profile.userId} /><button type="button" className="icon-button soft profile-favorite-remove" aria-label={t('profileRemoveFavorite', { title: book.title })} onClick={() => setFavorites((current) => current.filter((item) => item.id !== book.id))}><X size={14} /></button></> : <span>{index + 1}</span>}</li>;
               })}
             </ol>
-            {favorites.length < 4 ? <>
+            {favorites.length < FAVORITES_LIMIT ? <>
               <span className="profile-favorite-search search-filter"><Search size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('profileFavoritesSearch')} aria-label={t('profileFavoritesSearch')} /></span>
-              {results.length > 0 && <ul className="profile-favorite-results">{results.filter((book) => !favorites.some((item) => item.id === book.id)).map((book) => <li key={book.id}><button type="button" onClick={() => { setFavorites((current) => [...current, book].slice(0, 4)); setQuery(''); }}><ProfileCover book={book} owner={profile.userId} /><span><strong>{book.title}</strong><small>{book.author}</small></span></button></li>)}</ul>}
+              {results.length > 0 && <ul className="profile-favorite-results">{results.filter((book) => !favorites.some((item) => item.id === book.id)).map((book) => <li key={book.id}><button type="button" onClick={() => { setFavorites((current) => [...current, book].slice(0, FAVORITES_LIMIT)); setQuery(''); }}><ProfileCover book={book} owner={profile.userId} /><span><strong>{book.title}</strong><small>{book.author}</small></span></button></li>)}</ul>}
             </> : <small>{t('profileFavoritesFull')}</small>}
           </div>
           <fieldset className="profile-visibility">

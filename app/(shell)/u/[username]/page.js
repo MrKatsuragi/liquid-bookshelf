@@ -5,7 +5,7 @@ import { socialSession } from '@/lib/server/social-session';
 import { createTranslator } from '@/lib/i18n';
 import { isProfileHandle, profileImageUrl, profileLanguage, profileLibraryQuery, profileNextOffset, profilePath } from '@/lib/profile/view';
 import { buildDefaultAvatarSvg, defaultAvatarOptions } from '@/lib/ui/default-avatars';
-import { AddFriendButton, PickFavoritesPrompt, ProfileBio, ProfileCover, ProfileFavorites, ProfileLibrary, ProfileShareMenu } from '@/components/reader-profile';
+import { AddFriendButton, PickFavoritesPrompt, ProfileBio, ProfileFriendshipWatcher, ProfileCover, ProfileFavorites, ProfileLibrary, ProfileShareMenu } from '@/components/reader-profile';
 import { PROFILE_EDIT_EVENT, ProfileEditor } from '@/components/reader-profile-editor';
 import { PROFILE_LANGUAGE_COOKIE, ProfileSettingsButton } from '@/components/profile-account-menu';
 import { countryAppLanguage } from '@/lib/book-search/country';
@@ -109,6 +109,7 @@ export default async function ReaderProfilePage({ params }) {
   return (
     <main className="reader-profile-page">
       <ProfileTopBar viewer={viewer} t={t} />
+      {profile.relation === 'friend' && <ProfileFriendshipWatcher />}
       <ProfileBanner profile={profile} />
       <header className="profile-head">
         <ProfileAvatar person={profile} className="profile-head-avatar" />
@@ -118,7 +119,7 @@ export default async function ReaderProfilePage({ params }) {
           {self && <ProfileEditor profile={profile} language={language} />}
           {!self && relationChip && <span className="profile-chip">{t(relationChip)}</span>}
           {!self && profile.signedIn && profile.relation === 'none' && <AddFriendButton userId={profile.userId} language={language} />}
-          {path && (self || full) && <ProfileShareMenu path={path} isPublic={profile.public} self={self} language={language} />}
+          {path && (self || full) && <ProfileShareMenu path={path} isPublic={profile.public} self={self} language={language} userId={profile.userId} username={profile.username} friend={profile.relation === 'friend'} canAddFriend={!self && profile.relation === 'none'} signedIn={Boolean(profile.signedIn)} />}
         </div>
         <div className="profile-head-main">
           {full && profile.bio && <ProfileBio text={profile.bio} />}

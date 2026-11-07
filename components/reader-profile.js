@@ -1,7 +1,9 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDownAZ, Check, Link2, MoreHorizontal, QrCode, Search, Share2, UserPlus, X } from 'lucide-react';
+import { ArrowDownAZ, Check, MoreHorizontal, QrCode, Search, Send, Share2, UserMinus, UserPlus, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { FRIENDSHIP_CHANGED_EVENT, requestShellWindow } from '@/components/mobile-tab-bar';
 import { createTranslator } from '@/lib/i18n';
 import { profileCoverSrc } from '@/lib/profile/view';
 import { clothColor } from '@/lib/ui/cloth-color';
@@ -101,15 +103,16 @@ export function ProfileFavorites({ books, owner }) {
 }
 
 // "⋯" beside the name: copy the link, the system share sheet, or a QR code to scan.
-export function ProfileShareMenu({ path, isPublic, self, language }) {
+// A profile's ⋯ menu, in this order: Share a book (friends), Share profile link, Share QR code,
+// Add friend (anyone not yet a friend, when the page lets you see them), Unfriend (friends).
+export function ProfileShareMenu({ path, isPublic, self, language, userId = '', username = '', friend = false, canAddFriend = false, signedIn = true }) {
   const t = useMemo(() => createTranslator(language), [language]);
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [qr, setQr] = useState('');
-  const [canShare, setCanShare] = useState(false);
+  const [friendState, setFriendState] = useState('idle');
   const root = useRef(null);
   const url = () => new URL(path, window.location.origin).href;
-  useEffect(() => { setCanShare(typeof navigator.share === 'function'); }, []);
   useEffect(() => {
     if (!open) return undefined;
     const close = (event) => { if (!root.current?.contains(event.target)) setOpen(false); };
@@ -118,12 +121,14 @@ export function ProfileShareMenu({ path, isPublic, self, language }) {
     document.addEventListener('keydown', escape);
     return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', escape); };
   }, [open]);
-  async function copy() {
+  // The phone's share sheet (which also offers Copy); where there is none, the link is copied.
+  async function shareLink() {
+    if (typeof navigator.share === 'function') {
+      setOpen(false);
+      try { await navigator.share({ title: document.title, url: url() }); } catch { /* Cancelled. */ }
+      return;
+    }
     try { await navigator.clipboard.writeText(url()); setCopied(true); window.setTimeout(() => { setCopied(false); setOpen(false); }, 1200); } catch { /* The address bar still has the link. */ }
-  }
-  async function share() {
-    setOpen(false);
-    try { await navigator.share({ title: document.title, url: url() }); } catch { /* Cancelled. */ }
   }
   async function showQr() {
     setOpen(false);
@@ -133,26 +138,86 @@ export function ProfileShareMenu({ path, isPublic, self, language }) {
     svg.setAttribute('aria-label', t('profileQrLabel'));
     setQr(svg.outerHTML);
   }
+  function openInApp(kind, extra) {
+    setOpen(false);
+    requestShellWindow(kind, extra);
+  }
+  async function addFriend() {
+    if (friendState === 'busy' || friendState === 'sent') return;
+    setFriendState('busy');
+    try {
+      const response = await fetch('/api/social', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'request', targetId: userId }) });
+      setFriendState(response.ok ? 'sent' : 'failed');
+    } catch {
+      setFriendState('failed');
+    }
+  }
   return (
     <div className="profile-share" ref={root}>
       <button type="button" className="icon-button soft profile-more-button" aria-label={t('profileShareMenu')} aria-expanded={open} onClick={() => setOpen((value) => !value)}><MoreHorizontal size={18} /></button>
       {open && (
         <div className="profile-share-menu glass" role="menu">
-          <button type="button" role="menuitem" onClick={copy}>{copied ? <Check size={16} /> : <Link2 size={16} />}{t(copied ? 'linkCopied' : 'profileCopyLink')}</button>
-          {canShare && <button type="button" role="menuitem" onClick={share}><Share2 size={16} />{t('profileShareLink')}</button>}
-          <button type="button" role="menuitem" onClick={showQr}><QrCode size={16} />{t('profileShowQr')}</button>
+          {friend && <button type="button" role="menuitem" onClick={() => openInApp('pick-book', { friendId: userId })}><Send size={16} />{t('profileShareBook')}</button>}
+          <button type="button" role="menuitem" onClick={shareLink}>{copied ? <Check size={16} /> : <Share2 size={16} />}{t(copied ? 'linkCopied' : 'profileShareLinkItem')}</button>
+          <button type="button" role="menuitem" onClick={showQr}><QrCode size={16} />{t('profileShareQrItem')}</button>
+          {canAddFriend && signedIn && <button type="button" role="menuitem" onClick={addFriend} disabled={friendState === 'busy' || friendState === 'sent'}>{friendState === 'sent' ? <Check size={16} /> : <UserPlus size={16} />}{t(friendState === 'sent' ? 'profileRequestSent' : friendState === 'failed' ? 'profileTryAgain' : 'profileAddFriend')}</button>}
+          {canAddFriend && !signedIn && <a role="menuitem" className="profile-share-menu-link" href="/"><UserPlus size={16} />{t('profileAddFriendSignIn')}</a>}
+          {friend && <button type="button" role="menuitem" className="danger" onClick={() => openInApp('unfriend', { userId, username })}><UserMinus size={16} />{t('profileUnfriend')}</button>}
           {self && !isPublic && <p className="profile-share-note">{t('profileShareFriendsOnly')}</p>}
         </div>
       )}
-      {qr && createPortal(
-        <div className="modal-backdrop profile-qr-backdrop" onPointerDown={(event) => { if (event.target === event.currentTarget) setQr(''); }}>
-          <section className="profile-qr glass" role="dialog" aria-modal="true" aria-label={t('profileShowQr')}>
-            <button type="button" className="icon-button soft" onClick={() => setQr('')} aria-label={t('close')}><X size={18} /></button>
-            <div className="profile-qr-code" dangerouslySetInnerHTML={{ __html: qr }} />
-            <p>{path}</p>
-          </section>
-        </div>
-      , document.body)}
+      {qr && createPortal(<ProfileQrDialog svg={qr} path={path} username={username} t={t} onClose={() => setQr('')} />, document.body)}
+    </div>
+  );
+}
+
+// The QR code, with a button that sends it as a picture (the phone's share sheet), or saves it
+// where sharing files isn't possible.
+function ProfileQrDialog({ svg, path, username, t, onClose }) {
+  const [busy, setBusy] = useState(false);
+  async function pngFile() {
+    const image = new Image();
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    await image.decode();
+    const size = 720, margin = 48;
+    const canvas = document.createElement('canvas');
+    canvas.width = size; canvas.height = size;
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, size, size);
+    context.drawImage(image, margin, margin, size - margin * 2, size - margin * 2);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    canvas.width = 0; canvas.height = 0;
+    return new File([blob], `${(username || 'profile').replace(/[^\p{L}\p{N}_.-]/gu, '')}-liquid-bookshelf-qr.png`, { type: 'image/png' });
+  }
+  async function shareImage() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const file = await pngFile();
+      if (navigator.canShare?.({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: document.title }); } catch { /* Cancelled. */ }
+      } else {
+        const href = URL.createObjectURL(file);
+        const link = document.createElement('a');
+        link.href = href; link.download = file.name;
+        document.body.append(link); link.click(); link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+      }
+    } catch {
+      // Sharing is optional; the code stays on screen to scan or screenshot.
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="modal-backdrop profile-qr-backdrop" onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <section className="profile-qr glass" role="dialog" aria-modal="true" aria-label={t('profileShowQr')}>
+        <button type="button" className="icon-button soft" onClick={onClose} aria-label={t('close')}><X size={18} /></button>
+        <div className="profile-qr-code" dangerouslySetInnerHTML={{ __html: svg }} />
+        <p>{path}</p>
+        <button type="button" className="primary-button profile-qr-share" onClick={shareImage} disabled={busy}><Share2 size={16} />{t('profileShareQrImage')}</button>
+      </section>
     </div>
   );
 }
@@ -208,4 +273,16 @@ export function ProfileBio({ text }) {
       {text}
     </p>
   );
+}
+
+// After Unfriend, this profile page asks the server for itself again (only this page: the
+// library is never reloaded), so the relation, menu and library access update.
+export function ProfileFriendshipWatcher() {
+  const router = useRouter();
+  useEffect(() => {
+    const refresh = () => router.refresh();
+    window.addEventListener(FRIENDSHIP_CHANGED_EVENT, refresh);
+    return () => window.removeEventListener(FRIENDSHIP_CHANGED_EVENT, refresh);
+  }, [router]);
+  return null;
 }

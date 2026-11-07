@@ -72,7 +72,7 @@ import BookCommunity from '@/components/book-community';
 import { socialNoticeText } from '@/lib/social/messages';
 import { useLiveSocial } from '@/components/live-social';
 import { PreviewSocialPanel, SocialToolbar, usePreviewSocial } from '@/components/preview-social';
-import { MobileTabBar, SHELL_OPEN_EVENT } from '@/components/mobile-tab-bar';
+import { FRIENDSHIP_CHANGED_EVENT, MobileTabBar, SHELL_OPEN_EVENT } from '@/components/mobile-tab-bar';
 import BookFieldSearch from '@/components/book-field-search';
 import { selectedBookMetadata } from '@/lib/book-search/field-adapters';
 import { canonicalBook } from '@/lib/community/model';
@@ -3232,6 +3232,17 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       else if (kind === 'settings') openSettings();
       else if (kind === 'add') openAddBook();
       else if (['friends', 'inbox'].includes(kind) && social.active) social.open({ kind });
+      // From a friend's profile: share one of your books with them, or end the friendship.
+      else if (kind === 'pick-book' && social.active && event.detail.friendId) social.open({ kind: 'pick-book', friendId: event.detail.friendId });
+      else if (kind === 'unfriend' && social.active && event.detail.userId) {
+        const { userId: friendId, username: friendName } = event.detail;
+        setConfirmRequest({
+          title: t('profileUnfriendConfirm', { name: friendName || t('readerFallback') }),
+          confirmLabel: t('profileUnfriend'),
+          danger: true,
+          onConfirm: async () => { setConfirmRequest(null); await social.act({ type: 'remove-friend', id: friendId }); window.dispatchEvent(new Event(FRIENDSHIP_CHANGED_EVENT)); },
+        });
+      }
       else return;
       event.preventDefault();
     };
