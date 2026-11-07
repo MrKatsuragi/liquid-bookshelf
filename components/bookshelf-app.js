@@ -55,8 +55,6 @@ import {
   Upload,
   UserCircle,
   UserRound,
-  Users,
-  Link2,
   WandSparkles,
   X,
   FlaskConical,
@@ -295,8 +293,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const [deepLookupAvailable, setDeepLookupAvailable] = useState(false);
   const [searchLanguage, setSearchLanguage] = useState('all');
   const [modal, setModal] = useState(null);
-  // Which part of the profile window opens first ('page' when coming from a profile page).
-  const [profileInitialView, setProfileInitialView] = useState('main');
   const [feedbackModal, setFeedbackModal] = useState(null);
   const [dailyDate, setDailyDate] = useState(() => localDateKey());
   const [dailyLock, setDailyLock] = useState(null);
@@ -3194,13 +3190,12 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   // Accounts without a username (Google sign-ups) choose one before anything else.
   const usernamePending = Boolean(session?.user) && hydrationState === 'ready' && profileReady && !username.trim();
   const accountSetupPending = legalPending || usernamePending;
-  // A profile page's Edit button links to /?open=profile-page: open that once, then tidy the URL.
+  // The profile page's account link is /?open=profile: open the window once, then tidy the URL.
   useEffect(() => {
     if (!session?.user || hydrationState !== 'ready' || accountSetupPending) return;
     const open = new URLSearchParams(window.location.search).get('open');
-    if (open !== 'profile' && open !== 'profile-page') return;
+    if (open !== 'profile') return;
     window.history.replaceState(window.history.state, '', window.location.pathname);
-    setProfileInitialView(open === 'profile-page' ? 'page' : 'main');
     setModal('profile');
   }, [session?.user, hydrationState, accountSetupPending]);
   // Sign-up fields outlined in red once Create Account was pressed; each clears as soon as it's fixed.
@@ -4108,13 +4103,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
           profileAvatarId={profileAvatarId}
           profileAvatarPath={profileAvatarPath}
           username={username}
-          onClose={() => { setModal(null); setProfileInitialView('main'); }}
+          onClose={() => setModal(null)}
           onSave={saveProfileChanges}
-          supabase={supabase}
-          userId={session?.user?.id}
-          books={books}
-          initialView={profileInitialView}
-          onNotice={showNotice}
           appLanguage={appLanguage}
           identities={authIdentities}
           onConnectProvider={connectProvider}
@@ -4673,16 +4663,21 @@ function AccountMenu({
 
   return (
     <div className="account-menu glass" ref={refObject} role="menu" style={style} data-interaction-debug="account-menu">
+      {/* Your picture and name open your profile page; account details are a row below. */}
       <div className="account-menu-profile">
-        <Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} large />
+        {profilePath(username) ? <a href={profilePath(username)} className="account-menu-avatar-link" aria-label={t('viewProfile')}><Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} large /></a> : <Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} large />}
         <div>
           <strong>{username || t('profile')}</strong>
           <span>{email}</span>
-          <button type="button" onClick={onEditProfile}>{t('editYourProfile')}</button>
+          {profilePath(username) ? <a href={profilePath(username)}>{t('viewProfile')}</a> : <button type="button" onClick={onEditProfile}>{t('editYourProfile')}</button>}
         </div>
       </div>
       <div className="account-menu-section">
         <span className="menu-section-label">{t('menuSettings')}</span>
+        <button type="button" className="account-menu-row" onClick={onEditProfile} role="menuitem">
+          <span><UserRound size={16} /> {t('accountSettings')}</span>
+          <ChevronRight size={15} />
+        </button>
         <button type="button" className="account-menu-row" onClick={() => setView('appearance')} role="menuitem">
           <span><Palette size={16} /> {t('appearance')}</span>
           <small>{themeLabel}</small>
@@ -5973,90 +5968,8 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, onTargetChange, mobil
   );
 }
 
-const uuidPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
-
-// The public face of the profile: bio, up to four favourites and who may see the page.
-// Older databases have no such columns; then it says so instead of failing.
-function ProfilePageSettings({ supabase, userId, username, books, onBack, onSaved, t }) {
-  const [status, setStatus] = useState('loading');
-  const [saved, setSaved] = useState({ bio: '', favorites: [], isPublic: false });
-  const [bio, setBio] = useState('');
-  const [favorites, setFavorites] = useState([]);
-  const [isPublic, setIsPublic] = useState(false);
-  const [query, setQuery] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (!supabase || !userId) { setStatus('unavailable'); return; }
-      const { data, error: loadError } = await supabase.from('profiles').select('bio,favorite_book_ids,profile_public').eq('user_id', userId).maybeSingle();
-      if (cancelled) return;
-      if (loadError || !data) { setStatus('unavailable'); return; }
-      const next = { bio: data.bio || '', favorites: data.favorite_book_ids || [], isPublic: Boolean(data.profile_public) };
-      setSaved(next); setBio(next.bio); setFavorites(next.favorites); setIsPublic(next.isPublic); setStatus('ready');
-    })();
-    return () => { cancelled = true; };
-  }, [supabase, userId]);
-  const ownBooks = useMemo(() => books.filter((book) => uuidPattern.test(book.id || '') && book.status !== 'suggested' && !book.preview_suggested), [books]);
-  const chosen = favorites.map((id) => ownBooks.find((book) => book.id === id)).filter(Boolean);
-  const search = normalizeSearchText(query);
-  const matches = search ? ownBooks.filter((book) => !favorites.includes(book.id) && normalizeSearchText(`${book.title} ${book.author}`).includes(search)).slice(0, 6) : [];
-  const dirty = bio !== saved.bio || chosen.map((book) => book.id).join() !== saved.favorites.join() || isPublic !== saved.isPublic;
-  const path = profilePath(username);
-  async function save() {
-    if (!dirty || saving) return;
-    setSaving(true); setError('');
-    const next = { bio: bio.trim().slice(0, 280), favorites: chosen.map((book) => book.id), isPublic };
-    const { error: saveError } = await supabase.from('profiles').update({ bio: next.bio, favorite_book_ids: next.favorites, profile_public: next.isPublic }).eq('user_id', userId);
-    setSaving(false);
-    if (saveError) { setError(t('profileSaveFailed')); return; }
-    setSaved(next); setBio(next.bio); setFavorites(next.favorites);
-    onSaved?.();
-  }
-  if (status !== 'ready') return (
-    <div className="profile-edit-section profile-page-settings">
-      <p className="profile-sync-note">{status === 'loading' ? <BusyLabel busy label={t('loading')} /> : t('profilePageUnavailable')}</p>
-      <div className="confirm-actions profile-child-actions"><button type="button" className="ghost-button" onClick={onBack}><ChevronLeft size={16} /> {t('back')}</button></div>
-    </div>
-  );
-  return (
-    <div className="profile-edit-section profile-page-settings">
-      <label className="profile-bio-field">
-        <span>{t('profileBio')} <small>{bio.length}/280</small></span>
-        <textarea rows="3" maxLength="280" value={bio} placeholder={t('profileBioPlaceholder')} onChange={(event) => setBio(event.target.value)} />
-      </label>
-      <div className="profile-favorites-field">
-        <span className="profile-field-label">{t('profileFavorites')}</span>
-        <small>{t('profileFavoritesHint')}</small>
-        <ol className="profile-favorite-slots">
-          {[0, 1, 2, 3].map((index) => {
-            const book = chosen[index];
-            return <li key={book?.id || `empty-${index}`} className={book ? '' : 'empty'}>{book ? <><Cover book={book} large /><button type="button" className="icon-button soft profile-favorite-remove" aria-label={t('profileRemoveFavorite', { title: book.title })} onClick={() => setFavorites((current) => current.filter((id) => id !== book.id))}><X size={14} /></button></> : <span>{index + 1}</span>}</li>;
-          })}
-        </ol>
-        {chosen.length < 4 ? <>
-          <span className="profile-favorite-search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('profileFavoritesSearch')} aria-label={t('profileFavoritesSearch')} /></span>
-          {matches.length > 0 && <ul className="profile-favorite-results">{matches.map((book) => <li key={book.id}><button type="button" onClick={() => { setFavorites((current) => [...current.filter((id) => chosen.some((item) => item.id === id)), book.id].slice(0, 4)); setQuery(''); }}><Cover book={book} /><span><strong>{book.title}</strong><small>{book.author}</small></span></button></li>)}</ul>}
-        </> : <small>{t('profileFavoritesFull')}</small>}
-      </div>
-      <fieldset className="profile-visibility">
-        <legend>{t('profileVisibility')}</legend>
-        <label className={!isPublic ? 'selected' : ''}><input type="radio" name="profile-visibility" checked={!isPublic} onChange={() => setIsPublic(false)} /><Users size={18} /><span><strong>{t('socialFriends')}</strong><small>{t('profileFriendsOnlyHint')}</small></span></label>
-        <label className={isPublic ? 'selected' : ''}><input type="radio" name="profile-visibility" checked={isPublic} onChange={() => setIsPublic(true)} /><Globe2 size={18} /><span><strong>{t('profilePublic')}</strong><small>{t('profilePublicHint')}</small></span></label>
-      </fieldset>
-      {error && <p className="profile-error" role="alert">{error}</p>}
-      <div className="confirm-actions profile-child-actions">
-        <button type="button" className="ghost-button" onClick={onBack}><ChevronLeft size={16} /> {t('back')}</button>
-        {path && <a className="soft-button" href={path}><UserRound size={16} /> {t('viewProfile')}</a>}
-        <button type="button" className="primary-button" onClick={save} disabled={!dirty || saving}><BusyLabel busy={saving} busyLabel={t('saving')}><Check size={17} /> {t('saveChanges')}</BusyLabel></button>
-      </div>
-    </div>
-  );
-}
-
-function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath, username, appLanguage, identities, onConnectProvider, onDisconnectProvider, onSubmitEmailChange, onSubmitPasswordChange, onClose, onSave, supabase, userId, books = [], initialView = 'main', onNotice, t }) {
-  const [profileView, setProfileView] = useState(initialView);
+function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath, username, appLanguage, identities, onConnectProvider, onDisconnectProvider, onSubmitEmailChange, onSubmitPasswordChange, onClose, onSave, t }) {
+  const [profileView, setProfileView] = useState('main');
   const [draftUsername, setDraftUsername] = useState(username || '');
   const [draftAppLanguage, setDraftAppLanguage] = useState(normalizeAppLanguage(appLanguage));
   const [draftImage, setDraftImage] = useState(profileImage || '');
@@ -6276,7 +6189,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
     <div className="modal-backdrop" role="dialog" aria-modal="true" onPointerDown={closeProfile}>
       <section className="profile-modal glass" onPointerDown={(event) => event.stopPropagation()}>
         <div className="modal-header editor-header">
-          <h2>{profileView === 'main' ? t('profile') : profileView === 'avatar' ? t('editProfilePicture') : profileView === 'email' ? t('changeEmailAddress') : profileView === 'page' ? t('profilePage') : t('changePassword')}</h2>
+          <h2>{profileView === 'main' ? t('profile') : profileView === 'avatar' ? t('editProfilePicture') : profileView === 'email' ? t('changeEmailAddress') : t('changePassword')}</h2>
           {profileView === 'main' && <button type="button" className="icon-button soft" onClick={closeProfile} title={t('close')} aria-label={t('close')}><X size={18} /></button>}
         </div>
         {profileView === 'main' && (
@@ -6300,7 +6213,6 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
               </label>
               {availabilityMessage()}
               <div className="profile-nav-rows">
-                <button type="button" className="profile-nav-row" onClick={() => setProfileView('page')}><span><Link2 size={16} /> {t('profilePage')}</span><ChevronRight size={16} aria-hidden="true" /></button>
                 <button type="button" className="profile-nav-row" onClick={() => setProfileView('email')}><span><Mail size={16} /> {t('changeEmailAddress')}</span><ChevronRight size={16} aria-hidden="true" /></button>
                 <button type="button" className="profile-nav-row" onClick={() => setProfileView('password')}><span><LockKeyhole size={16} /> {t('changePassword')}</span><ChevronRight size={16} aria-hidden="true" /></button>
               </div>
@@ -6314,9 +6226,6 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
               Liquid Bookshelf {APP_DISPLAY_VERSION}
             </div>
           </>
-        )}
-        {profileView === 'page' && (
-          <ProfilePageSettings supabase={supabase} userId={userId} username={savedProfile.username} books={books} onBack={() => setProfileView('main')} onSaved={() => onNotice?.(t('profileSaved'), 'success')} t={t} />
         )}
         {profileView === 'email' && (
           <EmailChangePanel currentEmail={email || ''} onBack={() => setProfileView('main')} onSubmit={onSubmitEmailChange} t={t} />

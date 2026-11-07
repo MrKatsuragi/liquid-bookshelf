@@ -280,8 +280,9 @@ select {
   border-radius: 8px;
 }
 
-.account-menu-profile button {
+.account-menu-profile :is(button, a) {
   width: fit-content;
+  text-decoration: none;
   background: transparent;
   color: #1f6f8a;
   padding: 0;
@@ -3226,7 +3227,7 @@ html.no-text-select * {
   color: #a8b7bc;
 }
 
-[data-resolved-theme='dark'] .account-menu-profile button {
+[data-resolved-theme='dark'] .account-menu-profile :is(button, a) {
   color: #8dd8ea;
 }
 

@@ -13,7 +13,7 @@ const imageTypes = ['image/jpeg', 'image/png', 'image/webp'];
 export async function GET(request) {
   const url = new URL(request.url);
   const owner = url.searchParams.get('owner'), kind = url.searchParams.get('kind'), book = url.searchParams.get('book');
-  if (!isProfileUuid(owner) || !['avatar', 'cover'].includes(kind) || (kind === 'cover' && !isProfileUuid(book))) return fail('Invalid image.', 400);
+  if (!isProfileUuid(owner) || !['avatar', 'banner', 'cover'].includes(kind) || (kind === 'cover' && !isProfileUuid(book))) return fail('Invalid image.', 400);
   try {
     const { user } = await socialSession();
     const client = await socialAssetAdmin();

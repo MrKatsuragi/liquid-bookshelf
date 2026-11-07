@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { isProfileHandle, profileCoverSrc, profileCursor, profileImageUrl, profileLanguage, profilePath } from '../lib/profile/view.js';
+import { isProfileHandle, profileCoverSrc, profileImageUrl, profileLanguage, profileLibraryQuery, profileNextOffset, profilePath } from '../lib/profile/view.js';
 import { createTranslator } from '../lib/i18n.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -28,9 +28,13 @@ test('language comes from the browser, English otherwise; pages continue after 4
   assert.equal(profileLanguage('tr-TR,tr;q=0.9,en;q=0.8'), 'tr');
   assert.equal(profileLanguage('fr-FR,de;q=0.7'), 'de');
   assert.equal(profileLanguage(''), 'en');
-  const books = Array.from({ length: 48 }, (_, index) => ({ id: `id-${index}`, created_at: `2026-01-${String(index % 28 + 1).padStart(2, '0')}` }));
-  assert.deepEqual(profileCursor(books), { before: books[47].created_at, beforeId: 'id-47' });
-  assert.equal(profileCursor(books.slice(0, 10)), null);
+  const books = Array.from({ length: 48 }, (_, index) => ({ id: `id-${index}` }));
+  assert.equal(profileNextOffset(books, 48), 96);
+  assert.equal(profileNextOffset(books.slice(0, 10), 0), null);
+  // Filters are clamped to what the RPC accepts.
+  assert.deepEqual(profileLibraryQuery({ read: 'x', q: '  dune  ', sort: 'drop table', offset: -4 }), { read_filter: 'all', search: 'dune', sort_by: 'recent', page_offset: 0 });
+  assert.deepEqual(profileLibraryQuery({ read: 'unread', sort: 'author', offset: 96 }), { read_filter: 'unread', search: '', sort_by: 'author', page_offset: 96 });
+  assert.equal(profileImageUrl({ owner, kind: 'banner', version }), `/api/profile/image?owner=${owner}&kind=banner&v=${version}`);
 });
 
 test('profiles stay private by default and only expose safe book fields', () => {
@@ -56,11 +60,26 @@ test('the page, its routes and the settings are wired up and translated', () => 
   assert.ok(page.includes("client.rpc('reader_profile', { handle })"));
   assert.ok(page.includes("robots: { index: false, follow: false }"));
   assert.ok(read('app/api/profile/image/route.js').includes("asset.public ? 'public, max-age=3600, s-maxage=86400' : 'private, max-age=3600'"));
-  assert.ok(app.includes("supabase.from('profiles').update({ bio: next.bio, favorite_book_ids: next.favorites, profile_public: next.isPublic })"));
-  assert.ok(app.includes("if (open !== 'profile' && open !== 'profile-page') return;"));
+  const editor = read('components/reader-profile-editor.js');
+  assert.ok(editor.includes("supabase.from('profiles').update(update).eq('user_id', profile.userId)"));
+  assert.ok(editor.includes('upload(uploaded, await bannerBlob(banner.file)'));
+  assert.ok(app.includes("if (open !== 'profile') return;"));
+  // Your picture and name in the account menu open your profile page.
+  assert.ok(app.includes(`className="account-menu-avatar-link" aria-label={t('viewProfile')}`));
+  assert.ok(page.includes('<ProfileTopBar viewer={viewer} t={t} />'));
   assert.ok(social.includes('className="social-person-link" href={profilePath(user.username)}'));
   for (const language of ['en', 'tr', 'de']) {
     const t = createTranslator(language);
-    for (const key of ['profilePage', 'profileBio', 'profileFavorites', 'profilePublic', 'profilePublicHint', 'profileFriendsOnlyHint', 'profileNotFound', 'profileLibraryPrivate', 'profileLimited', 'profileAddFriend', 'viewProfile', 'copyLink', 'profilePageUnavailable', 'profileBooksLoadFailed']) assert.notEqual(t(key), key, `${language} ${key}`);
+    for (const key of ['profilePage', 'profileBio', 'profileFavorites', 'profilePublic', 'profilePublicHint', 'profileFriendsOnlyHint', 'profileNotFound', 'profileLibraryPrivate', 'profileLimited', 'profileAddFriend', 'viewProfile', 'profileBooksLoadFailed', 'profileBanner', 'profileCopyLink', 'profileShowQr', 'profileShareFriendsOnly', 'profileThisYear', 'profileFavoriteBooks', 'profileSortLabel', 'profileNoMatches', 'accountSettings']) assert.notEqual(t(key), key, `${language} ${key}`);
   }
+});
+
+test('the banner migration keeps the access checks and only stores files in the owner folder', () => {
+  const banners = read('supabase/migrations/20261107000200_reader_profile_banners.sql');
+  assert.match(banners, /check \(banner_path = '' or banner_path like user_id::text \|\| '\/%'\)/);
+  assert.match(banners, /not social_private\.profile_library_visible\(owner, viewer\)/);
+  assert.match(banners, /grant execute on function public\.reader_profile_books\(text,text,text,text,integer\) to anon, authenticated;/);
+  // Search text is escaped for LIKE and bounded.
+  assert.match(banners, /char_length\(coalesce\(search,''\)\) > 80/);
+  assert.ok(banners.includes("'%','\\%'") && banners.includes("'_','\\_'"));
 });

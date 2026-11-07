@@ -1,10 +1,11 @@
 'use client';
-import { useMemo, useState } from 'react';
-import { Check, Link2, UserPlus } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDownAZ, Check, Link2, MoreHorizontal, QrCode, Search, Share2, UserPlus, X } from 'lucide-react';
 import { createTranslator } from '@/lib/i18n';
 import { profileCoverSrc } from '@/lib/profile/view';
 import { clothColor } from '@/lib/ui/cloth-color';
 import { BusyLabel } from '@/components/busy-dots';
+import Dropdown from '@/components/dropdown';
 
 // A cover on a profile page: the picture, or a cloth cover with the title when there is none.
 export function ProfileCover({ book, owner }) {
@@ -29,54 +30,126 @@ function ProfileBook({ book, owner, t }) {
   );
 }
 
-// The library grid; more books load on request, never by polling.
+// The library: read-state chips, a search box and a sort, then the cover grid. Each change
+// asks the server for the first page; more pages load on request, never by polling.
 export function ProfileLibrary({ handle, owner, initialBooks, initialNext, language }) {
   const t = useMemo(() => createTranslator(language), [language]);
+  const [filters, setFilters] = useState({ read: 'all', q: '', sort: 'recent' });
+  const [typed, setTyped] = useState('');
   const [books, setBooks] = useState(initialBooks);
   const [next, setNext] = useState(initialNext);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
-  async function loadMore() {
-    if (!next || loading) return;
+  const sequence = useRef(0);
+  const first = useRef(true);
+
+  async function load(offset, nextFilters, append) {
+    const request = ++sequence.current;
     setLoading(true); setFailed(false);
     try {
-      const query = new URLSearchParams({ u: handle, before: next.before, beforeId: next.beforeId });
+      const query = new URLSearchParams({ u: handle, read: nextFilters.read, q: nextFilters.q, sort: nextFilters.sort, offset: String(offset) });
       const response = await fetch(`/api/profile/books?${query}`, { credentials: 'same-origin', cache: 'no-store' });
       if (!response.ok) throw new Error('load failed');
       const page = await response.json();
-      setBooks((current) => [...current, ...page.books.filter((book) => !current.some((item) => item.id === book.id))]);
+      if (request !== sequence.current) return;
+      setBooks((current) => append ? [...current, ...page.books.filter((book) => !current.some((item) => item.id === book.id))] : page.books);
       setNext(page.next);
     } catch {
-      setFailed(true);
+      if (request === sequence.current) setFailed(true);
     } finally {
-      setLoading(false);
+      if (request === sequence.current) setLoading(false);
     }
   }
-  if (!books.length) return <p className="profile-empty">{t('profileEmptyLibrary')}</p>;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setFilters((current) => current.q === typed.trim() ? current : { ...current, q: typed.trim() }), 300);
+    return () => window.clearTimeout(timer);
+  }, [typed]);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    load(0, filters, false);
+  }, [filters]);
+
+  const filtered = filters.read !== 'all' || filters.q;
   return (
     <>
-      <ul className="profile-book-grid">{books.map((book) => <ProfileBook key={book.id} book={book} owner={owner} t={t} />)}</ul>
+      <div className="profile-library-bar">
+        <div className="profile-segment" role="group" aria-label={t('profileReadFilter')}>
+          {['all', 'read', 'unread'].map((value) => <button type="button" key={value} aria-pressed={filters.read === value} onClick={() => setFilters((current) => ({ ...current, read: value }))}>{t(value === 'all' ? 'profileAllBooks' : value)}</button>)}
+        </div>
+        <label className="profile-library-search"><Search size={16} /><input value={typed} onChange={(event) => setTyped(event.target.value)} placeholder={t('profileSearchBooks')} aria-label={t('profileSearchBooks')} />{typed && <button type="button" aria-label={t('clearSearch')} onClick={() => setTyped('')}><X size={15} /></button>}</label>
+        <Dropdown className="profile-library-sort" value={filters.sort} label={t('profileSortLabel')} leadingIcon={<ArrowDownAZ size={16} />} onChange={(value) => setFilters((current) => ({ ...current, sort: value }))}
+          options={[['recent', 'profileSortRecent'], ['title', 'profileSortTitle'], ['author', 'profileSortAuthor']].map(([value, key]) => ({ value, label: t(key) }))} />
+      </div>
+      <div className="profile-library-results" aria-busy={loading}>
+        {books.length ? <ul className="profile-book-grid">{books.map((book) => <ProfileBook key={book.id} book={book} owner={owner} t={t} />)}</ul>
+          : !loading && <p className="profile-empty">{t(filtered ? 'profileNoMatches' : 'profileEmptyLibrary')}</p>}
+      </div>
       {failed && <p className="profile-empty" role="status">{t('profileBooksLoadFailed')}</p>}
-      {next && <button type="button" className="soft-button profile-more" onClick={loadMore} disabled={loading}><BusyLabel busy={loading} label={t('profileMoreBooks')}>{t('profileMoreBooks')}</BusyLabel></button>}
+      {next !== null && books.length > 0 && <button type="button" className="soft-button profile-more" onClick={() => load(next, filters, true)} disabled={loading}><BusyLabel busy={loading} label={t('profileMoreBooks')}>{t('profileMoreBooks')}</BusyLabel></button>}
     </>
   );
 }
 
 export function ProfileFavorites({ books, owner }) {
-  return <ul className="profile-favorites">{books.map((book) => <li key={book.id}><ProfileCover book={book} owner={owner} /><span>{book.title}</span></li>)}</ul>;
+  return <ul className="profile-favorites">{books.map((book) => <li key={book.id}><ProfileCover book={book} owner={owner} /></li>)}</ul>;
 }
 
-export function CopyProfileLink({ path, language }) {
+// "⋯" beside the name: copy the link, the system share sheet, or a QR code to scan.
+export function ProfileShareMenu({ path, isPublic, self, language }) {
   const t = useMemo(() => createTranslator(language), [language]);
+  const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [qr, setQr] = useState('');
+  const [canShare, setCanShare] = useState(false);
+  const root = useRef(null);
+  const url = () => new URL(path, window.location.origin).href;
+  useEffect(() => { setCanShare(typeof navigator.share === 'function'); }, []);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (event) => { if (!root.current?.contains(event.target)) setOpen(false); };
+    const escape = (event) => { if (event.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', escape); };
+  }, [open]);
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(new URL(path, window.location.origin).href);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch { /* The address bar still has the link. */ }
+    try { await navigator.clipboard.writeText(url()); setCopied(true); window.setTimeout(() => { setCopied(false); setOpen(false); }, 1200); } catch { /* The address bar still has the link. */ }
   }
-  return <button type="button" className="soft-button" onClick={copy}>{copied ? <Check size={16} /> : <Link2 size={16} />}{t(copied ? 'linkCopied' : 'copyLink')}</button>;
+  async function share() {
+    setOpen(false);
+    try { await navigator.share({ title: document.title, url: url() }); } catch { /* Cancelled. */ }
+  }
+  async function showQr() {
+    setOpen(false);
+    const { BrowserQRCodeSvgWriter } = await import('@zxing/browser');
+    const svg = new BrowserQRCodeSvgWriter().write(url(), 240, 240);
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', t('profileQrLabel'));
+    setQr(svg.outerHTML);
+  }
+  return (
+    <div className="profile-share" ref={root}>
+      <button type="button" className="icon-button soft profile-more-button" aria-label={t('profileShareMenu')} aria-expanded={open} onClick={() => setOpen((value) => !value)}><MoreHorizontal size={18} /></button>
+      {open && (
+        <div className="profile-share-menu glass" role="menu">
+          <button type="button" role="menuitem" onClick={copy}>{copied ? <Check size={16} /> : <Link2 size={16} />}{t(copied ? 'linkCopied' : 'profileCopyLink')}</button>
+          {canShare && <button type="button" role="menuitem" onClick={share}><Share2 size={16} />{t('profileShareLink')}</button>}
+          <button type="button" role="menuitem" onClick={showQr}><QrCode size={16} />{t('profileShowQr')}</button>
+          {self && !isPublic && <p className="profile-share-note">{t('profileShareFriendsOnly')}</p>}
+        </div>
+      )}
+      {qr && (
+        <div className="modal-backdrop profile-qr-backdrop" onPointerDown={(event) => { if (event.target === event.currentTarget) setQr(''); }}>
+          <section className="profile-qr glass" role="dialog" aria-modal="true" aria-label={t('profileShowQr')}>
+            <button type="button" className="icon-button soft" onClick={() => setQr('')} aria-label={t('close')}><X size={18} /></button>
+            <div className="profile-qr-code" dangerouslySetInnerHTML={{ __html: qr }} />
+            <p>{path}</p>
+          </section>
+        </div>
+      )}
+    </div>
+  );
 }
 
 // Sends a friend request through the existing social route.
@@ -95,8 +168,14 @@ export function AddFriendButton({ userId, language }) {
   }
   if (state === 'sent') return <span className="profile-chip"><Check size={15} />{t('profileRequestSent')}</span>;
   return (
-    <button type="button" className="primary-button" onClick={send} disabled={state === 'busy'}>
+    <button type="button" className="primary-button profile-add-friend" onClick={send} disabled={state === 'busy'}>
       <BusyLabel busy={state === 'busy'} label={t('profileAddFriend')}><UserPlus size={16} />{t(state === 'failed' ? 'profileTryAgain' : 'profileAddFriend')}</BusyLabel>
     </button>
   );
+}
+
+// Empty favourites on your own page: a nudge that opens the editor.
+export function PickFavoritesPrompt({ language, eventName }) {
+  const t = useMemo(() => createTranslator(language), [language]);
+  return <p className="profile-empty">{t('profileFavoritesNudge')} <button type="button" className="profile-inline-link" onClick={() => window.dispatchEvent(new Event(eventName))}>{t('profilePickFavorites')}</button></p>;
 }
