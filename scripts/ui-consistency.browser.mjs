@@ -1,10 +1,11 @@
 // Run alone. Local synthetic auth/data only; both substituted files are restored in finally.
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
+process.env.LIQUID_BOOKSHELF_HARNESS = '1'; // the shell layout steps aside for fixture pages
 import {spawn} from 'node:child_process';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
-const client=new URL('../lib/supabase/browser.js',import.meta.url),home=new URL('../app/page.js',import.meta.url);
+const client=new URL('../lib/supabase/browser.js',import.meta.url),home=new URL('../app/(shell)/page.js',import.meta.url);
 const original=await readFile(client),originalHome=await readFile(home);
 let fixture=(await readFile(new URL('./social-mobile.browser.mjs',import.meta.url),'utf8')).split('await writeFile(client,`')[1]?.split('`);')[0];
 fixture=fixture.replace('isAdmin:false','isAdmin:Boolean(window.__auditAdmin)');

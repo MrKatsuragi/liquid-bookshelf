@@ -184,3 +184,28 @@ export function PickFavoritesPrompt({ language, eventName }) {
   const t = useMemo(() => createTranslator(language), [language]);
   return <p className="profile-empty">{t('profileFavoritesNudge')} <button type="button" className="profile-inline-link" onClick={() => window.dispatchEvent(new Event(eventName))}>{t('profilePickFavorites')}</button></p>;
 }
+
+// The bio shows three lines ending in "…"; tapping it opens the rest (and tapping again closes
+// it). Short bios that fit are plain text.
+export function ProfileBio({ text }) {
+  const ref = useRef(null);
+  const [open, setOpen] = useState(false);
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return undefined;
+    const measure = () => { if (!element.classList.contains('is-open')) setLong(element.scrollHeight > element.clientHeight + 1); };
+    measure();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(element);
+    return () => observer?.disconnect();
+  }, [text]);
+  const toggle = () => { if (long || open) setOpen((value) => !value); };
+  return (
+    <p ref={ref} className={`profile-bio${open ? ' is-open' : ''}${long || open ? ' is-expandable' : ''}`}
+      role={long || open ? 'button' : undefined} tabIndex={long || open ? 0 : undefined} aria-expanded={long || open ? open : undefined}
+      onClick={toggle} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(); } }}>
+      {text}
+    </p>
+  );
+}

@@ -1,10 +1,11 @@
 // Local synthetic account/data only. Run alone; substituted source is restored in finally.
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
+process.env.LIQUID_BOOKSHELF_HARNESS = '1'; // the shell layout steps aside for fixture pages
 import {spawn} from 'node:child_process';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {createTranslator} from '../lib/i18n.js';
-const root=fileURLToPath(new URL('../',import.meta.url)),client=new URL('../lib/supabase/browser.js',import.meta.url),home=new URL('../app/page.js',import.meta.url),a=await readFile(client),b=await readFile(home);
+const root=fileURLToPath(new URL('../',import.meta.url)),client=new URL('../lib/supabase/browser.js',import.meta.url),home=new URL('../app/(shell)/page.js',import.meta.url),a=await readFile(client),b=await readFile(home);
 const output=new URL('../.git/compact-social-ui/',import.meta.url);await mkdir(output,{recursive:true});
 const engines=await import(pathToFileURL(process.env.WEBKIT_MODULE).href),engine=process.env.UI_ENGINE||'webkit',base='http://localhost:3029';let server,browser;const results=[];
 const widths=(process.env.UI_WIDTHS||'375,390,393,430,768,1280').split(',').map(Number);

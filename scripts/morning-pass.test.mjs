@@ -51,7 +51,7 @@ test('readers in Inbox and Friends search link to their profiles', () => {
 test('re-sorting and filtering shuffle the library, friends and profile books into place', () => {
   const hook = read('lib/ui/reorder-animation.js');
   assert.match(hook, /prefers-reduced-motion: reduce/);
-  assert.ok(app.includes('useReorderAnimation(libraryViewRef, `${sortBy}|${activeTab}`);') && app.includes('data-flip-id={book.id}'));
+  assert.ok(app.includes('useReorderAnimation(libraryViewRef, `${sortBy}|${activeTab}|${readFilter}`);') && app.includes('data-flip-id={book.id}'));
   assert.ok(social.includes('useReorderAnimation(friendsListRef,friendOrder)'));
   assert.ok(read('components/reader-profile.js').includes("useReorderAnimation(grid, books.map((book) => book.id).join(','))"));
 });
@@ -61,11 +61,12 @@ test('phones: profile name row, sort row, counts between rules, share menu insid
   assert.ok(phone.includes('.profile-name-row { flex-wrap:nowrap; }'));
   assert.ok(phone.includes('.profile-library-search { order:3; flex:1 1 100%; }'));
   assert.ok(phone.includes('border-bottom:1px solid var(--room-edge); }'));
-  assert.ok(phone.includes('.profile-share-menu { position:fixed; top:auto; left:12px; right:12px;'));
+  // The ⋯ menu opens from its own button (not a sheet behind the bottom bar).
+  assert.ok(phone.includes('.profile-share-menu { left:auto; right:0; z-index:calc(var(--z-toolbar) + 2); }'));
 });
 
 test('profile header: picture half on the banner, name row on it, three-line bio, eight favourites across', () => {
-  const page = read('app/u/[username]/page.js');
+  const page = read('app/(shell)/u/[username]/page.js');
   assert.ok(page.indexOf('className="profile-name-row"') < page.indexOf('className="profile-head-main"'));
   assert.ok(consistency.includes('margin-top:calc(-22px - var(--avatar-half))'));
   assert.ok(consistency.includes('-webkit-line-clamp:3; margin:0; max-width:min(100%, 96ch)'));
@@ -82,18 +83,20 @@ test('one search bar everywhere; profile menu matches the library menu', () => {
 });
 
 test('phones: bottom bar on every signed-in page, profile pages open the app windows in place', () => {
-  const bar = read('components/mobile-tab-bar.js'), page = read('app/u/[username]/page.js');
+  const bar = read('components/mobile-tab-bar.js'), page = read('app/(shell)/u/[username]/page.js');
   assert.ok(bar.includes('className="mobile-tab mobile-tab-add"') && bar.includes('className="mobile-tab-avatar"'));
   assert.ok(app.includes('{embedded && children}') && app.includes('<MobileTabBar'));
-  assert.ok(page.includes('<WithApp viewer={viewer}>'));
-  assert.match(read('components/profile-account-menu.js'), /requestShellWindow\('profile'\)/);
-  assert.ok(consistency.includes('.profile-topbar.has-viewer .profile-topbar-actions { display:none; }'));
+  // One app stays loaded across the library and profiles, so switching pages never reloads.
+  const layout = read('app/(shell)/layout.js');
+  assert.ok(layout.includes('<BookshelfApp') && layout.includes('{children}') && !page.includes('BookshelfApp'));
+  assert.ok(app.includes("const embedded = Boolean(pathname) && pathname !== '/';"));
+  assert.match(read('components/profile-account-menu.js'), /requestShellWindow\('settings'\)/);
   // Sort and View moved out of the filter menu into their own button.
   assert.ok(!app.includes('mobile-menu-controls') && app.includes('className="tabs open arrange-menu"'));
-  // Phone grid rows fit their own cards; the Username row stays on one line; phones show the whole bio.
-  assert.ok(consistency.includes('@media (max-width: 800px) { .library-view:is(.medium, .cover) { grid-auto-rows: auto; } }'));
+  // Phone grid rows fit their own cards; the Username row stays on one line; the bio opens on tap.
+  assert.ok(consistency.includes('@media (max-width: 800px) { .library-view.medium { grid-auto-rows: auto; } }'));
   assert.ok(consistency.includes('.profile-modal label.account-row-field { display:flex;'));
-  assert.ok(consistency.includes('.profile-bio { display:block; overflow:visible; -webkit-line-clamp:unset;'));
+  assert.ok(consistency.includes('.profile-bio.is-open { display:block; overflow:visible; -webkit-line-clamp:unset; }'));
 });
 
 test('Settings page: three-way appearance switch, language dropdown, from the gear and the menu', () => {
@@ -118,4 +121,16 @@ test('comments have their own ruled section; menus dim the page; the phone bar s
   assert.ok(read('app/book-experience.css').includes(".book-detail .book-community > h3::after { content:''; flex:1 1 auto; height:1px;"));
   assert.ok(consistency.includes('.menu-dismiss-backdrop, .filter-dismiss-backdrop, .book-menu-dismiss-backdrop { background:rgba(17, 33, 43, .22); }'));
   assert.ok(consistency.includes('.mobile-tabbar { position:fixed; z-index:calc(var(--z-toolbar) - 2);'));
+});
+
+test('Read / Unread live in the sort menu; Cover rows fit their cards; one page size; header Back in Settings', () => {
+  assert.ok(app.includes("section: t('filterGroupReading'), selected: readFilter === value"));
+  assert.ok(!app.includes("{ id: 'read', name: 'Read'"));
+  assert.ok(read('components/dropdown.js').includes('const chosen = option.selected ?? option.value === value;'));
+  assert.ok(consistency.includes('.library-view.cover { grid-auto-rows: auto; }'));
+  assert.ok(app.includes('function bookPageSize() {\n  return 120;\n}'));
+  assert.ok(app.includes("{view === 'country' ? t('countryRegion') : t('settingsTitle')}"));
+  assert.ok(app.includes("{(profileView !== 'main' || fromSettings) && <button type=\"button\" className=\"icon-button soft settings-back\""));
+  assert.ok(app.includes("case 'add': return [step('add-cover', 'contextTourAddCover'), step('add-fields', 'contextTourAdd')];"));
+  assert.ok(read('components/reader-profile.js').includes('export function ProfileBio({ text })'));
 });

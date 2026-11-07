@@ -1,10 +1,11 @@
 // Run alone: synthetic transport; source substitutions are always restored.
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
+process.env.LIQUID_BOOKSHELF_HARNESS = '1'; // the shell layout steps aside for fixture pages
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {cacheBrowserDriver} from './cache-browser-driver.mjs';
-const root=new URL('../',import.meta.url),client=new URL('lib/supabase/browser.js',root),home=new URL('app/page.js',root),originalClient=await readFile(client),originalHome=await readFile(home);
+const root=new URL('../',import.meta.url),client=new URL('lib/supabase/browser.js',root),home=new URL('app/(shell)/page.js',root),originalClient=await readFile(client),originalHome=await readFile(home);
 const suite=await readFile(new URL('./cache-app.browser.mjs',import.meta.url),'utf8');let fixture=suite.split('await writeFile(client,`')[1]?.split('`);')[0];assert.ok(fixture?.includes('window.__loginAs'));
 const transport=`
 window.__socialCalls=[];window.__socialAssetVersion=crypto.randomUUID().replaceAll('-','');window.__pageCursor={before:'2026-10-01T15:00:00.123456Z',beforeId:'11111111-1111-4111-8111-111111111111'};window.__friendLibraryDenied=false;window.__socialUsers=[{id:'friend',username:'Bookworm',avatarId:'male-1',avatarUrl:'/api/social/image?kind=avatar&target=22222222-2222-4222-8222-222222222222',avatarVersion:window.__socialAssetVersion},{id:'reader',username:'Reader42',avatarId:'female-1'}];window.__friendships=[{id:'relationship',requester_user_id:'test-user-a',recipient_user_id:'friend',status:'accepted'}];window.__socialInbox=[{id:'incoming',sender_user_id:'friend',message:'Thought you would enjoy this',book_share_items:[{position:1,book:{title:'Recommended Story',author:'Friend Author',isbn:'9780140449136',cover_url:'/api/social/image?kind=share&target=22222222-2222-4222-8222-222222222222&position=1',cover_version:window.__socialAssetVersion}}]},{id:'ignore-me',sender_user_id:'friend',message:'',book_share_items:[{position:1,book:{title:'Ignore Story',author:'Reader'}}]},{id:'older-item',sender_user_id:'friend',message:'Older recommendation',book_share_items:[{position:1,book:{title:'Older Story',author:'Reader'}}]}];

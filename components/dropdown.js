@@ -9,7 +9,10 @@ import { blurActiveFormControl } from '@/lib/ui/blur-active-control';
 // The themed select used across the app; native <select> menus are drawn by the OS
 // and ignore the reading-room theme.
 // portalContainer: where the menu renders; a modal <dialog> must pass itself so the menu sits in the top layer.
-export default function Dropdown({ value, options, onChange, label, leadingIcon, compact = false, className = '', menuSize = 'sort', dismissGuard, onOpen, portalContainer }) {
+// An option can start a titled section (section) and say itself whether it is chosen (selected),
+// so one menu can hold two choices, e.g. the sort order and Read / Unread. displayLabel replaces
+// the trigger's text.
+export default function Dropdown({ value, options, onChange, label, leadingIcon, compact = false, className = '', menuSize = 'sort', dismissGuard, onOpen, portalContainer, displayLabel = null }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   const triggerRef = useRef(null);
@@ -78,7 +81,7 @@ export default function Dropdown({ value, options, onChange, label, leadingIcon,
         }}
       >
         {leadingIcon}
-        <span>{compact ? (selected?.shortLabel || selected?.label) : selected?.label}</span>
+        <span>{displayLabel || (compact ? (selected?.shortLabel || selected?.label) : selected?.label)}</span>
         <ChevronDown size={14} />
       </button>
       {open && createPortal(
@@ -96,13 +99,17 @@ export default function Dropdown({ value, options, onChange, label, leadingIcon,
             onClick={closeFromBackdrop}
           />
           <div ref={popupRef} className={`dropdown-popover app-floating-menu dropdown-${menuSize}-menu`} role="listbox" aria-label={label} data-interaction-debug="dropdown-menu">
-            {options.map((option) => (
+            {options.map((option, index) => {
+              const chosen = option.selected ?? option.value === value;
+              const heading = option.section && option.section !== options[index - 1]?.section;
+              return [
+              heading && <div key={`section-${option.section}`} className="dropdown-section-label" role="presentation">{option.section}</div>,
               <button
                 key={option.value}
                 type="button"
                 role="option"
-                aria-selected={option.value === value}
-                className={option.value === value ? 'active' : ''}
+                aria-selected={chosen}
+                className={chosen ? 'active' : ''}
                 onClick={(event) => {
                   event.preventDefault();
                   event.stopPropagation();
@@ -110,9 +117,10 @@ export default function Dropdown({ value, options, onChange, label, leadingIcon,
                 }}
               >
                 <span className="dropdown-option-label">{option.icon}{option.label}</span>
-                {option.value === value && <Check size={14} />}
-              </button>
-            ))}
+                {chosen && <Check size={14} />}
+              </button>,
+              ];
+            })}
           </div>
         </>, (typeof portalContainer === 'function' ? portalContainer() : portalContainer) || document.body
       )}

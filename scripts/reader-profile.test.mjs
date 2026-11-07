@@ -56,7 +56,7 @@ test('profiles stay private by default and only expose safe book fields', () => 
 });
 
 test('the page, its routes and the settings are wired up and translated', () => {
-  const page = read('app/u/[username]/page.js'), app = read('components/bookshelf-app.js'), social = read('components/preview-social.js');
+  const page = read('app/(shell)/u/[username]/page.js'), app = read('components/bookshelf-app.js'), social = read('components/preview-social.js');
   assert.ok(page.includes("client.rpc('reader_profile', { handle })"));
   assert.ok(page.includes("robots: { index: false, follow: false }"));
   assert.ok(read('app/api/profile/image/route.js').includes("asset.public ? 'public, max-age=3600, s-maxage=86400' : 'private, max-age=3600'"));
@@ -66,11 +66,11 @@ test('the page, its routes and the settings are wired up and translated', () => 
   assert.ok(app.includes("if (!['profile', 'settings'].includes(open)) return;"));
   // Your picture and name in the account menu open your profile page.
   assert.ok(app.includes(`className="account-menu-avatar-link" aria-label={t('viewProfile')}`));
-  assert.ok(page.includes('<ProfileTopBar viewer={viewer} language={language} t={t} self={self} />'));
-  // The page has the library's account menu; Clear cached data is gone from it.
-  assert.ok(page.includes('<ProfileAccountMenu trigger='));
+  // The page's bar: Your library left, logo centred, Settings right (Sign in when signed out).
+  assert.ok(page.includes('<ProfileTopBar viewer={viewer} t={t} />'));
+  assert.ok(page.includes('className="soft-button profile-topbar-library"') && page.includes("<ProfileSettingsButton label={t('settingsTitle')} />") && page.includes('className="primary-button profile-topbar-signin"'));
   assert.ok(!app.includes("t('menuClearCache')"));
-  assert.ok(social.includes('className="social-person-link" href={profilePath(user.username)}'));
+  assert.ok(social.includes('<Link className="social-person-link" href={profilePath(user.username)}'));
   for (const language of ['en', 'tr', 'de']) {
     const t = createTranslator(language);
     for (const key of ['profilePage', 'profileBio', 'profileFavorites', 'profilePublic', 'profilePublicHint', 'profileFriendsOnlyHint', 'profileNotFound', 'profileLibraryPrivate', 'profileLimited', 'profileAddFriend', 'viewProfile', 'profileBooksLoadFailed', 'profileBanner', 'profileCopyLink', 'profileShowQr', 'profileShareFriendsOnly', 'profileThisYear', 'profileFavoriteBooks', 'profileSortLabel', 'profileNoMatches', 'accountSettings']) assert.notEqual(t(key), key, `${language} ${key}`);

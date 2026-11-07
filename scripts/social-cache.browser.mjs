@@ -1,10 +1,11 @@
 // Dedicated actual IndexedDB/image-cache checks; source restored in finally.
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
+process.env.LIQUID_BOOKSHELF_HARNESS = '1'; // the shell layout steps aside for fixture pages
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {cacheBrowserDriver} from './cache-browser-driver.mjs';
-const root=new URL('../',import.meta.url),page=new URL('app/page.js',root),original=await readFile(page),output=new URL('.git/social-cache-browser/',root);
+const root=new URL('../',import.meta.url),page=new URL('app/(shell)/page.js',root),original=await readFile(page),output=new URL('.git/social-cache-browser/',root);
 await mkdir(output,{recursive:true});
 let server,browser,checks=0;
 try{

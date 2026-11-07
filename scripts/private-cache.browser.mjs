@@ -1,9 +1,10 @@
 import {readFile,writeFile} from 'node:fs/promises';
+process.env.LIQUID_BOOKSHELF_HARNESS = '1'; // the shell layout steps aside for fixture pages
 import {spawn} from 'node:child_process';
 import {cacheBrowserDriver} from './cache-browser-driver.mjs';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
-const root=new URL('../',import.meta.url),page=new URL('app/page.js',root),original=await readFile(page);
+const root=new URL('../',import.meta.url),page=new URL('app/(shell)/page.js',root),original=await readFile(page);
 const browser=await cacheBrowserDriver('private-cache',process.env.WEBKIT_MODULE?fileURLToPath(new URL('.git/webkit-cache-browser',root)):null);
 const evaluate=async code=>JSON.parse((await browser('eval',code)).trim());
 let server,checks=0;const slices=[];

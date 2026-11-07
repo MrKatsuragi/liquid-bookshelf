@@ -1,12 +1,13 @@
 // Isolated browser harness: restores the real home page even on test failure.
 // Run with FEEDBACK_BROWSER_CLI pointing to the installed agent-browser executable.
 import { readFile, writeFile } from 'node:fs/promises';
+process.env.LIQUID_BOOKSHELF_HARNESS = '1'; // the shell layout steps aside for fixture pages
 import { spawn } from 'node:child_process';
 import {cacheBrowserDriver} from './cache-browser-driver.mjs';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 const root = new URL('../', import.meta.url);
-const page = new URL('app/page.js', root);
+const page = new URL('app/(shell)/page.js', root);
 const original = await readFile(page);
 let server;
 const browser=await cacheBrowserDriver('feedback-modal-tests',fileURLToPath(new URL('.git/webkit-feedback-modal-browser',root)));

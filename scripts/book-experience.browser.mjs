@@ -1,10 +1,11 @@
 import { readFile, writeFile } from 'node:fs/promises';
+process.env.LIQUID_BOOKSHELF_HARNESS = '1'; // the shell layout steps aside for fixture pages
 import { spawn } from 'node:child_process';
 import {cacheBrowserDriver} from './cache-browser-driver.mjs';
 import assert from 'node:assert/strict';
 const cli=process.env.FEEDBACK_BROWSER_CLI;
 if(!cli&&!process.env.WEBKIT_MODULE)throw new Error('Set FEEDBACK_BROWSER_CLI or WEBKIT_MODULE.');
-const root=new URL('../',import.meta.url),page=new URL('app/page.js',root),original=await readFile(page);
+const root=new URL('../',import.meta.url),page=new URL('app/(shell)/page.js',root),original=await readFile(page);
 const driver=await cacheBrowserDriver('book-experience',decodeURIComponent(new URL('.git/book-experience-browser',root).pathname).slice(1));
 const browser=async(...args)=>{
  if(args[0]==='click')await driver('eval',`document.querySelector(${JSON.stringify(args[1])})?.scrollIntoView({block:'center',inline:'nearest'});true`);

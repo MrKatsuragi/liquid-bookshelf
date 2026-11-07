@@ -364,10 +364,11 @@
   .menu-popover button { min-height:38px; padding:0 10px; gap:10px; border-radius:8px; font-size:.92rem; }
   .menu-popover button svg { width:16px; height:16px; }
 }
-/* Computers: every grid row is as tall as the tallest card. Phones: each row fits its own
-   cards (cards in one row share a height), so short rows take less room. */
+/* Each row fits its own cards (cards in one row share a height), so short rows take less room:
+   Cover view everywhere, Grid on phones. Grid on computers keeps one height for every row. */
 .library-view:is(.medium, .cover) { grid-auto-rows: 1fr; align-items: stretch; }
-@media (max-width: 800px) { .library-view:is(.medium, .cover) { grid-auto-rows: auto; } }
+.library-view.cover { grid-auto-rows: auto; }
+@media (max-width: 800px) { .library-view.medium { grid-auto-rows: auto; } }
 :is(.library-view, .tour-target-clone) .book-card:is(.medium, .cover) { height: 100%; align-self: stretch; min-width: 0; }
 :is(.library-view, .tour-target-clone) .book-card.medium {
   --grid-cover-width: clamp(4.75rem, 6vw, 5.5rem);
@@ -744,11 +745,15 @@
 .reader-profile-page { --room-surface:#edf2ed; --room-edge:#d1dfd8; --room-accent:#527b74; --room-muted:#657c77; width:100%; min-height:100dvh; margin:0; padding:calc(14px + env(safe-area-inset-top)) clamp(16px, 3vw, 40px) calc(48px + env(safe-area-inset-bottom)); display:grid; align-content:start; gap:22px; box-sizing:border-box; font-variant-numeric:lining-nums; }
 [data-resolved-theme='dark'] .reader-profile-page { --room-surface:#2b4146; --room-edge:#455f5e; --room-accent:#9dbdb0; --room-muted:#b6cbc2; }
 /* Same surface, border and backing strip as the library toolbar. */
-.profile-topbar { position:sticky; top:calc(14px + env(safe-area-inset-top)); z-index:var(--z-toolbar); display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px; border:1px solid rgba(19, 40, 56, .14); border-radius:8px; background:#f2f5f3; box-shadow:0 10px 28px rgba(33, 61, 74, .14); }
+.profile-topbar { position:sticky; top:calc(14px + env(safe-area-inset-top)); z-index:var(--z-toolbar); display:grid; grid-template-columns:minmax(0, 1fr) auto minmax(0, 1fr); align-items:center; gap:12px; padding:10px; border:1px solid rgba(19, 40, 56, .14); border-radius:8px; background:#f2f5f3; box-shadow:0 10px 28px rgba(33, 61, 74, .14); }
 .profile-topbar::before { content:''; position:absolute; z-index:-1; left:-50vw; right:-50vw; top:calc(-15px - env(safe-area-inset-top)); height:calc(14px + env(safe-area-inset-top)); background:#e3eae7; pointer-events:none; }
 [data-resolved-theme='dark'] .profile-topbar::before { background:#1b2024; }
 [data-resolved-theme='dark'] .profile-topbar { border-color:rgba(235, 246, 248, .12); background:#1e242a; box-shadow:0 16px 42px rgba(0, 0, 0, .34); }
-.profile-brand { max-width:none; font-weight:700; text-decoration:none; }
+.profile-brand { max-width:none; justify-self:center; font-weight:700; text-decoration:none; }
+.profile-topbar-side { display:flex; align-items:center; gap:8px; min-width:0; }
+.profile-topbar-side.end { justify-content:flex-end; }
+.profile-topbar-library { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 14px 0 8px; border-radius:12px; font-weight:700; text-decoration:none; white-space:nowrap; }
+.profile-topbar-signin { display:inline-flex; align-items:center; min-height:44px; padding:0 16px; border-radius:12px; text-decoration:none; white-space:nowrap; }
 .profile-brand .app-logo img { width:100%; height:100%; border-radius:10px; }
 .profile-topbar-actions { display:flex; align-items:center; gap:8px; }
 .profile-topbar-actions > a:not(.profile-topbar-avatar) { display:inline-flex; align-items:center; gap:7px; min-height:44px; padding:0 14px; border-radius:12px; font-size:inherit; font-weight:700; text-decoration:none; }
@@ -779,6 +784,9 @@
 .profile-add-friend { min-height:36px; padding:0 14px; border-radius:10px; font-size:13px; }
 /* At most three lines, but wide enough that a full 280-character bio fits in them. */
 .profile-bio { display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:3; margin:0; max-width:min(100%, 96ch); font-size:1rem; line-height:1.55; white-space:pre-line; overflow-wrap:anywhere; }
+/* Three lines and "…"; tapping the bio opens the rest. */
+.profile-bio.is-expandable { cursor:pointer; }
+.profile-bio.is-open { display:block; overflow:visible; -webkit-line-clamp:unset; }
 .profile-since { margin:0; color:var(--room-muted); font-size:.82rem; }
 .profile-stats { grid-column:3; grid-row:2; display:flex; margin:0; padding-top:4px; }
 .profile-stats div { display:grid; justify-items:center; gap:5px; padding:0 22px; border-left:1px solid var(--room-edge); }
@@ -847,12 +855,15 @@
   .profile-book-grid { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px 10px; }
   .profile-book strong { font-size:.8rem; }
   .profile-book > span { font-size:.72rem; }
-  /* Phones show the whole bio (at most 280 characters); computers keep three lines. */
-  .profile-bio { display:block; overflow:visible; -webkit-line-clamp:unset; font-size:.92rem; }
+  .profile-bio { font-size:.92rem; }
   .profile-topbar-actions > a:not(.profile-topbar-avatar) span { display:none; }
   .profile-topbar-actions > a:not(.profile-topbar-avatar) { width:44px; padding:0; justify-content:center; }
   /* On phones the share menu opens as a sheet at the bottom, always inside the screen. */
-  .profile-share-menu { position:fixed; top:auto; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); width:auto; max-width:none; }
+  .profile-brand-name { display:none; }
+  .profile-topbar-library { width:44px; padding:0; justify-content:center; }
+  .profile-topbar-library > :is(span, svg:first-child) { display:none; }
+  /* The ⋯ menu opens from its own button, above the bottom bar. */
+  .profile-share-menu { left:auto; right:0; z-index:calc(var(--z-toolbar) + 2); }
 }
 
 /* Edit profile on the profile page: banner, bio, favourites, who can see it. */
@@ -1005,14 +1016,12 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   .app-shell:has(> .mobile-tabbar), .app-embedded:has(> .mobile-tabbar) .reader-profile-page { padding-bottom:var(--tabbar-room); }
   :root:has(.mobile-tabbar) :is(.notice, .social-toast, .getting-started) { bottom:calc(var(--tabbar-room) + 4px); }
   /* Friends, Inbox and Settings are full pages on phones, with the bar staying on top of them. */
-  :root:has(.settings-backdrop) .mobile-tabbar { z-index:calc(var(--z-modal) + 5); }
+  :root:has(.settings-backdrop, .modal-backdrop > .profile-modal) .mobile-tabbar { z-index:calc(var(--z-modal) + 5); }
   :root:has(.social-backdrop) .mobile-tabbar { z-index:1605; }
-  .social-backdrop, .settings-backdrop { padding:0 !important; place-items:stretch; align-items:stretch; background:var(--app-panel-surface); }
-  .social-backdrop > .social-panel, .settings-backdrop > .settings-page { width:100%; height:100dvh; max-height:none; margin:0; border:0; border-radius:0; box-shadow:none; padding:calc(14px + env(safe-area-inset-top)) 16px var(--tabbar-room); }
+  .social-backdrop, .settings-backdrop, .modal-backdrop:has(> .profile-modal) { padding:0 !important; place-items:stretch; align-items:stretch; background:var(--app-panel-surface); }
+  .social-backdrop > .social-panel, .settings-backdrop > .settings-page, .modal-backdrop > .profile-modal { width:100%; height:100dvh; max-height:none; margin:0; border:0; border-radius:0; box-shadow:none; padding:calc(14px + env(safe-area-inset-top)) 16px var(--tabbar-room); }
   /* The account menu opens as a sheet just above the bar. */
   .account-menu, [data-resolved-theme] .account-menu { top:auto !important; bottom:var(--tabbar-room); left:12px !important; right:12px; width:auto; max-height:calc(100dvh - var(--tabbar-room) - 24px - env(safe-area-inset-top)); }
-  /* Profile pages: the bar replaces the Library button and picture in the page's top bar. */
-  .profile-topbar.has-viewer .profile-topbar-actions { display:none; }
 }
 @media (max-width: 800px) and (prefers-reduced-motion: reduce) { .mobile-tab-add-disc { transition:none; } }
 
@@ -1025,6 +1034,15 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .settings-page { display:flex; flex-direction:column; box-sizing:border-box; width:min(560px, 100%); max-height:var(--app-panel-height, calc(100dvh - 36px)); padding:20px; border:1px solid rgba(19, 40, 56, .14); border-radius:20px; background:var(--app-panel-surface); box-shadow:0 24px 70px rgba(23, 51, 63, .25); overflow:hidden; }
 [data-resolved-theme='dark'] .settings-page { border-color:rgba(235, 246, 248, .12); }
 .settings-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 10px; }
+/* Settings and Account sub-pages: Back on the left of the header, then that page's title. */
+.settings-subpage-header { display:flex; align-items:center; gap:10px; }
+.settings-subpage-header > h2 { flex:1 1 auto; min-width:0; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.settings-subpage-header > .settings-back { flex:0 0 auto; }
+/* Computers: Account and its sub-pages are the same size as Settings. */
+@media (min-width: 801px) {
+  .settings-page, .modal-backdrop > .profile-modal { width:min(560px, 100%); height:min(700px, var(--app-panel-height, calc(100dvh - 36px))); max-height:none; }
+  .modal-backdrop > .profile-modal { overflow-y:auto; }
+}
 .settings-heading h2 { margin:0; font-size:1.6rem; }
 .settings-page .account-menu.account-menu-page { position:static !important; inset:auto !important; display:grid; gap:4px; width:auto; max-width:none; max-height:none; min-height:0; margin:0; padding:0 2px; border:0; border-radius:0; background:transparent; box-shadow:none; overflow-y:auto; -webkit-overflow-scrolling:touch; }
 /* The country list fills the page instead of a small box. */
@@ -1043,3 +1061,8 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .filter-menu-divider { height:1px; margin:6px 4px; background:color-mix(in srgb, currentColor 12%, transparent); }
 /* Your own profile: the Settings gear sits at the right of the page's top bar. */
 .profile-settings-button { display:inline-grid; place-items:center; flex:0 0 44px; width:44px; height:44px; margin-left:auto; border-radius:12px; color:inherit; text-decoration:none; }
+
+/* Section titles inside a dropdown (the sort menu's Sort and Reading). */
+.dropdown-section-label { padding:8px 10px 4px; font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#60737b; }
+.dropdown-section-label:not(:first-child) { margin-top:4px; border-top:1px solid color-mix(in srgb, currentColor 12%, transparent); padding-top:10px; }
+[data-resolved-theme='dark'] .dropdown-section-label { color:#b7cbc5; }

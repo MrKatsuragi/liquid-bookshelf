@@ -1,5 +1,6 @@
 // Isolated responsive toolbar harness; restores the real home page in finally.
 import { readFile, writeFile } from 'node:fs/promises';
+process.env.LIQUID_BOOKSHELF_HARNESS = '1'; // the shell layout steps aside for fixture pages
 import { spawn, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import assert from 'node:assert/strict';
@@ -8,7 +9,7 @@ const cli = process.env.FEEDBACK_BROWSER_CLI;
 if (!cli) throw new Error('Set FEEDBACK_BROWSER_CLI to the installed agent-browser executable.');
 const runFile = promisify(execFile);
 const root = new URL('../', import.meta.url);
-const page = new URL('app/page.js', root);
+const page = new URL('app/(shell)/page.js', root);
 const original = await readFile(page);
 const browser = async (...args) => (await runFile(cli, ['--session', 'toolbar-responsive-tests', ...args], { timeout: 30000 })).stdout;
 const evaluate = async (code) => JSON.parse((await browser('eval', code)).trim());

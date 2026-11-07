@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom';
 import { observeTitleVisibility } from '@/lib/ui/viewport-observer';
 import { createLocalObjectUrl, revokeLocalObjectUrl } from '@/lib/ui/local-object-urls';
 import { useFloatingMenu } from './use-floating-menu';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import {
   ArrowDownAZ,
   LoaderCircle,
@@ -120,15 +122,14 @@ const baseTabs = [
   { id: 'owned', name: 'Owned', icon: BookMarked, kind: 'system', group: 'ownership' },
   { id: 'lent', name: 'Lent', icon: UserRound, kind: 'system', group: 'ownership' },
   { id: 'borrowed', name: 'Borrowed', icon: BookOpen, kind: 'system', group: 'ownership' },
-  { id: 'read', name: 'Read', icon: CheckCircle2, kind: 'system', group: 'reading' },
-  { id: 'unread', name: 'Unread', icon: Circle, kind: 'system', group: 'reading' },
   // Shown only when the library holds that kind (see visibleTabs).
   { id: 'comics', name: 'Comics', icon: PanelsTopLeft, kind: 'media', media: ['comic', 'graphic_novel'], group: 'type' },
   { id: 'manga', name: 'Manga', icon: Layers, kind: 'media', media: ['manga'], group: 'type' },
 ];
 // The filter menu lists its filters under these headings, then Select Books under Manage.
 // My Library leads the menu on its own, with no heading.
-const filterGroups = [['show', null], ['reading', 'filterGroupReading'], ['ownership', 'filterGroupOwnership'], ['type', 'filterGroupType']];
+// Read / Unread is not here: it sits with the sort order (sortMenuOptions).
+const filterGroups = [['show', null], ['ownership', 'filterGroupOwnership'], ['type', 'filterGroupType']];
 const emptyDraft = {
   id: null,
   title: '',
@@ -249,19 +250,23 @@ function interactionDebugTarget(target) {
 
 export const PrivateCoverCacheContext = createContext(null);
 
-// With children (a reader's profile page), the app shows that page instead of the library
-// but keeps its windows: account settings, Friends, Inbox, Add Book and the phone bar.
+// The app stays mounted across / and /u/… (app/(shell)/layout.js). Away from /, it shows that
+// page (a reader's profile) instead of the library but keeps its windows: account settings,
+// Friends, Inbox, Add Book and the phone bar.
 export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled = false, hostedSocial = false, checklistPreview = false, children = null }) {
-  const embedded = Boolean(children);
+  const pathname = usePathname();
+  const embedded = Boolean(pathname) && pathname !== '/';
   const [session, setSession] = useState(null);
   const [arrangeMenuOpen, setArrangeMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsView, setSettingsView] = useState('main');
+  const [profileFromSettings, setProfileFromSettings] = useState(false);
   const authWelcomeRef = useRef(null);
   const [books, setBooks] = useState([]);
   const [tags, setTags] = useState([]);
   const [categories, setCategories] = useState([]);
   const [activeTab, setActiveTab] = useState('all');
+  const [readFilter, setReadFilter] = useState('all');
   const [sortBy, setSortBy] = useState('recent');
   const [searchText, setSearchText] = useState('');
   const [bookLookup, setBookLookup] = useState('');
@@ -3183,6 +3188,15 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     }
   }
 
+  const sortMenuOptions = [
+    ...localizedSortOptions.map(([value, label]) => ({ value, label, section: t('sort') })),
+    ...[['all', t('readingAll')], ['read', t('read')], ['unread', t('unread')]].map(([value, label]) => ({ value: `show:${value}`, label, section: t('filterGroupReading'), selected: readFilter === value })),
+  ];
+  const sortMenuLabel = readFilter === 'all' ? null : `${localizedSortOptions.find(([value]) => value === sortBy)?.[1] || ''} · ${t(readFilter)}`;
+  function chooseSortMenu(value) {
+    if (value.startsWith('show:')) setReadFilter(value.slice(5));
+    else setSortBy(value);
+  }
   const allTabs = useMemo(() => localizedTabs.filter(tab => tab.kind !== 'media' || tab.id === activeTab
     || books.some(book => tab.media.includes(book.media_type))), [localizedTabs, books, activeTab]);
   // The server gate already excludes Production; hosted Preview needs no local hostname.
@@ -3208,7 +3222,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     if (!embedded || !session?.user || hydrationState !== 'ready') return undefined;
     const open = (event) => {
       const kind = event.detail?.kind;
-      if (kind === 'profile') setModal('profile');
+      if (kind === 'profile') { setProfileFromSettings(false); setModal('profile'); }
       else if (kind === 'settings') openSettings();
       else if (kind === 'add') openAddBook();
       else if (['friends', 'inbox'].includes(kind) && social.active) social.open({ kind });
@@ -3224,7 +3238,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     const open = new URLSearchParams(window.location.search).get('open');
     if (!['profile', 'settings'].includes(open)) return;
     window.history.replaceState(window.history.state, '', window.location.pathname);
-    if (open === 'settings') openSettings(); else setModal('profile');
+    if (open === 'settings') openSettings(); else { setProfileFromSettings(false); setModal('profile'); }
   }, [session?.user, hydrationState, accountSetupPending]);
   // Sign-up fields outlined in red once Create Account was pressed; each clears as soon as it's fixed.
   const signupInvalid = {
@@ -3238,7 +3252,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   // How many books the library shows before "Show more": a page per screen size, reset when
   // the filter, search or sort changes.
   const [bookLimit, setBookLimit] = useState(() => bookPageSize());
-  useEffect(() => { setBookLimit(bookPageSize()); }, [activeTab, searchText, sortBy]);
+  useEffect(() => { setBookLimit(bookPageSize()); }, [activeTab, readFilter, searchText, sortBy]);
   // Set once the account's saved tours and checklist state have loaded (see loadAccountTours).
   const [toursLoadedFor, setToursLoadedFor] = useState('');
   const checklistUserId = session?.user?.id || '';
@@ -3272,7 +3286,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     book: openAddBook,
     open: () => { if (books[0]) openBookDetail(books[0]); else openAddBook(); },
     friend: () => social.open({ kind: 'friends' }),
-    avatar: () => setModal('profile'),
+    avatar: () => { setProfileFromSettings(false); setModal('profile'); },
   };
   useEffect(() => {
     const userId = session?.user?.id;
@@ -3304,7 +3318,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const displayBooks = useMemo(() => [...books, ...social.suggested], [books, social.suggested]);
   // Changing the sort or the filter shuffles the cards to their new places.
   const libraryViewRef = useRef(null);
-  useReorderAnimation(libraryViewRef, `${sortBy}|${activeTab}`);
+  useReorderAnimation(libraryViewRef, `${sortBy}|${activeTab}|${readFilter}`);
 
   const visibleBooks = useMemo(() => {
     const needle = normalizeSearchText(searchText);
@@ -3327,12 +3341,11 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         activeTab === 'all' ||
         (activeTab === 'lent' && book.status === 'lent') ||
         (activeTab === 'borrowed' && book.status === 'borrowed') ||
-        (activeTab === 'read' && book.is_read) ||
-        (activeTab === 'unread' && !book.is_read) ||
         (activeTab === 'comics' && ['comic', 'graphic_novel'].includes(book.media_type)) ||
         (activeTab === 'manga' && book.media_type === 'manga') ||
         (activeTab === 'owned' && book.status !== 'borrowed' && book.status !== 'suggested' && !book.preview_suggested);
-      return matchesSearch && matchesTab;
+      const matchesRead = readFilter === 'all' || (readFilter === 'read') === Boolean(book.is_read);
+      return matchesSearch && matchesTab && matchesRead;
     });
 
     return filtered.sort((a, b) => {
@@ -3342,7 +3355,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       if (sortBy === 'author-desc') return b.author.localeCompare(a.author);
       return new Date(b.created_at) - new Date(a.created_at);
     });
-  }, [activeTab, displayBooks, searchText, sortBy]);
+  }, [activeTab, displayBooks, readFilter, searchText, sortBy]);
 
   const dailyBook = useMemo(() => dailyLock && dailyLock.user_id === session?.user?.id && dailyLock.local_date === dailyDate
     ? books.find(book=>book.id===dailyLock.selected_book_id) || null : null,[books,dailyLock,dailyDate,session?.user?.id]);
@@ -3517,7 +3530,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       onLanguageChange: handleAppLanguageQuickChange,
       countryCode,
       onCountryChange: async (nextCountry) => { if (await saveCountryPreference(nextCountry)) setView('main'); },
-      onEditProfile: () => { close(); setModal('profile'); },
+      onEditProfile: () => { close(); setProfileFromSettings(close === closeSettings); setModal('profile'); },
       onExport: () => { close(); exportLibraryToExcel(); },
       onOpenTesterTools: session?.user?.app_metadata?.tester === true || isFeedbackAdmin ? () => { close(); setModal('tester'); } : undefined,
       // On a profile page the tour has no library to point at, so it is offered from the library only.
@@ -3540,6 +3553,16 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       t,
     };
   }
+  const lastPathRef = useRef(pathname);
+  useEffect(() => {
+    if (lastPathRef.current === pathname) return;
+    lastPathRef.current = pathname;
+    setFilterMenuOpen(false); setArrangeMenuOpen(false); setOpenMenuId(null); closeAccountMenu(); closeSettings();
+    setProfileFromSettings(false);
+    if (modal === 'profile') setModal(null);
+    if (social.state.panel) social.close();
+    window.scrollTo(0, 0);
+  });
   const Shell = embedded ? 'div' : 'main';
   return (
     <PrivateCoverCacheContext.Provider value={coverCacheContext}><Shell className={embedded ? 'app-embedded' : 'app-shell'}>
@@ -3826,8 +3849,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                   <Dropdown
                     className="mobile-menu-dropdown"
                     value={sortBy}
-                    options={localizedSortOptions.map(([value, label]) => ({ value, label }))}
-                    onChange={(value) => { setSortBy(value); setArrangeMenuOpen(false); }}
+                    options={sortMenuOptions}
+                    displayLabel={sortMenuLabel}
+                    onChange={(value) => { chooseSortMenu(value); setArrangeMenuOpen(false); }}
                     label={t('sort')}
                     leadingIcon={<ArrowDownAZ size={16} />}
                     dismissGuard={dismissInteractionGuardRef.current}
@@ -3843,8 +3867,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
               <Dropdown
                 className="sort-control"
                 value={sortBy}
-                options={localizedSortOptions.map(([value, label]) => ({ value, label }))}
-                onChange={setSortBy}
+                options={sortMenuOptions}
+                displayLabel={sortMenuLabel}
+                onChange={chooseSortMenu}
                 label={t('sort')}
                 leadingIcon={<ArrowDownAZ size={16} />}
                 dismissGuard={dismissInteractionGuardRef.current}
@@ -3861,24 +3886,17 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             <button className="add-button toolbar-add-button" onClick={openAddBook} data-tour="add-book" data-interaction-debug="add-book">
               <BookPlus size={18} /> <span>{t('addBook')}</span>
             </button>
+            {/* Your picture opens your profile page; Settings live in the ☰ menu and on your profile. */}
             <div className="account-popover-root">
-              <button
-                ref={accountButtonRef}
-                className="profile-button"
-                onClick={() => {
-                  setFilterMenuOpen(false);
-                  setOpenMenuId(null);
-                  setAccountMenuOpen((current) => !current);
-                  setAccountMenuView('main');
-                }}
-                title={t('profile')}
-                aria-haspopup="menu"
-                aria-expanded={accountMenuOpen}
-                data-tour="profile"
-                data-interaction-debug="account-trigger"
-              >
-                <Avatar email={session.user.email} src={profileImage} avatarId={profileAvatarId} username={username} />
-              </button>
+              {profilePath(username) ? (
+                <Link ref={accountButtonRef} href={profilePath(username)} className="profile-button" title={t('viewProfile')} aria-label={t('viewProfile')} data-tour="profile" data-interaction-debug="account-trigger">
+                  <Avatar email={session.user.email} src={profileImage} avatarId={profileAvatarId} username={username} />
+                </Link>
+              ) : (
+                <button ref={accountButtonRef} type="button" className="profile-button" onClick={() => { setProfileFromSettings(false); setModal('profile'); }} title={t('profile')} data-tour="profile" data-interaction-debug="account-trigger">
+                  <Avatar email={session.user.email} src={profileImage} avatarId={profileAvatarId} username={username} />
+                </button>
+              )}
             </div>
             </div>
           </section></PinnedToolbar>
@@ -4000,13 +4018,13 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       {configured && session && hydrationState === 'ready' && !accountSetupPending && !selectionMode && (
         <MobileTabBar
           embedded={embedded}
-          current={settingsOpen ? 'settings' : ['friends', 'inbox'].includes(socialPanelKind) ? socialPanelKind : embedded ? (profilePath(username) && decodeURIComponent(window.location.pathname) === profilePath(username) ? 'you' : null) : 'home'}
+          current={settingsOpen ? 'settings' : ['friends', 'inbox'].includes(socialPanelKind) ? socialPanelKind : embedded ? (profilePath(username) && decodeURIComponent(pathname) === profilePath(username) ? 'you' : null) : 'home'}
           onHome={() => { setFilterMenuOpen(false); setArrangeMenuOpen(false); closeAccountMenu(); closeSettings(); setOpenMenuId(null); if (social.state.panel) social.close(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
           onFriends={social.active ? () => openSocialPage('friends') : null}
           onInbox={social.active ? () => openSocialPage('inbox') : null}
           onAdd={() => { setArrangeMenuOpen(false); closeSettings(); if (social.state.panel) social.close(); openAddBook(); }}
           profileHref={profilePath(username)}
-          onAccount={() => { setFilterMenuOpen(false); setArrangeMenuOpen(false); setOpenMenuId(null); closeSettings(); setModal('profile'); }}
+          onAccount={() => { setFilterMenuOpen(false); setArrangeMenuOpen(false); setOpenMenuId(null); closeSettings(); setProfileFromSettings(false); setModal('profile'); }}
           count={social.active ? social.count : 0}
           avatar={<Avatar email={session.user.email} src={profileImage} avatarId={profileAvatarId} username={username} />}
           t={t}
@@ -4177,12 +4195,13 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       )}
       {modal === 'profile' && (
         <ProfileModal
+          fromSettings={profileFromSettings}
           email={session?.user?.email}
           profileImage={profileImage}
           profileAvatarId={profileAvatarId}
           profileAvatarPath={profileAvatarPath}
           username={username}
-          onClose={() => setModal(null)}
+          onClose={() => { setModal(null); if (profileFromSettings) { setProfileFromSettings(false); openSettings(); } }}
           onSave={saveProfileChanges}
           appLanguage={appLanguage}
           identities={authIdentities}
@@ -4680,8 +4699,9 @@ function AccountMenu({
   const frame = (children) => page ? (
     <div className="modal-backdrop settings-backdrop" onClick={(event) => { if (event.target === event.currentTarget) onClose?.(); }}>
       <section className="settings-page" role="dialog" aria-modal="true" aria-labelledby="settings-title" data-interaction-debug="settings-page">
-        <header className="settings-heading">
-          <h2 id="settings-title">{t('settingsTitle')}</h2>
+        <header className="settings-heading settings-subpage-header">
+          {view !== 'main' && <button type="button" className="icon-button soft settings-back" aria-label={t('back')} title={t('back')} onClick={() => setView('main')}><ChevronLeft size={20} /></button>}
+          <h2 id="settings-title">{view === 'country' ? t('countryRegion') : t('settingsTitle')}</h2>
           <button type="button" className="icon-button soft" aria-label={t('close')} title={t('close')} onClick={onClose}><X size={19} /></button>
         </header>
         <div className="account-menu account-menu-page" ref={refObject}>{children}</div>
@@ -4701,10 +4721,10 @@ function AccountMenu({
   if (view === 'country') {
     return frame(
       <>
-        <button type="button" className="account-back-row" onClick={() => setView('main')}>
+        {!page && <button type="button" className="account-back-row" onClick={() => setView('main')}>
           <ChevronRight size={15} />
           {t('countryRegion')}
-        </button>
+        </button>}
         <div className="account-menu-section account-country-section">
           <CountryPicker value={countryCode} locale={appLanguage} onChange={onCountryChange} t={t} />
         </div>
@@ -4716,11 +4736,11 @@ function AccountMenu({
     <>
       {/* Your picture and name open your profile page; account details are a row below. */}
       <div className="account-menu-profile">
-        {profilePath(username) ? <a href={profilePath(username)} className="account-menu-avatar-link" aria-label={t('viewProfile')}><Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} large /></a> : <Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} large />}
+        {profilePath(username) ? <Link href={profilePath(username)} onClick={onClose} className="account-menu-avatar-link" aria-label={t('viewProfile')}><Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} large /></Link> : <Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} large />}
         <div>
           <strong>{username || t('profile')}</strong>
           <span>{email}</span>
-          {profilePath(username) ? <a href={profilePath(username)}>{t('viewProfile')}</a> : <button type="button" onClick={onEditProfile}>{t('editYourProfile')}</button>}
+          {profilePath(username) ? <Link href={profilePath(username)} onClick={onClose}>{t('viewProfile')}</Link> : <button type="button" onClick={onEditProfile}>{t('editYourProfile')}</button>}
         </div>
       </div>
       <div className="account-menu-section">
@@ -5746,8 +5766,10 @@ function LendingDialog({ request, onClose, onConfirm, t }) {
 
 
 // Books per page in the library: fewer on phones (memory and scrolling), more on computers.
+// Long libraries show this many books at a time (then "Show more"), the same on every screen,
+// so the footer stays within reach.
 function bookPageSize() {
-  return typeof window !== 'undefined' && window.matchMedia?.('(max-width: 700px)').matches ? 120 : 240;
+  return 120;
 }
 
 // Menu tours, shown once per menu (Skip, Finish or closing the menu all count). Seen tours
@@ -5789,7 +5811,8 @@ function contextTourSteps(kind, mobile, t) {
   switch (kind) {
     case 'selection': return [step('bulk-bar', 'contextTourSelection'), step(mobile ? 'bulk-bar' : 'bulk-more', 'contextTourSelectionActions', 'bulk-bar')];
     case 'detail': return [step('detail-actions', 'contextTourDetail'), step('detail-rating', 'contextTourDetailRating'), step('detail-community', 'contextTourDetailNotes')];
-    case 'add': return [step('add-fields', 'contextTourAdd'), step('add-cover', 'contextTourAddCover')];
+    // Top to bottom as the editor is laid out: the cover comes first, then the fields.
+    case 'add': return [step('add-cover', 'contextTourAddCover'), step('add-fields', 'contextTourAdd')];
     case 'friends': return [step('friends-search', 'contextTourFriends'), step('friends-visibility', 'contextTourFriendsVisibility', 'friends-list'), step('friends-actions', 'contextTourFriendsActions', 'friends-list')];
     case 'inbox': return [step('inbox-requests', 'contextTourInbox', 'inbox-feed'), step('inbox-feed', 'contextTourInboxBooks'), step('inbox-actions', 'contextTourInboxAdd', 'inbox-feed')];
     default: return null;
@@ -5826,7 +5849,7 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, onTargetChange, mobil
           { target: 'social-inbox', title: t('tourInboxTitle'), body: t('tourInbox') },
         ] : []),
         { target: 'add-book', title: t('tourAddBookTitle'), body: t('tourAddBook') },
-        { target: 'profile', title: t('tourProfileTitle'), body: t('tourProfile') },
+        { target: 'profile', title: t('tourProfileTitle'), body: t('tourYou') },
       ]),
       ...(hasBooks ? [{ target: 'discovery', title: t('tourDiscoveryTitle'), body: t('tourDiscovery') }] : []),
       hasBooks
@@ -5925,7 +5948,9 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, onTargetChange, mobil
 
       if (shouldScroll) {
         // Centre, not start: at the top the pinned toolbar would cover the target.
-        target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' });
+        // A target taller than most of the screen (the editor's fields) is shown from its top.
+        const tall = target.getBoundingClientRect().height > window.innerHeight * 0.6;
+        target.scrollIntoView({ block: tall ? 'start' : 'center', inline: 'nearest', behavior: 'auto' });
       }
       frameId = window.requestAnimationFrame(() => {
         if (!isCurrentRequest() || !applyPlacement(target)) {
@@ -6045,7 +6070,7 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, onTargetChange, mobil
   );
 }
 
-function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath, username, appLanguage, identities, onConnectProvider, onDisconnectProvider, onSubmitEmailChange, onSubmitPasswordChange, onClose, onSave, t }) {
+function ProfileModal({ fromSettings = false, email, profileImage, profileAvatarId, profileAvatarPath, username, appLanguage, identities, onConnectProvider, onDisconnectProvider, onSubmitEmailChange, onSubmitPasswordChange, onClose, onSave, t }) {
   const [profileView, setProfileView] = useState('main');
   const [draftUsername, setDraftUsername] = useState(username || '');
   const [draftAppLanguage, setDraftAppLanguage] = useState(normalizeAppLanguage(appLanguage));
@@ -6230,9 +6255,12 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" onPointerDown={closeProfile}>
       <section className="profile-modal glass" onPointerDown={(event) => event.stopPropagation()}>
-        <div className="modal-header editor-header">
+        {/* Back sits in the header, beside the title of the page you are on: from a sub-page back to
+            Account, and from Account back to Settings when it was opened there. */}
+        <div className="modal-header editor-header settings-subpage-header">
+          {(profileView !== 'main' || fromSettings) && <button type="button" className="icon-button soft settings-back" onClick={closeProfile} title={t('back')} aria-label={t('back')}><ChevronLeft size={20} /></button>}
           <h2>{profileView === 'main' ? t('accountSettings') : profileView === 'avatar' ? t('editProfilePicture') : profileView === 'email' ? t('changeEmailAddress') : t('changePassword')}</h2>
-          {profileView === 'main' && <button type="button" className="icon-button soft" onClick={closeProfile} title={t('close')} aria-label={t('close')}><X size={18} /></button>}
+          {profileView === 'main' && !fromSettings && <button type="button" className="icon-button soft" onClick={closeProfile} title={t('close')} aria-label={t('close')}><X size={18} /></button>}
         </div>
         {profileView === 'main' && (
           <>
@@ -6246,7 +6274,7 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
                 <strong>{savedProfile.username || t('readerFallback')}</strong>
                 <span>{email || t('notSignedIn')}</span>
               </div>
-              {profilePath(savedProfile.username) && <a className="soft-button account-view-profile" href={profilePath(savedProfile.username)}><UserRound size={15} /> {t('viewProfile')}</a>}
+              {profilePath(savedProfile.username) && <Link className="soft-button account-view-profile" href={profilePath(savedProfile.username)} onClick={onClose}><UserRound size={15} /> {t('viewProfile')}</Link>}
             </div>
             <section className="account-group" aria-labelledby="account-profile-title">
               <h3 id="account-profile-title">{t('accountProfileSection')}</h3>

@@ -1,23 +1,15 @@
 import Link from 'next/link';
 import { cookies, headers } from 'next/headers';
-import { Library, Lock } from 'lucide-react';
+import { ChevronLeft, Library, Lock } from 'lucide-react';
 import { socialSession } from '@/lib/server/social-session';
 import { createTranslator } from '@/lib/i18n';
 import { isProfileHandle, profileImageUrl, profileLanguage, profileLibraryQuery, profileNextOffset, profilePath } from '@/lib/profile/view';
 import { buildDefaultAvatarSvg, defaultAvatarOptions } from '@/lib/ui/default-avatars';
-import { AddFriendButton, PickFavoritesPrompt, ProfileCover, ProfileFavorites, ProfileLibrary, ProfileShareMenu } from '@/components/reader-profile';
+import { AddFriendButton, PickFavoritesPrompt, ProfileBio, ProfileCover, ProfileFavorites, ProfileLibrary, ProfileShareMenu } from '@/components/reader-profile';
 import { PROFILE_EDIT_EVENT, ProfileEditor } from '@/components/reader-profile-editor';
-import { PROFILE_LANGUAGE_COOKIE, ProfileAccountMenu, ProfileSettingsButton } from '@/components/profile-account-menu';
-import BookshelfApp from '@/components/bookshelf-app';
+import { PROFILE_LANGUAGE_COOKIE, ProfileSettingsButton } from '@/components/profile-account-menu';
 import { countryAppLanguage } from '@/lib/book-search/country';
-import { socialBackendEnabled } from '@/lib/social/request';
 
-// Signed-in readers get the app around the page: its windows (account settings, Friends, Inbox,
-// Add Book) open here, and phones get the same bottom bar as the library.
-function WithApp({ viewer, children }) {
-  if (!viewer) return children;
-  return <BookshelfApp liveSocialEnabled={socialBackendEnabled(process.env, 'localhost')} hostedSocial={['preview', 'production'].includes(process.env.VERCEL_ENV)} discoveryDemo={process.env.VERCEL_ENV === 'preview' || process.env.NODE_ENV === 'development'}>{children}</BookshelfApp>;
-}
 
 // One reader's page: banner, who they are, favourites and (when they allow it) the library.
 // reader_profile decides what this viewer may see; a profile that isn't theirs to see
@@ -60,18 +52,18 @@ function ProfileAvatar({ person, className = '' }) {
   return <span className={`avatar fallback profile-avatar ${className}`}>{person.username?.[0]?.toUpperCase() || 'R'}</span>;
 }
 
-// The app's own bar: the logo home, then your library and your account menu (or Sign in).
-function ProfileTopBar({ viewer, language, t, self = false }) {
+// The page's bar: Your library on the left, the logo in the middle (just the logo on phones)
+// and Settings on the right; signed out, a Sign in button instead.
+function ProfileTopBar({ viewer, t }) {
   return (
-    <header className={viewer ? "profile-topbar has-viewer" : "profile-topbar"}>
-      <Link href="/" className="brand-button profile-brand"><span className="app-logo"><img src="/liquid-bookshelf-icon.png" alt="" /></span><span>Liquid Bookshelf</span></Link>
-      {self && <ProfileSettingsButton label={t('settingsTitle')} />}
-      <nav className="profile-topbar-actions">
-        {viewer ? <>
-          <Link href="/" className="soft-button"><Library size={17} /><span>{t('profileBackToLibrary')}</span></Link>
-          <ProfileAccountMenu trigger={<ProfileAvatar person={viewer} />} userId={viewer.userId} username={viewer.username} email={viewer.email} profilePath={profilePath(viewer.username)} language={language} />
-        </> : <Link href="/" className="primary-button">{t('signIn')}</Link>}
-      </nav>
+    <header className={viewer ? 'profile-topbar has-viewer' : 'profile-topbar'}>
+      <div className="profile-topbar-side">
+        {viewer && <Link href="/" className="soft-button profile-topbar-library"><ChevronLeft size={18} /><Library size={17} /><span>{t('profileBackToLibrary')}</span></Link>}
+      </div>
+      <Link href="/" className="brand-button profile-brand" aria-label="Liquid Bookshelf"><span className="app-logo"><img src="/liquid-bookshelf-icon.png" alt="" /></span><span className="profile-brand-name">Liquid Bookshelf</span></Link>
+      <div className="profile-topbar-side end">
+        {viewer ? <ProfileSettingsButton label={t('settingsTitle')} /> : <Link href="/" className="primary-button profile-topbar-signin">{t('signIn')}</Link>}
+      </div>
     </header>
   );
 }
@@ -97,10 +89,10 @@ export default async function ReaderProfilePage({ params }) {
   const t = createTranslator(language);
 
   if (!profile) return (
-    <WithApp viewer={viewer}><main className="reader-profile-page">
-      <ProfileTopBar viewer={viewer} language={language} t={t} />
+    <main className="reader-profile-page">
+      <ProfileTopBar viewer={viewer} t={t} />
       <section className="profile-card profile-missing"><Lock size={30} /><h1>{t('profileNotFound')}</h1><p>{t('profileNotFoundBody')}</p></section>
-    </main></WithApp>
+    </main>
   );
 
   const self = profile.relation === 'self', full = profile.access !== 'limited', path = profilePath(profile.username);
@@ -108,8 +100,8 @@ export default async function ReaderProfilePage({ params }) {
   const relationChip = { friend: 'profileFriendChip', sent: 'profileRequestSent', received: 'profileRequestReceived' }[profile.relation];
   const stats = full && profile.stats ? [['books', 'profileBooks'], ['thisYear', 'profileThisYear'], ['read', 'profileRead'], ['friends', 'profileFriends']].filter(([key]) => Number.isFinite(profile.stats[key])) : [];
   return (
-    <WithApp viewer={viewer}><main className="reader-profile-page">
-      <ProfileTopBar viewer={viewer} language={language} t={t} self={self} />
+    <main className="reader-profile-page">
+      <ProfileTopBar viewer={viewer} t={t} />
       <ProfileBanner profile={profile} />
       <header className="profile-head">
         <ProfileAvatar person={profile} className="profile-head-avatar" />
@@ -122,7 +114,7 @@ export default async function ReaderProfilePage({ params }) {
           {path && (self || full) && <ProfileShareMenu path={path} isPublic={profile.public} self={self} language={language} />}
         </div>
         <div className="profile-head-main">
-          {full && profile.bio && <p className="profile-bio">{profile.bio}</p>}
+          {full && profile.bio && <ProfileBio text={profile.bio} />}
           {since && <p className="profile-since">{t('profileReaderSince', { date: since })}</p>}
         </div>
         {stats.length > 0 && (
@@ -152,6 +144,6 @@ export default async function ReaderProfilePage({ params }) {
         </section>
       )}
       {!profile.signedIn && <p className="profile-signup"><Link href="/">{t('profileSignIn')}</Link></p>}
-    </main></WithApp>
+    </main>
   );
 }
