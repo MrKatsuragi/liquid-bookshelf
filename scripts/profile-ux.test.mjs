@@ -6,7 +6,9 @@ assert.match(source, /import[\s\S]*ChevronLeft[\s\S]*from 'lucide-react'/);
 const profile = source.slice(source.indexOf('function ProfileModal'), source.indexOf('function Avatar'));
 const password = source.slice(source.indexOf('function PasswordChangePanel'), source.indexOf('function Cover'));
 
-assert.match(profile, /useState\('main'\)/);
+// The window opens on the main view unless a profile page asks for its settings.
+assert.match(profile, /initialView = 'main'/);
+assert.match(profile, /useState\(initialView\)/);
 assert.match(profile, /setUsernameAvailability\('idle'\)/);
 assert.match(profile, /profile-avatar-button/);
 assert.doesNotMatch(profile, /profile-summary-card profile-avatar-trigger/);
