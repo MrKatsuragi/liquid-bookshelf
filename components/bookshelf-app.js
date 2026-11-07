@@ -119,7 +119,8 @@ const baseTabs = [
   { id: 'manga', name: 'Manga', icon: Layers, kind: 'media', media: ['manga'], group: 'type' },
 ];
 // The filter menu lists its filters under these headings, then Select Books under Manage.
-const filterGroups = [['show', 'filterGroupShow'], ['reading', 'filterGroupReading'], ['ownership', 'filterGroupOwnership'], ['type', 'filterGroupType']];
+// My Library leads the menu on its own, with no heading.
+const filterGroups = [['show', null], ['reading', 'filterGroupReading'], ['ownership', 'filterGroupOwnership'], ['type', 'filterGroupType']];
 const emptyDraft = {
   id: null,
   title: '',
@@ -280,6 +281,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const [acceptLegal, setAcceptLegal] = useState(false);
   // Set by the first Create Account press: from then on, missing or wrong fields are outlined in red.
   const [signupTried, setSignupTried] = useState(false);
+  // The username copied over from the sign-in box, so a later identifier replaces it instead of sticking.
+  const carriedUsernameRef = useRef('');
   const [editFromDetail, setEditFromDetail] = useState(false);
   const [legalSaving, setLegalSaving] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -1563,7 +1566,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       if (data?.user && !data.user.identities?.length) {
         // Long enough to read the whole thing; tapping it still closes it.
         showNotice(t('emailAlreadyRegistered'), 'warning', { duration: 10000 });
-        setAuthMode('signin');
         return;
       }
       showNotice(t('accountCreated'), 'success');
@@ -3595,9 +3597,17 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                   // The sign-in box takes a username or an email: carry it to the matching sign-up field, and back.
                   if (authMode === 'signup') {
                     if (!email.trim() && username.trim()) setEmail(username.trim());
-                  } else if (email.trim() && !email.includes('@')) {
-                    if (!username.trim()) setUsername(email.trim());
-                    setEmail('');
+                  } else {
+                    const identifier = email.trim();
+                    const carried = carriedUsernameRef.current;
+                    if (identifier && !identifier.includes('@')) {
+                      setUsername(identifier);
+                      setEmail('');
+                      carriedUsernameRef.current = identifier;
+                    } else if (carried && username.trim() === carried) {
+                      setUsername('');
+                      carriedUsernameRef.current = '';
+                    }
                   }
                   setAuthMode(authMode === 'signup' ? 'signin' : 'signup');
                 }}
@@ -3662,7 +3672,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                     if (!groupTabs.length) return null;
                     return (
                       <Fragment key={group}>
-                        <div className="mobile-menu-label filter-group-label">{t(labelKey)}</div>
+                        {labelKey && <div className="mobile-menu-label filter-group-label">{t(labelKey)}</div>}
                         {groupTabs.map((tab) => {
                           const TabIcon = tab.icon || Tag;
                           return (
@@ -4997,6 +5007,32 @@ export function BookModal({
                 </div>
               </div>
               {coverSearchMessage && <p className={coverSearch === 'none' || coverSearch === 'needTitle' ? 'cover-search-message warning' : 'cover-search-message'} role="status">{coverSearchMessage}</p>}
+              {orderedCoverCandidates.length > 0 && (
+                <div className="cover-picker">
+                  <span>{t('otherCovers')}</span>
+                  <div className="cover-strip" aria-label={t('chooseAnotherCover')}>
+                    {orderedCoverCandidates
+                      .map((book) => {
+                        const coverUrl = book.displayCover || book.cover_url;
+                        return (
+                          <button
+                            type="button"
+                            key={`${book.id}-cover`}
+                            className={draft.cover_url === coverUrl ? 'selected' : ''}
+                            onClick={() => {
+                              preloadCoverUrl(coverUrl);
+                              revokeLocalObjectUrl(draft.coverPreviewUrl);
+                              setDraft({ ...draft, cover_url: coverUrl, cover_path: '', cover_display_url: '', coverFile: null, coverPreviewUrl: '', removeCover: false });
+                            }}
+                            title={t('useCoverFrom', { title: book.displayTitle || book.title })}
+                          >
+                            <Cover book={{ ...book, cover_url: coverUrl }} />
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
+              )}
               </div>
               <div className="selected-book-fields" data-tour="add-fields">
                 <BookFieldSearch field="title" label={t('title')} listLabel={t('fieldSuggestionsLabel', { label: t('title') })} value={draft.title} locale={locale} language={searchLanguage} country={countryCode}
@@ -5057,32 +5093,6 @@ export function BookModal({
                 />
               </div>{/* Series and issue only matter for comics and manga; they ease in when chosen. */}
               {['comic', 'graphic_novel', 'manga'].includes(draft.media_type) && <><div className="editor-field editor-reveal">{t('series')}<input aria-label={t('series')} placeholder={t('seriesPlaceholder')} value={draft.series || ''} onChange={event => setDraft({ ...draft, series: event.target.value })} /></div><div className="editor-field editor-reveal">{t('issueNumber')}<input aria-label={t('issueNumber')} placeholder={t('issuePlaceholder')} value={draft.issue_number || ''} onChange={event => setDraft({ ...draft, issue_number: event.target.value })} /></div></>}</div>
-            {orderedCoverCandidates.length > 0 && (
-              <div className="cover-picker">
-                <span>{t('otherCovers')}</span>
-                <div className="cover-strip" aria-label={t('chooseAnotherCover')}>
-                  {orderedCoverCandidates
-                    .map((book) => {
-                      const coverUrl = book.displayCover || book.cover_url;
-                      return (
-                        <button
-                          type="button"
-                          key={`${book.id}-cover`}
-                          className={draft.cover_url === coverUrl ? 'selected' : ''}
-                          onClick={() => {
-                            preloadCoverUrl(coverUrl);
-                            revokeLocalObjectUrl(draft.coverPreviewUrl);
-                            setDraft({ ...draft, cover_url: coverUrl, cover_path: '', cover_display_url: '', coverFile: null, coverPreviewUrl: '', removeCover: false });
-                          }}
-                          title={t('useCoverFrom', { title: book.displayTitle || book.title })}
-                        >
-                          <Cover book={{ ...book, cover_url: coverUrl }} />
-                        </button>
-                      );
-                    })}
-                </div>
-              </div>
-            )}
 
             {coverUploadError && <p className="profile-error">{coverUploadError}</p>}
 
@@ -6584,6 +6594,14 @@ function PasswordChangePanel({ onBack, onSubmit, t }) {
 // so decoded-image memory follows what is near the viewport, not the library's size
 // (iPhone Safari kills the page at about 2 GB; see the JetsamEvent of 2026-11-04).
 const coverUnloadMargin = '1500px 0px';
+// Muted bookcloth shades for covers drawn from the title; the same title always gets the same one.
+const CLOTH_COLORS = ['#6b3434', '#2f5550', '#4a5a32', '#4d3d63', '#6e5228', '#2f4560', '#5a3a4f', '#3f5a5f'];
+export function clothColor(title = '') {
+  let hash = 0;
+  for (const char of title) hash = (hash * 31 + char.codePointAt(0)) >>> 0;
+  return CLOTH_COLORS[hash % CLOTH_COLORS.length];
+}
+
 export function Cover({ book, large = false, priority = false, full = false }) {
   const [failedUrl, setFailedUrl] = useState('');
   const context=useContext(PrivateCoverCacheContext);
@@ -6619,9 +6637,13 @@ export function Cover({ book, large = false, priority = false, full = false }) {
 
   // One element in both states, so the observer keeps watching the same node.
   const showImage = Boolean(coverUrl) && failedUrl !== coverUrl && (full || near);
+  // A book with no cover at all (or a broken one) gets a cloth cover with its title, at full size;
+  // a private cover that is still loading keeps the plain placeholder so nothing flashes.
+  const titled = full && !showImage && Boolean(book.title) && (coverUrl ? failedUrl === coverUrl : !image);
   return (
-    <span ref={element} className={`book-cover${large ? ' large' : ''}${showImage ? '' : ' placeholder'}`}>
-      {showImage ? <img
+    <span ref={element} className={`book-cover${large ? ' large' : ''}${titled ? ' titled' : showImage ? '' : ' placeholder'}`}
+      {...(titled ? { style: { '--cloth': clothColor(book.title) }, role: 'img', 'aria-label': `${book.title} cover` } : {})}>
+      {titled ? <span className="titled-cover-text"><strong>{book.title}</strong>{book.author && <small>{book.author}</small>}</span> : showImage ? <img
           src={coverUrl}
           alt={`${book.title || 'Book'} cover`}
           loading={priority ? 'eager' : 'lazy'}

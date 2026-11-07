@@ -84,7 +84,7 @@ test('Add Book embeds search in metadata fields and retains ISBN scanning', asyn
 test('Add Book metadata fields appear in order with translated labels', async () => {
   const source = await readFile(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
   const gridStart = source.indexOf('<div className="metadata-grid">');
-  const gridEnd = source.indexOf('{orderedCoverCandidates', gridStart);
+  const gridEnd = source.indexOf('{coverUploadError', gridStart);
   const metadataGrid = source.slice(gridStart, gridEnd);
 
   assert.ok(gridStart >= 0 && gridEnd > gridStart);

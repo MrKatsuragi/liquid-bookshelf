@@ -36,11 +36,11 @@
 .detail-actions button svg { width:16px; height:16px; flex:none; }
 /* All four share the soft surface. Delete is muted destructive; the read button is coloured
    by what it does: green marks as read, magenta marks as unread (the chip colours). */
-.detail-actions .detail-delete { color:#9a3324; border-color:rgba(154,51,36,.32); }
-[data-resolved-theme='dark'] .detail-actions .detail-delete { color:#f4a690; background:rgba(150,52,40,.3); border-color:rgba(244,166,144,.28); }
-.detail-actions .detail-read { color:#08642c; }
+.detail-actions .detail-delete, .social-row-actions .social-ignore { color:#9a3324; border-color:rgba(154,51,36,.32); }
+[data-resolved-theme='dark'] .detail-actions .detail-delete, [data-resolved-theme='dark'] .social-row-actions .social-ignore { color:#f4a690; background:rgba(150,52,40,.3); border-color:rgba(244,166,144,.28); }
+.detail-actions .detail-read, .social-row-actions .social-accept { color:#08642c; }
 .detail-actions .detail-read[aria-pressed='true'] { color:#8f1f78; }
-[data-resolved-theme='dark'] .detail-actions .detail-read { color:#8ee6a3; }
+[data-resolved-theme='dark'] .detail-actions .detail-read, [data-resolved-theme='dark'] .social-row-actions .social-accept { color:#8ee6a3; }
 [data-resolved-theme='dark'] .detail-actions .detail-read[aria-pressed='true'] { color:#f59ae3; }
 /* Per-friend library sharing: hidden reads quieter than shared. */
 .social-library-toggle { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:6px 10px; border-radius:999px; font-size:12px; font-weight:800; flex:0 0 auto; }
@@ -55,7 +55,8 @@
 [data-resolved-theme='dark'] .badge.suggested { background:#42374e; color:#e2d2ef; border-color:#625071; }
 .preview-recommendation-note { padding:18px; border-radius:16px; background:#edf0e9; align-self:start; line-height:1.6; }
 [data-resolved-theme='dark'] .preview-recommendation-note { background:#2c3d3d; }
-.social-count { display:inline-grid; place-items:center; min-width:21px; height:21px; padding:0 5px; border-radius:20px; background:#345c62; color:#fff; font-size:11px; font-weight:800; }
+/* Something waits in the Inbox: a red badge, the same wherever it shows. */
+.social-count { display:inline-grid; place-items:center; min-width:19px; height:19px; padding:0 5px; border-radius:20px; background:#c4554a; color:#fff; font-size:10px; font-weight:800; box-shadow:0 0 0 2px var(--room-surface, #fff); }
 .social-tour-example { display:contents; }
 .social-backdrop { z-index:1600; padding:24px; overflow:hidden; overscroll-behavior:none; touch-action:pan-y; }
 .social-panel { width:min(720px,100%); max-height:calc(100dvh - 48px); overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; -webkit-overflow-scrolling:touch; padding:26px; border-radius:24px; color:#203d45; background:#f6f7f0; box-shadow:0 28px 90px #142a3c30; }
@@ -83,7 +84,10 @@
 .social-person strong { font-size:14px; overflow-wrap:anywhere; }
 .social-person .avatar { flex:0 0 36px; width:36px; height:36px; }
 .social-row-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
-.social-row-actions button,.social-back { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:40px; font-size:12px; padding:9px 12px; }
+/* Same shape as the Book Detail actions: soft surface, icon + label, 13px. */
+.social-row-actions button,.social-back { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; font-size:13px; line-height:1.2; padding:8px 10px; white-space:nowrap; }
+.social-row-actions button svg { width:16px; height:16px; flex:none; }
+.social-hub-card strong .social-count { margin-left:8px; vertical-align:middle; }
 .social-readonly-label { display:flex; gap:8px; align-items:center; color:#607871; font-size:13px; font-weight:700; }
 .social-library-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(126px,1fr)); gap:16px; margin-top:22px; }
 .social-library-book { min-width:0; height:100%; display:grid; grid-template-rows:auto minmax(2.6em,auto) minmax(2.8em,auto) auto; align-content:start; }
@@ -102,8 +106,8 @@
 .social-book-summary h3 { font-family:Georgia,serif; font-size:19px; margin:0; line-height:1.25; overflow-wrap:anywhere; }
 .social-book-summary p { font-size:13px; margin:6px 0; }
 .social-book-summary small { font-size:11px; line-height:1.5; color:#687e74; }
-.social-inbox .primary-button { width:auto; flex:1; }
-.social-inbox .danger-button { width:auto; flex:0 0 auto; }
+
+
 .social-share-message { margin:0; padding:13px 15px; border-left:3px solid var(--room-accent,#527b74); border-radius:4px 12px 12px 4px; background:#ffffffa3; color:#405b56; font:italic 17px/1.5 Georgia,serif; overflow-wrap:anywhere; }
 .social-empty { text-align:center; padding:28px 10px; color:#637d77; }
 /* An empty inbox: just the message, centred in the sheet. */
@@ -144,21 +148,20 @@
 .social-demo-note { background:none; margin:12px 3px 20px; padding:0; color:var(--room-muted); }
 .social-friend { border:1px solid var(--room-edge); padding:14px; border-radius:16px; margin:9px 0; background:var(--room-surface); box-shadow:inset 0 1px 0 #ffffff30; }
 .social-friend .social-row-actions { gap:6px; }
-.social-friend .social-row-actions button { font-size:12px; padding:8px 10px; }
+
 .social-recommendation { background:var(--room-surface); border-color:var(--room-edge); border-radius:19px; box-shadow:inset 0 1px 0 #ffffff30; }
 .social-recommendation .social-book-summary { padding:14px 0; margin:0; border-block:1px solid var(--room-edge); }
 .social-recommendation>.social-row-actions { margin-top:14px; }
 .social-library-book { padding:12px; border:1px solid var(--room-edge); border-radius:16px; background:var(--room-surface); }
 .social-library-book img { max-width:80px; }
-.social-count { background:#dbe7df; color:#345c53; font-size:10px; min-width:19px; height:19px; }
 .social-shelf-entry { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 4px; margin:0 0 6px; }
 .social-shelf-entry > span { display:flex; align-items:center; gap:7px; color:#607d77; font-size:12px; }
 .social-shelf-entry > div { display:flex; gap:7px; }
 .social-shelf-entry button { display:flex; align-items:center; gap:7px; min-height:40px; border-radius:12px; padding:8px 12px; font-size:12px; }
 .social-steps { list-style:none; display:flex; padding:0; margin:0 0 20px; justify-content:space-between; gap:8px; }
 .social-steps li { display:flex; align-items:center; gap:7px; font-size:12px; color:var(--room-muted); }
-.social-steps li > span { display:grid; place-items:center; border:1px solid var(--room-edge); border-radius:50%; width:23px; height:23px; }
-.social-steps .current { font-weight:800; color:var(--room-accent); }.social-steps :is(.current,.complete) > span { background:var(--room-surface); border-color:var(--room-accent); }
+.social-steps li > .social-step-dot { display:grid; place-items:center; border:1px solid var(--room-edge); border-radius:50%; width:23px; height:23px; }
+.social-steps .current { font-weight:800; color:var(--room-accent); }.social-steps :is(.current,.complete) > .social-step-dot { background:var(--room-surface); border-color:var(--room-accent); }
 .social-share-flow > h3 { margin-top:18px; font-family:Georgia,serif; font-size:22px; }
 .social-book-choice { position:relative; display:grid; grid-template-columns:54px minmax(0,1fr) 34px; align-items:center; gap:13px; border:1px solid var(--room-edge); background:var(--room-surface); border-radius:16px; padding:12px; margin:9px 0; min-height:100px; overflow:hidden; transition:border-color 180ms ease,background 180ms ease,box-shadow 180ms ease; }
 .social-book-choice .book-cover.large { width:48px; flex:0 0 48px; border-radius:6px; }.social-book-choice strong { font-family:Georgia,serif; font-size:17px; line-height:1.3; }.social-book-choice small { font-size:12px; line-height:1.4; }
@@ -177,7 +180,7 @@
 [data-resolved-theme='dark'] .social-heading,[data-resolved-theme='dark'] .social-library-book,[data-resolved-theme='dark'] .social-book-choice { background:var(--room-surface); border-color:var(--room-edge); }
 [data-resolved-theme='dark'] .social-panel .is-selected { background:#344e48; border-color:var(--room-accent); }
 [data-resolved-theme='dark'] .social-share-message{background:#263c40;color:#d3e1dc}[data-resolved-theme='dark'] .social-share-footer{background:color-mix(in srgb,#22343b 94%,transparent)}
-[data-resolved-theme='dark'] .social-count { background:#3c5650; color:#d6e7db; }[data-resolved-theme='dark'] .social-shelf-entry > span { color:#b6cbc2; }
+[data-resolved-theme='dark'] .social-count { background:#d0604f; }[data-resolved-theme='dark'] .social-shelf-entry > span { color:#b6cbc2; }
 [data-resolved-theme='dark'] .detail-header-author { color:#b6cbc2; }
 @media(max-width:600px) {
  .social-panel { padding:14px; }.social-heading { padding:24px 14px 18px; border-radius:16px; }.social-heading h2 { font-size:23px; }.social-heading .community-eyebrow { font-size:9px; }.social-demo-note { font-size:11px; line-height:1.5; }

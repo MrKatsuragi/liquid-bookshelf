@@ -280,11 +280,15 @@
    current step filled. More room below it sets it apart from the step's own title. */
 .social-share-flow > .social-steps { display: flex; justify-content: space-between; gap: 0; margin: 4px 0 10px; padding: 0; list-style: none; }
 .social-share-flow > .social-steps li { position: relative; flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: .78rem; text-align: center; }
-.social-share-flow > .social-steps li > span { position: relative; z-index: 1; display: grid; place-items: center; width: 30px; height: 30px; border: 1.5px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 50%; background: var(--app-panel-surface); font-size: .8rem; font-weight: 700; }
+/* Each circle is a button: a step opens once the ones before it are filled in. */
+.social-share-flow > .social-steps li > .social-step-dot { position: relative; z-index: 1; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1.5px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 50%; background: var(--app-panel-surface); color: inherit; font-family: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
+.social-share-flow > .social-steps li > .social-step-dot::before { content: ''; position: absolute; inset: -7px; border-radius: 50%; }
+.social-share-flow > .social-steps li > .social-step-dot:disabled { cursor: default; }
+.social-share-flow > .social-steps li:not(.current, .complete) > .social-step-dot:disabled { opacity: .5; }
 .social-share-flow > .social-steps li:not(:last-child)::after { content: ''; position: absolute; top: 15px; left: calc(50% + 19px); right: calc(-50% + 19px); height: 2px; border-radius: 2px; background: color-mix(in srgb, currentColor 18%, transparent); }
 .social-share-flow > .social-steps li.complete:not(:last-child)::after { background: #4f9a6a; }
-.social-share-flow > .social-steps li.complete > span { border-color: #4f9a6a; background: #4f9a6a; color: #fff; }
-.social-share-flow > .social-steps li.current > span { border-color: var(--room-accent, #527b74); background: var(--room-accent, #527b74); color: var(--app-panel-surface); }
+.social-share-flow > .social-steps li.complete > .social-step-dot { border-color: #4f9a6a; background: #4f9a6a; color: #fff; }
+.social-share-flow > .social-steps li.current > .social-step-dot { border-color: var(--room-accent, #527b74); background: var(--room-accent, #527b74); color: var(--app-panel-surface); }
 .social-share-flow > .social-steps li.current { font-weight: 700; }
 /* Each step's title sits close to its own summary line, such as the selected-books count. */
 .social-share-content > h3,
@@ -304,6 +308,13 @@
 }
 .social-share-footer strong { max-width: none; font-family: inherit; font-size: 15px; font-weight: 700; }
 .social-share-footer button { min-height: 44px; padding: 0 18px; border-radius: 12px; font-size: 15px; }
+.social-share-footer-actions { display: flex; flex: 0 0 auto; gap: 8px; }
+.social-share-footer .social-previous { gap: 4px; padding: 0 14px 0 10px; }
+/* Friends order: a small two-way switch beside the count. */
+.social-section > h3:has(.social-sort) { justify-content: flex-start; }
+.social-section > h3 > .social-sort { display: inline-flex; margin-left: auto; padding: 2px; border: 1px solid var(--room-edge); border-radius: 10px; }
+.social-sort button { min-height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.social-sort button[aria-pressed='true'] { background: var(--room-accent, #527b74); color: var(--app-panel-surface, #fff); }
 .social-share-content { padding-bottom: 12px; }
 :is(.confirm-dialog, .social-confirm-dialog, .feedback-discard-popup, .update-splash) {
   width: min(420px, 100%);
@@ -396,7 +407,9 @@
   .modal-backdrop {
     padding: calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
   }
-  :is(.book-modal, .profile-modal, .social-panel, .feedback-compose-dialog, .feedback-dialog) {
+  /* Profile is short: it fits its content instead of leaving empty space under the version line. */
+  .profile-modal { width: 100%; height: auto; }
+  :is(.book-modal, .social-panel, .feedback-compose-dialog, .feedback-dialog) {
     width: 100%;
     height: var(--app-panel-height);
     min-height: 0;
@@ -682,5 +695,18 @@
 /* Find Cover's result, right under the cover. */
 .editor-cover-column { display: grid; align-content: start; gap: 10px; min-width: 0; }
 .cover-search-message { margin: 0; font-size: .9rem; line-height: 1.45; }
+/* Other covers sit in the cover column: a full-width strip on phones (under the buttons),
+   two per row on wider screens so they never run under the fields. */
+.editor-cover-column > .cover-picker { margin-top: 4px; }
+/* No cover: a cloth binding with the title and author, sized to the cover. */
+.book-cover.titled { container-type: inline-size; display: grid; padding: 9%; background: linear-gradient(100deg, rgb(0 0 0 / .22) 0 5%, rgb(255 255 255 / .06) 6% 8%, transparent 9%), var(--cloth); color: #f3e9d2; text-align: center; }
+.book-cover.titled::before { content: ''; position: absolute; inset: 6% 6% 6% 11%; border: 1px solid rgb(243 233 210 / .45); border-radius: 3px; pointer-events: none; }
+.titled-cover-text { display: grid; align-content: center; gap: 8cqi; min-width: 0; padding-left: 4%; }
+.titled-cover-text strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 5; font: 700 12cqi/1.15 Georgia, 'Times New Roman', serif; overflow-wrap: anywhere; }
+.titled-cover-text small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 7.5cqi; letter-spacing: .06em; text-transform: uppercase; opacity: .85; }
+@media (min-width: 701px) {
+  .editor-cover-column .cover-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 360px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+  .editor-cover-column .cover-strip .book-cover { width: 100%; }
+}
 .cover-search-message.warning { color: #a3562f; }
 [data-resolved-theme='dark'] .cover-search-message.warning { color: #f0b48a; }

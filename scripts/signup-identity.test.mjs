@@ -14,8 +14,12 @@ test('sign-up for an email that already has an account says so instead of "check
   for (const language of ['en', 'tr', 'de']) assert.notEqual(createTranslator(language)('emailAlreadyRegistered'), 'emailAlreadyRegistered', language);
 });
 
-test('a sign-in identifier without @ moves to Username on Create account, not Email', () => {
-  assert.ok(app.includes("} else if (email.trim() && !email.includes('@')) {\n                    if (!username.trim()) setUsername(email.trim());\n                    setEmail('');"));
+test('a sign-in identifier without @ moves to Username on Create account, and a later one replaces it', () => {
+  assert.ok(app.includes("if (identifier && !identifier.includes('@')) {\n                      setUsername(identifier);\n                      setEmail('');\n                      carriedUsernameRef.current = identifier;"));
+  // Coming back with an email clears the username that was only carried over.
+  assert.ok(app.includes("} else if (carried && username.trim() === carried) {\n                      setUsername('');"));
+  // It stays on Create account after the existing-account message: no silent jump to Sign in.
+  assert.ok(!app.includes("{ duration: 10000 });\n        setAuthMode('signin');"));
 });
 
 test('sign-up outlines missing or wrong fields in red after the first press, Terms text included', () => {

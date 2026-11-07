@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { socialLastActivity } from '../lib/social/backend.js';
+import { createTranslator } from '../lib/i18n.js';
+
+const social = readFileSync(new URL('../components/preview-social.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../app/social-preview.css', import.meta.url), 'utf8');
+
+test('last activity is the newest friendship or book share with each friend', () => {
+  const friendships = [{ requester_user_id: 'me', recipient_user_id: 'a', created_at: '2026-01-01T00:00:00Z', accepted_at: '2026-01-02T00:00:00Z' },
+    { requester_user_id: 'b', recipient_user_id: 'me', created_at: '2026-02-01T00:00:00Z', accepted_at: null }];
+  const shares = [{ sender_user_id: 'a', recipient_user_id: 'me', created_at: '2026-03-01T00:00:00Z', responded_at: '2026-03-05T00:00:00Z' },
+    { sender_user_id: 'me', recipient_user_id: 'b', created_at: '2026-02-10T00:00:00Z', responded_at: null }];
+  assert.deepEqual(socialLastActivity('me', friendships, shares), { a: '2026-03-05T00:00:00Z', b: '2026-02-10T00:00:00Z' });
+  assert.deepEqual(socialLastActivity('me', friendships, null), { a: '2026-01-02T00:00:00Z', b: '2026-02-01T00:00:00Z' });
+});
+
+test('Friends can be ordered by last activity or A–Z', () => {
+  assert.ok(social.includes("[friendOrder,setFriendOrder]=useState('recent')"));
+  assert.ok(social.includes("friendOrder==='recent'?(state.lastActivity?.[b.id]||'').localeCompare(state.lastActivity?.[a.id]||'')||byName(a,b):byName(a,b)"));
+  for (const language of ['en', 'tr', 'de']) {
+    const t = createTranslator(language);
+    for (const key of ['socialSortFriends', 'socialSortRecent', 'socialSortName', 'previous']) assert.notEqual(t(key), key, `${language} ${key}`);
+  }
+});
+
+test('Ignore has an icon like Accept, and Inbox actions use the Book Detail button style', () => {
+  assert.ok(social.includes("<button className=\"soft-button social-ignore\" onClick={()=>act({type:'ignore-request',id})}><X size={16}/>"));
+  assert.ok(social.includes("<button className=\"soft-button social-ignore\" onClick={()=>act({type:'ignore',id:item.id})}><X size={16}/>"));
+  assert.ok(!social.includes("className=\"danger-button\" onClick={()=>act({type:'ignore"));
+  assert.ok(css.includes('.detail-actions .detail-delete, .social-row-actions .social-ignore {'));
+  assert.ok(css.includes('.detail-actions .detail-read, .social-row-actions .social-accept {'));
+});
+
+test('waiting requests and books show a red badge, the hub Inbox card included', () => {
+  assert.ok(css.includes('background:#c4554a; color:#fff;'));
+  assert.ok(social.includes("<strong>{t('socialInbox')}{social.count>0&&<span className=\"social-count\">{social.count}</span>}</strong>"));
+});
+
+test('Share: circles open earlier or filled-in steps; Previous steps back, the header back leaves Share', () => {
+  assert.ok(social.includes("stageReachable=stage=>stage==='book'||(selectedBooks.length>0&&(stage==='friend'||Boolean(selectedFriend)))"));
+  assert.ok(social.includes('disabled={current||!stageReachable(stage)} onClick={()=>setShareStage(stage)}'));
+  assert.ok(social.includes("{shareStageIndex>0&&<button type=\"button\" className=\"soft-button social-previous\""));
+  assert.ok(social.includes('nested=state.panelStack.length>0;'));
+});
+
+test('other covers sit in the cover column, and a book without a cover gets a titled cloth cover', () => {
+  const column = app.indexOf('<div className="editor-cover-column">'), fields = app.indexOf('<div className="selected-book-fields"', column);
+  const picker = app.indexOf('<div className="cover-picker">', column);
+  assert.ok(column > 0 && picker > column && picker < fields);
+  assert.ok(app.includes("const titled = full && !showImage && Boolean(book.title) && (coverUrl ? failedUrl === coverUrl : !image);"));
+});
