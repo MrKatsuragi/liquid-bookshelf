@@ -230,6 +230,11 @@ function isValidUsernameValue(value) {
   return normalized.length >= 3 && normalized.length <= 32 && /^[\p{L}\p{N}_.-]+$/u.test(normalized);
 }
 
+// A typed address with a broken %-escape must not crash the page.
+function safeDecodePath(value = '') {
+  try { return decodeURIComponent(value); } catch { return value; }
+}
+
 function readPreAuthLanguage() {
   const value = window.localStorage.getItem(preAuthLanguageKey);
   return ['en', 'tr', 'de'].includes(value) ? value : null;
@@ -3219,7 +3224,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   // On a profile page, its own menu asks the app to open account settings here (the event is
   // cancelled to say it was handled), so nothing navigates back to the library.
   useEffect(() => {
-    if (!embedded || !session?.user || hydrationState !== 'ready') return undefined;
+    // Accounts still choosing a username or accepting the Terms finish that in the library first.
+    if (!embedded || !session?.user || hydrationState !== 'ready' || accountSetupPending) return undefined;
     const open = (event) => {
       const kind = event.detail?.kind;
       if (kind === 'profile') { setProfileFromSettings(false); setModal('profile'); }
@@ -4018,7 +4024,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       {configured && session && hydrationState === 'ready' && !accountSetupPending && !selectionMode && (
         <MobileTabBar
           embedded={embedded}
-          current={settingsOpen ? 'settings' : ['friends', 'inbox'].includes(socialPanelKind) ? socialPanelKind : embedded ? (profilePath(username) && decodeURIComponent(pathname) === profilePath(username) ? 'you' : null) : 'home'}
+          current={settingsOpen ? 'settings' : ['friends', 'inbox'].includes(socialPanelKind) ? socialPanelKind : embedded ? (profilePath(username) && safeDecodePath(pathname) === profilePath(username) ? 'you' : null) : 'home'}
           onHome={() => { setFilterMenuOpen(false); setArrangeMenuOpen(false); closeAccountMenu(); closeSettings(); setOpenMenuId(null); if (social.state.panel) social.close(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
           onFriends={social.active ? () => openSocialPage('friends') : null}
           onInbox={social.active ? () => openSocialPage('inbox') : null}
@@ -4027,7 +4033,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
           // Already on your profile (say with Inbox open over it): the link has nowhere to go, so
           // the tap closes what is open and returns to the top of the page instead.
           onProfile={(event) => {
-            if (decodeURIComponent(pathname) !== profilePath(username)) return;
+            if (safeDecodePath(pathname) !== profilePath(username)) return;
             event.preventDefault();
             setFilterMenuOpen(false); setArrangeMenuOpen(false); setOpenMenuId(null); closeAccountMenu(); closeSettings();
             if (modal === 'profile') setModal(null);

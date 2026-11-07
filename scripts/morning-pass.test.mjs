@@ -143,7 +143,12 @@ test('opening a profile shows its loading screen at once and loads the data in o
 });
 
 test('phones: tapping your picture on your own profile closes what is open; the profile bar starts with the logo', () => {
-  assert.ok(app.includes('if (decodeURIComponent(pathname) !== profilePath(username)) return;'));
+  assert.ok(app.includes('if (safeDecodePath(pathname) !== profilePath(username)) return;'));
   assert.ok(read('components/mobile-tab-bar.js').includes('onClick={(event) => { lightHaptic(); onProfile?.(event); }}'));
   assert.ok(consistency.includes('.profile-topbar > .profile-topbar-side:first-child { display:none; }'));
+});
+
+test('a broken %-escape in the address cannot crash the app; profile pages respect pending account setup', () => {
+  assert.ok(!app.includes('decodeURIComponent(pathname)') && app.includes('function safeDecodePath('));
+  assert.ok(app.includes("if (!embedded || !session?.user || hydrationState !== 'ready' || accountSetupPending) return undefined;"));
 });
