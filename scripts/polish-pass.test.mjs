@@ -53,7 +53,7 @@ test('sign-up is one form with all four fields; the empty library offers Add Boo
 
 test('loading screens and busy dots wait a second; the card chip is a label; book and Friends taps give a haptic', () => {
   assert.ok(readFileSync(new URL('../lib/ui/use-delayed.js', import.meta.url), 'utf8').includes('export const LOADING_DELAY_MS = 500;'));
-  assert.ok(app.includes("hydrationState === 'loading' && <LibrarySkeleton"));
+  assert.ok(app.includes("hydrationState === 'loading' && !embedded && <LibrarySkeleton"));
   // The icon sits inside the busy label, so the dots replace both.
   assert.ok(app.includes("<BusyLabel busy={saving} busyLabel={t('saving')}><Check size={18} /> {mode === 'add' ? t('saveBook') : t('saveChanges')}</BusyLabel>"));
   assert.ok(!app.includes('badge-toggle'));

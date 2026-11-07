@@ -37,7 +37,7 @@ test('username availability is a check or a cross inside the box, not a sentence
 
 test('accounts without a username (Google sign-ups) choose one before anything else', () => {
   assert.ok(app.includes("const usernamePending = Boolean(session?.user) && hydrationState === 'ready' && profileReady && !username.trim();"));
-  assert.ok(app.includes('{legalPending && !usernamePending && ('));
+  assert.ok(app.includes('{legalPending && !usernamePending && !embedded && ('));
   assert.ok(app.includes('suspended={tourActive || Boolean(contextTour) || accountSetupPending}'));
   for (const language of ['en', 'tr', 'de']) {
     const t = createTranslator(language);

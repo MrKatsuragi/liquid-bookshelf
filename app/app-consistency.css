@@ -364,7 +364,10 @@
   .menu-popover button { min-height:38px; padding:0 10px; gap:10px; border-radius:8px; font-size:.92rem; }
   .menu-popover button svg { width:16px; height:16px; }
 }
+/* Computers: every grid row is as tall as the tallest card. Phones: each row fits its own
+   cards (cards in one row share a height), so short rows take less room. */
 .library-view:is(.medium, .cover) { grid-auto-rows: 1fr; align-items: stretch; }
+@media (max-width: 800px) { .library-view:is(.medium, .cover) { grid-auto-rows: auto; } }
 :is(.library-view, .tour-target-clone) .book-card:is(.medium, .cover) { height: 100%; align-self: stretch; min-width: 0; }
 :is(.library-view, .tour-target-clone) .book-card.medium {
   --grid-cover-width: clamp(4.75rem, 6vw, 5.5rem);
@@ -844,7 +847,8 @@
   .profile-book-grid { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px 10px; }
   .profile-book strong { font-size:.8rem; }
   .profile-book > span { font-size:.72rem; }
-  .profile-bio { font-size:.92rem; }
+  /* Phones show the whole bio (at most 280 characters); computers keep three lines. */
+  .profile-bio { display:block; overflow:visible; -webkit-line-clamp:unset; font-size:.92rem; }
   .profile-topbar-actions > a:not(.profile-topbar-avatar) span { display:none; }
   .profile-topbar-actions > a:not(.profile-topbar-avatar) { width:44px; padding:0; justify-content:center; }
   /* On phones the share menu opens as a sheet at the bottom, always inside the screen. */
@@ -930,9 +934,12 @@ button.account-row:hover { background:color-mix(in srgb, currentColor 5%, transp
 .account-row-value .avatar :is(svg, img) { width:100%; height:100%; }
 .account-row-action { flex:0 0 auto; min-height:34px; padding:0 12px; border-radius:9px; font-size:.82rem; }
 .account-row-field { cursor:text; }
+/* .profile-modal label is a two-row grid elsewhere; the Username row stays one line. */
+.profile-modal label.account-row-field { display:flex; gap:12px; color:inherit; font-size:inherit; font-weight:inherit; }
 .account-row-field .username-field { flex:1 1 auto; min-width:0; }
-.profile-modal .account-row-field input { width:100%; height:38px; padding:0 40px 0 0; border:0; background:transparent; color:inherit; font:inherit; font-weight:600; text-align:right; box-shadow:none; outline:none; }
-.account-row-field .username-status-icon { right:4px; }
+.profile-modal .account-row-field input { width:100%; height:38px; padding:0; border:0; background:transparent; color:inherit; font:inherit; font-weight:600; text-align:right; box-shadow:none; outline:none; }
+.account-row-field .username-status-icon { right:0; }
+.profile-modal .account-row-field .username-field:has(.username-status-icon) input { padding-right:30px; }
 .account-save-bar { position:sticky; bottom:calc(-1 * var(--app-panel-padding)); gap:8px; margin:16px calc(-1 * var(--app-panel-padding)) 0; padding:12px var(--app-panel-padding); border-top:1px solid color-mix(in srgb, currentColor 10%, transparent); background:var(--app-panel-surface); }
 .profile-modal .profile-version { margin-top:18px; padding-top:10px; }
 @media (max-width: 520px) {
@@ -963,11 +970,41 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .profile-favorite-slots li > .book-cover { width:100%; height:100%; margin:0; border-radius:6px; }
 .profile-favorite-slots li > .book-cover img { width:100%; height:100%; object-fit:cover; }
 .profile-favorite-remove { z-index:1; box-shadow:0 2px 8px rgb(0 0 0 / .3); }
-/* Phones: the Inbox bell stays in the toolbar beside the Friends button, outside any menu, and
-   carries the unread count (the Friends button no longer repeats it). */
+
+/* Phones: one bottom bar on every signed-in page (library and profiles): Home, Friends, a round
+   Add Book button, Inbox and your picture. The top bar keeps the menu, search and Sort & View. */
+.mobile-tabbar, .arrange-popover-root { display:none; }
 @media (max-width: 800px) {
-  .toolbar-right .social-toolbar .social-toolbar-inbox { display:flex !important; position:relative; width:44px; min-width:44px; height:44px; min-height:44px; padding:0; justify-content:center; }
-  .toolbar-right .social-toolbar .social-toolbar-inbox > span:not(.social-count) { display:none; }
-  .toolbar-right .social-toolbar .social-toolbar-compact .social-count { display:none; }
-  .toolbar-right .social-toolbar { gap:7px; }
+  :root { --tabbar-height:64px; --tabbar-room:calc(var(--tabbar-height) + 22px + env(safe-area-inset-bottom)); }
+  .toolbar-left .arrange-popover-root { display:flex; flex:0 0 44px; }
+  .arrange-menu { left:auto; right:0; }
+  .arrange-menu .mobile-menu-dropdown { width:100%; }
+  .mobile-tabbar { position:fixed; z-index:calc(var(--z-toolbar) + 5); left:max(12px, env(safe-area-inset-left)); right:max(12px, env(safe-area-inset-right)); bottom:calc(10px + env(safe-area-inset-bottom)); display:flex; align-items:center; max-width:520px; height:var(--tabbar-height); margin:0 auto; padding:0 6px; border:1px solid rgba(19, 40, 56, .14); border-radius:999px; background:#f2f5f3; box-shadow:0 14px 34px rgba(33, 61, 74, .2); box-sizing:border-box; }
+  [data-resolved-theme='dark'] .mobile-tabbar { border-color:rgba(235, 246, 248, .12); background:#1e242a; box-shadow:0 16px 40px rgba(0, 0, 0, .45); }
+  .mobile-tab { flex:1 1 0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-width:0; height:100%; padding:0; border:0; border-radius:999px; background:transparent; color:#60737b; font:inherit; font-size:11px; font-weight:700; line-height:1.1; text-decoration:none; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  [data-resolved-theme='dark'] .mobile-tab { color:#a9bcbf; }
+  .mobile-tab > span:last-child { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .mobile-tab:is(.is-current, .is-open), [data-resolved-theme='dark'] .mobile-tab:is(.is-current, .is-open) { color:inherit; }
+  .mobile-tab:active { background:color-mix(in srgb, currentColor 8%, transparent); }
+  .mobile-tab-icon { position:relative; display:inline-flex; }
+  .mobile-tab-icon .social-count { position:absolute; top:-6px; right:-10px; min-width:18px; height:18px; font-size:10px; box-shadow:0 0 0 2px #f2f5f3; }
+  [data-resolved-theme='dark'] .mobile-tab-icon .social-count { box-shadow:0 0 0 2px #1e242a; }
+  /* The middle button is a larger disc that rises out of the bar. */
+  .mobile-tab-add { flex:0 0 72px; overflow:visible; }
+  .mobile-tab-add:active { background:transparent; }
+  .mobile-tab-add-disc { display:grid; place-items:center; width:58px; height:58px; margin-top:-22px; border-radius:50%; background:#132838; color:#fff; box-shadow:0 0 0 5px #f2f5f3, 0 10px 22px rgba(19, 40, 56, .3); transition:transform 140ms ease; }
+  [data-resolved-theme='dark'] .mobile-tab-add-disc { background:#cddce0; color:#142027; box-shadow:0 0 0 5px #1e242a, 0 10px 24px rgba(0, 0, 0, .5); }
+  .mobile-tab-add:active .mobile-tab-add-disc { transform:scale(.94); }
+  .mobile-tab-avatar { display:inline-flex; width:24px; height:24px; border-radius:50%; }
+  .mobile-tab-avatar .avatar { width:24px; height:24px; margin:0; font-size:.7rem; }
+  .mobile-tab-avatar .avatar :is(img, svg) { width:100%; height:100%; }
+  .mobile-tab-you.is-open .mobile-tab-avatar { box-shadow:0 0 0 2px currentColor; }
+  /* Room under the last books and the profile page so nothing hides behind the bar. */
+  .app-shell:has(> .mobile-tabbar), .app-embedded:has(> .mobile-tabbar) .reader-profile-page { padding-bottom:var(--tabbar-room); }
+  :root:has(.mobile-tabbar) :is(.notice, .social-toast, .getting-started) { bottom:calc(var(--tabbar-room) + 4px); }
+  /* The account menu opens as a sheet just above the bar. */
+  .account-menu, [data-resolved-theme] .account-menu { top:auto !important; bottom:var(--tabbar-room); left:12px !important; right:12px; width:auto; max-height:calc(100dvh - var(--tabbar-room) - 24px - env(safe-area-inset-top)); }
+  /* Profile pages: the bar replaces the Library button and picture in the page's top bar. */
+  .profile-topbar.has-viewer .profile-topbar-actions { display:none; }
 }
+@media (max-width: 800px) and (prefers-reduced-motion: reduce) { .mobile-tab-add-disc { transition:none; } }

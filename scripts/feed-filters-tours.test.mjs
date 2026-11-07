@@ -34,11 +34,15 @@ test('filters: My Library is every book, Ownership has Owned, Lent and Borrowed'
   }
 });
 
-test('phones: the tour shows the Reading together button, then opens it for Friends and Inbox', () => {
-  assert.ok(app.includes("...(mobileTargets ? [{ target: 'social-hub', title: t('tourHubTitle'), body: t('tourHub') }] : []),"));
-  assert.ok(app.includes("{ target: mobileTargets ? 'hub-friends' : 'social-friends'"));
-  assert.ok(app.includes("['hub-friends', 'hub-inbox'].includes(tourTarget)"));
-  assert.ok(social.includes('data-tour="hub-friends"') && social.includes('data-tour="hub-inbox"'));
+test('phones: the tour points at Sort & View, then the bottom bar (Friends, Inbox, Add Book, account)', () => {
+  assert.ok(app.includes("? [{ target: 'arrange', title: t('tourArrangeTitle'), body: t('tourArrange') }]"));
+  assert.ok(app.includes("{ target: mobileTargets ? 'tab-friends' : 'social-friends'"));
+  assert.ok(app.includes("{ target: mobileTargets ? 'tab-inbox' : 'social-inbox'"));
+  assert.ok(app.includes("{ target: mobileTargets ? 'tab-add' : 'add-book'"));
+  assert.ok(app.includes("{ target: mobileTargets ? 'tab-profile' : 'profile'"));
+  const bar = readFileSync(new URL('../components/mobile-tab-bar.js', import.meta.url), 'utf8');
+  for (const target of ['tab-friends', 'tab-inbox', 'tab-add', 'tab-profile']) assert.ok(bar.includes(`data-tour="${target}"`), target);
+  assert.ok(app.includes('data-tour="arrange"'));
 });
 
 test('Friends and Inbox tours have three steps each, every target on the page', () => {

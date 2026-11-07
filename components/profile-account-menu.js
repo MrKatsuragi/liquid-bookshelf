@@ -7,6 +7,7 @@ import { appLanguages, createTranslator } from '@/lib/i18n';
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 import FeedbackMenu from '@/components/feedback-menu';
 import FeedbackForm from '@/components/feedback-form';
+import { requestShellWindow } from '@/components/mobile-tab-bar';
 
 const THEME_KEY = 'liquid-bookshelf:theme';
 export const PROFILE_LANGUAGE_COOKIE = 'liquid-bookshelf-language';
@@ -74,7 +75,7 @@ export function ProfileAccountMenu({ trigger, userId, username, email, profilePa
             </div>
             <div className="account-menu-section">
               <span className="menu-section-label">{t('menuSettings')}</span>
-              <a className="account-menu-row" role="menuitem" href="/?open=profile"><span><UserRound size={16} /> {t('accountSettings')}</span><ChevronRight size={15} /></a>
+              <a className="account-menu-row" role="menuitem" href="/?open=profile" onClick={(event) => { if (requestShellWindow('profile')) { event.preventDefault(); setOpen(false); setView('main'); } }}><span><UserRound size={16} /> {t('accountSettings')}</span><ChevronRight size={15} /></a>
               {row(<Palette size={16} />, t('appearance'), () => setView('appearance'), <><small>{t(theme)}</small><ChevronRight size={15} /></>)}
               {row(<Globe2 size={16} />, t('language'), () => setView('language'), <><small>{appLanguages.find(([code]) => code === language)?.[1]}</small><ChevronRight size={15} /></>)}
               <a className="account-menu-row" role="menuitem" href="/"><span><Library size={16} /> {t('profileBackToLibrary')}</span></a>

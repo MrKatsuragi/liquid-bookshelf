@@ -73,11 +73,25 @@ test('profile header: picture half on the banner, name row on it, three-line bio
   assert.ok(consistency.includes('.profile-book-grid { grid-template-columns:repeat(3, minmax(0, 1fr));'));
 });
 
-test('one search bar everywhere; profile menu matches the library menu; Inbox bell stays out on phones', () => {
+test('one search bar everywhere; profile menu matches the library menu', () => {
   assert.match(read('components/reader-profile-editor.js'), /profile-favorite-search search-filter/);
   assert.match(read('components/reader-profile.js'), /profile-library-search search-filter/);
   assert.ok(social.includes('<span className="search-filter"><Search size={18}/>'));
   assert.match(read('components/profile-account-menu.js'), /className="account-menu-row danger"/);
   assert.ok(consistency.includes('a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }'));
-  assert.ok(consistency.includes('.toolbar-right .social-toolbar .social-toolbar-inbox { display:flex !important;'));
+});
+
+test('phones: bottom bar on every signed-in page, profile pages open the app windows in place', () => {
+  const bar = read('components/mobile-tab-bar.js'), page = read('app/u/[username]/page.js');
+  assert.ok(bar.includes('className="mobile-tab mobile-tab-add"') && bar.includes('className="mobile-tab-avatar"'));
+  assert.ok(app.includes('{embedded && children}') && app.includes('<MobileTabBar'));
+  assert.ok(page.includes('<WithApp viewer={viewer}>'));
+  assert.match(read('components/profile-account-menu.js'), /requestShellWindow\('profile'\)/);
+  assert.ok(consistency.includes('.profile-topbar.has-viewer .profile-topbar-actions { display:none; }'));
+  // Sort and View moved out of the filter menu into their own button.
+  assert.ok(!app.includes('mobile-menu-controls') && app.includes('className="tabs open arrange-menu"'));
+  // Phone grid rows fit their own cards; the Username row stays on one line; phones show the whole bio.
+  assert.ok(consistency.includes('@media (max-width: 800px) { .library-view:is(.medium, .cover) { grid-auto-rows: auto; } }'));
+  assert.ok(consistency.includes('.profile-modal label.account-row-field { display:flex;'));
+  assert.ok(consistency.includes('.profile-bio { display:block; overflow:visible; -webkit-line-clamp:unset;'));
 });

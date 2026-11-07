@@ -8,6 +8,15 @@ import { buildDefaultAvatarSvg, defaultAvatarOptions } from '@/lib/ui/default-av
 import { AddFriendButton, PickFavoritesPrompt, ProfileCover, ProfileFavorites, ProfileLibrary, ProfileShareMenu } from '@/components/reader-profile';
 import { PROFILE_EDIT_EVENT, ProfileEditor } from '@/components/reader-profile-editor';
 import { PROFILE_LANGUAGE_COOKIE, ProfileAccountMenu } from '@/components/profile-account-menu';
+import BookshelfApp from '@/components/bookshelf-app';
+import { socialBackendEnabled } from '@/lib/social/request';
+
+// Signed-in readers get the app around the page: its windows (account settings, Friends, Inbox,
+// Add Book) open here, and phones get the same bottom bar as the library.
+function WithApp({ viewer, children }) {
+  if (!viewer) return children;
+  return <BookshelfApp liveSocialEnabled={socialBackendEnabled(process.env, 'localhost')} hostedSocial={['preview', 'production'].includes(process.env.VERCEL_ENV)} discoveryDemo={process.env.VERCEL_ENV === 'preview' || process.env.NODE_ENV === 'development'}>{children}</BookshelfApp>;
+}
 
 // One reader's page: banner, who they are, favourites and (when they allow it) the library.
 // reader_profile decides what this viewer may see; a profile that isn't theirs to see
@@ -53,7 +62,7 @@ function ProfileAvatar({ person, className = '' }) {
 // The app's own bar: the logo home, then your library and your account menu (or Sign in).
 function ProfileTopBar({ viewer, language, t }) {
   return (
-    <header className="profile-topbar">
+    <header className={viewer ? "profile-topbar has-viewer" : "profile-topbar"}>
       <Link href="/" className="brand-button profile-brand"><span className="app-logo"><img src="/liquid-bookshelf-icon.png" alt="" /></span><span>Liquid Bookshelf</span></Link>
       <nav className="profile-topbar-actions">
         {viewer ? <>
@@ -83,10 +92,10 @@ export default async function ReaderProfilePage({ params }) {
   const t = createTranslator(language);
 
   if (!profile) return (
-    <main className="reader-profile-page">
+    <WithApp viewer={viewer}><main className="reader-profile-page">
       <ProfileTopBar viewer={viewer} language={language} t={t} />
       <section className="profile-card profile-missing"><Lock size={30} /><h1>{t('profileNotFound')}</h1><p>{t('profileNotFoundBody')}</p></section>
-    </main>
+    </main></WithApp>
   );
 
   const self = profile.relation === 'self', full = profile.access !== 'limited', path = profilePath(profile.username);
@@ -94,7 +103,7 @@ export default async function ReaderProfilePage({ params }) {
   const relationChip = { friend: 'profileFriendChip', sent: 'profileRequestSent', received: 'profileRequestReceived' }[profile.relation];
   const stats = full && profile.stats ? [['books', 'profileBooks'], ['thisYear', 'profileThisYear'], ['read', 'profileRead'], ['friends', 'profileFriends']].filter(([key]) => Number.isFinite(profile.stats[key])) : [];
   return (
-    <main className="reader-profile-page">
+    <WithApp viewer={viewer}><main className="reader-profile-page">
       <ProfileTopBar viewer={viewer} language={language} t={t} />
       <ProfileBanner profile={profile} />
       <header className="profile-head">
@@ -138,6 +147,6 @@ export default async function ReaderProfilePage({ params }) {
         </section>
       )}
       {!profile.signedIn && <p className="profile-signup"><Link href="/">{t('profileSignIn')}</Link></p>}
-    </main>
+    </main></WithApp>
   );
 }
