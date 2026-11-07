@@ -1248,16 +1248,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     cacheSaveChainRef.current=cacheSaveChainRef.current.then(()=>libraryCache.saveLibrary(books,tags,categories)).then(()=>libraryCache.pruneImages(cachePruneStateRef.current.books,cachePruneStateRef.current.avatarPath)).catch(()=>{});
   }, [books,tags,categories,booksLoaded,librarySynced,libraryCache,authReady,session?.user?.id,profileReady,profileAvatarPath]);
 
-  async function clearCachedLibrary() {
-    const cache=await ensureLocalCache();
-    if(!cache) {showNotice(t('cacheUnavailable'),'warning');return;}
-    cacheClearBaselineRef.current={books,tags,categories};
-    await cacheSaveChainRef.current;
-    const cleared=await cache.clearLibrary();
-    try { localStorage.removeItem(profileSnapshotKey(currentUserIdRef.current)); } catch { /* Storage may be unavailable. */ }
-    showNotice(cleared?t('cacheCleared'):t('cacheClearFailed'),'info');
-  }
-
   async function getBookCoverSignedUrl(path) {
     if (!supabase || !path) return '';
     return storageUrlCacheRef.current.resolve(currentUserIdRef.current, bookCoverBucket, path, async () => {
@@ -3788,10 +3778,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                   setAccountMenuView('main');
                   setFeedbackModal({ kind, userId: session.user.id });
                 }}
-                onClearCachedLibrary={() => {
-                  setAccountMenuOpen(false);
-                  setConfirmRequest({title:t('clearCacheTitle'),message:t('clearCacheMessage'),confirmLabel:t('clearCacheConfirm'),danger:true,onConfirm:async()=>{setConfirmRequest(null);await clearCachedLibrary();}});
-                }}
                 isFeedbackAdmin={isFeedbackAdmin}
                 refObject={accountMenuRef}
                 style={accountMenuPosition}
@@ -4567,7 +4553,6 @@ function CountryPicker({ value, locale, onChange, t }) {
 function AccountMenu({
   onOpenSocial,
   socialCount,
-  onClearCachedLibrary,
   onOpenFeedback,
   isFeedbackAdmin,
   refObject,
@@ -4710,7 +4695,6 @@ function AccountMenu({
           </button>
         )}
       </div>
-      <div className="account-menu-section"><span className="menu-section-label">{t('menuCached')}</span><button type="button" className="account-menu-row" role="menuitem" onClick={onClearCachedLibrary}><span><Eraser size={16}/> {t('menuClearCache')}</span></button></div>
       <FeedbackMenu isAdmin={isFeedbackAdmin} onOpenFeedback={onOpenFeedback} t={t} />
       {/* Always within reach, however long the library is. */}
       <div className="account-menu-section"><span className="menu-section-label">{t('legalMenuLabel')}</span>
@@ -6150,78 +6134,77 @@ function ProfileModal({ email, profileImage, profileAvatarId, profileAvatarPath,
     }
   }
 
-  function availabilityMessage() {
-    if (usernameAvailability === 'checking') return <p className="profile-inline-status checking">{t('checkingAvailability')}</p>;
-    if (usernameAvailability === 'available') return <p className="profile-inline-status available">✓ {t('usernameAvailable')}</p>;
-    if (usernameAvailability === 'taken') return <p className="profile-inline-status taken">✕ {t('usernameTaken')}</p>;
-    if (usernameAvailability === 'invalid') return <p className="profile-inline-status taken">⚠ {t('usernameRules')}</p>;
-    if (usernameAvailability === 'unavailable') return <p className="profile-inline-status taken">{t('usernameAvailabilityUnavailable')}</p>;
-    return null;
-  }
-
-  function renderConnectedAccounts() {
-    return (
-      <div className="profile-edit-section connected-accounts profile-connected-top">
-        <div className="profile-section-heading"><strong>{t('connectedAccounts')}</strong></div>
-        {['google'].map((provider) => {
-          const identity = identities?.find((item) => item.provider === provider);
-          const connected = Boolean(identity);
-          return (
-            <div className="connected-account-row" key={provider}>
-              <img className="oauth-provider-mark google connected-google-icon" src="/assets/google-icon.jpg" alt="" aria-hidden="true" />
-              <strong>Google</strong>
-              <span className="connected-account-status">{connected ? t('connected') : t('notConnected')}</span>
-              {connected ? (
-                <button type="button" className="ghost-button connected-account-action" onClick={() => onDisconnectProvider(provider)} disabled={(identities || []).length <= 1}>
-                  {t('disconnect')}
-                </button>
-              ) : (
-                <button type="button" className="secondary-button connected-account-action" onClick={() => onConnectProvider(provider)}>{t('connect')}</button>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    );
-  }
-
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" onPointerDown={closeProfile}>
       <section className="profile-modal glass" onPointerDown={(event) => event.stopPropagation()}>
         <div className="modal-header editor-header">
-          <h2>{profileView === 'main' ? t('profile') : profileView === 'avatar' ? t('editProfilePicture') : profileView === 'email' ? t('changeEmailAddress') : t('changePassword')}</h2>
+          <h2>{profileView === 'main' ? t('accountSettings') : profileView === 'avatar' ? t('editProfilePicture') : profileView === 'email' ? t('changeEmailAddress') : t('changePassword')}</h2>
           {profileView === 'main' && <button type="button" className="icon-button soft" onClick={closeProfile} title={t('close')} aria-label={t('close')}><X size={18} /></button>}
         </div>
         {profileView === 'main' && (
           <>
-            <div className="profile-card profile-summary-card">
-              <span className="profile-avatar-with-badge">
-                <button type="button" className="profile-avatar-button" onClick={() => setProfileView('avatar')} aria-label={t('editProfilePicture')}>
-                  <Avatar email={email} src={draftImage} avatarId={draftAvatarId} username={draftUsername} large />
-                  <span className="profile-avatar-camera"><Camera size={15} /></span>
-                </button>
-              </span>
-              <strong>{draftUsername || t('readerFallback')}</strong>
-              <span>{email || t('notSignedIn')}</span>
-              {profilePath(savedProfile.username) && <a className="soft-button profile-view-link" href={profilePath(savedProfile.username)}><UserRound size={15} /> {t('viewProfile')}</a>}
-            </div>
-            {renderConnectedAccounts()}
-            <div className="profile-edit-section">
-              <label>
-                {t('username')}
-                <input id="profile-username" name="profile-username" autoComplete="username" value={draftUsername} onChange={(event) => setDraftUsername(event.target.value)} placeholder={t('username')} />
-              </label>
-              {availabilityMessage()}
-              <div className="profile-nav-rows">
-                <button type="button" className="profile-nav-row" onClick={() => setProfileView('email')}><span><Mail size={16} /> {t('changeEmailAddress')}</span><ChevronRight size={16} aria-hidden="true" /></button>
-                <button type="button" className="profile-nav-row" onClick={() => setProfileView('password')}><span><LockKeyhole size={16} /> {t('changePassword')}</span><ChevronRight size={16} aria-hidden="true" /></button>
+            {/* Who you are, then two grouped lists (profile, sign-in) like a phone's settings. */}
+            <div className="account-identity">
+              <button type="button" className="profile-avatar-button" onClick={() => setProfileView('avatar')} aria-label={t('editProfilePicture')}>
+                <Avatar email={email} src={draftImage} avatarId={draftAvatarId} username={draftUsername} large />
+                <span className="profile-avatar-camera"><Camera size={14} /></span>
+              </button>
+              <div className="account-identity-text">
+                <strong>{savedProfile.username || t('readerFallback')}</strong>
+                <span>{email || t('notSignedIn')}</span>
               </div>
-              <div className="profile-save-row">
-                <button type="button" className="primary-button" onClick={saveChanges} disabled={!dirty || saving || !usernameCanSave}>
+              {profilePath(savedProfile.username) && <a className="soft-button account-view-profile" href={profilePath(savedProfile.username)}><UserRound size={15} /> {t('viewProfile')}</a>}
+            </div>
+            <section className="account-group" aria-labelledby="account-profile-title">
+              <h3 id="account-profile-title">{t('accountProfileSection')}</h3>
+              <div className="account-list">
+                <label className="account-row account-row-field" htmlFor="profile-username">
+                  <span className="account-row-label">{t('username')}</span>
+                  <UsernameInput id="profile-username" name="profile-username" value={draftUsername} onChange={setDraftUsername} status={usernameAvailability} invalid={usernameAvailability === 'taken' || usernameAvailability === 'invalid'} t={t} />
+                </label>
+                <button type="button" className="account-row" onClick={() => setProfileView('avatar')}>
+                  <span className="account-row-label">{t('accountPicture')}</span>
+                  <span className="account-row-value"><Avatar email={email} src={draftImage} avatarId={draftAvatarId} username={draftUsername} /></span>
+                  <ChevronRight size={16} aria-hidden="true" />
+                </button>
+              </div>
+              {['invalid', 'unavailable'].includes(usernameAvailability) && <p className="profile-inline-status taken">{t(usernameAvailability === 'invalid' ? 'usernameRules' : 'usernameAvailabilityUnavailable')}</p>}
+            </section>
+            <section className="account-group" aria-labelledby="account-signin-title">
+              <h3 id="account-signin-title">{t('accountSignInSection')}</h3>
+              <div className="account-list">
+                <button type="button" className="account-row" onClick={() => setProfileView('email')}>
+                  <span className="account-row-label"><Mail size={16} /> {t('email')}</span>
+                  <span className="account-row-value">{email}</span>
+                  <ChevronRight size={16} aria-hidden="true" />
+                </button>
+                <button type="button" className="account-row" onClick={() => setProfileView('password')}>
+                  <span className="account-row-label"><LockKeyhole size={16} /> {t('password')}</span>
+                  <span className="account-row-value">{t('changePassword')}</span>
+                  <ChevronRight size={16} aria-hidden="true" />
+                </button>
+                {['google'].map((provider) => {
+                  const connected = Boolean(identities?.find((item) => item.provider === provider));
+                  return (
+                    <div className="account-row" key={provider}>
+                      <span className="account-row-label"><img className="oauth-provider-mark google" src="/assets/google-icon.jpg" alt="" aria-hidden="true" /> Google</span>
+                      <span className={`account-row-value${connected ? ' connected' : ''}`}>{connected ? t('connected') : t('notConnected')}</span>
+                      {connected
+                        ? <button type="button" className="ghost-button account-row-action" onClick={() => onDisconnectProvider(provider)} disabled={(identities || []).length <= 1}>{t('disconnect')}</button>
+                        : <button type="button" className="soft-button account-row-action" onClick={() => onConnectProvider(provider)}>{t('connect')}</button>}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+            {dirty && (
+              <div className="profile-save-row account-save-bar">
+                <button type="button" className="ghost-button" onClick={() => setDraftUsername(savedProfile.username)} disabled={saving}>{t('cancel')}</button>
+                <button type="button" className="primary-button" onClick={saveChanges} disabled={saving || !usernameCanSave}>
                   <BusyLabel busy={saving} busyLabel={t('saving')}><Check size={17} /> {t('saveChanges')}</BusyLabel>
                 </button>
               </div>
-            </div>
+            )}
             <div className="profile-version" aria-label={`Liquid Bookshelf ${APP_DISPLAY_VERSION}`}>
               Liquid Bookshelf {APP_DISPLAY_VERSION}
             </div>

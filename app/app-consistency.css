@@ -715,15 +715,19 @@
    a banner, the avatar overlapping it with name, actions and counts, then favourites and
    the library under small ruled headings. Names and numbers use the app sans (lining
    figures), not the serif with old-style figures. */
-.reader-profile-page { --room-surface:#edf2ed; --room-edge:#d1dfd8; --room-accent:#527b74; --room-muted:#657c77; width:min(1100px, 100%); min-height:100dvh; margin:0 auto; padding:calc(12px + env(safe-area-inset-top)) 16px calc(48px + env(safe-area-inset-bottom)); display:grid; align-content:start; gap:22px; font-variant-numeric:lining-nums; }
+.reader-profile-page { --room-surface:#edf2ed; --room-edge:#d1dfd8; --room-accent:#527b74; --room-muted:#657c77; width:100%; min-height:100dvh; margin:0; padding:calc(14px + env(safe-area-inset-top)) clamp(16px, 3vw, 40px) calc(48px + env(safe-area-inset-bottom)); display:grid; align-content:start; gap:22px; box-sizing:border-box; font-variant-numeric:lining-nums; }
 [data-resolved-theme='dark'] .reader-profile-page { --room-surface:#2b4146; --room-edge:#455f5e; --room-accent:#9dbdb0; --room-muted:#b6cbc2; }
-.profile-topbar { position:sticky; top:calc(8px + env(safe-area-inset-top)); z-index:20; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 10px; border:1px solid rgba(19, 40, 56, .14); border-radius:14px; background:#f2f5f3; box-shadow:0 10px 28px rgba(33, 61, 74, .14); }
+/* Same surface, border and backing strip as the library toolbar. */
+.profile-topbar { position:sticky; top:calc(14px + env(safe-area-inset-top)); z-index:var(--z-toolbar); display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px; border:1px solid rgba(19, 40, 56, .14); border-radius:8px; background:#f2f5f3; box-shadow:0 10px 28px rgba(33, 61, 74, .14); }
+.profile-topbar::before { content:''; position:absolute; z-index:-1; left:-50vw; right:-50vw; top:calc(-15px - env(safe-area-inset-top)); height:calc(14px + env(safe-area-inset-top)); background:#e3eae7; pointer-events:none; }
+[data-resolved-theme='dark'] .profile-topbar::before { background:#1b2024; }
 [data-resolved-theme='dark'] .profile-topbar { border-color:rgba(235, 246, 248, .12); background:#1e242a; box-shadow:0 16px 42px rgba(0, 0, 0, .34); }
 .profile-brand { max-width:none; text-decoration:none; }
 .profile-brand .app-logo img { width:100%; height:100%; border-radius:10px; }
 .profile-topbar-actions { display:flex; align-items:center; gap:8px; }
 .profile-topbar-actions > a:not(.profile-topbar-avatar) { display:inline-flex; align-items:center; gap:7px; min-height:44px; padding:0 14px; border-radius:12px; font-size:14px; font-weight:700; text-decoration:none; }
-.profile-topbar-avatar { display:inline-flex; border-radius:50%; }
+.profile-account { position:relative; display:inline-flex; }
+.profile-topbar-avatar { display:inline-flex; padding:0; border:0; border-radius:50%; background:none; cursor:pointer; }
 .profile-topbar-avatar .avatar { width:42px; height:42px; margin:0; }
 .profile-topbar-avatar .avatar svg, .profile-topbar-avatar .avatar img { width:100%; height:100%; }
 .profile-banner { position:relative; height:clamp(150px, 26vw, 280px); overflow:hidden; border-radius:20px; background:linear-gradient(135deg, #2f5550, #1f3a40 55%, #3b3530); }
@@ -817,7 +821,9 @@
 .profile-bio-field > span { display:flex; justify-content:space-between; }
 .profile-bio-field small, .profile-favorites-field > small { color:#60737b; font-size:.8rem; font-weight:500; }
 [data-resolved-theme='dark'] :is(.profile-bio-field small, .profile-favorites-field > small) { color:#b2c5c8; }
-.profile-bio-field textarea { width:100%; min-height:84px; padding:10px 12px; border-radius:12px; font:inherit; resize:vertical; }
+.profile-bio-field textarea { width:100%; min-height:96px; padding:12px 14px; border:1px solid rgba(19, 40, 56, .14); border-radius:12px; background:rgba(255, 255, 255, .72); color:#152838; font:inherit; font-weight:500; line-height:1.5; resize:vertical; box-sizing:border-box; }
+[data-resolved-theme='dark'] .profile-bio-field textarea { border-color:rgba(235, 246, 248, .12); background:rgba(16, 20, 24, .42); color:#f2f6f7; }
+.profile-bio-field textarea:focus { outline:2px solid #527b74; outline-offset:1px; }
 .profile-favorites-field { display:grid; gap:8px; }
 .profile-field-label { font-weight:650; }
 .profile-favorite-slots { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:10px; margin:4px 0 0; padding:0; list-style:none; }
@@ -850,3 +856,39 @@
 .social-person-link:hover strong { text-decoration:underline; }
 .social-friend-identity { display:flex; flex:1 1 auto; flex-direction:column; align-items:flex-start; gap:6px; min-width:0; }
 .account-menu-avatar-link { display:inline-flex; flex:0 0 auto; border-radius:50%; }
+
+/* Account window: who you are, then grouped settings lists (profile, sign-in). */
+.account-identity { display:grid; grid-template-columns:auto minmax(0, 1fr) auto; gap:14px; align-items:center; padding:4px 0 18px; border-bottom:1px solid color-mix(in srgb, currentColor 10%, transparent); }
+.account-identity .profile-avatar-button { position:relative; padding:0; border:0; border-radius:50%; background:none; cursor:pointer; }
+.account-identity .avatar.large { width:64px; height:64px; margin:0; }
+.account-identity .avatar.large :is(svg, img) { width:100%; height:100%; }
+.account-identity .profile-avatar-camera { position:absolute; right:-2px; bottom:-2px; display:grid; place-items:center; width:24px; height:24px; border:2px solid var(--app-panel-surface); border-radius:50%; background:#527b74; color:#fff; }
+.account-identity-text { display:grid; gap:2px; min-width:0; }
+.account-identity-text strong { overflow:hidden; font-size:1.15rem; font-weight:800; text-overflow:ellipsis; white-space:nowrap; }
+.account-identity-text span { overflow:hidden; opacity:.65; font-size:.85rem; text-overflow:ellipsis; white-space:nowrap; }
+.account-view-profile { display:inline-flex; align-items:center; gap:6px; min-height:38px; padding:0 14px; border-radius:10px; font-size:13px; font-weight:700; text-decoration:none; white-space:nowrap; }
+.account-group { display:grid; gap:8px; margin-top:18px; }
+.account-group h3 { margin:0 4px; opacity:.6; font-size:.72rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
+.account-list { overflow:hidden; border:1px solid color-mix(in srgb, currentColor 12%, transparent); border-radius:14px; }
+.account-row { display:flex; align-items:center; gap:12px; width:100%; min-height:54px; padding:8px 14px; border:0; border-top:1px solid color-mix(in srgb, currentColor 9%, transparent); border-radius:0; background:transparent; color:inherit; font:inherit; text-align:left; box-sizing:border-box; }
+.account-list > .account-row:first-child { border-top:0; }
+button.account-row { cursor:pointer; }
+button.account-row:hover { background:color-mix(in srgb, currentColor 5%, transparent); }
+.account-row-label { display:inline-flex; flex:0 0 auto; align-items:center; gap:10px; font-weight:700; }
+.account-row-label .oauth-provider-mark { width:18px; height:18px; border-radius:50%; }
+.account-row-value { display:inline-flex; flex:1 1 auto; justify-content:flex-end; min-width:0; overflow:hidden; opacity:.65; font-size:.88rem; text-overflow:ellipsis; white-space:nowrap; }
+.account-row-value.connected { color:#2f8a5c; opacity:1; font-weight:700; }
+[data-resolved-theme='dark'] .account-row-value.connected { color:#5fc08a; }
+.account-row-value .avatar { width:32px; height:32px; margin:0; }
+.account-row-value .avatar :is(svg, img) { width:100%; height:100%; }
+.account-row-action { flex:0 0 auto; min-height:34px; padding:0 12px; border-radius:9px; font-size:.82rem; }
+.account-row-field { cursor:text; }
+.account-row-field .username-field { flex:1 1 auto; min-width:0; }
+.profile-modal .account-row-field input { width:100%; height:38px; padding:0 40px 0 0; border:0; background:transparent; color:inherit; font:inherit; font-weight:600; text-align:right; box-shadow:none; outline:none; }
+.account-row-field .username-status-icon { right:4px; }
+.account-save-bar { position:sticky; bottom:calc(-1 * var(--app-panel-padding)); gap:8px; margin:16px calc(-1 * var(--app-panel-padding)) 0; padding:12px var(--app-panel-padding); border-top:1px solid color-mix(in srgb, currentColor 10%, transparent); background:var(--app-panel-surface); }
+.profile-modal .profile-version { margin-top:18px; padding-top:10px; }
+@media (max-width: 520px) {
+  .account-identity { grid-template-columns:auto minmax(0, 1fr); }
+  .account-view-profile { grid-column:1 / -1; justify-content:center; }
+}

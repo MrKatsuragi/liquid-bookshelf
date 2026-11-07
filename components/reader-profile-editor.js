@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { Check, Globe2, ImagePlus, Search, Trash2, Users, X } from 'lucide-react';
 import { createTranslator } from '@/lib/i18n';
@@ -57,7 +58,7 @@ export function ProfileEditor({ profile, language }) {
   return (
     <>
       <button type="button" className="soft-button profile-edit-button" onClick={() => setOpen(true)}>{t('profileEdit')}</button>
-      {open && <ProfileEditorDialog profile={profile} supabase={supabase} t={t} onClose={() => setOpen(false)} onSaved={() => { setOpen(false); router.refresh(); }} />}
+      {open && createPortal(<ProfileEditorDialog profile={profile} supabase={supabase} t={t} onClose={() => setOpen(false)} onSaved={() => { setOpen(false); router.refresh(); }} />, document.body)}
     </>
   );
 }

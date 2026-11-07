@@ -15,7 +15,10 @@ assert.match(profile, /profileView === 'email'/);
 assert.match(profile, /profileView === 'password'/);
 assert.match(profile, /profileView === 'avatar'/);
 assert.match(profile, /<ChevronLeft size=\{16\} \/> \{t\('back'\)\}/);
-assert.match(profile, /connected-google-icon/);
+// Google sits in the Sign-in list with its mark; Save only appears once the username changes.
+assert.match(profile, /<img className="oauth-provider-mark google"/);
+assert.match(profile, /\{dirty && \(/);
+assert.match(profile, /className="account-group"/);
 assert.match(profile, /const mainDirty = draftUsername !== savedProfile\.username/);
 assert.match(profile, /const avatarDirty =/);
 assert.match(profile, /disabled=\{!avatarDirty \|\| saving\}/);

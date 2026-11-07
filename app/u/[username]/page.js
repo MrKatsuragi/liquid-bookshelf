@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { Library, Lock } from 'lucide-react';
 import { socialSession } from '@/lib/server/social-session';
 import { createTranslator } from '@/lib/i18n';
@@ -7,6 +7,7 @@ import { isProfileHandle, profileImageUrl, profileLanguage, profileLibraryQuery,
 import { buildDefaultAvatarSvg, defaultAvatarOptions } from '@/lib/ui/default-avatars';
 import { AddFriendButton, PickFavoritesPrompt, ProfileCover, ProfileFavorites, ProfileLibrary, ProfileShareMenu } from '@/components/reader-profile';
 import { PROFILE_EDIT_EVENT, ProfileEditor } from '@/components/reader-profile-editor';
+import { PROFILE_LANGUAGE_COOKIE, ProfileAccountMenu } from '@/components/profile-account-menu';
 
 // One reader's page: banner, who they are, favourites and (when they allow it) the library.
 // reader_profile decides what this viewer may see; a profile that isn't theirs to see
@@ -15,8 +16,8 @@ async function loadProfile(handle) {
   const { client, user } = await socialSession();
   if (!client) return { profile: null, books: [], viewer: null };
   // The viewer's own name and picture for the top bar (their own row only, by RLS).
-  const viewerRow = user ? (await client.from('profiles').select('username,profile_avatar_id,avatar_path').eq('user_id', user.id).maybeSingle()).data : null;
-  const viewer = viewerRow ? { userId: user.id, username: viewerRow.username, avatarId: viewerRow.profile_avatar_id, avatarRevision: viewerRow.avatar_path ? await revisionOf(viewerRow.avatar_path) : null } : null;
+  const viewerRow = user ? (await client.from('profiles').select('username,profile_avatar_id,avatar_path,app_language').eq('user_id', user.id).maybeSingle()).data : null;
+  const viewer = viewerRow ? { userId: user.id, email: user.email, language: viewerRow.app_language, username: viewerRow.username, avatarId: viewerRow.profile_avatar_id, avatarRevision: viewerRow.avatar_path ? await revisionOf(viewerRow.avatar_path) : null } : null;
   if (!isProfileHandle(handle)) return { profile: null, books: [], viewer };
   const result = await client.rpc('reader_profile', { handle });
   const profile = result.error ? null : result.data;
@@ -49,16 +50,15 @@ function ProfileAvatar({ person, className = '' }) {
   return <span className={`avatar fallback profile-avatar ${className}`}>{person.username?.[0]?.toUpperCase() || 'R'}</span>;
 }
 
-// The app's own bar: the logo home, then your library and your picture (or Sign in).
-function ProfileTopBar({ viewer, t }) {
-  const viewerPath = viewer ? profilePath(viewer.username) : '';
+// The app's own bar: the logo home, then your library and your account menu (or Sign in).
+function ProfileTopBar({ viewer, language, t }) {
   return (
     <header className="profile-topbar">
       <Link href="/" className="brand-button profile-brand"><span className="app-logo"><img src="/liquid-bookshelf-icon.png" alt="" /></span><span>Liquid Bookshelf</span></Link>
       <nav className="profile-topbar-actions">
         {viewer ? <>
           <Link href="/" className="soft-button"><Library size={17} /><span>{t('profileBackToLibrary')}</span></Link>
-          {viewerPath && <Link href={viewerPath} className="profile-topbar-avatar" aria-label={t('viewProfile')}><ProfileAvatar person={viewer} /></Link>}
+          <ProfileAccountMenu trigger={<ProfileAvatar person={viewer} />} userId={viewer.userId} username={viewer.username} email={viewer.email} profilePath={profilePath(viewer.username)} language={language} />
         </> : <Link href="/" className="primary-button">{t('signIn')}</Link>}
       </nav>
     </header>
@@ -76,13 +76,15 @@ function ProfileBanner({ profile }) {
 export default async function ReaderProfilePage({ params }) {
   const { username } = await params;
   const handle = decodeHandle(username);
-  const language = profileLanguage((await headers()).get('accept-language'));
-  const t = createTranslator(language);
   const { profile, books, viewer } = await loadProfile(handle);
+  // Your app language when signed in, then the one picked on this page, then the browser's.
+  const picked = (await cookies()).get(PROFILE_LANGUAGE_COOKIE)?.value;
+  const language = ['en', 'tr', 'de'].includes(viewer?.language) ? viewer.language : ['en', 'tr', 'de'].includes(picked) ? picked : profileLanguage((await headers()).get('accept-language'));
+  const t = createTranslator(language);
 
   if (!profile) return (
     <main className="reader-profile-page">
-      <ProfileTopBar viewer={viewer} t={t} />
+      <ProfileTopBar viewer={viewer} language={language} t={t} />
       <section className="profile-card profile-missing"><Lock size={30} /><h1>{t('profileNotFound')}</h1><p>{t('profileNotFoundBody')}</p></section>
     </main>
   );
@@ -93,7 +95,7 @@ export default async function ReaderProfilePage({ params }) {
   const stats = full && profile.stats ? [['books', 'profileBooks'], ['thisYear', 'profileThisYear'], ['read', 'profileRead'], ['friends', 'profileFriends']].filter(([key]) => Number.isFinite(profile.stats[key])) : [];
   return (
     <main className="reader-profile-page">
-      <ProfileTopBar viewer={viewer} t={t} />
+      <ProfileTopBar viewer={viewer} language={language} t={t} />
       <ProfileBanner profile={profile} />
       <header className="profile-head">
         <ProfileAvatar person={profile} className="profile-head-avatar" />

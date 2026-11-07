@@ -66,7 +66,10 @@ test('the page, its routes and the settings are wired up and translated', () => 
   assert.ok(app.includes("if (open !== 'profile') return;"));
   // Your picture and name in the account menu open your profile page.
   assert.ok(app.includes(`className="account-menu-avatar-link" aria-label={t('viewProfile')}`));
-  assert.ok(page.includes('<ProfileTopBar viewer={viewer} t={t} />'));
+  assert.ok(page.includes('<ProfileTopBar viewer={viewer} language={language} t={t} />'));
+  // The page has the library's account menu; Clear cached data is gone from it.
+  assert.ok(page.includes('<ProfileAccountMenu trigger='));
+  assert.ok(!app.includes("t('menuClearCache')"));
   assert.ok(social.includes('className="social-person-link" href={profilePath(user.username)}'));
   for (const language of ['en', 'tr', 'de']) {
     const t = createTranslator(language);

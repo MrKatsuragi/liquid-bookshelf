@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowDownAZ, Check, Link2, MoreHorizontal, QrCode, Search, Share2, UserPlus, X } from 'lucide-react';
 import { createTranslator } from '@/lib/i18n';
 import { profileCoverSrc } from '@/lib/profile/view';
@@ -139,7 +140,7 @@ export function ProfileShareMenu({ path, isPublic, self, language }) {
           {self && !isPublic && <p className="profile-share-note">{t('profileShareFriendsOnly')}</p>}
         </div>
       )}
-      {qr && (
+      {qr && createPortal(
         <div className="modal-backdrop profile-qr-backdrop" onPointerDown={(event) => { if (event.target === event.currentTarget) setQr(''); }}>
           <section className="profile-qr glass" role="dialog" aria-modal="true" aria-label={t('profileShowQr')}>
             <button type="button" className="icon-button soft" onClick={() => setQr('')} aria-label={t('close')}><X size={18} /></button>
@@ -147,7 +148,7 @@ export function ProfileShareMenu({ path, isPublic, self, language }) {
             <p>{path}</p>
           </section>
         </div>
-      )}
+      , document.body)}
     </div>
   );
 }
