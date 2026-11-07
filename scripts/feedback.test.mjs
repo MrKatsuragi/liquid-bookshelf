@@ -387,7 +387,7 @@ test("unconfigured feedback fails clearly without attempting a write", async () 
 
 test("main app wires Settings feedback callbacks to session-bound modal state", () => {
   const app = readFileSync(new URL("../components/bookshelf-app.js", import.meta.url), "utf8");
-  assert.match(app, /<AccountMenu\s+onOpenFeedback=\{\(kind\) =>/);
+  assert.ok(app.includes('onOpenFeedback: (kind) => { close(); setFeedbackModal({ kind, userId: session.user.id }); },'));
   assert.ok(app.includes('setFeedbackModal({ kind, userId: session.user.id })'));
   assert.ok(app.includes('feedbackModal.userId === session?.user?.id'));
   assert.ok(app.includes('onOpenFeedback={onOpenFeedback}'));

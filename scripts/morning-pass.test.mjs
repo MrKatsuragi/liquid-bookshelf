@@ -95,3 +95,27 @@ test('phones: bottom bar on every signed-in page, profile pages open the app win
   assert.ok(consistency.includes('.profile-modal label.account-row-field { display:flex;'));
   assert.ok(consistency.includes('.profile-bio { display:block; overflow:visible; -webkit-line-clamp:unset;'));
 });
+
+test('Settings page: three-way appearance switch, language dropdown, from the gear and the menu', () => {
+  assert.ok(app.includes('<div className="theme-switch" role="radiogroup" aria-label={t(\'appearance\')}>'));
+  assert.ok(app.includes('<Dropdown className="account-setting-dropdown"'));
+  assert.ok(app.includes('<AccountMenu variant="page" onClose={closeSettings}'));
+  assert.ok(!app.includes("view === 'appearance'") && !app.includes("view === 'language'"));
+  assert.match(read('components/profile-account-menu.js'), /requestShellWindow\('settings'\)/);
+  assert.ok(read('components/mobile-tab-bar.js').includes('<Link href={profileHref}'));
+});
+
+test('location picks the app language: Türkiye Turkish, German-speaking countries and the Netherlands German, else English', async () => {
+  const { countryAppLanguage, countryDefaultLanguage } = await import('../lib/book-search/country.js');
+  assert.equal(countryAppLanguage('TR'), 'tr');
+  for (const code of ['DE', 'AT', 'CH', 'NL']) assert.equal(countryAppLanguage(code), 'de', code);
+  for (const code of ['FR', 'US', 'JP', '']) assert.equal(countryAppLanguage(code), 'en', code);
+  assert.equal(countryDefaultLanguage('NL'), '', 'book search keeps its own defaults');
+  assert.ok(app.includes("fetch('/api/country', { cache: 'no-store' })\n      .then((response) => (response.ok ? response.json() : null))"));
+});
+
+test('comments have their own ruled section; menus dim the page; the phone bar sits under menus', () => {
+  assert.ok(read('app/book-experience.css').includes(".book-detail .book-community > h3::after { content:''; flex:1 1 auto; height:1px;"));
+  assert.ok(consistency.includes('.menu-dismiss-backdrop, .filter-dismiss-backdrop, .book-menu-dismiss-backdrop { background:rgba(17, 33, 43, .22); }'));
+  assert.ok(consistency.includes('.mobile-tabbar { position:fixed; z-index:calc(var(--z-toolbar) - 2);'));
+});

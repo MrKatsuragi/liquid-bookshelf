@@ -63,10 +63,10 @@ test('the page, its routes and the settings are wired up and translated', () => 
   const editor = read('components/reader-profile-editor.js');
   assert.ok(editor.includes("supabase.from('profiles').update(update).eq('user_id', profile.userId)"));
   assert.ok(editor.includes('upload(uploaded, await bannerBlob(banner.file)'));
-  assert.ok(app.includes("if (open !== 'profile') return;"));
+  assert.ok(app.includes("if (!['profile', 'settings'].includes(open)) return;"));
   // Your picture and name in the account menu open your profile page.
   assert.ok(app.includes(`className="account-menu-avatar-link" aria-label={t('viewProfile')}`));
-  assert.ok(page.includes('<ProfileTopBar viewer={viewer} language={language} t={t} />'));
+  assert.ok(page.includes('<ProfileTopBar viewer={viewer} language={language} t={t} self={self} />'));
   // The page has the library's account menu; Clear cached data is gone from it.
   assert.ok(page.includes('<ProfileAccountMenu trigger='));
   assert.ok(!app.includes("t('menuClearCache')"));

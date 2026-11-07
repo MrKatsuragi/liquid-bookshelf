@@ -59,9 +59,9 @@ test('checklist celebrates with a centred tick before leaving', async () => {
   assert.match(css, /prefers-reduced-motion: reduce\)[\s\S]*\.getting-started-burst \{ display: none; \}/);
 });
 
-test('nested social views have a back button; X always closes', async () => {
+test('only nested social views have a back button (Friends and Inbox are pages); X always closes', async () => {
   const social = await read('components/preview-social.js');
-  assert.ok(social.includes('{(phone||nested)&&<button type="button" className="icon-button soft social-heading-back"'));
+  assert.ok(social.includes('{nested&&<button type="button" className="icon-button soft social-heading-back"'));
   assert.ok(social.includes("aria-label={t('socialClose')} onClick={closePanel}><X size={19}/>"));
 });
 

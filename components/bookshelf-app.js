@@ -32,6 +32,7 @@ import {
   Library,
   ListChecks,
   SlidersHorizontal,
+  Settings,
   LockKeyhole,
   LogOut,
   Mail,
@@ -83,7 +84,7 @@ import { blurActiveFormControl } from '@/lib/ui/blur-active-control';
 import { coverCandidateKey } from '@/lib/book-search/candidates';
 import { detectIdentifier, identifierStatusKey, isExactIdentifier } from '@/lib/book-search/identifier';
 import { buildBookSearchRequest } from '@/lib/book-search/request';
-import { countryDefaultLanguage, countryNames, filterCountryOptions, normalizeCountryCode, shouldAutoDetectCountry } from '@/lib/book-search/country';
+import { countryAppLanguage, countryNames, filterCountryOptions, normalizeCountryCode, shouldAutoDetectCountry } from '@/lib/book-search/country';
 import { enrichSuggestionCovers, fetchSuggestionCover, withEnrichedCover } from '@/lib/book-search/cover-enrichment';
 import { normalizeSearchLanguage } from '@/lib/book-search/session-language';
 import { isMissingCountryColumnError, mergeProfileData, PROFILE_COUNTRY_SELECT } from '@/lib/profile-persistence';
@@ -254,6 +255,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const embedded = Boolean(children);
   const [session, setSession] = useState(null);
   const [arrangeMenuOpen, setArrangeMenuOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsView, setSettingsView] = useState('main');
   const authWelcomeRef = useRef(null);
   const [books, setBooks] = useState([]);
   const [tags, setTags] = useState([]);
@@ -383,7 +386,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const accountMenuRef = useRef(null);
   const tourOpenedFilterMenu = useRef(false);
   // The first-run tour's current target, so it can open Reading together on phones.
-  const [, setTourTarget] = useState(null);
+  const [tourTarget, setTourTarget] = useState(null);
+  const tourOpenedArrange = useRef(false);
   const autoOnboardingHandledRef = useRef(false);
   const metadataSanitizeRef = useRef(new Set());
   const profileLoadRef = useRef(0);
@@ -459,8 +463,24 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   useEffect(() => {
     const savedTheme = normalizeTheme(localStorage.getItem(themeStorageKey) || document.documentElement.dataset.theme);
     if (savedTheme) setThemePreference(savedTheme);
-    const savedLanguage = readPreAuthLanguage() || 'en';
-    setAppLanguage(savedLanguage);
+    const savedLanguage = readPreAuthLanguage();
+    setAppLanguage(savedLanguage || 'en');
+    if (savedLanguage) return undefined;
+    // First visit, nothing chosen yet: the sign-in page speaks the language of where the reader
+    // is (Türkiye: Turkish; Germany, Austria, Switzerland, the Netherlands: German; else English),
+    // and a new account starts with it. Picking a language on the page always wins.
+    let cancelled = false;
+    fetch('/api/country', { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        // Signed-in readers keep the language saved in their profile.
+        if (cancelled || !data?.country || readPreAuthLanguage() || currentUserIdRef.current) return;
+        const detected = countryAppLanguage(data.country);
+        setAppLanguage(detected);
+        try { localStorage.setItem(preAuthLanguageKey, detected); } catch { /* Storage may be unavailable. */ }
+      })
+      .catch(() => { /* Location is optional; English stays. */ });
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
@@ -749,6 +769,15 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       setFilterMenuOpen(false);
     }
   }, [filterMenuOpen, mobileTourLayout, tourActive, tourStep]);
+
+  // Phones: while the tour describes Sort & View, its menu is open (and closes again after).
+  useEffect(() => {
+    if (tourActive && tourTarget === 'arrange-menu') {
+      if (!arrangeMenuOpen) { tourOpenedArrange.current = true; setArrangeMenuOpen(true); }
+      return;
+    }
+    if (tourOpenedArrange.current) { tourOpenedArrange.current = false; setArrangeMenuOpen(false); }
+  }, [arrangeMenuOpen, tourActive, tourTarget]);
 
   // The filter menu reaches down to the bottom of the screen when its rows need the room.
   useLayoutEffect(() => {
@@ -1858,7 +1887,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     // Without a signed-in user, or while the hosted profiles table lacks the country columns,
     // the choice lives in memory only and nothing is shown to the user.
     if (!supabase || !session?.user || profileCountryColumnsAvailableRef.current === false) return true;
-    const nextLanguage = initializeLanguage && !languageInitializedAt ? countryDefaultLanguage(normalizedCountry) : '';
+    const nextLanguage = initializeLanguage && !languageInitializedAt ? countryAppLanguage(normalizedCountry) : '';
     const { error } = await protectedRequest(
       () => supabase.from('profiles').upsert({
         user_id: session.user.id,
@@ -3180,6 +3209,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     const open = (event) => {
       const kind = event.detail?.kind;
       if (kind === 'profile') setModal('profile');
+      else if (kind === 'settings') openSettings();
       else if (kind === 'add') openAddBook();
       else if (['friends', 'inbox'].includes(kind) && social.active) social.open({ kind });
       else return;
@@ -3192,9 +3222,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   useEffect(() => {
     if (!session?.user || hydrationState !== 'ready' || accountSetupPending) return;
     const open = new URLSearchParams(window.location.search).get('open');
-    if (open !== 'profile') return;
+    if (!['profile', 'settings'].includes(open)) return;
     window.history.replaceState(window.history.state, '', window.location.pathname);
-    setModal('profile');
+    if (open === 'settings') openSettings(); else setModal('profile');
   }, [session?.user, hydrationState, accountSetupPending]);
   // Sign-up fields outlined in red once Create Account was pressed; each clears as soon as it's fixed.
   const signupInvalid = {
@@ -3455,6 +3485,61 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     setAccountMenuView('main');
   }
 
+  function closeAccountMenu() { setAccountMenuOpen(false); setAccountMenuView('main'); }
+  function closeSettings() { setSettingsOpen(false); setSettingsView('main'); }
+  const socialPanelKind = social.state.panel?.kind || null;
+  // Phones: Friends and Inbox are pages; switching from one to the other replaces it, so
+  // there is no Back step between them.
+  function openSocialPage(kind) {
+    setFilterMenuOpen(false); setArrangeMenuOpen(false); setOpenMenuId(null); closeAccountMenu(); closeSettings();
+    if (socialPanelKind === kind && !social.state.panelStack?.length) return;
+    if (social.state.panel) social.close();
+    social.open({ kind });
+  }
+  function openSettings() {
+    setFilterMenuOpen(false); setArrangeMenuOpen(false); setOpenMenuId(null); closeAccountMenu();
+    if (social.state.panel) social.close();
+    setSettingsView('main'); setSettingsOpen(true);
+  }
+  // The account menu (computers) and the Settings page share their rows and actions.
+  function accountPanelProps(close, setView) {
+    return {
+      dismissGuard: dismissInteractionGuardRef.current,
+      onOpenFeedback: (kind) => { close(); setFeedbackModal({ kind, userId: session.user.id }); },
+      isFeedbackAdmin,
+      email: session.user.email,
+      username,
+      profileImage,
+      profileAvatarId,
+      themePreference,
+      onThemeChange: handleThemePreferenceChange,
+      appLanguage,
+      onLanguageChange: handleAppLanguageQuickChange,
+      countryCode,
+      onCountryChange: async (nextCountry) => { if (await saveCountryPreference(nextCountry)) setView('main'); },
+      onEditProfile: () => { close(); setModal('profile'); },
+      onExport: () => { close(); exportLibraryToExcel(); },
+      onOpenTesterTools: session?.user?.app_metadata?.tester === true || isFeedbackAdmin ? () => { close(); setModal('tester'); } : undefined,
+      // On a profile page the tour has no library to point at, so it is offered from the library only.
+      onReplayTutorial: embedded ? undefined : () => {
+        // Reset Tutorials: every menu tour shows again, and the main tour starts now.
+        close();
+        resetContextTours();
+        setContextTour(null);
+        restartOnboarding({ replay: true });
+      },
+      onSignOut: () => {
+        close();
+        setConfirmRequest({
+          title: t('confirmSignOut'),
+          confirmLabel: t('yesSignOut'),
+          danger: true,
+          onConfirm: async () => { setConfirmRequest(null); await signOut(); },
+        });
+      },
+      t,
+    };
+  }
   const Shell = embedded ? 'div' : 'main';
   return (
     <PrivateCoverCacheContext.Provider value={coverCacheContext}><Shell className={embedded ? 'app-embedded' : 'app-shell'}>
@@ -3697,10 +3782,10 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                       </Fragment>
                     );
                   })}
-                  <div className="mobile-menu-label filter-group-label">{t('filterGroupManage')}</div>
-                  <button type="button" className="filter-menu-action" onClick={() => { setFilterMenuOpen(false); setOpenMenuId(null); setSelectionMode(true); setSelectedIds(new Set()); }}>
-                    <CheckSquare size={15} />
-                    {t('selectBooks')}
+                  <div className="filter-menu-divider" role="separator" />
+                  <button type="button" className="filter-menu-action" onClick={openSettings}>
+                    <Settings size={15} />
+                    {t('settingsTitle')}
                   </button>
                 </nav>
               )}
@@ -3736,7 +3821,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                 document.body,
               )}
               {arrangeMenuOpen && (
-                <div id="library-arrange-menu" className="tabs open arrange-menu" aria-label={t('sortAndView')}>
+                <div id="library-arrange-menu" className="tabs open arrange-menu" data-tour="arrange-menu" aria-label={t('sortAndView')}>
                   <div className="mobile-menu-label filter-group-label">{t('sort')}</div>
                   <Dropdown
                     className="mobile-menu-dropdown"
@@ -3915,12 +4000,13 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       {configured && session && hydrationState === 'ready' && !accountSetupPending && !selectionMode && (
         <MobileTabBar
           embedded={embedded}
-          onHome={() => { setFilterMenuOpen(false); setArrangeMenuOpen(false); setAccountMenuOpen(false); setOpenMenuId(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-          onFriends={social.active ? () => { setFilterMenuOpen(false); setArrangeMenuOpen(false); setOpenMenuId(null); setAccountMenuOpen(false); social.open({ kind: 'friends' }); } : null}
-          onInbox={social.active ? () => { setFilterMenuOpen(false); setArrangeMenuOpen(false); setOpenMenuId(null); setAccountMenuOpen(false); social.open({ kind: 'inbox' }); } : null}
-          onAdd={() => { setArrangeMenuOpen(false); openAddBook(); }}
-          onAccount={() => { setFilterMenuOpen(false); setArrangeMenuOpen(false); setOpenMenuId(null); setAccountMenuOpen((current) => !current); setAccountMenuView('main'); }}
-          accountOpen={accountMenuOpen}
+          current={settingsOpen ? 'settings' : ['friends', 'inbox'].includes(socialPanelKind) ? socialPanelKind : embedded ? (profilePath(username) && decodeURIComponent(window.location.pathname) === profilePath(username) ? 'you' : null) : 'home'}
+          onHome={() => { setFilterMenuOpen(false); setArrangeMenuOpen(false); closeAccountMenu(); closeSettings(); setOpenMenuId(null); if (social.state.panel) social.close(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+          onFriends={social.active ? () => openSocialPage('friends') : null}
+          onInbox={social.active ? () => openSocialPage('inbox') : null}
+          onAdd={() => { setArrangeMenuOpen(false); closeSettings(); if (social.state.panel) social.close(); openAddBook(); }}
+          profileHref={profilePath(username)}
+          onAccount={() => { setFilterMenuOpen(false); setArrangeMenuOpen(false); setOpenMenuId(null); closeSettings(); setModal('profile'); }}
           count={social.active ? social.count : 0}
           avatar={<Avatar email={session.user.email} src={profileImage} avatarId={profileAvatarId} username={username} />}
           t={t}
@@ -3939,69 +4025,22 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                 onClick={closeAccountMenuFromBackdropClick}
               />
               <AccountMenu
-                onOpenFeedback={(kind) => {
-                  setAccountMenuOpen(false);
-                  setAccountMenuView('main');
-                  setFeedbackModal({ kind, userId: session.user.id });
-                }}
-                isFeedbackAdmin={isFeedbackAdmin}
+                {...accountPanelProps(closeAccountMenu, setAccountMenuView)}
                 refObject={accountMenuRef}
                 style={accountMenuPosition}
                 view={accountMenuView}
                 setView={setAccountMenuView}
-                email={session.user.email}
-                username={username}
-                profileImage={profileImage}
-                profileAvatarId={profileAvatarId}
-                themePreference={themePreference}
-                onThemeChange={handleThemePreferenceChange}
-                appLanguage={appLanguage}
-                onLanguageChange={handleAppLanguageQuickChange}
-                countryCode={countryCode}
-                onCountryChange={async (nextCountry) => {
-                  if (await saveCountryPreference(nextCountry)) setAccountMenuView('main');
-                }}
-                onEditProfile={() => {
-                  setAccountMenuOpen(false);
-                  setAccountMenuView('main');
-                  setModal('profile');
-                }}
-                onExport={() => {
-                  setAccountMenuOpen(false);
-                  setAccountMenuView('main');
-                  exportLibraryToExcel();
-                }}
-                onOpenTesterTools={session?.user?.app_metadata?.tester === true || isFeedbackAdmin ? () => {
-                  setAccountMenuOpen(false);
-                  setAccountMenuView('main');
-                  setModal('tester');
-                } : undefined}
-                onReplayTutorial={() => {
-                  // Reset Tutorials: every menu tour shows again, and the main tour starts now.
-                  resetContextTours();
-                  setContextTour(null);
-                  restartOnboarding({ replay: true });
-                }}
-                onSignOut={() => {
-                  setAccountMenuOpen(false);
-                  setAccountMenuView('main');
-                  setConfirmRequest({
-                    title: t('confirmSignOut'),
-                    confirmLabel: t('yesSignOut'),
-                    danger: true,
-                    onConfirm: async () => {
-                      setConfirmRequest(null);
-                      await signOut();
-                    },
-                  });
-                }}
-                t={t}
               />
             </>,
             document.body,
           )}
 
 
+
+      {configured && session && hydrationState === 'ready' && settingsOpen && createPortal(
+        <AccountMenu variant="page" onClose={closeSettings} {...accountPanelProps(closeSettings, setSettingsView)} view={settingsView} setView={setSettingsView} />,
+        document.body,
+      )}
 
       {modal === 'add' && (
         <BookModal
@@ -4605,6 +4644,9 @@ function CountryPicker({ value, locale, onChange, t }) {
 }
 
 function AccountMenu({
+  variant = 'menu',
+  onClose,
+  dismissGuard,
   onOpenSocial,
   socialCount,
   onOpenFeedback,
@@ -4630,78 +4672,48 @@ function AccountMenu({
   onSignOut,
   t,
 }) {
-  const currentLanguage = appLanguages.find(([value]) => value === appLanguage)?.[1] || 'English';
   const currentCountry = countryNames(appLanguage).find((option) => option.code === countryCode)?.name || t('countryUnset');
-  const themeLabel = t(themePreference || 'system');
 
-  if (view === 'appearance') {
-    return (
-      <div className="account-menu glass" ref={refObject} role="menu" style={style} data-interaction-debug="account-menu">
-        <button type="button" className="account-back-row" onClick={() => setView('main')}>
-          <ChevronRight size={15} />
-          {t('appearance')}
-        </button>
-        <div className="appearance-icon-grid" aria-label={t('appearance')}>
-          {themeOptions.map(([value, Icon]) => (
-            <button
-              key={value}
-              type="button"
-              className={themePreference === value ? 'selected' : ''}
-              onClick={() => onThemeChange(value)}
-              aria-label={t(value)}
-              aria-pressed={themePreference === value}
-              title={t(value)}
-            >
-              <Icon size={18} />
-            </button>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (view === 'language') {
-    return (
-      <div className="account-menu glass" ref={refObject} role="menu" style={style} data-interaction-debug="account-menu">
-        <button type="button" className="account-back-row" onClick={() => setView('main')}>
-          <ChevronRight size={15} />
-          {t('language')}
-        </button>
-        <div className="account-menu-section">
-          {appLanguages.map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              className="account-menu-row"
-              onClick={() => onLanguageChange(value)}
-              role="menuitemradio"
-              aria-checked={appLanguage === value}
-            >
-              <span>{label}</span>
-              {appLanguage === value && <Check size={15} />}
-            </button>
-          ))}
-        </div>
-      </div>
-    );
-  }
+  // The menu (computers, from the toolbar picture) and the Settings page share these rows;
+  // the page is a full screen on phones and a panel on computers.
+  const page = variant === 'page';
+  const frame = (children) => page ? (
+    <div className="modal-backdrop settings-backdrop" onClick={(event) => { if (event.target === event.currentTarget) onClose?.(); }}>
+      <section className="settings-page" role="dialog" aria-modal="true" aria-labelledby="settings-title" data-interaction-debug="settings-page">
+        <header className="settings-heading">
+          <h2 id="settings-title">{t('settingsTitle')}</h2>
+          <button type="button" className="icon-button soft" aria-label={t('close')} title={t('close')} onClick={onClose}><X size={19} /></button>
+        </header>
+        <div className="account-menu account-menu-page" ref={refObject}>{children}</div>
+      </section>
+    </div>
+  ) : <div className="account-menu glass" ref={refObject} role="menu" style={style} data-interaction-debug="account-menu">{children}</div>;
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    if (!page) return undefined;
+    const release = lockBodyScroll();
+    const escape = (event) => { if (event.key === 'Escape') closeRef.current?.(); };
+    document.addEventListener('keydown', escape);
+    return () => { release(); document.removeEventListener('keydown', escape); };
+  }, [page]);
 
   if (view === 'country') {
-    return (
-      <div className="account-menu glass" ref={refObject} role="menu" style={style} data-interaction-debug="account-menu">
+    return frame(
+      <>
         <button type="button" className="account-back-row" onClick={() => setView('main')}>
           <ChevronRight size={15} />
           {t('countryRegion')}
         </button>
-        <div className="account-menu-section">
+        <div className="account-menu-section account-country-section">
           <CountryPicker value={countryCode} locale={appLanguage} onChange={onCountryChange} t={t} />
         </div>
-      </div>
+      </>
     );
   }
 
-  return (
-    <div className="account-menu glass" ref={refObject} role="menu" style={style} data-interaction-debug="account-menu">
+  return frame(
+    <>
       {/* Your picture and name open your profile page; account details are a row below. */}
       <div className="account-menu-profile">
         {profilePath(username) ? <a href={profilePath(username)} className="account-menu-avatar-link" aria-label={t('viewProfile')}><Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} large /></a> : <Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} large />}
@@ -4717,16 +4729,21 @@ function AccountMenu({
           <span><UserRound size={16} /> {t('accountSettings')}</span>
           <ChevronRight size={15} />
         </button>
-        <button type="button" className="account-menu-row" onClick={() => setView('appearance')} role="menuitem">
+        {/* Appearance is a three-way switch and Language a dropdown, right in the row. */}
+        <div className="account-menu-row account-setting-row">
           <span><Palette size={16} /> {t('appearance')}</span>
-          <small>{themeLabel}</small>
-          <ChevronRight size={15} />
-        </button>
-        <button type="button" className="account-menu-row" onClick={() => setView('language')} role="menuitem">
+          <div className="theme-switch" role="radiogroup" aria-label={t('appearance')}>
+            {themeOptions.map(([value, Icon]) => (
+              <button key={value} type="button" role="radio" aria-checked={(themePreference || 'system') === value} className={(themePreference || 'system') === value ? 'selected' : ''} onClick={() => onThemeChange(value)} aria-label={t(value)} title={t(value)}>
+                <Icon size={16} />
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="account-menu-row account-setting-row">
           <span><Globe2 size={16} /> {t('language')}</span>
-          <small>{currentLanguage}</small>
-          <ChevronRight size={15} />
-        </button>
+          <Dropdown className="account-setting-dropdown" menuSize="view" value={appLanguage} options={appLanguages.map(([value, label]) => ({ value, label }))} onChange={onLanguageChange} label={t('language')} dismissGuard={dismissGuard} />
+        </div>
         <button type="button" className="account-menu-row" onClick={() => setView('country')} role="menuitem">
           <span><Globe2 size={16} /> {t('countryRegion')}</span>
           <small>{currentCountry}</small>
@@ -4761,7 +4778,7 @@ function AccountMenu({
           <span><LogOut size={16} /> {t('signOut')}</span>
         </button>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -5794,14 +5811,23 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, onTargetChange, mobil
       // Phones keep Sort and View behind one button; Friends, Add Book, Inbox and the
       // account sit in the bottom bar.
       ...(mobileTargets
-        ? [{ target: 'arrange', title: t('tourArrangeTitle'), body: t('tourArrange') }]
+        ? [{ target: 'arrange-menu', fallbackTarget: 'arrange', title: t('tourArrangeTitle'), body: t('tourArrange') }]
         : [{ target: 'sort', title: t('tourSortTitle'), body: t('tourSort') }, { target: 'view-switcher', title: t('tourViewTitle'), body: t('tourView') }]),
-      ...(socialEnabled ? [
-        { target: mobileTargets ? 'tab-friends' : 'social-friends', title: t('tourFriendsTitle'), body: t('tourFriends') },
-        { target: mobileTargets ? 'tab-inbox' : 'social-inbox', title: t('tourInboxTitle'), body: t('tourInbox') },
-      ] : []),
-      { target: mobileTargets ? 'tab-add' : 'add-book', title: t('tourAddBookTitle'), body: t('tourAddBook') },
-      { target: mobileTargets ? 'tab-profile' : 'profile', title: t('tourProfileTitle'), body: t('tourProfile') },
+      // Left to right, as the controls sit: phones Friends, Add Book, Inbox, You;
+      // computers Friends, Inbox, Add Book, account.
+      ...(mobileTargets ? [
+        ...(socialEnabled ? [{ target: 'tab-friends', title: t('tourFriendsTitle'), body: t('tourFriends') }] : []),
+        { target: 'tab-add', title: t('tourAddBookTitle'), body: t('tourAddBook') },
+        ...(socialEnabled ? [{ target: 'tab-inbox', title: t('tourInboxTitle'), body: t('tourInbox') }] : []),
+        { target: 'tab-profile', title: t('tourProfileTitle'), body: t('tourYou') },
+      ] : [
+        ...(socialEnabled ? [
+          { target: 'social-friends', title: t('tourFriendsTitle'), body: t('tourFriends') },
+          { target: 'social-inbox', title: t('tourInboxTitle'), body: t('tourInbox') },
+        ] : []),
+        { target: 'add-book', title: t('tourAddBookTitle'), body: t('tourAddBook') },
+        { target: 'profile', title: t('tourProfileTitle'), body: t('tourProfile') },
+      ]),
       ...(hasBooks ? [{ target: 'discovery', title: t('tourDiscoveryTitle'), body: t('tourDiscovery') }] : []),
       hasBooks
         ? { target: 'book-card', fallbackTarget: 'controls', title: t('tourBookCardTitle'), body: t('tourBookCard') }
@@ -5831,12 +5857,15 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, onTargetChange, mobil
       const rect = target.getBoundingClientRect();
       if (!rect.width || !rect.height) return false;
 
-      const targetPadding = 8;
+      // Small controls get a snug ring that follows their shape (round buttons get a round ring).
+      const targetPadding = rect.height <= 64 ? 4 : 8;
+      const radius = parseFloat(getComputedStyle(target).borderTopLeftRadius) || 0;
       const spotlight = {
-        top: Math.max(8, rect.top - targetPadding),
-        left: Math.max(8, rect.left - targetPadding),
-        width: Math.min(window.innerWidth - 16, rect.width + targetPadding * 2),
+        top: Math.max(4, rect.top - targetPadding),
+        left: Math.max(4, rect.left - targetPadding),
+        width: Math.min(window.innerWidth - 8, rect.width + targetPadding * 2),
         height: rect.height + targetPadding * 2,
+        radius: radius >= Math.min(rect.width, rect.height) / 2 - 1 ? (Math.min(rect.width, rect.height) + targetPadding * 2) / 2 : radius ? radius + targetPadding : null,
       };
       const cardWidth = Math.min(390, window.innerWidth - 24);
       if (tourCardRef.current) tourCardRef.current.style.width = `${cardWidth}px`;
@@ -5924,10 +5953,18 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, onTargetChange, mobil
 
     window.addEventListener('resize', remeasure);
     window.addEventListener('scroll', remeasure, true);
+    // iPhone Safari moves its address bar after the page scrolls the target into view, which
+    // shifts everything a little: measure again once that has settled.
+    window.visualViewport?.addEventListener('resize', remeasure);
+    window.visualViewport?.addEventListener('scroll', remeasure);
+    const settle = window.setTimeout(remeasure, 400);
     return () => {
       window.cancelAnimationFrame(frameId);
+      window.clearTimeout(settle);
       window.removeEventListener('resize', remeasure);
       window.removeEventListener('scroll', remeasure, true);
+      window.visualViewport?.removeEventListener('resize', remeasure);
+      window.visualViewport?.removeEventListener('scroll', remeasure);
     };
   }, [current.fallbackTarget, current.title, current.body, mobileTargets, step, targetName]);
 
@@ -5982,6 +6019,7 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, onTargetChange, mobil
               left: targetRect.left,
               width: targetRect.width,
               height: targetRect.height,
+              ...(targetRect.radius ? { borderRadius: targetRect.radius } : {}),
             }}
           />
         </>

@@ -166,8 +166,11 @@
 .detail-about p { white-space:pre-line; overflow-wrap:anywhere; }
 
 /* Comments panel: header on top, list takes the free space, composer pinned at the bottom. */
-.book-detail .book-community > h3 { margin:0 0 4px; }
-.book-detail .book-community > .muted { margin:0 0 4px; }
+/* Comments get their own section: a ruled heading like the profile page, then the note that
+   they are public to signed-in readers. */
+.book-detail .book-community > h3 { display:flex; align-items:center; gap:12px; margin:0 0 6px; font-size:.78rem; font-weight:800; letter-spacing:.12em; text-transform:uppercase; opacity:.85; }
+.book-detail .book-community > h3::after { content:''; flex:1 1 auto; height:1px; background:currentColor; opacity:.25; }
+.book-detail .book-community > .muted { margin:0 0 12px; font-size:.82rem; }
 .book-detail .community-conversation { display:flex; flex-direction:column; gap:16px; }
 .book-detail .community-conversation .community-empty { margin:auto; text-align:center; }
 .book-detail .community-composer { flex:none; }

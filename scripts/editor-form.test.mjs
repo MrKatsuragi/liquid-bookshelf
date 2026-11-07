@@ -23,9 +23,9 @@ test('editor fields carry example text and translated labels; Your copy groups s
   }
 });
 
-test('the filter menu lists filters under headings, with Select Books under Manage', () => {
+test('the filter menu lists filters under headings, then Settings (Select lives in the book menu)', () => {
   // My Library leads the menu with no heading.
   assert.ok(app.includes("const filterGroups = [['show', null], ['reading', 'filterGroupReading'], ['ownership', 'filterGroupOwnership'], ['type', 'filterGroupType']];"));
   assert.ok(app.includes("{labelKey && <div className=\"mobile-menu-label filter-group-label\">{t(labelKey)}</div>}"));
-  assert.ok(app.includes("{t('filterGroupManage')}"));
+  assert.ok(!app.includes("{t('filterGroupManage')}") && app.includes('onClick={openSettings}>'));
 });

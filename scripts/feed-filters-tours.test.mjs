@@ -34,12 +34,11 @@ test('filters: My Library is every book, Ownership has Owned, Lent and Borrowed'
   }
 });
 
-test('phones: the tour points at Sort & View, then the bottom bar (Friends, Inbox, Add Book, account)', () => {
-  assert.ok(app.includes("? [{ target: 'arrange', title: t('tourArrangeTitle'), body: t('tourArrange') }]"));
-  assert.ok(app.includes("{ target: mobileTargets ? 'tab-friends' : 'social-friends'"));
-  assert.ok(app.includes("{ target: mobileTargets ? 'tab-inbox' : 'social-inbox'"));
-  assert.ok(app.includes("{ target: mobileTargets ? 'tab-add' : 'add-book'"));
-  assert.ok(app.includes("{ target: mobileTargets ? 'tab-profile' : 'profile'"));
+test('phones: the tour opens Sort & View, then walks the bottom bar left to right', () => {
+  assert.ok(app.includes("? [{ target: 'arrange-menu', fallbackTarget: 'arrange', title: t('tourArrangeTitle'), body: t('tourArrange') }]"));
+  assert.ok(app.includes("if (tourActive && tourTarget === 'arrange-menu') {"));
+  const order = ["{ target: 'tab-friends'", "{ target: 'tab-add'", "{ target: 'tab-inbox'", "{ target: 'tab-profile'"].map((needle) => app.indexOf(needle));
+  assert.ok(order.every((index, i) => index > 0 && (i === 0 || index > order[i - 1])), 'Friends, Add Book, Inbox, You');
   const bar = readFileSync(new URL('../components/mobile-tab-bar.js', import.meta.url), 'utf8');
   for (const target of ['tab-friends', 'tab-inbox', 'tab-add', 'tab-profile']) assert.ok(bar.includes(`data-tour="${target}"`), target);
   assert.ok(app.includes('data-tour="arrange"'));

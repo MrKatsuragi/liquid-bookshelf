@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { Check, ChevronLeft, ChevronRight, FileText, Globe2, Library, LockKeyhole, LogOut, Palette, UserRound } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, FileText, Globe2, Library, LockKeyhole, LogOut, Palette, Settings, UserRound } from 'lucide-react';
 import { appLanguages, createTranslator } from '@/lib/i18n';
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 import FeedbackMenu from '@/components/feedback-menu';
@@ -98,5 +98,16 @@ export function ProfileAccountMenu({ trigger, userId, username, email, profilePa
       )}
       {feedback && createPortal(<FeedbackForm kind={feedback} t={t} onClose={() => setFeedback('')} onSuccess={() => setFeedback('')} />, document.body)}
     </div>
+  );
+}
+
+// Your own profile: a gear that opens Settings over the page (the app is around it), or the
+// library's Settings when it isn't.
+export function ProfileSettingsButton({ label }) {
+  return (
+    <a href="/?open=settings" className="icon-button soft profile-settings-button" aria-label={label} title={label}
+      onClick={(event) => { if (requestShellWindow('settings')) event.preventDefault(); }}>
+      <Settings size={20} />
+    </a>
   );
 }

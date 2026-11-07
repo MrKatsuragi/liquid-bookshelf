@@ -906,6 +906,8 @@
 .social-person-link { min-width:0; color:inherit; text-decoration:none; }
 .social-person-link:hover strong { text-decoration:underline; }
 .social-friend-identity { display:flex; flex:1 1 auto; flex-direction:column; align-items:flex-start; gap:6px; min-width:0; }
+/* Phones: the name and the Shared/Hidden switch share one line, the switch on the right. */
+@media (max-width: 800px) { .social-friend-identity { flex:1 1 100%; flex-direction:row; align-items:center; justify-content:space-between; } .social-friend-identity > :first-child { min-width:0; } }
 .account-menu-avatar-link { display:inline-flex; flex:0 0 auto; border-radius:50%; }
 
 /* Account window: who you are, then grouped settings lists (profile, sign-in). */
@@ -979,9 +981,9 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   .toolbar-left .arrange-popover-root { display:flex; flex:0 0 44px; }
   .arrange-menu { left:auto; right:0; }
   .arrange-menu .mobile-menu-dropdown { width:100%; }
-  .mobile-tabbar { position:fixed; z-index:calc(var(--z-toolbar) + 5); left:max(12px, env(safe-area-inset-left)); right:max(12px, env(safe-area-inset-right)); bottom:calc(10px + env(safe-area-inset-bottom)); display:flex; align-items:center; max-width:520px; height:var(--tabbar-height); margin:0 auto; padding:0 6px; border:1px solid rgba(19, 40, 56, .14); border-radius:999px; background:#f2f5f3; box-shadow:0 14px 34px rgba(33, 61, 74, .2); box-sizing:border-box; }
+  .mobile-tabbar { position:fixed; z-index:calc(var(--z-toolbar) - 2); justify-content:space-around; left:max(12px, env(safe-area-inset-left)); right:max(12px, env(safe-area-inset-right)); bottom:calc(10px + env(safe-area-inset-bottom)); display:flex; align-items:center; max-width:520px; height:var(--tabbar-height); margin:0 auto; padding:0 6px; border:1px solid rgba(19, 40, 56, .14); border-radius:999px; background:#f2f5f3; box-shadow:0 14px 34px rgba(33, 61, 74, .2); box-sizing:border-box; }
   [data-resolved-theme='dark'] .mobile-tabbar { border-color:rgba(235, 246, 248, .12); background:#1e242a; box-shadow:0 16px 40px rgba(0, 0, 0, .45); }
-  .mobile-tab { flex:1 1 0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-width:0; height:100%; padding:0; border:0; border-radius:999px; background:transparent; color:#60737b; font:inherit; font-size:11px; font-weight:700; line-height:1.1; text-decoration:none; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .mobile-tab { flex:0 0 auto; width:60px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-width:0; height:54px; padding:0; border:0; border-radius:27px; background:transparent; color:#60737b; font:inherit; font-size:11px; font-weight:700; line-height:1.1; text-decoration:none; cursor:pointer; -webkit-tap-highlight-color:transparent; }
   [data-resolved-theme='dark'] .mobile-tab { color:#a9bcbf; }
   .mobile-tab > span:last-child { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .mobile-tab:is(.is-current, .is-open), [data-resolved-theme='dark'] .mobile-tab:is(.is-current, .is-open) { color:inherit; }
@@ -990,7 +992,7 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   .mobile-tab-icon .social-count { position:absolute; top:-6px; right:-10px; min-width:18px; height:18px; font-size:10px; box-shadow:0 0 0 2px #f2f5f3; }
   [data-resolved-theme='dark'] .mobile-tab-icon .social-count { box-shadow:0 0 0 2px #1e242a; }
   /* The middle button is a larger disc that rises out of the bar. */
-  .mobile-tab-add { flex:0 0 72px; overflow:visible; }
+  .mobile-tab-add { width:64px; overflow:visible; }
   .mobile-tab-add:active { background:transparent; }
   .mobile-tab-add-disc { display:grid; place-items:center; width:58px; height:58px; margin-top:-22px; border-radius:50%; background:#132838; color:#fff; box-shadow:0 0 0 5px #f2f5f3, 0 10px 22px rgba(19, 40, 56, .3); transition:transform 140ms ease; }
   [data-resolved-theme='dark'] .mobile-tab-add-disc { background:#cddce0; color:#142027; box-shadow:0 0 0 5px #1e242a, 0 10px 24px rgba(0, 0, 0, .5); }
@@ -998,13 +1000,46 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   .mobile-tab-avatar { display:inline-flex; width:24px; height:24px; border-radius:50%; }
   .mobile-tab-avatar .avatar { width:24px; height:24px; margin:0; font-size:.7rem; }
   .mobile-tab-avatar .avatar :is(img, svg) { width:100%; height:100%; }
-  .mobile-tab-you.is-open .mobile-tab-avatar { box-shadow:0 0 0 2px currentColor; }
+  .mobile-tab-you.is-current .mobile-tab-avatar { box-shadow:0 0 0 2px currentColor; }
   /* Room under the last books and the profile page so nothing hides behind the bar. */
   .app-shell:has(> .mobile-tabbar), .app-embedded:has(> .mobile-tabbar) .reader-profile-page { padding-bottom:var(--tabbar-room); }
   :root:has(.mobile-tabbar) :is(.notice, .social-toast, .getting-started) { bottom:calc(var(--tabbar-room) + 4px); }
+  /* Friends, Inbox and Settings are full pages on phones, with the bar staying on top of them. */
+  :root:has(.settings-backdrop) .mobile-tabbar { z-index:calc(var(--z-modal) + 5); }
+  :root:has(.social-backdrop) .mobile-tabbar { z-index:1605; }
+  .social-backdrop, .settings-backdrop { padding:0 !important; place-items:stretch; align-items:stretch; background:var(--app-panel-surface); }
+  .social-backdrop > .social-panel, .settings-backdrop > .settings-page { width:100%; height:100dvh; max-height:none; margin:0; border:0; border-radius:0; box-shadow:none; padding:calc(14px + env(safe-area-inset-top)) 16px var(--tabbar-room); }
   /* The account menu opens as a sheet just above the bar. */
   .account-menu, [data-resolved-theme] .account-menu { top:auto !important; bottom:var(--tabbar-room); left:12px !important; right:12px; width:auto; max-height:calc(100dvh - var(--tabbar-room) - 24px - env(safe-area-inset-top)); }
   /* Profile pages: the bar replaces the Library button and picture in the page's top bar. */
   .profile-topbar.has-viewer .profile-topbar-actions { display:none; }
 }
 @media (max-width: 800px) and (prefers-reduced-motion: reduce) { .mobile-tab-add-disc { transition:none; } }
+
+/* Menus dim the page behind them so the menu stands out (dropdowns inside a menu do not dim twice). */
+.menu-dismiss-backdrop, .filter-dismiss-backdrop, .book-menu-dismiss-backdrop { background:rgba(17, 33, 43, .22); }
+[data-resolved-theme='dark'] :is(.menu-dismiss-backdrop, .filter-dismiss-backdrop, .book-menu-dismiss-backdrop) { background:rgba(8, 11, 14, .5); }
+
+/* Settings: a page on phones, a panel on computers, with the account menu's rows inside. */
+.settings-backdrop { z-index:var(--z-modal); }
+.settings-page { display:flex; flex-direction:column; box-sizing:border-box; width:min(560px, 100%); max-height:var(--app-panel-height, calc(100dvh - 36px)); padding:20px; border:1px solid rgba(19, 40, 56, .14); border-radius:20px; background:var(--app-panel-surface); box-shadow:0 24px 70px rgba(23, 51, 63, .25); overflow:hidden; }
+[data-resolved-theme='dark'] .settings-page { border-color:rgba(235, 246, 248, .12); }
+.settings-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 10px; }
+.settings-heading h2 { margin:0; font-size:1.6rem; }
+.settings-page .account-menu.account-menu-page { position:static !important; inset:auto !important; display:grid; gap:4px; width:auto; max-width:none; max-height:none; min-height:0; margin:0; padding:0 2px; border:0; border-radius:0; background:transparent; box-shadow:none; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+/* The country list fills the page instead of a small box. */
+.settings-page .account-country-section { min-height:0; }
+.account-country-section .country-options { max-height:min(55dvh, 440px); }
+.settings-page .account-country-section .country-options { max-height:none; }
+/* One row holds the setting and its control: a three-way switch or a dropdown. */
+.account-setting-row { display:flex; align-items:center; justify-content:space-between; gap:10px; cursor:default; }
+.account-setting-row:hover { background:transparent !important; }
+.theme-switch { display:inline-flex; flex:0 0 auto; gap:2px; padding:3px; border:1px solid color-mix(in srgb, currentColor 16%, transparent); border-radius:999px; }
+.account-menu .theme-switch button, .theme-switch button { display:grid; place-items:center; width:36px; min-width:36px; height:30px; min-height:30px; margin:0; padding:0; border:0; border-radius:999px; background:transparent; color:inherit; opacity:.6; cursor:pointer; }
+.account-menu .theme-switch button.selected, .theme-switch button.selected { background:#132838; color:#fff; opacity:1; }
+[data-resolved-theme='dark'] .account-menu .theme-switch button.selected, [data-resolved-theme='dark'] .theme-switch button.selected { background:#cddce0; color:#142027; }
+.account-setting-dropdown { flex:0 1 auto; min-width:0; }
+.account-setting-dropdown .dropdown-trigger { min-height:34px; padding:0 10px; }
+.filter-menu-divider { height:1px; margin:6px 4px; background:color-mix(in srgb, currentColor 12%, transparent); }
+/* Your own profile: the Settings gear sits at the right of the page's top bar. */
+.profile-settings-button { display:inline-grid; place-items:center; flex:0 0 44px; width:44px; height:44px; margin-left:auto; border-radius:12px; color:inherit; text-decoration:none; }

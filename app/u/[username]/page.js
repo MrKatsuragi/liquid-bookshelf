@@ -7,8 +7,9 @@ import { isProfileHandle, profileImageUrl, profileLanguage, profileLibraryQuery,
 import { buildDefaultAvatarSvg, defaultAvatarOptions } from '@/lib/ui/default-avatars';
 import { AddFriendButton, PickFavoritesPrompt, ProfileCover, ProfileFavorites, ProfileLibrary, ProfileShareMenu } from '@/components/reader-profile';
 import { PROFILE_EDIT_EVENT, ProfileEditor } from '@/components/reader-profile-editor';
-import { PROFILE_LANGUAGE_COOKIE, ProfileAccountMenu } from '@/components/profile-account-menu';
+import { PROFILE_LANGUAGE_COOKIE, ProfileAccountMenu, ProfileSettingsButton } from '@/components/profile-account-menu';
 import BookshelfApp from '@/components/bookshelf-app';
+import { countryAppLanguage } from '@/lib/book-search/country';
 import { socialBackendEnabled } from '@/lib/social/request';
 
 // Signed-in readers get the app around the page: its windows (account settings, Friends, Inbox,
@@ -60,10 +61,11 @@ function ProfileAvatar({ person, className = '' }) {
 }
 
 // The app's own bar: the logo home, then your library and your account menu (or Sign in).
-function ProfileTopBar({ viewer, language, t }) {
+function ProfileTopBar({ viewer, language, t, self = false }) {
   return (
     <header className={viewer ? "profile-topbar has-viewer" : "profile-topbar"}>
       <Link href="/" className="brand-button profile-brand"><span className="app-logo"><img src="/liquid-bookshelf-icon.png" alt="" /></span><span>Liquid Bookshelf</span></Link>
+      {self && <ProfileSettingsButton label={t('settingsTitle')} />}
       <nav className="profile-topbar-actions">
         {viewer ? <>
           <Link href="/" className="soft-button"><Library size={17} /><span>{t('profileBackToLibrary')}</span></Link>
@@ -86,9 +88,12 @@ export default async function ReaderProfilePage({ params }) {
   const { username } = await params;
   const handle = decodeHandle(username);
   const { profile, books, viewer } = await loadProfile(handle);
-  // Your app language when signed in, then the one picked on this page, then the browser's.
+  // Your app language when signed in, then the one picked on this page, then where you are
+  // (Vercel's location header), then the browser's.
   const picked = (await cookies()).get(PROFILE_LANGUAGE_COOKIE)?.value;
-  const language = ['en', 'tr', 'de'].includes(viewer?.language) ? viewer.language : ['en', 'tr', 'de'].includes(picked) ? picked : profileLanguage((await headers()).get('accept-language'));
+  const requestHeaders = await headers();
+  const located = requestHeaders.get('x-vercel-ip-country');
+  const language = ['en', 'tr', 'de'].includes(viewer?.language) ? viewer.language : ['en', 'tr', 'de'].includes(picked) ? picked : located ? countryAppLanguage(located) : profileLanguage(requestHeaders.get('accept-language'));
   const t = createTranslator(language);
 
   if (!profile) return (
@@ -104,7 +109,7 @@ export default async function ReaderProfilePage({ params }) {
   const stats = full && profile.stats ? [['books', 'profileBooks'], ['thisYear', 'profileThisYear'], ['read', 'profileRead'], ['friends', 'profileFriends']].filter(([key]) => Number.isFinite(profile.stats[key])) : [];
   return (
     <WithApp viewer={viewer}><main className="reader-profile-page">
-      <ProfileTopBar viewer={viewer} language={language} t={t} />
+      <ProfileTopBar viewer={viewer} language={language} t={t} self={self} />
       <ProfileBanner profile={profile} />
       <header className="profile-head">
         <ProfileAvatar person={profile} className="profile-head-avatar" />
