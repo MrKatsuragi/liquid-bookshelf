@@ -139,9 +139,9 @@ The interface adapts to smaller screens while keeping the core library tools eas
 
 ## 📦 Releases
 
-### `v3.2.0` — A Smoother Start
+### `v3.2.0` — Profiles & a Smoother Start
 
-A getting-started checklist, Forgot password, Terms and Privacy pages, every
+Profile pages with a banner, favourites and a shareable link, a getting-started checklist, Forgot password, Terms and Privacy pages, every
 screen in Turkish and German, a faster start, tutorials that open the menus
 they explain, and back buttons in Friends and Share.
 

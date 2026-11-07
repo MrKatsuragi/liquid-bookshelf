@@ -4,10 +4,22 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
-## v3.2.0 — A Smoother Start
+## v3.2.0 — Profiles & a Smoother Start
 
 ### Added
 
+- Profile pages: each reader has a page with a banner, profile picture, bio,
+  counts, up to four favourite books and their library with All / Read /
+  Unread, search and sort. Edit profile opens on the page itself.
+- Who can see your profile: friends only (the default; your library follows
+  the sharing you chose for each friend) or anyone with the link. Share the
+  link from the ⋯ menu: copy it, use the share sheet or show a QR code.
+- Tap a friend's name to open their profile, or add someone as a friend
+  from theirs.
+- A red badge on Inbox (and the Reading together button) when a request or
+  book is waiting; Ignore has an icon like Accept.
+- Friends can be ordered by recent activity or A–Z.
+- Books without a cover get a cloth-style cover with their title.
 - Getting-started checklist for new accounts (add a book, open a book, add a
   profile picture, add a friend), with a small celebration when it's done.
 - Forgot password? on the sign-in page sends a reset link; the link opens a
@@ -24,6 +36,15 @@ All notable Liquid Bookshelf updates are documented here.
 
 ### Changed
 
+- Your picture in the account menu opens your profile; the account window
+  (picture, username, email, password, Google) has a cleaner grouped layout.
+- The toolbar shows just your picture, without a tile behind it.
+- Share steps can be opened by tapping their circles, with a Previous button.
+- Find Cover shows its other covers right under the cover.
+- Sign-up outlines missing fields in red and shows a check or cross for the
+  username; Google accounts choose a username first.
+- Clear cached library data is no longer in the menu (browsers can clear
+  site data).
 - Filters: All is now My Library, and a new Ownership section has Owned (without
   borrowed or suggested books), Lent and Borrowed.
 - The feed shows only Read or Unread and never picks a lent or borrowed book.
