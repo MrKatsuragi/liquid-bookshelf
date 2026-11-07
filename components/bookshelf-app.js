@@ -106,6 +106,8 @@ import { APP_DISPLAY_VERSION, CURRENT_RELEASE_ID, RELEASE_NOTES_URL } from '@/li
 import { buildDefaultAvatarSvg, defaultAvatarOptions } from '@/lib/ui/default-avatars';
 import { clothColor } from '@/lib/ui/cloth-color';
 import { profilePath } from '@/lib/profile/view';
+import { foldSearchText } from '@/lib/search-fold';
+import { useReorderAnimation } from '@/lib/ui/reorder-animation';
 
 const supabase = createSupabaseBrowserClient();
 const baseTabs = [
@@ -3264,6 +3266,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     return lockBodyScroll();
   }, [modal, feedbackModal, updateSplashOpen, tourActive, lendingRequest, confirmRequest]);
   const displayBooks = useMemo(() => [...books, ...social.suggested], [books, social.suggested]);
+  // Changing the sort shuffles the cards to their new places.
+  const libraryViewRef = useRef(null);
+  useReorderAnimation(libraryViewRef, sortBy);
 
   const visibleBooks = useMemo(() => {
     const needle = normalizeSearchText(searchText);
@@ -3880,7 +3885,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             t={t}
           />
 
-          <section className={`library-view ${viewMode}`}>
+          <section ref={libraryViewRef} className={`library-view ${viewMode}`}>
               {loading && <div className="empty-state">{t('loadingLibrary')}</div>}
             {!loading && libraryLoadError && (
               <div className="empty-state library-load-error">
@@ -4911,6 +4916,33 @@ export function BookModal({
   }
   const coverSearchMessage = { picked: t('coverFoundApplied'), found: t('coverFoundPick'), none: t('coverNotFound'), needTitle: t('coverNeedsTitle') }[coverSearch] || '';
 
+  // Other covers: under the cover on phones, a left-to-right row under the details on wider screens.
+  const coverPicker = (place) => orderedCoverCandidates.length > 0 && (
+                <div className={`cover-picker picker-${place}`}>
+                  <span>{t('otherCovers')}</span>
+                  <div className="cover-strip" aria-label={t('chooseAnotherCover')}>
+                    {orderedCoverCandidates
+                      .map((book) => {
+                        const coverUrl = book.displayCover || book.cover_url;
+                        return (
+                          <button
+                            type="button"
+                            key={`${book.id}-cover`}
+                            className={draft.cover_url === coverUrl ? 'selected' : ''}
+                            onClick={() => {
+                              preloadCoverUrl(coverUrl);
+                              revokeLocalObjectUrl(draft.coverPreviewUrl);
+                              setDraft({ ...draft, cover_url: coverUrl, cover_path: '', cover_display_url: '', coverFile: null, coverPreviewUrl: '', removeCover: false });
+                            }}
+                            title={t('useCoverFrom', { title: book.displayTitle || book.title })}
+                          >
+                            <Cover book={{ ...book, cover_url: coverUrl }} />
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
+  );
   const externalRating = mode === 'view' ? <ExternalRating isbn={draft.isbn} t={t} /> : null;
   // Title and author live in the header; the body shows the cover, facts and one row of actions.
   const detailValues = [[t('publisher'), draft.publisher], [t('language'), draft.language ? localizeBookLanguageLabel(draft.language, t) : ''], [t('year'), draft.publication_year],
@@ -4997,32 +5029,7 @@ export function BookModal({
                 </div>
               </div>
               {coverSearchMessage && <p className={coverSearch === 'none' || coverSearch === 'needTitle' ? 'cover-search-message warning' : 'cover-search-message'} role="status">{coverSearchMessage}</p>}
-              {orderedCoverCandidates.length > 0 && (
-                <div className="cover-picker">
-                  <span>{t('otherCovers')}</span>
-                  <div className="cover-strip" aria-label={t('chooseAnotherCover')}>
-                    {orderedCoverCandidates
-                      .map((book) => {
-                        const coverUrl = book.displayCover || book.cover_url;
-                        return (
-                          <button
-                            type="button"
-                            key={`${book.id}-cover`}
-                            className={draft.cover_url === coverUrl ? 'selected' : ''}
-                            onClick={() => {
-                              preloadCoverUrl(coverUrl);
-                              revokeLocalObjectUrl(draft.coverPreviewUrl);
-                              setDraft({ ...draft, cover_url: coverUrl, cover_path: '', cover_display_url: '', coverFile: null, coverPreviewUrl: '', removeCover: false });
-                            }}
-                            title={t('useCoverFrom', { title: book.displayTitle || book.title })}
-                          >
-                            <Cover book={{ ...book, cover_url: coverUrl }} />
-                          </button>
-                        );
-                      })}
-                  </div>
-                </div>
-              )}
+              {coverPicker('phone')}
               </div>
               <div className="selected-book-fields" data-tour="add-fields">
                 <BookFieldSearch field="title" label={t('title')} listLabel={t('fieldSuggestionsLabel', { label: t('title') })} value={draft.title} locale={locale} language={searchLanguage} country={countryCode}
@@ -5046,15 +5053,15 @@ export function BookModal({
                   onChange={author => setDraft(current => ({ ...current, author }))} onSelect={onSelectSuggestion} />
 
             <div className="metadata-grid">
-              <div className="editor-field">
+              <div className="editor-field field-half">
                 {t('publisher')}
                 <input aria-label={t('publisher')} placeholder={t('publisherPlaceholder')} value={draft.publisher || ''} onChange={(event) => setDraft({ ...draft, publisher: event.target.value })} />
               </div>
-              <div className="editor-field">
+              <div className="editor-field field-half">
                 {t('isbn')}
                 <div className="isbn-control"><input aria-label={t('isbn')} placeholder={t('isbnPlaceholder')} value={draft.isbn || ''} onChange={(event) => setDraft({ ...draft, isbn: event.target.value })} inputMode="numeric" /><div className="isbn-actions"><button type="button" className="icon-button soft" aria-label={t('scanBarcode')} onClick={() => { lastScannedIdentifierRef.current = ''; setScannerOpen(!scannerOpen); }}><Camera size={18} /></button></div></div>
               </div>
-              <div className="editor-field">
+              <div className="editor-field field-third">
                 {t('language')}
                 <Dropdown
                   value={draft.language || ''}
@@ -5064,9 +5071,8 @@ export function BookModal({
                   dismissGuard={dismissGuard}
                 />
               </div>
-              <div className="editor-field">{t('year')}<input aria-label={t('year')} placeholder={t('yearPlaceholder')} inputMode="numeric" value={draft.publication_year || ''} onChange={event => setDraft({ ...draft, publication_year: event.target.value })} /></div>
-              {/* Media type sits with the other details, beside the cover column. */}
-              <div className="editor-field">
+              {/* Language, media type and year share one row on wider screens. */}
+              <div className="editor-field field-third">
                 {t('mediaType')}
                 <Dropdown
                   value={draft.media_type || 'book'}
@@ -5075,9 +5081,12 @@ export function BookModal({
                   label={t('mediaType')}
                   dismissGuard={dismissGuard}
                 />
-              </div>{/* Series and issue only matter for comics and manga; they ease in when chosen. */}
-              {['comic', 'graphic_novel', 'manga'].includes(draft.media_type) && <><div className="editor-field editor-reveal">{t('series')}<input aria-label={t('series')} placeholder={t('seriesPlaceholder')} value={draft.series || ''} onChange={event => setDraft({ ...draft, series: event.target.value })} /></div><div className="editor-field editor-reveal">{t('issueNumber')}<input aria-label={t('issueNumber')} placeholder={t('issuePlaceholder')} value={draft.issue_number || ''} onChange={event => setDraft({ ...draft, issue_number: event.target.value })} /></div></>}
+              </div>
+              <div className="editor-field field-third">{t('year')}<input aria-label={t('year')} placeholder={t('yearPlaceholder')} inputMode="numeric" value={draft.publication_year || ''} onChange={event => setDraft({ ...draft, publication_year: event.target.value })} /></div>
+              {/* Series and issue only matter for comics and manga; they ease in when chosen. */}
+              {['comic', 'graphic_novel', 'manga'].includes(draft.media_type) && <><div className="editor-field field-half editor-reveal">{t('series')}<input aria-label={t('series')} placeholder={t('seriesPlaceholder')} value={draft.series || ''} onChange={event => setDraft({ ...draft, series: event.target.value })} /></div><div className="editor-field field-half editor-reveal">{t('issueNumber')}<input aria-label={t('issueNumber')} placeholder={t('issuePlaceholder')} value={draft.issue_number || ''} onChange={event => setDraft({ ...draft, issue_number: event.target.value })} /></div></>}
             </div>
+            {coverPicker('wide')}
 
               </div>
             </div>
@@ -5273,6 +5282,7 @@ export function BookCard({
       ref={cardRef}
       className={`book-card glass ${viewMode} ${selected ? 'selected' : ''}${menuOpen ? ' menu-open' : ''}`}
       data-book-id={readOnly || selectionMode ? undefined : book.id}
+      data-flip-id={book.id}
       data-tour={index === 0 ? 'book-card' : undefined}
       data-interaction-debug="book-card"
       role="button"
@@ -6623,21 +6633,8 @@ function inferMetadataFromTags(metadataTags = []) {
   return { language, publisher, year, isbn };
 }
 
-function normalizeSearchText(value = '') {
-  return value
-    .toLocaleLowerCase('tr')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/ı/g, 'i')
-    .replace(/ı/g, 'i')
-    .replace(/ğ/g, 'g')
-    .replace(/ü/g, 'u')
-    .replace(/ş/g, 's')
-    .replace(/ö/g, 'o')
-    .replace(/ç/g, 'c')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
+// Library search, tags and lookup keys share one folding (see lib/search-fold.js).
+const normalizeSearchText = foldSearchText;
 
 function coverPickerCandidates(candidates = []) {
   const keyed = new Map();

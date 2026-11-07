@@ -308,7 +308,8 @@
 }
 .social-share-footer strong { max-width: none; font-family: inherit; font-size: 15px; font-weight: 700; }
 .social-share-footer button { min-height: 44px; padding: 0 18px; border-radius: 12px; font-size: 15px; }
-.social-share-footer-actions { display: flex; flex: 0 0 auto; gap: 8px; }
+/* Previous sits to the left of Continue/Send, never stacked on top. */
+.social-share-footer-actions { display: flex; flex: 0 0 auto; flex-wrap: nowrap; align-items: center; gap: 8px; }
 .social-share-footer .social-previous { gap: 4px; padding: 0 14px 0 10px; }
 /* Friends order: a small two-way switch beside the count. */
 .social-section > h3:has(.social-sort) { justify-content: flex-start; }
@@ -532,12 +533,15 @@
 @media(min-width:601px) {
  /* Book Detail: a large cover beside the facts, then one row of actions. */
  /* The cover is as large as the panel height allows, so the column has no empty band above the rating. */
- .book-detail-metadata { display:grid; grid-template-columns:clamp(9rem,min(64%,calc((min(760px,var(--app-panel-height)) - 250px) * .66)),22rem) minmax(0,1fr); grid-template-rows:auto 1fr auto; align-items:start; column-gap:var(--app-space); row-gap:10px; }
+ /* The facts beside it grow with the cover (one size variable for both), never below 14px. */
+ .book-detail-metadata { --detail-cover-w:clamp(9rem,min(64%,calc((min(760px,var(--app-panel-height)) - 250px) * .66)),22rem); --detail-fact-size:clamp(14px, calc(var(--detail-cover-w) * .052), 18px); display:grid; grid-template-columns:var(--detail-cover-w) minmax(0,1fr); grid-template-rows:auto 1fr auto; align-items:start; column-gap:var(--app-space); row-gap:10px; }
  .book-detail-metadata > .book-detail-cover { grid-column:1; grid-row:1/span 2; width:100%; margin:0; }
  .book-detail-metadata .book-detail-cover .book-cover.large { width:100%; }
  .book-detail-metadata > :is(.badges,.detail-values) { grid-column:2; margin:0; min-width:0; text-align:left; }
  .book-detail-metadata > .badges { justify-content:flex-start; }
- .book-detail-metadata .detail-values > div { grid-template-columns:72px minmax(0,1fr); }
+ .book-detail-metadata .detail-values > div { grid-template-columns:minmax(72px, 5.5em) minmax(0,1fr); padding:.7em 0; font-size:var(--detail-fact-size); }
+ .book-detail-metadata .detail-values :is(dt, dd) { font-size:inherit; }
+ .book-detail-metadata .detail-values dt { font-size:.9em; }
  .book-detail-metadata > .detail-actions { grid-column:1/-1; grid-row:3; display:flex; flex-wrap:nowrap; gap:8px; margin:6px 0 0; }
  .book-detail-metadata > .detail-actions button { flex:1 1 0; min-width:0; min-height:44px; justify-content:center; white-space:nowrap; }
 }
@@ -704,16 +708,20 @@
 .titled-cover-text { display: grid; align-content: center; gap: 8cqi; min-width: 0; padding-left: 4%; }
 .titled-cover-text strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 5; font: 700 12cqi/1.15 Georgia, 'Times New Roman', serif; overflow-wrap: anywhere; }
 .titled-cover-text small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 7.5cqi; letter-spacing: .06em; text-transform: uppercase; opacity: .85; }
+/* Wider screens: Publisher and ISBN, then Language, Media type and Year on one row, then the
+   other covers as a left-to-right row under them. Phones keep the two-column grid and show
+   the covers (at the usual small size) under the cover buttons. */
 @media (min-width: 701px) {
-  .editor-cover-column .cover-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 360px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
-  .editor-cover-column .cover-strip .book-cover { width: 100%; }
+  .book-editor .selected-book-fields .metadata-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .book-editor .metadata-grid > .field-half { grid-column: span 3; }
+  .book-editor .metadata-grid > .field-third { grid-column: span 2; }
+  .cover-picker.picker-phone { display: none; }
+  .cover-picker.picker-wide .cover-strip { scroll-snap-type: x proximity; }
+  .cover-picker.picker-wide .cover-strip button { scroll-snap-align: start; }
+  .cover-picker.picker-wide .cover-strip .book-cover { width: 76px; }
 }
-/* Phones: about two and a half covers across (at most 140px each), so the cut-off one shows
-   there are more to swipe to. */
 @media (max-width: 700px) {
-  .editor-cover-column .cover-strip { gap: 10px; scroll-snap-type: x proximity; }
-  .editor-cover-column .cover-strip button { flex: 0 0 min(140px, calc((100% - 20px) / 2.5)); scroll-snap-align: start; }
-  .editor-cover-column .cover-strip .book-cover { width: 100%; }
+  .cover-picker.picker-wide { display: none; }
 }
 .cover-search-message.warning { color: #a3562f; }
 [data-resolved-theme='dark'] .cover-search-message.warning { color: #f0b48a; }
@@ -801,13 +809,22 @@
 @media (max-width: 760px) {
   .profile-head { grid-template-columns:auto minmax(0, 1fr); gap:14px; margin-top:-56px; padding:0 4px; }
   .profile-head-avatar { width:100px; height:100px; }
-  .profile-stats { grid-column:1 / -1; justify-content:space-between; padding:12px 0 0; border-top:1px solid var(--room-edge); }
+  /* Counts sit between two rules, so they are set apart from the name above and the shelves below. */
+  .profile-stats { grid-column:1 / -1; justify-content:space-between; padding:12px 0; border-top:1px solid var(--room-edge); border-bottom:1px solid var(--room-edge); }
+  /* Name, Edit profile and ⋯ share one row; a long name is shortened instead of wrapping. */
+  .profile-name-row { flex-wrap:nowrap; }
+  .profile-name-row h1 { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:1.5rem; }
+  .profile-name-row > :not(h1) { flex:0 0 auto; }
+  /* Show / Sort on one row, search under them. */
+  .profile-library-search { order:3; flex:1 1 100%; }
+  .profile-library-sort { margin-left:auto; }
   .profile-stats div { flex:1; padding:0 6px; }
   .profile-favorites { grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px; }
   .profile-book-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:18px 14px; }
   .profile-topbar-actions > a:not(.profile-topbar-avatar) span { display:none; }
   .profile-topbar-actions > a:not(.profile-topbar-avatar) { width:44px; padding:0; justify-content:center; }
-  .profile-share-menu { left:auto; right:0; }
+  /* On phones the share menu opens as a sheet at the bottom, always inside the screen. */
+  .profile-share-menu { position:fixed; top:auto; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); width:auto; max-width:none; }
 }
 
 /* Edit profile on the profile page: banner, bio, favourites, who can see it. */
@@ -904,3 +921,11 @@ button.account-row:hover { background:color-mix(in srgb, currentColor 5%, transp
    (library toolbar, profile bar) uses the app font at 700. Book titles keep their own style. */
 :where(h1, h2, h3, h4) { font-family: inherit; font-weight: 700; }
 :is(.toolbar, .profile-topbar) :is(button, a) { font-family: inherit; font-weight: 700; }
+/* List view: Read/Unread is always the last chip, so it lines up on the right edge of every row. */
+.book-card.list .badges > :is(.badge.read, .badge.unread) { order: 99; }
+@media (max-width: 420px) {
+  /* Narrow phones: the selection summary takes its own line, the two buttons stay side by side. */
+  .social-share-footer { flex-wrap: wrap; }
+  .social-share-footer-actions { flex: 1 1 100%; }
+  .social-share-footer-actions > button { flex: 1 1 0; }
+}

@@ -89,7 +89,7 @@ test('stylesheet order survives the build: only the root layout imports the app 
 });
 
 test('Series and Issue only for comics and manga (eased in); Edit from Book Detail has Back', () => {
-  assert.ok(app.includes("{['comic', 'graphic_novel', 'manga'].includes(draft.media_type) && <><div className=\"editor-field editor-reveal\">"));
+  assert.ok(app.includes("{['comic', 'graphic_novel', 'manga'].includes(draft.media_type) && <><div className=\"editor-field field-half editor-reveal\">"));
   assert.ok(app.includes("onBack={modal === 'edit' && editFromDetail ? backToBookDetail : undefined}"));
   assert.ok(app.includes("if (original) openBookEditor(original, { fromDetail: true });"));
   const css = readFileSync(new URL('../app/app-consistency.css', import.meta.url), 'utf8');

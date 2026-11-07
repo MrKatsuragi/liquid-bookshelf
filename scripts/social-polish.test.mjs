@@ -51,17 +51,19 @@ test('Share: circles open earlier or filled-in steps; Previous steps back, the h
 
 test('other covers sit in the cover column, and a book without a cover gets a titled cloth cover', () => {
   const column = app.indexOf('<div className="editor-cover-column">'), fields = app.indexOf('<div className="selected-book-fields"', column);
-  const picker = app.indexOf('<div className="cover-picker">', column);
-  assert.ok(column > 0 && picker > column && picker < fields);
+  // Phones: the picker sits in the cover column; wider screens: a row right after the details grid.
+  assert.ok(column > 0 && app.indexOf("{coverPicker('phone')}", column) > column && app.indexOf("{coverPicker('phone')}", column) < fields);
+  assert.ok(app.indexOf("{coverPicker('wide')}") > fields);
   assert.ok(app.includes("const titled = full && !showImage && Boolean(book.title) && (coverUrl ? failedUrl === coverUrl : !image);"));
 });
 
-test('editor: media type sits with the details; phones show about 2.5 cover choices', () => {
+test('editor: Language, Media type and Year share a row on wide screens; covers run left to right', () => {
   const grid = app.slice(app.indexOf('<div className="metadata-grid">'), app.indexOf('{identifierMessage &&'));
   assert.ok(grid.includes("{t('year')}") && grid.includes("{t('mediaType')}"));
-  assert.ok(grid.indexOf("{t('year')}") < grid.indexOf("{t('mediaType')}"));
+  assert.ok(grid.indexOf("{t('language')}") < grid.indexOf("{t('mediaType')}") && grid.indexOf("{t('mediaType')}") < grid.indexOf("{t('year')}"));
   const consistency = readFileSync(new URL('../app/app-consistency.css', import.meta.url), 'utf8');
-  assert.ok(consistency.includes('.editor-cover-column .cover-strip button { flex: 0 0 min(140px, calc((100% - 20px) / 2.5)); scroll-snap-align: start; }'));
+  assert.ok(consistency.includes('.book-editor .metadata-grid > .field-third { grid-column: span 2; }'));
+  assert.ok(consistency.includes('.cover-picker.picker-phone { display: none; }') && consistency.includes('.cover-picker.picker-wide { display: none; }'));
 });
 
 test('one heading style and one top-bar button style everywhere', () => {

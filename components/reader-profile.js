@@ -6,6 +6,7 @@ import { createTranslator } from '@/lib/i18n';
 import { profileCoverSrc } from '@/lib/profile/view';
 import { clothColor } from '@/lib/ui/cloth-color';
 import { BusyLabel } from '@/components/busy-dots';
+import { useReorderAnimation } from '@/lib/ui/reorder-animation';
 import Dropdown from '@/components/dropdown';
 
 // A cover on a profile page: the picture, or a cloth cover with the title when there is none.
@@ -22,7 +23,7 @@ export function ProfileCover({ book, owner }) {
 
 function ProfileBook({ book, owner, t }) {
   return (
-    <li className="profile-book">
+    <li className="profile-book" data-flip-id={book.id}>
       <ProfileCover book={book} owner={owner} />
       <strong>{book.title}</strong>
       {book.author && <span>{book.author}</span>}
@@ -43,6 +44,9 @@ export function ProfileLibrary({ handle, owner, initialBooks, initialNext, langu
   const [failed, setFailed] = useState(false);
   const sequence = useRef(0);
   const first = useRef(true);
+  // A new order or filter result shuffles the covers into place.
+  const grid = useRef(null);
+  useReorderAnimation(grid, books.map((book) => book.id).join(','));
 
   async function load(offset, nextFilters, append) {
     const request = ++sequence.current;
@@ -83,7 +87,7 @@ export function ProfileLibrary({ handle, owner, initialBooks, initialNext, langu
           options={[['recent', 'profileSortRecent'], ['title', 'profileSortTitle'], ['author', 'profileSortAuthor']].map(([value, key]) => ({ value, label: t(key) }))} />
       </div>
       <div className="profile-library-results" aria-busy={loading}>
-        {books.length ? <ul className="profile-book-grid">{books.map((book) => <ProfileBook key={book.id} book={book} owner={owner} t={t} />)}</ul>
+        {books.length ? <ul ref={grid} className="profile-book-grid">{books.map((book) => <ProfileBook key={book.id} book={book} owner={owner} t={t} />)}</ul>
           : !loading && <p className="profile-empty">{t(filtered ? 'profileNoMatches' : 'profileEmptyLibrary')}</p>}
       </div>
       {failed && <p className="profile-empty" role="status">{t('profileBooksLoadFailed')}</p>}
