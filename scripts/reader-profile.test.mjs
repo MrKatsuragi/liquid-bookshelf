@@ -11,7 +11,8 @@ const owner = '11111111-1111-4111-8111-111111111111', book = '22222222-2222-4222
 test('profile links only accept username characters', () => {
   assert.equal(profilePath('ada.reads'), '/u/ada.reads');
   assert.equal(profilePath('Ömer_1'), `/u/${encodeURIComponent('Ömer_1')}`);
-  for (const bad of ['', 'a/b', '../x', 'a b', 'x'.repeat(33), null]) assert.equal(isProfileHandle(bad), false, String(bad));
+  assert.equal(profilePath('Old name <3'), '/u/Old%20name%20%3C3');
+  for (const bad of ['', 'a/b', '../x', ' padded', 'a?b', 'x'.repeat(33), null]) assert.equal(isProfileHandle(bad), false, String(bad));
 });
 
 test('profile images need a valid owner, kind and revision; external https covers pass through', () => {
@@ -42,6 +43,10 @@ test('profiles stay private by default and only expose safe book fields', () => 
   assert.match(migration, /social_private\.library_visible_to\(owner_id, reader_id\)/);
   const bookFields = migration.slice(migration.indexOf('create function social_private.profile_book'), migration.indexOf('create function public.reader_profile('));
   for (const hidden of ['lent_to', 'notes', 'cover_path\',', 'isbn']) assert.ok(!bookFields.includes(`'${hidden}`), hidden);
+  // A signed-out viewer gets false, never NULL (NULL slipped past `if not ...` checks).
+  const fix = read('supabase/migrations/20261107000100_reader_profiles_null_viewer.sql');
+  assert.match(fix, /select coalesce\(owner_id is not null and \(/);
+  assert.match(fix, /\(reader_id is not null and reader_id = owner_id\)/);
   assert.match(migration, /grant execute on function public\.profile_asset\(uuid,uuid,text,uuid\) to service_role;/);
   assert.ok(!/profile_asset[^;]*to anon/.test(migration));
 });
