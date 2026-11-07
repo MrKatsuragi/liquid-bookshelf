@@ -17,15 +17,22 @@ import { countryAppLanguage } from '@/lib/book-search/country';
 async function loadProfile(handle) {
   const { client, user } = await socialSession();
   if (!client) return { profile: null, books: [], viewer: null };
-  // The viewer's own name and picture for the top bar (their own row only, by RLS).
-  const viewerRow = user ? (await client.from('profiles').select('username,profile_avatar_id,avatar_path,app_language').eq('user_id', user.id).maybeSingle()).data : null;
+  // The viewer's own row (their language; RLS limits it to them), the profile and its first books
+  // are asked for at the same time, so opening a profile waits for one round trip, not three.
+  // reader_profile_books runs the same access checks itself and returns nothing when the
+  // library isn't visible to this viewer.
+  const valid = isProfileHandle(handle);
+  const [viewerResult, result, booksResult] = await Promise.all([
+    user ? client.from('profiles').select('username,profile_avatar_id,avatar_path,app_language').eq('user_id', user.id).maybeSingle() : null,
+    valid ? client.rpc('reader_profile', { handle }) : null,
+    valid ? client.rpc('reader_profile_books', { handle, ...profileLibraryQuery() }) : null,
+  ]);
+  const viewerRow = viewerResult?.data || null;
   const viewer = viewerRow ? { userId: user.id, email: user.email, language: viewerRow.app_language, username: viewerRow.username, avatarId: viewerRow.profile_avatar_id, avatarRevision: viewerRow.avatar_path ? await revisionOf(viewerRow.avatar_path) : null } : null;
-  if (!isProfileHandle(handle)) return { profile: null, books: [], viewer };
-  const result = await client.rpc('reader_profile', { handle });
+  if (!valid) return { profile: null, books: [], viewer };
   const profile = result.error ? null : result.data;
   if (!profile?.libraryVisible) return { profile, books: [], viewer };
-  const books = await client.rpc('reader_profile_books', { handle, ...profileLibraryQuery() });
-  return { profile, books: books.error || !Array.isArray(books.data) ? [] : books.data, viewer };
+  return { profile, books: booksResult.error || !Array.isArray(booksResult.data) ? [] : booksResult.data, viewer };
 }
 
 // Same md5 the database uses for avatar revisions, so the picture is cached once.

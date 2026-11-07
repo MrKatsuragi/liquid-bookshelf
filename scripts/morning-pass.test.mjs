@@ -134,3 +134,10 @@ test('Read / Unread live in the sort menu; Cover rows fit their cards; one page 
   assert.ok(app.includes("case 'add': return [step('add-cover', 'contextTourAddCover'), step('add-fields', 'contextTourAdd')];"));
   assert.ok(read('components/reader-profile.js').includes('export function ProfileBio({ text })'));
 });
+
+test('opening a profile shows its loading screen at once and loads the data in one round trip', () => {
+  assert.ok(read('app/(shell)/u/[username]/loading.js').includes('aria-busy="true"'));
+  const page = read('app/(shell)/u/[username]/page.js');
+  assert.ok(page.includes("const [viewerResult, result, booksResult] = await Promise.all(["));
+  assert.ok(page.includes("if (!profile?.libraryVisible) return { profile, books: [], viewer };"));
+});
