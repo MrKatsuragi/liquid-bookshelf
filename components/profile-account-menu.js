@@ -85,7 +85,7 @@ export function ProfileAccountMenu({ trigger, userId, username, email, profilePa
               <a className="account-menu-row" role="menuitem" href="/privacy" target="_blank" rel="noopener"><span><LockKeyhole size={16} /> {t('privacyPolicy')}</span></a>
             </div>
             <div className="account-menu-section danger-section">
-              {row(<LogOut size={16} />, t('signOut'), signOut)}
+              <button type="button" className="account-menu-row danger" role="menuitem" onClick={signOut}><span><LogOut size={16} /> {t('signOut')}</span></button>
             </div>
           </>}
           {view !== 'main' && <div className="account-menu-section">

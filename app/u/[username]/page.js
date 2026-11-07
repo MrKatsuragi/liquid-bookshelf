@@ -99,14 +99,15 @@ export default async function ReaderProfilePage({ params }) {
       <ProfileBanner profile={profile} />
       <header className="profile-head">
         <ProfileAvatar person={profile} className="profile-head-avatar" />
+        {/* The name and its actions sit on the banner; the bio, date and counts sit under it. */}
+        <div className="profile-name-row">
+          <h1>{profile.username}</h1>
+          {self && <ProfileEditor profile={profile} language={language} />}
+          {!self && relationChip && <span className="profile-chip">{t(relationChip)}</span>}
+          {!self && profile.signedIn && profile.relation === 'none' && <AddFriendButton userId={profile.userId} language={language} />}
+          {path && (self || full) && <ProfileShareMenu path={path} isPublic={profile.public} self={self} language={language} />}
+        </div>
         <div className="profile-head-main">
-          <div className="profile-name-row">
-            <h1>{profile.username}</h1>
-            {self && <ProfileEditor profile={profile} language={language} />}
-            {!self && relationChip && <span className="profile-chip">{t(relationChip)}</span>}
-            {!self && profile.signedIn && profile.relation === 'none' && <AddFriendButton userId={profile.userId} language={language} />}
-            {path && (self || full) && <ProfileShareMenu path={path} isPublic={profile.public} self={self} language={language} />}
-          </div>
           {full && profile.bio && <p className="profile-bio">{profile.bio}</p>}
           {since && <p className="profile-since">{t('profileReaderSince', { date: since })}</p>}
         </div>

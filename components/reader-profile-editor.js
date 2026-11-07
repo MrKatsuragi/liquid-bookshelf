@@ -167,7 +167,7 @@ function ProfileEditorDialog({ profile, supabase, t, onClose, onSaved }) {
               })}
             </ol>
             {favorites.length < 4 ? <>
-              <span className="profile-favorite-search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('profileFavoritesSearch')} aria-label={t('profileFavoritesSearch')} /></span>
+              <span className="profile-favorite-search search-filter"><Search size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('profileFavoritesSearch')} aria-label={t('profileFavoritesSearch')} /></span>
               {results.length > 0 && <ul className="profile-favorite-results">{results.filter((book) => !favorites.some((item) => item.id === book.id)).map((book) => <li key={book.id}><button type="button" onClick={() => { setFavorites((current) => [...current, book].slice(0, 4)); setQuery(''); }}><ProfileCover book={book} owner={profile.userId} /><span><strong>{book.title}</strong><small>{book.author}</small></span></button></li>)}</ul>}
             </> : <small>{t('profileFavoritesFull')}</small>}
           </div>

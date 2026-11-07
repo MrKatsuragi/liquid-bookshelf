@@ -29,10 +29,13 @@ test('the feed clips sideways without becoming a scroll box', () => {
   assert.ok(preview.includes('.library-highlights{max-width:100%;overflow-x:clip;overflow-y:visible}'));
 });
 
-test('Book Detail facts grow with the cover, never below 14px; Send matches the comment box', () => {
-  assert.ok(consistency.includes('--detail-fact-size:clamp(14px, calc(var(--detail-cover-w) * .052), 18px)'));
+test('Book Detail facts sit beside the cover and grow with it; Send is inside the comment box', () => {
+  assert.ok(consistency.includes('--detail-fact-size:clamp(15px, calc(var(--detail-cover-w) * .066), 23px)'));
+  assert.ok(consistency.includes('column-gap:clamp(12px, 1.1vw, 16px);'));
   const book = read('app/book-experience.css');
-  assert.ok(book.includes('.community-composer { display:flex; gap:8px; align-items:stretch; margin-top:12px; }'));
+  assert.ok(book.includes('.community-composer .community-send { position:absolute; right:5px; bottom:5px;'));
+  assert.ok(book.includes('.community-composer-field textarea { padding-right:48px; }'));
+  assert.match(read('components/book-community.js'), /community-composer-field"><textarea[^]*community-send/);
 });
 
 test('list view keeps Read/Unread on the right; Share keeps Previous beside Continue', () => {
@@ -45,10 +48,10 @@ test('readers in Inbox and Friends search link to their profiles', () => {
   assert.ok(social.includes('{results.map(user=><article className="social-friend" key={user.id}>{profileLink(user)}'));
 });
 
-test('re-sorting shuffles the library, friends and profile books into place', () => {
+test('re-sorting and filtering shuffle the library, friends and profile books into place', () => {
   const hook = read('lib/ui/reorder-animation.js');
   assert.match(hook, /prefers-reduced-motion: reduce/);
-  assert.ok(app.includes('useReorderAnimation(libraryViewRef, sortBy);') && app.includes('data-flip-id={book.id}'));
+  assert.ok(app.includes('useReorderAnimation(libraryViewRef, `${sortBy}|${activeTab}`);') && app.includes('data-flip-id={book.id}'));
   assert.ok(social.includes('useReorderAnimation(friendsListRef,friendOrder)'));
   assert.ok(read('components/reader-profile.js').includes("useReorderAnimation(grid, books.map((book) => book.id).join(','))"));
 });
@@ -59,4 +62,22 @@ test('phones: profile name row, sort row, counts between rules, share menu insid
   assert.ok(phone.includes('.profile-library-search { order:3; flex:1 1 100%; }'));
   assert.ok(phone.includes('border-bottom:1px solid var(--room-edge); }'));
   assert.ok(phone.includes('.profile-share-menu { position:fixed; top:auto; left:12px; right:12px;'));
+});
+
+test('profile header: picture half on the banner, name row on it, three-line bio, eight favourites across', () => {
+  const page = read('app/u/[username]/page.js');
+  assert.ok(page.indexOf('className="profile-name-row"') < page.indexOf('className="profile-head-main"'));
+  assert.ok(consistency.includes('margin-top:calc(-22px - var(--avatar-half))'));
+  assert.ok(consistency.includes('-webkit-line-clamp:3; margin:0; max-width:min(100%, 96ch)'));
+  assert.ok(consistency.includes('.profile-favorites { display:grid; grid-template-columns:repeat(8, minmax(0, 1fr));'));
+  assert.ok(consistency.includes('.profile-book-grid { grid-template-columns:repeat(3, minmax(0, 1fr));'));
+});
+
+test('one search bar everywhere; profile menu matches the library menu; Inbox bell stays out on phones', () => {
+  assert.match(read('components/reader-profile-editor.js'), /profile-favorite-search search-filter/);
+  assert.match(read('components/reader-profile.js'), /profile-library-search search-filter/);
+  assert.ok(social.includes('<span className="search-filter"><Search size={18}/>'));
+  assert.match(read('components/profile-account-menu.js'), /className="account-menu-row danger"/);
+  assert.ok(consistency.includes('a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }'));
+  assert.ok(consistency.includes('.toolbar-right .social-toolbar .social-toolbar-inbox { display:flex !important;'));
 });

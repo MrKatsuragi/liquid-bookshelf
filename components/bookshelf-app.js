@@ -3266,9 +3266,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     return lockBodyScroll();
   }, [modal, feedbackModal, updateSplashOpen, tourActive, lendingRequest, confirmRequest]);
   const displayBooks = useMemo(() => [...books, ...social.suggested], [books, social.suggested]);
-  // Changing the sort shuffles the cards to their new places.
+  // Changing the sort or the filter shuffles the cards to their new places.
   const libraryViewRef = useRef(null);
-  useReorderAnimation(libraryViewRef, sortBy);
+  useReorderAnimation(libraryViewRef, `${sortBy}|${activeTab}`);
 
   const visibleBooks = useMemo(() => {
     const needle = normalizeSearchText(searchText);
@@ -5086,9 +5086,9 @@ export function BookModal({
               {/* Series and issue only matter for comics and manga; they ease in when chosen. */}
               {['comic', 'graphic_novel', 'manga'].includes(draft.media_type) && <><div className="editor-field field-half editor-reveal">{t('series')}<input aria-label={t('series')} placeholder={t('seriesPlaceholder')} value={draft.series || ''} onChange={event => setDraft({ ...draft, series: event.target.value })} /></div><div className="editor-field field-half editor-reveal">{t('issueNumber')}<input aria-label={t('issueNumber')} placeholder={t('issuePlaceholder')} value={draft.issue_number || ''} onChange={event => setDraft({ ...draft, issue_number: event.target.value })} /></div></>}
             </div>
-            {coverPicker('wide')}
 
               </div>
+              {coverPicker('wide')}
             </div>
 
             {identifierMessage && <p role="status">{identifierMessage}</p>}

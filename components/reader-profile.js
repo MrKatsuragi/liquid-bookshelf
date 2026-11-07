@@ -82,7 +82,7 @@ export function ProfileLibrary({ handle, owner, initialBooks, initialNext, langu
         <div className="profile-segment" role="group" aria-label={t('profileReadFilter')}>
           {['all', 'read', 'unread'].map((value) => <button type="button" key={value} aria-pressed={filters.read === value} onClick={() => setFilters((current) => ({ ...current, read: value }))}>{t(value === 'all' ? 'profileAllBooks' : value)}</button>)}
         </div>
-        <label className="profile-library-search"><Search size={16} /><input value={typed} onChange={(event) => setTyped(event.target.value)} placeholder={t('profileSearchBooks')} aria-label={t('profileSearchBooks')} />{typed && <button type="button" aria-label={t('clearSearch')} onClick={() => setTyped('')}><X size={15} /></button>}</label>
+        <label className="profile-library-search search-filter"><Search size={18} /><input value={typed} onChange={(event) => setTyped(event.target.value)} placeholder={t('profileSearchBooks')} aria-label={t('profileSearchBooks')} />{typed && <button type="button" className="search-clear" aria-label={t('clearSearch')} onClick={() => setTyped('')}><X size={16} /></button>}</label>
         <Dropdown className="profile-library-sort" value={filters.sort} label={t('profileSortLabel')} leadingIcon={<ArrowDownAZ size={16} />} onChange={(value) => setFilters((current) => ({ ...current, sort: value }))}
           options={[['recent', 'profileSortRecent'], ['title', 'profileSortTitle'], ['author', 'profileSortAuthor']].map(([value, key]) => ({ value, label: t(key) }))} />
       </div>

@@ -243,6 +243,11 @@
 .book-editor input[aria-invalid='true'] { border-color: #9a3324; box-shadow: 0 0 0 1px #9a332455; }
 [data-resolved-theme='dark'] .book-editor input[aria-invalid='true'] { border-color: #f4a690; box-shadow: 0 0 0 1px #f4a69055; }
 /* Toolbar search: a clear button at the right end once something is typed. */
+/* Every search field (toolbar, profile library, favourites picker, friend search) is the same
+   bar: the field's own input never draws a second box inside it. */
+.search-filter input, [data-resolved-theme] .search-filter input { align-self:stretch; min-width:0; height:auto; min-height:0; margin:0; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; outline:none; line-height:26px; }
+:is(.profile-library-search, .profile-favorite-search, .social-search .search-filter) input { color:inherit; font:inherit; }
+.search-filter:focus-within { box-shadow:0 0 0 2px color-mix(in srgb, var(--room-accent, #578a87) 55%, transparent); }
 .search-filter .search-clear { flex: 0 0 auto; display: grid; place-items: center; width: 30px; height: 30px; margin-right: -4px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; opacity: .7; cursor: pointer; }
 .search-filter .search-clear:hover, .search-filter .search-clear:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
 @media (pointer: coarse) { .search-filter .search-clear { width: 36px; height: 36px; } }
@@ -533,13 +538,13 @@
 @media(min-width:601px) {
  /* Book Detail: a large cover beside the facts, then one row of actions. */
  /* The cover is as large as the panel height allows, so the column has no empty band above the rating. */
- /* The facts beside it grow with the cover (one size variable for both), never below 14px. */
- .book-detail-metadata { --detail-cover-w:clamp(9rem,min(64%,calc((min(760px,var(--app-panel-height)) - 250px) * .66)),22rem); --detail-fact-size:clamp(14px, calc(var(--detail-cover-w) * .052), 18px); display:grid; grid-template-columns:var(--detail-cover-w) minmax(0,1fr); grid-template-rows:auto 1fr auto; align-items:start; column-gap:var(--app-space); row-gap:10px; }
+ /* The facts sit right beside the cover and grow with it (one size variable for both), never below 15px. */
+ .book-detail-metadata { --detail-cover-w:clamp(9rem,min(64%,calc((min(760px,var(--app-panel-height)) - 250px) * .66)),22rem); --detail-fact-size:clamp(15px, calc(var(--detail-cover-w) * .066), 23px); display:grid; grid-template-columns:var(--detail-cover-w) minmax(0,1fr); grid-template-rows:auto 1fr auto; align-items:start; column-gap:clamp(12px, 1.1vw, 16px); row-gap:10px; }
  .book-detail-metadata > .book-detail-cover { grid-column:1; grid-row:1/span 2; width:100%; margin:0; }
  .book-detail-metadata .book-detail-cover .book-cover.large { width:100%; }
  .book-detail-metadata > :is(.badges,.detail-values) { grid-column:2; margin:0; min-width:0; text-align:left; }
  .book-detail-metadata > .badges { justify-content:flex-start; }
- .book-detail-metadata .detail-values > div { grid-template-columns:minmax(72px, 5.5em) minmax(0,1fr); padding:.7em 0; font-size:var(--detail-fact-size); }
+ .book-detail-metadata .detail-values > div { grid-template-columns:minmax(76px, 5.2em) minmax(0,1fr); padding:.65em 0; font-size:var(--detail-fact-size); }
  .book-detail-metadata .detail-values :is(dt, dd) { font-size:inherit; }
  .book-detail-metadata .detail-values dt { font-size:.9em; }
  .book-detail-metadata > .detail-actions { grid-column:1/-1; grid-row:3; display:flex; flex-wrap:nowrap; gap:8px; margin:6px 0 0; }
@@ -716,7 +721,10 @@
   .book-editor .metadata-grid > .field-half { grid-column: span 3; }
   .book-editor .metadata-grid > .field-third { grid-column: span 2; }
   .cover-picker.picker-phone { display: none; }
-  .cover-picker.picker-wide .cover-strip { scroll-snap-type: x proximity; }
+  /* Spans the whole editor (under the cover column too), one left-to-right row. */
+  .book-editor .selected-book-editor > .cover-picker.picker-wide { grid-column: 1 / -1; min-width: 0; }
+  .cover-picker.picker-wide .cover-strip { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 10px; scroll-snap-type: x proximity; }
+  .cover-picker.picker-wide .cover-strip button { flex: 0 0 auto; }
   .cover-picker.picker-wide .cover-strip button { scroll-snap-align: start; }
   .cover-picker.picker-wide .cover-strip .book-cover { width: 76px; }
 }
@@ -749,22 +757,31 @@
 .profile-banner > img { width:100%; height:100%; object-fit:cover; }
 .profile-banner.collage { display:grid; grid-template-columns:repeat(4, 1fr); }
 .profile-banner.collage .book-cover { width:100%; height:100%; aspect-ratio:auto; border-radius:0; box-shadow:none; filter:blur(14px) saturate(.9); transform:scale(1.25); opacity:.75; }
-.profile-banner::after { content:''; position:absolute; inset:0; background:linear-gradient(to bottom, transparent 45%, rgb(0 0 0 / .35)); pointer-events:none; }
-.profile-head { position:relative; z-index:1; display:grid; grid-template-columns:auto minmax(0, 1fr) auto; gap:22px; align-items:end; margin-top:-78px; padding:0 clamp(12px, 3vw, 28px); }
-.profile-head-avatar { width:136px; height:136px; margin:0; border:4px solid var(--app-panel-surface); border-radius:50%; box-shadow:0 12px 30px rgb(0 0 0 / .25); font-size:2.6rem; }
+/* The bottom of the banner fades dark, so the name and its buttons on it stay readable. */
+.profile-banner::after { content:''; position:absolute; inset:0; background:linear-gradient(to bottom, transparent 38%, rgb(0 0 0 / .28) 62%, rgb(0 0 0 / .66)); pointer-events:none; }
+/* The picture sits half on the banner, half under it. Only the name row (name, Edit profile, ⋯)
+   is on the banner; the bio, date and counts are under it. --avatar-half also pulls the head up
+   by the page gap (22px) so the picture's centre lands on the banner's bottom edge. */
+.profile-head { --avatar:136px; --avatar-half:calc(var(--avatar) / 2); position:relative; z-index:1; display:grid; grid-template-columns:auto minmax(0, 1fr) auto; grid-template-rows:var(--avatar-half) auto; column-gap:24px; row-gap:12px; align-items:start; margin-top:calc(-22px - var(--avatar-half)); padding:0 clamp(12px, 3vw, 28px); }
+.profile-head-avatar { grid-column:1; grid-row:1 / span 2; width:var(--avatar); height:var(--avatar); margin:0; border:4px solid var(--app-panel-surface); border-radius:50%; box-shadow:0 12px 30px rgb(0 0 0 / .25); font-size:2.6rem; }
 .profile-head-avatar svg, .profile-head-avatar img { width:100%; height:100%; }
-.profile-head-main { display:grid; gap:8px; min-width:0; padding-bottom:4px; }
-.profile-name-row { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.profile-head-main { grid-column:2; grid-row:2; display:grid; gap:8px; min-width:0; }
+.profile-name-row { grid-column:2 / -1; grid-row:1; align-self:center; display:flex; flex-wrap:nowrap; align-items:center; gap:10px; min-width:0; color:#fff; }
+.profile-name-row h1 { text-shadow:0 2px 12px rgb(0 0 0 / .45); }
+.profile-name-row .profile-chip { border-color:rgb(255 255 255 / .45); background:rgb(0 0 0 / .3); color:#fff; }
+.profile-name-row .profile-more-button { background:rgb(0 0 0 / .38); color:#fff; }
+.profile-name-row .profile-more-button:hover { background:rgb(0 0 0 / .55); }
 .profile-name-row h1 { margin:0; font-family:inherit; font-size:clamp(1.6rem, 4vw, 2.3rem); font-weight:700; line-height:1.1; letter-spacing:-.01em; overflow-wrap:anywhere; }
 .profile-edit-button { min-height:34px; padding:0 14px; border-radius:8px; font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
 .profile-add-friend { min-height:36px; padding:0 14px; border-radius:10px; font-size:13px; }
-.profile-bio { margin:0; max-width:62ch; font-size:1rem; line-height:1.55; white-space:pre-line; overflow-wrap:anywhere; }
+/* At most three lines, but wide enough that a full 280-character bio fits in them. */
+.profile-bio { display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:3; margin:0; max-width:min(100%, 96ch); font-size:1rem; line-height:1.55; white-space:pre-line; overflow-wrap:anywhere; }
 .profile-since { margin:0; color:var(--room-muted); font-size:.82rem; }
-.profile-stats { display:flex; margin:0; padding-bottom:6px; }
-.profile-stats div { display:grid; justify-items:center; gap:3px; padding:0 18px; border-left:1px solid var(--room-edge); }
+.profile-stats { grid-column:3; grid-row:2; display:flex; margin:0; padding-top:4px; }
+.profile-stats div { display:grid; justify-items:center; gap:5px; padding:0 22px; border-left:1px solid var(--room-edge); }
 .profile-stats div:first-child { border-left:0; }
-.profile-stats dd { margin:0; font-size:1.5rem; font-weight:700; line-height:1; font-variant-numeric:lining-nums tabular-nums; }
-.profile-stats dt { color:var(--room-muted); font-size:.68rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; white-space:nowrap; }
+.profile-stats dd { margin:0; font-size:1.9rem; font-weight:700; line-height:1; font-variant-numeric:lining-nums tabular-nums; }
+.profile-stats dt { color:var(--room-muted); font-size:.74rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; white-space:nowrap; }
 .profile-chip { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:32px; padding:0 12px; border:1px solid var(--room-edge); border-radius:999px; color:var(--room-accent); font-size:12px; font-weight:700; }
 .profile-share { position:relative; }
 .profile-more-button { width:36px; height:36px; min-height:0; padding:0; border-radius:50%; }
@@ -780,16 +797,15 @@
 .reader-profile-page .profile-card { border:1px solid var(--room-edge); border-radius:20px; background:var(--app-panel-surface); padding:clamp(18px, 4vw, 30px); }
 .profile-section { display:grid; gap:14px; }
 .profile-rule { display:flex; justify-content:space-between; align-items:baseline; margin:0; padding-bottom:8px; border-bottom:1px solid var(--room-edge); color:var(--room-muted); font-family:inherit; font-size:.78rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; }
-.profile-favorites { display:grid; grid-template-columns:repeat(4, minmax(0, 190px)); gap:clamp(10px, 2vw, 18px); margin:0; padding:0; list-style:none; }
+/* Room for eight across without scrolling; four per row on phones. */
+.profile-favorites { display:grid; grid-template-columns:repeat(8, minmax(0, 1fr)); gap:clamp(10px, 2vw, 18px); margin:0; padding:0; list-style:none; }
 .reader-profile-page .book-cover.profile-cover { width:100%; border-radius:6px; }
 .reader-profile-page .book-cover.profile-cover img { width:100%; height:100%; object-fit:cover; }
 .profile-library-bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
 .profile-segment { display:inline-flex; padding:3px; border:1px solid var(--room-edge); border-radius:12px; }
 .profile-segment button { min-height:36px; padding:0 14px; border:0; border-radius:9px; background:transparent; color:inherit; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
 .profile-segment button[aria-pressed='true'] { background:var(--room-accent); color:var(--app-panel-surface); }
-.profile-library-search { display:flex; flex:1 1 200px; align-items:center; gap:8px; min-height:44px; padding:0 12px; border:1px solid var(--room-edge); border-radius:12px; }
-.profile-library-search input { flex:1; min-width:0; height:40px; border:0; background:transparent; color:inherit; font:inherit; outline:none; box-shadow:none; }
-.profile-library-search button { display:grid; place-items:center; width:30px; height:30px; padding:0; border:0; border-radius:50%; background:transparent; color:inherit; cursor:pointer; }
+.profile-library-search { flex:1 1 200px; }
 .profile-library-results[aria-busy='true'] { opacity:.6; transition:opacity .2s; }
 .profile-book-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(128px, 1fr)); gap:20px 16px; margin:0; padding:0; list-style:none; }
 .profile-book { display:grid; align-content:start; gap:4px; min-width:0; }
@@ -807,20 +823,28 @@
 .profile-signup { margin:0; text-align:center; font-weight:700; }
 .profile-signup a { color:var(--room-accent); }
 @media (max-width: 760px) {
-  .profile-head { grid-template-columns:auto minmax(0, 1fr); gap:14px; margin-top:-56px; padding:0 4px; }
-  .profile-head-avatar { width:100px; height:100px; }
+  .profile-head { --avatar:84px; grid-template-columns:auto minmax(0, 1fr); column-gap:12px; padding:0 4px; }
+  .profile-stats { grid-row:3; }
   /* Counts sit between two rules, so they are set apart from the name above and the shelves below. */
   .profile-stats { grid-column:1 / -1; justify-content:space-between; padding:12px 0; border-top:1px solid var(--room-edge); border-bottom:1px solid var(--room-edge); }
   /* Name, Edit profile and ⋯ share one row; a long name is shortened instead of wrapping. */
   .profile-name-row { flex-wrap:nowrap; }
   .profile-name-row h1 { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:1.5rem; }
   .profile-name-row > :not(h1) { flex:0 0 auto; }
+  .profile-name-row { gap:8px; }
+  .profile-name-row h1 { font-size:1.25rem; }
+  .profile-name-row .profile-edit-button { min-height:32px; padding:0 10px; font-size:11px; letter-spacing:.03em; }
+  .profile-name-row .profile-more-button { width:34px; height:34px; }
   /* Show / Sort on one row, search under them. */
   .profile-library-search { order:3; flex:1 1 100%; }
   .profile-library-sort { margin-left:auto; }
   .profile-stats div { flex:1; padding:0 6px; }
   .profile-favorites { grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px; }
-  .profile-book-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:18px 14px; }
+  /* Three books per row on phones. */
+  .profile-book-grid { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px 10px; }
+  .profile-book strong { font-size:.8rem; }
+  .profile-book > span { font-size:.72rem; }
+  .profile-bio { font-size:.92rem; }
   .profile-topbar-actions > a:not(.profile-topbar-avatar) span { display:none; }
   .profile-topbar-actions > a:not(.profile-topbar-avatar) { width:44px; padding:0; justify-content:center; }
   /* On phones the share menu opens as a sheet at the bottom, always inside the screen. */
@@ -855,8 +879,7 @@
 .profile-favorite-slots li .book-cover.large { width:100%; height:100%; margin:0; }
 .profile-favorite-slots li.empty { place-items:center; border:1.5px dashed color-mix(in srgb, currentColor 28%, transparent); border-radius:8px; color:color-mix(in srgb, currentColor 45%, transparent); font-weight:700; }
 .profile-favorite-remove { position:absolute; top:4px; right:4px; width:28px; height:28px; min-height:0; padding:0; border-radius:50%; }
-.profile-favorite-search { display:flex; align-items:center; gap:8px; padding:0 12px; border:1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius:12px; }
-.profile-favorite-search input { flex:1; min-width:0; height:42px; border:0; background:transparent; color:inherit; font:inherit; outline:none; box-shadow:none; }
+
 .profile-favorite-results { display:grid; gap:4px; margin:0; padding:0; list-style:none; }
 .profile-favorite-results button { display:flex; align-items:center; gap:10px; width:100%; min-height:52px; padding:4px 8px; border:0; border-radius:10px; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }
 .profile-favorite-results button:hover { background:color-mix(in srgb, currentColor 8%, transparent); }
@@ -928,4 +951,23 @@ button.account-row:hover { background:color-mix(in srgb, currentColor 5%, transp
   .social-share-footer { flex-wrap: wrap; }
   .social-share-footer-actions { flex: 1 1 100%; }
   .social-share-footer-actions > button { flex: 1 1 0; }
+}
+
+/* The profile page's account menu matches the library's: rows are never underlined links,
+   the picture is the same 58px, and Sign Out is the brick-red destructive row. */
+a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
+.account-menu-profile .account-menu-avatar-link { display:block; width:58px; height:58px; padding:0; border-radius:50%; }
+.account-menu-profile .account-menu-avatar-link .avatar { width:58px; height:58px; margin:0; font-size:1.4rem; }
+.account-menu-profile .account-menu-avatar-link .avatar :is(img, svg) { width:100%; height:100%; }
+/* Edit profile: the four chosen favourites fill their slots, with the remove button on the cover. */
+.profile-favorite-slots li > .book-cover { width:100%; height:100%; margin:0; border-radius:6px; }
+.profile-favorite-slots li > .book-cover img { width:100%; height:100%; object-fit:cover; }
+.profile-favorite-remove { z-index:1; box-shadow:0 2px 8px rgb(0 0 0 / .3); }
+/* Phones: the Inbox bell stays in the toolbar beside the Friends button, outside any menu, and
+   carries the unread count (the Friends button no longer repeats it). */
+@media (max-width: 800px) {
+  .toolbar-right .social-toolbar .social-toolbar-inbox { display:flex !important; position:relative; width:44px; min-width:44px; height:44px; min-height:44px; padding:0; justify-content:center; }
+  .toolbar-right .social-toolbar .social-toolbar-inbox > span:not(.social-count) { display:none; }
+  .toolbar-right .social-toolbar .social-toolbar-compact .social-count { display:none; }
+  .toolbar-right .social-toolbar { gap:7px; }
 }

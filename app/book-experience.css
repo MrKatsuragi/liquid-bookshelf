@@ -48,7 +48,10 @@
 .community-composer > .avatar { align-self:center; }
 .community-composer .avatar { flex:0 0 32px; width:32px; height:32px; }
 .community-composer textarea { width:100%; min-width:0; resize:none; min-height:42px; max-height:172px; line-height:20px; overflow-y:hidden; border:1px solid #c7d5d3; border-radius:10px; padding:10px; background:#f8fbf8; color:inherit; font:inherit; font-size:14px; }
-.community-composer button { flex:0 0 44px; height:auto; min-height:44px; border-radius:10px; }
+/* Send sits inside the box on its right edge; the text keeps clear of it. */
+.community-composer-field { position:relative; flex:1 1 auto; min-width:0; display:flex; }
+.community-composer-field textarea { padding-right:48px; }
+.community-composer .community-send { position:absolute; right:5px; bottom:5px; width:32px; height:32px; min-height:0; padding:0; border-radius:8px; }
 .community-status,.community-empty { font-size:13px; line-height:1.6; color:#63777d; }
 .book-detail-cover { position:relative; width:220px; margin:0 auto 20px; }
 .book-detail-cover .book-cover.large { width:220px; }
