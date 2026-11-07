@@ -859,9 +859,10 @@
   .profile-topbar-actions > a:not(.profile-topbar-avatar) span { display:none; }
   .profile-topbar-actions > a:not(.profile-topbar-avatar) { width:44px; padding:0; justify-content:center; }
   /* On phones the share menu opens as a sheet at the bottom, always inside the screen. */
-  .profile-brand-name { display:none; }
-  .profile-topbar-library { width:44px; padding:0; justify-content:center; }
-  .profile-topbar-library > :is(span, svg:first-child) { display:none; }
+  /* Phones: the bottom bar's Home replaces Your library, so the logo and name sit on the left. */
+  .profile-topbar { grid-template-columns:minmax(0, 1fr) auto; }
+  .profile-topbar > .profile-topbar-side:first-child { display:none; }
+  .profile-topbar .profile-brand { justify-self:start; }
   /* The ⋯ menu opens from its own button, above the bottom bar. */
   .profile-share-menu { left:auto; right:0; z-index:calc(var(--z-toolbar) + 2); }
 }

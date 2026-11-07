@@ -14,7 +14,7 @@ export function requestShellWindow(kind) {
 
 // Phones: Home, Friends, a round Add Book button in the middle, Inbox and your picture.
 // Shown only at phone widths (CSS); on a profile page Home goes back to the library.
-export function MobileTabBar({ embedded = false, current = null, onHome, onFriends, onAdd, onInbox, onAccount, profileHref = '', count = 0, avatar, t }) {
+export function MobileTabBar({ embedded = false, current = null, onHome, onFriends, onAdd, onInbox, onAccount, onProfile, profileHref = '', count = 0, avatar, t }) {
   const tap = (action) => () => { lightHaptic(); action(); };
   const tab = (name) => current === name ? 'mobile-tab is-current' : 'mobile-tab';
   return (
@@ -32,7 +32,7 @@ export function MobileTabBar({ embedded = false, current = null, onHome, onFrien
       )}
       {/* Your picture opens your profile page (account settings while you have no username yet). */}
       {profileHref
-        ? <Link href={profileHref} className={embedded && current === 'you' ? 'mobile-tab mobile-tab-you is-current' : 'mobile-tab mobile-tab-you'} data-tour="tab-profile" onClick={() => lightHaptic()}><span className="mobile-tab-avatar">{avatar}</span><span>{t('navYou')}</span></Link>
+        ? <Link href={profileHref} className={embedded && current === 'you' ? 'mobile-tab mobile-tab-you is-current' : 'mobile-tab mobile-tab-you'} data-tour="tab-profile" onClick={(event) => { lightHaptic(); onProfile?.(event); }}><span className="mobile-tab-avatar">{avatar}</span><span>{t('navYou')}</span></Link>
         : <button type="button" className="mobile-tab mobile-tab-you" data-tour="tab-profile" onClick={tap(onAccount)}><span className="mobile-tab-avatar">{avatar}</span><span>{t('navYou')}</span></button>}
     </nav>
   );

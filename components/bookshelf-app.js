@@ -4024,6 +4024,16 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
           onInbox={social.active ? () => openSocialPage('inbox') : null}
           onAdd={() => { setArrangeMenuOpen(false); closeSettings(); if (social.state.panel) social.close(); openAddBook(); }}
           profileHref={profilePath(username)}
+          // Already on your profile (say with Inbox open over it): the link has nowhere to go, so
+          // the tap closes what is open and returns to the top of the page instead.
+          onProfile={(event) => {
+            if (decodeURIComponent(pathname) !== profilePath(username)) return;
+            event.preventDefault();
+            setFilterMenuOpen(false); setArrangeMenuOpen(false); setOpenMenuId(null); closeAccountMenu(); closeSettings();
+            if (modal === 'profile') setModal(null);
+            if (social.state.panel) social.close();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
           onAccount={() => { setFilterMenuOpen(false); setArrangeMenuOpen(false); setOpenMenuId(null); closeSettings(); setProfileFromSettings(false); setModal('profile'); }}
           count={social.active ? social.count : 0}
           avatar={<Avatar email={session.user.email} src={profileImage} avatarId={profileAvatarId} username={username} />}

@@ -141,3 +141,9 @@ test('opening a profile shows its loading screen at once and loads the data in o
   assert.ok(page.includes("const [viewerResult, result, booksResult] = await Promise.all(["));
   assert.ok(page.includes("if (!profile?.libraryVisible) return { profile, books: [], viewer };"));
 });
+
+test('phones: tapping your picture on your own profile closes what is open; the profile bar starts with the logo', () => {
+  assert.ok(app.includes('if (decodeURIComponent(pathname) !== profilePath(username)) return;'));
+  assert.ok(read('components/mobile-tab-bar.js').includes('onClick={(event) => { lightHaptic(); onProfile?.(event); }}'));
+  assert.ok(consistency.includes('.profile-topbar > .profile-topbar-side:first-child { display:none; }'));
+});
