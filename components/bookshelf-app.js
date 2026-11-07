@@ -38,13 +38,11 @@ import {
   LockKeyhole,
   LogOut,
   Mail,
-  Layers,
   Menu,
   Monitor,
   MoreVertical,
   Moon,
   Palette,
-  PanelsTopLeft,
   Pencil,
   Rows3,
   Search,
@@ -73,6 +71,8 @@ import { socialNoticeText } from '@/lib/social/messages';
 import { useLiveSocial } from '@/components/live-social';
 import { PreviewSocialPanel, SocialToolbar, usePreviewSocial } from '@/components/preview-social';
 import { FRIENDSHIP_CHANGED_EVENT, MobileTabBar, SHELL_OPEN_EVENT } from '@/components/mobile-tab-bar';
+import { LibrarySearch } from '@/components/library-search';
+import { DesktopChips, DesktopHeader, SideNav } from '@/components/desktop-shell';
 import BookFieldSearch from '@/components/book-field-search';
 import { selectedBookMetadata } from '@/lib/book-search/field-adapters';
 import { canonicalBook } from '@/lib/community/model';
@@ -122,14 +122,19 @@ const baseTabs = [
   { id: 'owned', name: 'Owned', icon: BookMarked, kind: 'system', group: 'ownership' },
   { id: 'lent', name: 'Lent', icon: UserRound, kind: 'system', group: 'ownership' },
   { id: 'borrowed', name: 'Borrowed', icon: BookOpen, kind: 'system', group: 'ownership' },
-  // Shown only when the library holds that kind (see visibleTabs).
-  { id: 'comics', name: 'Comics', icon: PanelsTopLeft, kind: 'media', media: ['comic', 'graphic_novel'], group: 'type' },
-  { id: 'manga', name: 'Manga', icon: Layers, kind: 'media', media: ['manga'], group: 'type' },
 ];
 // The filter menu lists its filters under these headings, then Select Books under Manage.
 // My Library leads the menu on its own, with no heading.
-// Read / Unread is not here: it sits with the sort order (sortMenuOptions).
-const filterGroups = [['show', null], ['ownership', 'filterGroupOwnership'], ['type', 'filterGroupType']];
+// Read / Unread is not here: it sits with the sort order (sortMenuOptions). The kind of book
+// (Books / Comics / Manga) is its own filter (typeFilter), listed after these.
+const filterGroups = [['show', null], ['ownership', 'filterGroupOwnership']];
+// Kinds of book: the side bar lists all three; the phone menu lists them once the library has a
+// comic or a manga.
+const bookTypes = [['book', ['book', '', null, undefined]], ['comics', ['comic', 'graphic_novel']], ['manga', ['manga']]];
+function bookMatchesType(book, type) {
+  const kinds = bookTypes.find(([id]) => id === type)?.[1];
+  return !kinds || kinds.includes(book.media_type);
+}
 const emptyDraft = {
   id: null,
   title: '',
@@ -272,6 +277,10 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const [categories, setCategories] = useState([]);
   const [activeTab, setActiveTab] = useState('all');
   const [readFilter, setReadFilter] = useState('all');
+  const [typeFilter, setTypeFilter] = useState('all');
+  // The search box's text; the page is filtered by searchText, set on Enter or the magnifier.
+  const [searchDraft, setSearchDraft] = useState('');
+  const [sideNavOpen, setSideNavOpen] = useState(false);
   const [sortBy, setSortBy] = useState('recent');
   const [searchText, setSearchText] = useState('');
   const [bookLookup, setBookLookup] = useState('');
@@ -765,7 +774,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   }, []);
 
   useEffect(() => {
-    const needsMenu = tourActive && tourStep === FILTERS_TOUR_STEP;
+    const needsMenu = tourActive && mobileTourLayout && tourStep === FILTERS_TOUR_STEP;
     if (needsMenu) {
       if (!filterMenuOpen) {
         tourOpenedFilterMenu.current = true;
@@ -3202,8 +3211,11 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     if (value.startsWith('show:')) setReadFilter(value.slice(5));
     else setSortBy(value);
   }
-  const allTabs = useMemo(() => localizedTabs.filter(tab => tab.kind !== 'media' || tab.id === activeTab
-    || books.some(book => tab.media.includes(book.media_type))), [localizedTabs, books, activeTab]);
+  const allTabs = localizedTabs;
+  const typeLabels = { book: t('mediaBook'), comics: t('filterComics'), manga: t('mediaManga') };
+  const typeOptions = bookTypes.map(([value]) => ({ value, label: typeLabels[value], active: typeFilter === value }));
+  const chooseType = (value) => setTypeFilter((current) => (current === value ? 'all' : value));
+  const libraryHasOtherKinds = useMemo(() => books.some((book) => ['comic', 'graphic_novel', 'manga'].includes(book.media_type)), [books]);
   // The server gate already excludes Production; hosted Preview needs no local hostname.
   const localSocialEnabled = liveSocialEnabled && typeof window !== 'undefined' && (hostedSocial || ['localhost','127.0.0.1','[::1]'].includes(window.location.hostname));
   const demoSocial = usePreviewSocial({ enabled: !localSocialEnabled && discoveryDemo && authReady && hydrationState === 'ready', userId: session?.user?.id, books });
@@ -3269,7 +3281,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   // How many books the library shows before "Show more": a page per screen size, reset when
   // the filter, search or sort changes.
   const [bookLimit, setBookLimit] = useState(() => bookPageSize());
-  useEffect(() => { setBookLimit(bookPageSize()); }, [activeTab, readFilter, searchText, sortBy]);
+  useEffect(() => { setBookLimit(bookPageSize()); }, [activeTab, readFilter, searchText, sortBy, typeFilter]);
   // Set once the account's saved tours and checklist state have loaded (see loadAccountTours).
   const [toursLoadedFor, setToursLoadedFor] = useState('');
   const checklistUserId = session?.user?.id || '';
@@ -3333,9 +3345,44 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     return lockBodyScroll();
   }, [modal, feedbackModal, updateSplashOpen, tourActive, lendingRequest, confirmRequest]);
   const displayBooks = useMemo(() => [...books, ...social.suggested], [books, social.suggested]);
+  // Search suggestions: up to six of your books whose title or author holds the typed text.
+  const searchSuggestions = useMemo(() => {
+    const needle = normalizeSearchText(searchDraft);
+    if (!needle) return [];
+    const found = [];
+    for (const book of displayBooks) {
+      if (normalizeSearchText(`${book.title || ''} ${book.author || ''}`).includes(needle)) found.push(book);
+      if (found.length === 6) break;
+    }
+    return found;
+  }, [displayBooks, searchDraft]);
+  // Computers: the chip row under the header (Sort, Read / Unread, ownership, View).
+  const deskChipGroups = [
+    { id: 'sort', tour: 'sort', label: t('sort'), options: localizedSortOptions.map(([value, label]) => ({ value, label, active: sortBy === value })), onChoose: setSortBy },
+    { id: 'reading', label: t('filterGroupReading'), options: [['read', t('read')], ['unread', t('unread')]].map(([value, label]) => ({ value, label, active: readFilter === value })), onChoose: (value) => setReadFilter((current) => (current === value ? 'all' : value)) },
+    { id: 'ownership', label: t('filterGroupOwnership'), options: localizedTabs.filter((tab) => tab.group === 'ownership').map((tab) => ({ value: tab.id, label: tab.name, active: activeTab === tab.id })), onChoose: (value) => setActiveTab((current) => (current === value ? 'all' : value)) },
+    { id: 'view', tour: 'view-switcher', label: t('libraryViewMode'), options: localizedViewOptions.map(([value, label, Icon]) => ({ value, label, icon: <Icon size={16} />, active: viewMode === value })), onChoose: setViewMode },
+  ];
+  const navFriends = useMemo(() => {
+    if (!social.active) return [];
+    const friendIds = new Set(social.state.friends || []);
+    return (social.state.users || []).filter((user) => friendIds.has(user.id))
+      .sort((a, b) => (social.state.lastActivity?.[b.id] || '').localeCompare(social.state.lastActivity?.[a.id] || '') || (a.username || '').localeCompare(b.username || ''));
+  }, [social.active, social.state.friends, social.state.users, social.state.lastActivity]);
+  const searchProps = {
+    value: searchDraft,
+    onChange: (value) => { setSearchDraft(value); if (!value.trim()) setSearchText(''); },
+    onSubmit: (value) => setSearchText(value.trim()),
+    onClear: () => { setSearchDraft(''); setSearchText(''); },
+    suggestions: searchSuggestions,
+    onPick: (book) => openBookDetail(book),
+    renderCover: (book) => <Cover book={book} />,
+    placeholder: t('searchBooks'),
+    t,
+  };
   // Changing the sort or the filter shuffles the cards to their new places.
   const libraryViewRef = useRef(null);
-  useReorderAnimation(libraryViewRef, `${sortBy}|${activeTab}|${readFilter}`);
+  useReorderAnimation(libraryViewRef, `${sortBy}|${activeTab}|${readFilter}|${typeFilter}`);
 
   const visibleBooks = useMemo(() => {
     const needle = normalizeSearchText(searchText);
@@ -3358,11 +3405,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         activeTab === 'all' ||
         (activeTab === 'lent' && book.status === 'lent') ||
         (activeTab === 'borrowed' && book.status === 'borrowed') ||
-        (activeTab === 'comics' && ['comic', 'graphic_novel'].includes(book.media_type)) ||
-        (activeTab === 'manga' && book.media_type === 'manga') ||
         (activeTab === 'owned' && book.status !== 'borrowed' && book.status !== 'suggested' && !book.preview_suggested);
       const matchesRead = readFilter === 'all' || (readFilter === 'read') === Boolean(book.is_read);
-      return matchesSearch && matchesTab && matchesRead;
+      return matchesSearch && matchesTab && matchesRead && (typeFilter === 'all' || bookMatchesType(book, typeFilter));
     });
 
     return filtered.sort((a, b) => {
@@ -3372,7 +3417,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       if (sortBy === 'author-desc') return b.author.localeCompare(a.author);
       return new Date(b.created_at) - new Date(a.created_at);
     });
-  }, [activeTab, displayBooks, readFilter, searchText, sortBy]);
+  }, [activeTab, displayBooks, readFilter, searchText, sortBy, typeFilter]);
 
   const dailyBook = useMemo(() => dailyLock && dailyLock.user_id === session?.user?.id && dailyLock.local_date === dailyDate
     ? books.find(book=>book.id===dailyLock.selected_book_id) || null : null,[books,dailyLock,dailyDate,session?.user?.id]);
@@ -3570,6 +3615,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       t,
     };
   }
+  useEffect(() => { try { setSideNavOpen(localStorage.getItem('liquid-bookshelf:side-nav') === 'open'); } catch { /* Closed by default. */ } }, []);
+  useEffect(() => { try { localStorage.setItem('liquid-bookshelf:side-nav', sideNavOpen ? 'open' : 'closed'); } catch { /* Not remembered. */ } }, [sideNavOpen]);
   const lastPathRef = useRef(pathname);
   useEffect(() => {
     if (lastPathRef.current === pathname) return;
@@ -3581,8 +3628,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     window.scrollTo(0, 0);
   });
   const Shell = embedded ? 'div' : 'main';
+  const shellClass = embedded ? 'app-embedded' : configured && session && hydrationState === 'ready' ? `app-shell has-desk${sideNavOpen ? ' side-nav-open' : ''}` : 'app-shell';
   return (
-    <PrivateCoverCacheContext.Provider value={coverCacheContext}><Shell className={embedded ? 'app-embedded' : 'app-shell'}>
+    <PrivateCoverCacheContext.Provider value={coverCacheContext}><Shell className={shellClass}>
       {!configured && (
         <section className="setup-banner">{t('supabaseSetup')}</section>
       )}
@@ -3760,6 +3808,31 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
 
       {configured && session && hydrationState === 'ready' && !embedded && (
         <>
+          {/* Computers: page header, chips and side bar (hidden on phones by CSS). */}
+          <DesktopHeader
+            navOpen={sideNavOpen}
+            onToggleNav={() => setSideNavOpen((open) => !open)}
+            search={<LibrarySearch variant="desktop" {...searchProps} />}
+            chips={<DesktopChips groups={deskChipGroups} t={t} />}
+            onAdd={openAddBook}
+            inbox={social.active ? { count: social.count, onOpen: () => openSocialPage('inbox') } : null}
+            avatar={profilePath(username)
+              ? <Link href={profilePath(username)} className="desk-avatar" title={t('viewProfile')} aria-label={t('viewProfile')} data-tour="profile"><Avatar email={session.user.email} src={profileImage} avatarId={profileAvatarId} username={username} /></Link>
+              : <button type="button" className="desk-avatar" onClick={() => { setProfileFromSettings(false); setModal('profile'); }} title={t('profile')} data-tour="profile"><Avatar email={session.user.email} src={profileImage} avatarId={profileAvatarId} username={username} /></button>}
+            t={t}
+          />
+          <SideNav
+            open={sideNavOpen}
+            current={settingsOpen ? 'settings' : socialPanelKind === 'friends' ? 'friends' : 'home'}
+            onHome={() => { closeSettings(); if (social.state.panel) social.close(); setOpenMenuId(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            onFriends={social.active ? () => openSocialPage('friends') : null}
+            friends={navFriends}
+            renderAvatar={(person) => <SocialAvatar person={person} />}
+            profileHref={(person) => (social.live ? profilePath(person.username) : '')}
+            types={{ options: typeOptions, onChoose: chooseType }}
+            onSettings={openSettings}
+            t={t}
+          />
           <PinnedToolbar><section className="toolbar glass" data-tour="controls">
             <div className="toolbar-group toolbar-left">
             <div className="filter-popover-root" data-tour="filters">
@@ -3822,6 +3895,15 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                       </Fragment>
                     );
                   })}
+                  {libraryHasOtherKinds && <>
+                    <div className="mobile-menu-label filter-group-label">{t('filterGroupType')}</div>
+                    {typeOptions.map((option) => (
+                      <button key={option.value} type="button" className={option.active ? 'active' : ''} aria-pressed={option.active} onClick={() => { chooseType(option.value); setFilterMenuOpen(false); }}>
+                        {option.value === 'book' ? <BookOpen size={15} /> : <Tag size={15} />}
+                        {option.label}
+                      </button>
+                    ))}
+                  </>}
                   <div className="filter-menu-divider" role="separator" />
                   <button type="button" className="filter-menu-action" onClick={openSettings}>
                     <Settings size={15} />
@@ -3830,12 +3912,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                 </nav>
               )}
             </div>
-            <div className="search-filter" data-tour="search">
-              <Search size={18} />
-              <input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder={t('searchBooks')} />
-              {searchText && <button type="button" className="search-clear" aria-label={t('clearSearch')} title={t('clearSearch')}
-                onClick={(event) => { setSearchText(''); event.currentTarget.parentElement.querySelector('input')?.focus(); }}><X size={16} /></button>}
-            </div>
+            <LibrarySearch variant="mobile" {...searchProps} />
             {/* Phones: Sort and View live behind one button at the right end of the bar. */}
             <div className="filter-popover-root arrange-popover-root" data-tour="arrange">
               <button
@@ -5899,8 +5976,11 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, onTargetChange, mobil
     const isCurrentRequest = () => measurementRequestRef.current === requestId;
     // The first of target and fallback that is on the page with a size (a wrapper can be
     // display: contents, or hidden at this screen size).
-    const findTarget = (attempt = 8) => [targetName, attempt >= 4 && current.fallbackTarget].filter(Boolean).map((name) => document.querySelector(`[data-tour="${name}"]`))
-      .find((element) => { const rect = element?.getBoundingClientRect(); return rect?.width && rect?.height; }) || null;
+    // The first of target and fallback that is on the page with a size. Phone and computer
+    // layouts both exist in the page (one hidden), so every match is checked, not just the first.
+    const findTarget = (attempt = 8) => [targetName, attempt >= 4 && current.fallbackTarget].filter(Boolean)
+      .flatMap((name) => [...document.querySelectorAll(`[data-tour="${name}"]`)])
+      .find((element) => { const rect = element.getBoundingClientRect(); return rect.width && rect.height; }) || null;
 
     function applyPlacement(target) {
       if (!isCurrentRequest()) return;

@@ -51,7 +51,7 @@ test('readers in Inbox and Friends search link to their profiles', () => {
 test('re-sorting and filtering shuffle the library, friends and profile books into place', () => {
   const hook = read('lib/ui/reorder-animation.js');
   assert.match(hook, /prefers-reduced-motion: reduce/);
-  assert.ok(app.includes('useReorderAnimation(libraryViewRef, `${sortBy}|${activeTab}|${readFilter}`);') && app.includes('data-flip-id={book.id}'));
+  assert.ok(app.includes('useReorderAnimation(libraryViewRef, `${sortBy}|${activeTab}|${readFilter}|${typeFilter}`);') && app.includes('data-flip-id={book.id}'));
   assert.ok(social.includes('useReorderAnimation(friendsListRef,friendOrder)'));
   assert.ok(read('components/reader-profile.js').includes("useReorderAnimation(grid, books.map((book) => book.id).join(','))"));
 });
@@ -164,4 +164,14 @@ test('friend cards and the profile menu: open profile, Shared/Hidden, View Libra
   assert.ok(read('components/reader-profile-editor.js').includes('export const FAVORITES_LIMIT = 8;'));
   assert.ok(read('supabase/migrations/20261107000400_profile_favorites_eight.sql').includes('check (cardinality(favorite_book_ids) <= 8)'));
   assert.ok(consistency.includes('text-box:trim-both cap alphabetic;') && consistency.includes('.profile-stats { grid-column:3; grid-row:2; align-self:end;'));
+});
+
+test('computers: header with round search, chips, side bar; search suggests and filters on Enter', () => {
+  const desk = read('components/desktop-shell.js'), search = read('components/library-search.js');
+  assert.ok(app.includes('<DesktopHeader') && app.includes('<SideNav') && app.includes('chips={<DesktopChips groups={deskChipGroups} t={t} />}'));
+  assert.ok(desk.includes('className="side-nav-item side-nav-settings"') && desk.includes('setShown((count) => count + 5)'));
+  assert.ok(search.includes("if (event.key === 'Enter') {") && search.includes('onSubmit(value);'));
+  assert.ok(app.includes('onSubmit: (value) => setSearchText(value.trim()),') && app.includes('if (found.length === 6) break;'));
+  assert.ok(consistency.includes('.has-desk .toolbar-dock { display:none; }') && consistency.includes('.desk-top, .side-nav { display:none; }'));
+  assert.ok(consistency.includes('.social-friend-menu.dropdown-popover button { display:flex; justify-content:flex-start;'));
 });

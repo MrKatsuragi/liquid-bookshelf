@@ -38,7 +38,7 @@ test('a tour step with nothing measurable still shows its card, centred', async 
   const app = readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
   const tour = app.slice(app.indexOf('function OnboardingTour('));
   assert.ok(tour.includes('} else placeCentered();'));
-  assert.ok(tour.includes('return rect?.width && rect?.height;'));
+  assert.ok(tour.includes('return rect.width && rect.height;') && tour.includes('.flatMap((name) => [...document.querySelectorAll('));
   // The tour uses the shared counted scroll lock, so a menu closing first can't leave the page frozen.
   assert.ok(tour.includes('const releaseScroll = lockBodyScroll();'));
 });
