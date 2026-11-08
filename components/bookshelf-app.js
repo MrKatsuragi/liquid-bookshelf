@@ -125,9 +125,6 @@ const baseTabs = [
 ];
 // The filter menu lists its filters under these headings, then Select Books under Manage.
 // My Library leads the menu on its own, with no heading.
-// Read / Unread is not here: it sits with the sort order (sortMenuOptions). The kind of book
-// (Books / Comics / Manga) is its own filter (typeFilter), listed after these.
-const filterGroups = [['show', null], ['ownership', 'filterGroupOwnership']];
 // Kinds of book: the side bar lists all three; the phone menu lists them once the library has a
 // comic or a manga.
 const bookTypes = [['book', ['book', '', null, undefined]], ['comics', ['comic', 'graphic_novel']], ['manga', ['manga']]];
@@ -204,7 +201,6 @@ const currentReleaseId = CURRENT_RELEASE_ID;
 const releaseProfileCutoff = '2026-08-11T00:00:00.000Z';
 const releaseNotesUrl = RELEASE_NOTES_URL;
 const largeMetadataKeyPattern = /(profile_?image|image|avatar|photo|picture|pfp)/i;
-const FILTERS_TOUR_STEP = 1;
 const avatarLabelKeys = {
   'male-1': 'avatarMale1', 'male-2': 'avatarMale2', 'male-3': 'avatarMale3', 'male-4': 'avatarMale4',
   'female-1': 'avatarFemale1', 'female-2': 'avatarFemale2', 'female-3': 'avatarFemale3', 'female-4': 'avatarFemale4',
@@ -773,21 +769,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     return () => media.removeEventListener('change', updateMobileTourLayout);
   }, []);
 
-  useEffect(() => {
-    const needsMenu = tourActive && mobileTourLayout && tourStep === FILTERS_TOUR_STEP;
-    if (needsMenu) {
-      if (!filterMenuOpen) {
-        tourOpenedFilterMenu.current = true;
-        setFilterMenuOpen(true);
-      }
-      return;
-    }
-
-    if (tourOpenedFilterMenu.current) {
-      tourOpenedFilterMenu.current = false;
-      setFilterMenuOpen(false);
-    }
-  }, [filterMenuOpen, mobileTourLayout, tourActive, tourStep]);
 
   // Phones: while the tour describes Sort & View, its menu is open (and closes again after).
   useEffect(() => {
@@ -3363,6 +3344,15 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     { id: 'ownership', label: t('filterGroupOwnership'), options: localizedTabs.filter((tab) => tab.group === 'ownership').map((tab) => ({ value: tab.id, label: tab.name, active: activeTab === tab.id })), onChoose: (value) => setActiveTab((current) => (current === value ? 'all' : value)) },
     { id: 'view', tour: 'view-switcher', label: t('libraryViewMode'), options: localizedViewOptions.map(([value, label, Icon]) => ({ value, label, icon: <Icon size={16} />, active: viewMode === value })), onChoose: setViewMode },
   ];
+  // Phones: the same groups in the filter sheet, plus the kind of book once the library has comics
+  // or manga (computers have Books / Comics / Manga in the side bar).
+  const filterSheetGroups = [
+    ...deskChipGroups.slice(0, 3),
+    ...(libraryHasOtherKinds || typeFilter !== 'all' ? [{ id: 'type', label: t('filterGroupType'), options: typeOptions, onChoose: chooseType }] : []),
+    deskChipGroups[3],
+  ];
+  const filtersActive = readFilter !== 'all' || activeTab !== 'all' || typeFilter !== 'all';
+  function resetFilters() { setReadFilter('all'); setActiveTab('all'); setTypeFilter('all'); }
   const navFriends = useMemo(() => {
     if (!social.active) return [];
     const friendIds = new Set(social.state.friends || []);
@@ -3870,40 +3860,12 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                   aria-label={t('libraryFilters')}
                   data-interaction-debug="filter-menu"
                 >
-                  {filterGroups.map(([group, labelKey]) => {
-                    const groupTabs = allTabs.filter((tab) => (tab.group || 'show') === group);
-                    if (!groupTabs.length) return null;
-                    return (
-                      <Fragment key={group}>
-                        {labelKey && <div className="mobile-menu-label filter-group-label">{t(labelKey)}</div>}
-                        {groupTabs.map((tab) => {
-                          const TabIcon = tab.icon || Tag;
-                          return (
-                            <button
-                              key={tab.id}
-                              className={tab.id === activeTab ? 'active' : ''}
-                              onClick={() => {
-                                setActiveTab(tab.id);
-                                setFilterMenuOpen(false);
-                              }}
-                            >
-                              <TabIcon size={15} />
-                              {tab.name}
-                            </button>
-                          );
-                        })}
-                      </Fragment>
-                    );
-                  })}
-                  {libraryHasOtherKinds && <>
-                    <div className="mobile-menu-label filter-group-label">{t('filterGroupType')}</div>
-                    {typeOptions.map((option) => (
-                      <button key={option.value} type="button" className={option.active ? 'active' : ''} aria-pressed={option.active} onClick={() => { chooseType(option.value); setFilterMenuOpen(false); }}>
-                        {option.value === 'book' ? <BookOpen size={15} /> : <Tag size={15} />}
-                        {option.label}
-                      </button>
-                    ))}
-                  </>}
+                  {/* Filters live in the filter sheet (top right); this menu takes you back to the whole
+                      library and holds Settings. */}
+                  <button type="button" className={filtersActive ? '' : 'active'} onClick={() => { resetFilters(); setFilterMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+                    <Library size={15} />
+                    {t('myLibrary')}
+                  </button>
                   <div className="filter-menu-divider" role="separator" />
                   <button type="button" className="filter-menu-action" onClick={openSettings}>
                     <Settings size={15} />
@@ -3913,7 +3875,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
               )}
             </div>
             <LibrarySearch variant="mobile" {...searchProps} />
-            {/* Phones: Sort and View live behind one button at the right end of the bar. */}
+            {/* Phones: the filter sheet (sort, Read/Unread, ownership, kind, view) opens from the
+                button at the right end of the bar; a dot shows when a filter is on. */}
             <div className="filter-popover-root arrange-popover-root" data-tour="arrange">
               <button
                 type="button"
@@ -3921,38 +3884,22 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                 onClick={() => { setAccountMenuOpen(false); setOpenMenuId(null); setFilterMenuOpen(false); setArrangeMenuOpen((current) => !current); }}
                 aria-expanded={arrangeMenuOpen}
                 aria-controls="library-arrange-menu"
-                aria-label={t('sortAndView')}
-                title={t('sortAndView')}
+                aria-label={t('filtersTitle')}
+                title={t('filtersTitle')}
               >
                 <SlidersHorizontal size={18} />
+                {filtersActive && <span className="filter-active-dot" aria-hidden="true" />}
               </button>
               {arrangeMenuOpen && createPortal(
-                <div
-                  className="filter-dismiss-backdrop"
-                  aria-hidden="true"
-                  onPointerDownCapture={(event) => consumeDismissClick(event, () => setArrangeMenuOpen(false))}
-                  onPointerUp={(event) => event.stopPropagation()}
-                  onPointerCancel={cancelDismissInteraction}
-                  onClick={(event) => consumeDismissClick(event, () => setArrangeMenuOpen(false))}
+                <FilterSheet
+                  groups={filterSheetGroups}
+                  count={visibleBooks.length}
+                  canReset={filtersActive}
+                  onReset={resetFilters}
+                  onClose={() => setArrangeMenuOpen(false)}
+                  t={t}
                 />,
                 document.body,
-              )}
-              {arrangeMenuOpen && (
-                <div id="library-arrange-menu" className="tabs open arrange-menu" data-tour="arrange-menu" aria-label={t('sortAndView')}>
-                  <div className="mobile-menu-label filter-group-label">{t('sort')}</div>
-                  <Dropdown
-                    className="mobile-menu-dropdown"
-                    value={sortBy}
-                    options={sortMenuOptions}
-                    displayLabel={sortMenuLabel}
-                    onChange={(value) => { chooseSortMenu(value); setArrangeMenuOpen(false); }}
-                    label={t('sort')}
-                    leadingIcon={<ArrowDownAZ size={16} />}
-                    dismissGuard={dismissInteractionGuardRef.current}
-                  />
-                  <div className="mobile-menu-label filter-group-label">{t('libraryViewMode')}</div>
-                  <Dropdown menuSize="view" className="mobile-menu-dropdown" value={viewMode} options={localizedViewOptions.map(([value, label, Icon]) => ({ value, label, icon:<Icon size={16}/> }))} onChange={value => { setViewMode(value); setArrangeMenuOpen(false); }} label={t('libraryViewMode')} leadingIcon={<ActiveViewIcon size={16}/>} dismissGuard={dismissInteractionGuardRef.current} />
-                </div>
               )}
             </div>
             </div>
@@ -5952,13 +5899,12 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, onTargetChange, mobil
         { target: 'filters-menu', title: t('tourChipsTitle'), body: t('tourChips') },
         ...library,
       ];
-      // Phones: the filter menu, search and Sort & View at the top, then the bottom bar left to
-      // right (Friends, Add Book, Inbox, You), the feed and the books.
+      // Phones: search and the filter sheet at the top, then the bottom bar left to right
+      // (Friends, Add Book, Inbox, You), the feed and the books.
       return [
         welcome,
-        { target: 'filters-menu', fallbackTarget: 'filters', title: t('tourFiltersTitle'), body: t('tourFilters') },
         search,
-        { target: 'arrange-menu', fallbackTarget: 'arrange', title: t('tourArrangeTitle'), body: t('tourArrange') },
+        { target: 'arrange-menu', fallbackTarget: 'arrange', title: t('tourChipsTitle'), body: t('tourChips') },
         ...(socialEnabled ? [{ target: 'tab-friends', title: t('tourFriendsTitle'), body: t('tourFriends') }] : []),
         { target: 'tab-add', title: t('tourAddBookTitle'), body: t('tourAddBook') },
         ...(socialEnabled ? [{ target: 'tab-inbox', title: t('tourInboxTitle'), body: t('tourInbox') }] : []),
@@ -6901,4 +6847,46 @@ function normalizeTagList(value) {
       seen.add(key);
       return true;
     });
+}
+
+// Phones: sort, Read / Unread, ownership, kind and view as chips in a sheet from the bottom.
+// Groups combine (Read and Lent at once); tapping a chosen chip turns it off, except Sort and View
+// which always have one choice. The page updates as you tap; Show books closes the sheet.
+function FilterSheet({ groups, count, canReset, onReset, onClose, t }) {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const release = lockBodyScroll();
+    const escape = (event) => { if (event.key === 'Escape') closeRef.current(); };
+    document.addEventListener('keydown', escape);
+    return () => { release(); document.removeEventListener('keydown', escape); };
+  }, []);
+  return (
+    <div className="filter-sheet-backdrop" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <section id="library-arrange-menu" className="filter-sheet" role="dialog" aria-modal="true" aria-labelledby="filter-sheet-title" data-tour="arrange-menu">
+        <header className="filter-sheet-header">
+          <h2 id="filter-sheet-title">{t('filtersTitle')}</h2>
+          {canReset && <button type="button" className="filter-sheet-reset" onClick={onReset}>{t('filtersReset')}</button>}
+          <button type="button" className="icon-button soft" aria-label={t('close')} title={t('close')} onClick={onClose}><X size={19} /></button>
+        </header>
+        <div className="filter-sheet-body">
+          {groups.map((group) => (
+            <div key={group.id} className="filter-sheet-group" role="group" aria-labelledby={`filter-sheet-${group.id}`}>
+              <h3 id={`filter-sheet-${group.id}`}>{group.label}</h3>
+              <div className="filter-sheet-chips">
+                {group.options.map((option) => (
+                  <button key={option.value} type="button" className={option.active ? 'filter-chip active' : 'filter-chip'} aria-pressed={option.active} onClick={() => group.onChoose(option.value)}>
+                    {option.icon}{option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+        <footer className="filter-sheet-footer">
+          <button type="button" className="primary-button" onClick={onClose}>{t(count === 1 ? 'filtersShowOne' : 'filtersShow', { count })}</button>
+        </footer>
+      </section>
+    </div>
+  );
 }

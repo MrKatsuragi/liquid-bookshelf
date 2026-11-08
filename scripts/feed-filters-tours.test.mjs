@@ -34,8 +34,8 @@ test('filters: My Library is every book, Ownership has Owned, Lent and Borrowed'
   }
 });
 
-test('phones: the tour opens Sort & View, then walks the bottom bar left to right', () => {
-  assert.ok(app.includes("{ target: 'arrange-menu', fallbackTarget: 'arrange', title: t('tourArrangeTitle'), body: t('tourArrange') },"));
+test('phones: the tour opens the filter sheet, then walks the bottom bar left to right', () => {
+  assert.ok(app.includes("{ target: 'arrange-menu', fallbackTarget: 'arrange', title: t('tourChipsTitle'), body: t('tourChips') },"));
   assert.ok(app.includes("if (tourActive && tourTarget === 'arrange-menu') {"));
   const order = ["{ target: 'tab-friends'", "{ target: 'tab-add'", "{ target: 'tab-inbox'", "{ target: 'tab-profile'"].map((needle) => app.indexOf(needle));
   assert.ok(order.every((index, i) => index > 0 && (i === 0 || index > order[i - 1])), 'Friends, Add Book, Inbox, You');

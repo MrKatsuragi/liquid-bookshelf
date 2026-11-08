@@ -92,7 +92,7 @@ test('phones: bottom bar on every signed-in page, profile pages open the app win
   assert.ok(app.includes("const embedded = Boolean(pathname) && pathname !== '/';"));
   assert.match(read('components/profile-account-menu.js'), /requestShellWindow\('settings'\)/);
   // Sort and View moved out of the filter menu into their own button.
-  assert.ok(!app.includes('mobile-menu-controls') && app.includes('className="tabs open arrange-menu"'));
+  assert.ok(!app.includes('mobile-menu-controls') && app.includes('<FilterSheet'));
   // Phone grid rows fit their own cards; the Username row stays on one line; the bio opens on tap.
   assert.ok(consistency.includes('@media (max-width: 800px) { .library-view.medium { grid-auto-rows: auto; } }'));
   assert.ok(consistency.includes('.profile-modal label.account-row-field { display:flex;'));
@@ -182,4 +182,11 @@ test('computer tour: search, Add book, Inbox, picture, the chip row once, feed, 
   assert.ok(order.every((index, i) => index > 0 && (i === 0 || index > order[i - 1])));
   assert.ok(!tour.includes("'sort'") && !tour.includes("'view-switcher'"));
   assert.ok(consistency.includes('.library-search-desktop:focus-within { border-radius:999px; box-shadow:'));
+});
+
+test('phones: the top-right button opens the filter sheet; groups combine and chips turn off on a second tap', () => {
+  assert.ok(app.includes('function FilterSheet({ groups, count, canReset, onReset, onClose, t }) {'));
+  assert.ok(app.includes('...deskChipGroups.slice(0, 3),') && app.includes("{ id: 'type', label: t('filterGroupType'), options: typeOptions, onChoose: chooseType }"));
+  assert.ok(app.includes("const filtersActive = readFilter !== 'all' || activeTab !== 'all' || typeFilter !== 'all';"));
+  assert.ok(consistency.includes('.filter-sheet { display:flex; flex-direction:column;'));
 });

@@ -42,10 +42,9 @@ test('the owner page uses the whole window', async () => {
   assert.match(css, /\.feedback-admin-shell \{\s*width: auto;\s*margin: 0;/);
 });
 
-test('first-run tour opens the filter menu and keeps the desktop card centred', async () => {
+test('the tour shows the filters (chips on computers, the sheet on phones) and keeps the desktop card centred', async () => {
   const app = await read('components/bookshelf-app.js');
-  assert.ok(app.includes('const needsMenu = tourActive && mobileTourLayout && tourStep === FILTERS_TOUR_STEP;'));
-  assert.ok(app.includes("{ target: 'filters-menu', fallbackTarget: 'filters'"));
+  assert.ok(!app.includes('FILTERS_TOUR_STEP') && app.includes("{ target: 'filters-menu', title: t('tourChipsTitle'), body: t('tourChips') },"));
   assert.ok(app.includes('data-tour="filters-menu"'));
   assert.ok(app.includes('const left = (window.innerWidth - cardWidth) / 2;'), 'never pinned to the right edge');
   assert.ok(app.includes("menu.style.setProperty('--menu-room'"), 'filter menu fills the room below it');
