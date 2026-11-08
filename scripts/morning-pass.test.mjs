@@ -175,3 +175,11 @@ test('computers: header with round search, chips, side bar; search suggests and 
   assert.ok(consistency.includes('.has-desk .toolbar-dock { display:none; }') && consistency.includes('.desk-top, .side-nav { display:none; }'));
   assert.ok(consistency.includes('.social-friend-menu.dropdown-popover button { display:flex; justify-content:flex-start;'));
 });
+
+test('computer tour: search, Add book, Inbox, picture, the chip row once, feed, books; search ring wraps the magnifier', () => {
+  const tour = app.slice(app.indexOf('if (!mobileTargets) return ['), app.indexOf('// Phones: the filter menu, search and Sort & View'));
+  const order = ['search,', "'add-book'", "'social-inbox'", "'profile'", "'filters-menu'", '...library'].map((needle) => tour.indexOf(needle));
+  assert.ok(order.every((index, i) => index > 0 && (i === 0 || index > order[i - 1])));
+  assert.ok(!tour.includes("'sort'") && !tour.includes("'view-switcher'"));
+  assert.ok(consistency.includes('.library-search-desktop:focus-within { border-radius:999px; box-shadow:'));
+});

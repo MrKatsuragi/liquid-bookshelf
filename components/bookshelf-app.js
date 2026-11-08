@@ -5931,36 +5931,42 @@ function OnboardingTour({ step, setStep, onSkip, onFinish, onTargetChange, mobil
   const measurementRequestRef = useRef(0);
   const tourCardRef = useRef(null);
   const steps = useMemo(
-    () => customSteps || [
-      { target: null, title: t('tourWelcomeTitle'), body: t('tourWelcome') },
-      { target: 'filters-menu', fallbackTarget: 'filters', title: t('tourFiltersTitle'), body: t('tourFilters') },
-      { target: 'search', title: t('tourSearchTitle'), body: t('tourSearch') },
-      // Phones keep Sort and View behind one button; Friends, Add Book, Inbox and the
-      // account sit in the bottom bar.
-      ...(mobileTargets
-        ? [{ target: 'arrange-menu', fallbackTarget: 'arrange', title: t('tourArrangeTitle'), body: t('tourArrange') }]
-        : [{ target: 'sort', title: t('tourSortTitle'), body: t('tourSort') }, { target: 'view-switcher', title: t('tourViewTitle'), body: t('tourView') }]),
-      // Left to right, as the controls sit: phones Friends, Add Book, Inbox, You;
-      // computers Friends, Inbox, Add Book, account.
-      ...(mobileTargets ? [
+    () => {
+      if (customSteps) return customSteps;
+      const welcome = { target: null, title: t('tourWelcomeTitle'), body: t('tourWelcome') };
+      const search = { target: 'search', title: t('tourSearchTitle'), body: t('tourSearch') };
+      const library = [
+        ...(hasBooks ? [{ target: 'discovery', title: t('tourDiscoveryTitle'), body: t('tourDiscovery') }] : []),
+        hasBooks
+          ? { target: 'book-card', fallbackTarget: 'controls', title: t('tourBookCardTitle'), body: t('tourBookCard') }
+          : { target: 'empty-library', title: t('tourEmptyLibraryTitle'), body: t('tourEmptyLibrary') },
+      ];
+      // Computers, in the order the eye meets them: search, Add book, Inbox, your picture, then
+      // the chip row once (sort, Read/Unread, ownership and view together), the feed and the books.
+      if (!mobileTargets) return [
+        welcome,
+        search,
+        { target: 'add-book', title: t('tourAddBookTitle'), body: t('tourAddBook') },
+        ...(socialEnabled ? [{ target: 'social-inbox', title: t('tourInboxTitle'), body: t('tourInbox') }] : []),
+        { target: 'profile', title: t('tourProfileTitle'), body: t('tourYou') },
+        { target: 'filters-menu', title: t('tourChipsTitle'), body: t('tourChips') },
+        ...library,
+      ];
+      // Phones: the filter menu, search and Sort & View at the top, then the bottom bar left to
+      // right (Friends, Add Book, Inbox, You), the feed and the books.
+      return [
+        welcome,
+        { target: 'filters-menu', fallbackTarget: 'filters', title: t('tourFiltersTitle'), body: t('tourFilters') },
+        search,
+        { target: 'arrange-menu', fallbackTarget: 'arrange', title: t('tourArrangeTitle'), body: t('tourArrange') },
         ...(socialEnabled ? [{ target: 'tab-friends', title: t('tourFriendsTitle'), body: t('tourFriends') }] : []),
         { target: 'tab-add', title: t('tourAddBookTitle'), body: t('tourAddBook') },
         ...(socialEnabled ? [{ target: 'tab-inbox', title: t('tourInboxTitle'), body: t('tourInbox') }] : []),
         { target: 'tab-profile', title: t('tourProfileTitle'), body: t('tourYou') },
-      ] : [
-        ...(socialEnabled ? [
-          { target: 'social-friends', title: t('tourFriendsTitle'), body: t('tourFriends') },
-          { target: 'social-inbox', title: t('tourInboxTitle'), body: t('tourInbox') },
-        ] : []),
-        { target: 'add-book', title: t('tourAddBookTitle'), body: t('tourAddBook') },
-        { target: 'profile', title: t('tourProfileTitle'), body: t('tourYou') },
-      ]),
-      ...(hasBooks ? [{ target: 'discovery', title: t('tourDiscoveryTitle'), body: t('tourDiscovery') }] : []),
-      hasBooks
-        ? { target: 'book-card', fallbackTarget: 'controls', title: t('tourBookCardTitle'), body: t('tourBookCard') }
-        : { target: 'empty-library', title: t('tourEmptyLibraryTitle'), body: t('tourEmptyLibrary') },
-      ...(socialEnabled ? [{ target: hasBooks ? 'book-card' : mobileTargets ? 'tab-friends' : 'social-friends', title: t('tourShareTitle'), body: t('tourShare') }] : []),
-    ],
+        ...library,
+        ...(socialEnabled ? [{ target: hasBooks ? 'book-card' : 'tab-friends', title: t('tourShareTitle'), body: t('tourShare') }] : []),
+      ];
+    },
     [customSteps, hasBooks, socialEnabled, mobileTargets, t],
   );
   const current = steps[step] || steps[0];

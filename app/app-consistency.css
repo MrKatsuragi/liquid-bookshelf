@@ -248,6 +248,9 @@
 .search-filter input, [data-resolved-theme] .search-filter input { align-self:stretch; min-width:0; height:auto; min-height:0; margin:0; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; outline:none; line-height:26px; }
 :is(.profile-library-search, .profile-favorite-search, .social-search .search-filter) input { color:inherit; font:inherit; }
 .search-filter:focus-within { box-shadow:0 0 0 2px color-mix(in srgb, var(--room-accent, #578a87) 55%, transparent); }
+/* The computer search bar is a box plus its magnifier button: the ring goes round both. */
+.library-search-desktop .search-filter:focus-within { box-shadow:none; }
+.library-search-desktop:focus-within { border-radius:999px; box-shadow:0 0 0 2px color-mix(in srgb, var(--room-accent, #578a87) 55%, transparent); }
 .search-filter .search-clear { flex: 0 0 auto; display: grid; place-items: center; width: 30px; height: 30px; margin-right: -4px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; opacity: .7; cursor: pointer; }
 .search-filter .search-clear:hover, .search-filter .search-clear:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
 @media (pointer: coarse) { .search-filter .search-clear { width: 36px; height: 36px; } }
