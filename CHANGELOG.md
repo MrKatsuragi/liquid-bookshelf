@@ -4,6 +4,18 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
+## v4.0.1 — Narrow Screens
+
+### Fixed
+
+- Phones with narrow screens or zoomed-in text: the feed card keeps the arrows
+  in place and shortens a long title to two lines instead of running it under
+  the arrows.
+- Profile library: All / Read / Unread and the sort button stay on one row on
+  narrow screens (the sort button shows its icon); the counts shrink to fit.
+
+---
+
 ## v4.0.0 — A New Look, Profiles & a Smoother Start
 
 This overhaul was first published on 7 November 2026 as v3.2.0 and v3.2.1;
