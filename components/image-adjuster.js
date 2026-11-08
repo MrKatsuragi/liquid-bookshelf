@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Minus, Plus, X } from 'lucide-react';
 import { lockBodyScroll } from '@/lib/ui/body-scroll-lock';
@@ -35,17 +35,20 @@ export async function decodeImage(file) {
 
 const sizeOf = (image) => ({ width: image.naturalWidth || image.width, height: image.naturalHeight || image.height });
 
-// Position and zoom a new profile picture (round) or banner (wide) before it is used: drag to
-// move it, the slider (or the mouse wheel, or two fingers) to zoom. The frame shows exactly what
-// will be kept. Done hands back the cropped, compressed picture.
+// Position and zoom a new profile picture (round) or banner (wide) before it is used. The whole
+// photo is shown, with an outline of what will be kept (a circle or the banner's shape) and the
+// rest dimmed. Drag the photo to move it under the outline; zoom with the slider, the buttons,
+// the mouse wheel or two fingers. The outline always stays filled by the photo. Done hands back
+// the cropped, compressed picture.
 export function ImageAdjuster({ file, shape = 'circle', aspect = 1, outputWidth = 512, title, onDone, onCancel, t }) {
   const [image, setImage] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
   const [failed, setFailed] = useState(false);
-  const [zoom, setZoom] = useState(1);
+  const [stage, setStage] = useState(null);
+  const [zoom, setZoom] = useState(null);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [busy, setBusy] = useState(false);
-  const frame = useRef(null);
+  const stageRef = useRef(null);
   const drag = useRef(null);
   const pinch = useRef(null);
   const pointers = useRef(new Map());
@@ -63,30 +66,55 @@ export function ImageAdjuster({ file, shape = 'circle', aspect = 1, outputWidth 
     document.addEventListener('keydown', escape);
     return () => { release(); document.removeEventListener('keydown', escape); };
   }, [onCancel]);
+  // The stage's size decides the outline's size and how small the photo can be shown.
+  useLayoutEffect(() => {
+    const node = stageRef.current;
+    if (!node) return undefined;
+    const measure = () => setStage({ width: node.clientWidth, height: node.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
-  // The picture covers the frame at zoom 1; offsets are in frame pixels and kept so no empty
-  // edge ever shows.
-  const geometry = () => {
-    const box = frame.current?.getBoundingClientRect();
-    if (!box || !image) return null;
+  // Outline: the banner shape across most of the stage, or a circle. Scale: photo pixels to
+  // screen pixels. At zoom 1 the photo just covers the outline (it can't get smaller); the
+  // starting zoom shows the whole photo when that still covers the outline.
+  const layout = (() => {
+    if (!image || !stage?.width) return null;
     const { width, height } = sizeOf(image);
-    const cover = Math.max(box.width / width, box.height / height) * zoom;
-    return { box, width: width * cover, height: height * cover, scale: cover };
-  };
-  const clamp = (next, g = geometry()) => {
-    if (!g) return next;
-    const maxX = Math.max(0, (g.width - g.box.width) / 2), maxY = Math.max(0, (g.height - g.box.height) / 2);
+    // The whole photo fits the stage; the outline fits inside that photo, so it all shows at the start.
+    const containScale = Math.min(stage.width / width, stage.height / height);
+    const shownWidth = width * containScale, shownHeight = height * containScale;
+    const frameWidth = shape === 'circle'
+      ? Math.min(Math.min(stage.width, stage.height) * 0.78, shownWidth, shownHeight)
+      : Math.min(stage.width * 0.92, stage.height * 0.9 * aspect, shownWidth, shownHeight * aspect);
+    const frameHeight = frameWidth / aspect;
+    const minScale = Math.max(frameWidth / width, frameHeight / height);
+    const startZoom = Math.max(1, containScale / minScale);
+    return { width, height, frameWidth, frameHeight, minScale, startZoom, maxZoom: Math.max(4, startZoom * 2) };
+  })();
+  const currentZoom = zoom ?? layout?.startZoom ?? 1;
+  const scale = layout ? layout.minScale * currentZoom : 1;
+  const clamp = (next, zoomValue = currentZoom) => {
+    if (!layout) return next;
+    const s = layout.minScale * zoomValue;
+    const maxX = Math.max(0, (layout.width * s - layout.frameWidth) / 2), maxY = Math.max(0, (layout.height * s - layout.frameHeight) / 2);
     return { x: Math.max(-maxX, Math.min(maxX, next.x)), y: Math.max(-maxY, Math.min(maxY, next.y)) };
   };
-  // Zooming out (or a new photo) pulls the picture back so no empty edge shows.
-  useEffect(() => { setOffset((current) => clamp(current)); }, [zoom, image]);
+  const zoomTo = (value) => {
+    if (!layout) return;
+    const next = Math.max(1, Math.min(layout.maxZoom, value));
+    setZoom(next);
+    setOffset((current) => clamp(current, next));
+  };
 
   function down(event) {
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    frame.current.setPointerCapture(event.pointerId);
+    stageRef.current.setPointerCapture?.(event.pointerId);
     if (pointers.current.size === 2) {
       const [a, b] = [...pointers.current.values()];
-      pinch.current = { distance: Math.hypot(a.x - b.x, a.y - b.y), zoom };
+      pinch.current = { distance: Math.hypot(a.x - b.x, a.y - b.y), zoom: currentZoom };
       drag.current = null;
     } else {
       drag.current = { x: event.clientX, y: event.clientY, start: offset };
@@ -97,7 +125,7 @@ export function ImageAdjuster({ file, shape = 'circle', aspect = 1, outputWidth 
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pinch.current && pointers.current.size === 2) {
       const [a, b] = [...pointers.current.values()];
-      setZoom(Math.max(1, Math.min(4, pinch.current.zoom * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.current.distance))));
+      zoomTo(pinch.current.zoom * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.current.distance));
       return;
     }
     if (!drag.current) return;
@@ -110,17 +138,15 @@ export function ImageAdjuster({ file, shape = 'circle', aspect = 1, outputWidth 
   }
 
   async function done() {
-    const g = geometry();
-    if (!g || busy) return;
+    if (!layout || busy) return;
     setBusy(true);
     try {
-      // The part of the photo inside the frame, in photo pixels.
-      const sourceWidth = g.box.width / g.scale, sourceHeight = g.box.height / g.scale;
-      const { width, height } = sizeOf(image);
-      const sourceX = (width - sourceWidth) / 2 - offset.x / g.scale;
-      const sourceY = (height - sourceHeight) / 2 - offset.y / g.scale;
-      const outWidth = Math.min(outputWidth, Math.round(sourceWidth));
-      const outHeight = Math.round(outWidth / aspect);
+      // The part of the photo inside the outline, in photo pixels.
+      const sourceWidth = layout.frameWidth / scale, sourceHeight = layout.frameHeight / scale;
+      const sourceX = (layout.width - sourceWidth) / 2 - offset.x / scale;
+      const sourceY = (layout.height - sourceHeight) / 2 - offset.y / scale;
+      const outWidth = Math.max(1, Math.min(outputWidth, Math.round(sourceWidth)));
+      const outHeight = Math.max(1, Math.round(outWidth / aspect));
       const canvas = document.createElement('canvas');
       canvas.width = outWidth; canvas.height = outHeight;
       const context = canvas.getContext('2d');
@@ -136,7 +162,6 @@ export function ImageAdjuster({ file, shape = 'circle', aspect = 1, outputWidth 
     }
   }
 
-  const g = image ? geometry() : null;
   return createPortal(
     <div className="modal-backdrop image-adjuster-backdrop" role="dialog" aria-modal="true" aria-labelledby="image-adjuster-title">
       <section className="image-adjuster">
@@ -146,33 +171,33 @@ export function ImageAdjuster({ file, shape = 'circle', aspect = 1, outputWidth 
         </header>
         <p className="image-adjuster-hint">{t('imageAdjustHint')}</p>
         <div
-          ref={frame}
-          className={`image-adjuster-frame ${shape}`}
-          style={{ aspectRatio: String(aspect) }}
+          ref={stageRef}
+          className="image-adjuster-stage"
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
           onPointerCancel={up}
-          onWheel={(event) => setZoom((value) => Math.max(1, Math.min(4, value - event.deltaY * 0.002)))}
+          onWheel={(event) => zoomTo(currentZoom - event.deltaY * 0.002)}
         >
           {previewUrl && !failed && (
             <img
               src={previewUrl}
               alt=""
               draggable={false}
-              style={g ? { width: g.width, height: g.height, transform: `translate(calc(-50% + ${offset.x}px), calc(-50% + ${offset.y}px))` } : { visibility: 'hidden' }}
+              style={layout ? { width: layout.width * scale, height: layout.height * scale, transform: `translate(calc(-50% + ${offset.x}px), calc(-50% + ${offset.y}px))` } : { visibility: 'hidden' }}
             />
           )}
+          {layout && !failed && <span className={`image-adjuster-outline ${shape}`} style={{ width: layout.frameWidth, height: layout.frameHeight }} aria-hidden="true" />}
           {failed && <p className="image-adjuster-error">{t('chooseImageFile')}</p>}
         </div>
         <div className="image-adjuster-zoom">
-          <button type="button" className="icon-button soft" aria-label={t('imageZoomOut')} onClick={() => setZoom((value) => Math.max(1, value - 0.25))}><Minus size={16} /></button>
-          <input type="range" min="1" max="4" step="0.01" value={zoom} onChange={(event) => setZoom(Number(event.target.value))} aria-label={t('imageZoom')} />
-          <button type="button" className="icon-button soft" aria-label={t('imageZoomIn')} onClick={() => setZoom((value) => Math.min(4, value + 0.25))}><Plus size={16} /></button>
+          <button type="button" className="icon-button soft" aria-label={t('imageZoomOut')} onClick={() => zoomTo(currentZoom - 0.25)}><Minus size={16} /></button>
+          <input type="range" min="1" max={layout?.maxZoom || 4} step="0.01" value={currentZoom} onChange={(event) => zoomTo(Number(event.target.value))} aria-label={t('imageZoom')} />
+          <button type="button" className="icon-button soft" aria-label={t('imageZoomIn')} onClick={() => zoomTo(currentZoom + 0.25)}><Plus size={16} /></button>
         </div>
         <footer className="image-adjuster-actions">
           <button type="button" className="ghost-button" onClick={onCancel}>{t('cancel')}</button>
-          <button type="button" className="primary-button" onClick={done} disabled={!image || busy || failed}>{t('imageUse')}</button>
+          <button type="button" className="primary-button" onClick={done} disabled={!layout || busy || failed}>{t('imageUse')}</button>
         </footer>
       </section>
     </div>,

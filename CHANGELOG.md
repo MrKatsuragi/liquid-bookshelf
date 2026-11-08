@@ -4,6 +4,16 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
+## v4.0.3 — Whole-Photo Positioning
+
+### Changed
+
+- The Position step for a profile picture or banner shows the whole photo,
+  with an outline (a circle or the banner shape) of what will be kept and the
+  rest dimmed. Drag the photo under the outline and zoom as before.
+
+---
+
 ## v4.0.2 — Adjustable Photos
 
 ### Added

@@ -1316,10 +1316,13 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .image-adjuster-header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .image-adjuster-header h2 { margin:0; font-size:1.25rem; }
 .image-adjuster-hint { margin:0; font-size:.86rem; opacity:.75; line-height:1.45; }
-.image-adjuster-frame { position:relative; width:100%; overflow:hidden; border-radius:14px; background:#0e1316; cursor:grab; touch-action:none; -webkit-user-select:none; user-select:none; }
-.image-adjuster-frame:active { cursor:grabbing; }
-.image-adjuster-frame.circle { width:min(100%, 320px); justify-self:center; border-radius:50%; box-shadow:0 0 0 2px rgba(235, 246, 248, .25); }
-.image-adjuster-frame img { position:absolute; top:50%; left:50%; max-width:none; pointer-events:none; }
+/* The whole photo on a dark stage; the outline marks what will be kept and everything outside
+   it is dimmed (the outline's own shadow). */
+.image-adjuster-stage { position:relative; width:100%; height:min(56dvh, 380px); overflow:hidden; border-radius:14px; background:#0e1316; cursor:grab; touch-action:none; -webkit-user-select:none; user-select:none; }
+.image-adjuster-stage:active { cursor:grabbing; }
+.image-adjuster-stage img { position:absolute; top:50%; left:50%; max-width:none; pointer-events:none; }
+.image-adjuster-outline { position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); box-sizing:border-box; border:2px solid rgba(255, 255, 255, .92); border-radius:10px; box-shadow:0 0 0 9999px rgba(8, 11, 14, .58); pointer-events:none; }
+.image-adjuster-outline.circle { border-radius:50%; }
 .image-adjuster-error { position:absolute; inset:0; display:grid; place-items:center; margin:0; padding:16px; text-align:center; }
 .image-adjuster-zoom { display:flex; align-items:center; gap:10px; }
 .image-adjuster-zoom input { flex:1 1 auto; accent-color:#527b74; }

@@ -268,3 +268,9 @@ test('profile picture and banner: position and zoom before use; big photos are c
 test('phones: a long profile name ends in … without cutting off y, g or p', () => {
   assert.ok(consistency.includes('padding-block:.15em .3em; margin-block:-.15em -.3em;'));
 });
+
+test('the Position step shows the whole photo with an outline of what is kept and the rest dimmed', () => {
+  const adjuster = read('components/image-adjuster.js');
+  assert.ok(adjuster.includes('className={`image-adjuster-outline ${shape}`}') && adjuster.includes('const containScale = Math.min(stage.width / width, stage.height / height);'));
+  assert.ok(consistency.includes('box-shadow:0 0 0 9999px rgba(8, 11, 14, .58);'));
+});
