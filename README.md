@@ -139,11 +139,14 @@ The interface adapts to smaller screens while keeping the core library tools eas
 
 ## 📦 Releases
 
-### `v3.2.0` — Profiles & a Smoother Start
+### `v3.2.0` — A New Look, Profiles & a Smoother Start
 
-Profile pages with a banner, favourites and a shareable link, a getting-started checklist, Forgot password, Terms and Privacy pages, every
-screen in Turkish and German, a faster start, tutorials that open the menus
-they explain, and back buttons in Friends and Share.
+A new layout (a bottom bar on phones; a header, filter chips and side bar on
+computers), filters you can combine, search suggestions, instant switching
+between your library and profile pages, profile pages with up to eight
+favourites and a shareable link or QR code, Settings on one page, a
+getting-started checklist, Forgot password, Terms and Privacy pages, and
+every screen in Turkish and German.
 
 ### `v3.1.2` — Tutorials Remembered
 

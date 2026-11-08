@@ -4,12 +4,46 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
-## v3.2.0 — Profiles & a Smoother Start
+## v3.2.0 — A New Look, Profiles & a Smoother Start
+
+### New layout
+
+- Phones: a bottom bar with Home, Friends, a round Add Book button, Inbox (with
+  its count) and your picture. The top bar has the logo, search and a filter
+  button. Friends, Inbox and Settings open as full pages above the bar.
+- Computers: a page header (menu, logo, round search, Add Book, Inbox, your
+  picture), a row of filter chips and a side bar with Home, Friends (opened:
+  your friends, Books / Comics / Manga) and Settings.
+- Filters combine: sort, Read / Unread, Owned / Lent / Borrowed, Books /
+  Comics / Manga and the view. Phones use a filter sheet with Reset and a
+  Show N books button; a dot marks an active filter.
+- Search suggests up to six of your books as you type; Enter or the magnifier
+  filters the page.
+- Moving between your library and profiles no longer reloads the app, and
+  profiles show a loading screen at once.
+- Back (swipe or the browser button) closes the open window or step first.
+- Settings is one page: a Light / Dark / System switch, a language dropdown,
+  country and region, Export library, feedback and sign out. Testers and the
+  owner get an Admin section and a movable Tester tools button.
+- On first visit the language follows your location (Türkiye: Turkish;
+  Germany, Austria, Switzerland, Liechtenstein, Luxembourg, the Netherlands:
+  German; elsewhere English).
+
+### Profiles and friends
+
+- Up to eight favourite books (one row on computers, two rows of four on
+  phones). The bio shows three lines and opens on a tap.
+- The profile ⋯ menu: Share a book, Share profile link, Share QR code (as an
+  image), Add friend and Unfriend.
+- Friend cards open the friend's page; Shared / Hidden, View Library and a ⋯
+  menu (Share books, Unfriend) sit on the right.
+- Book comments have their own section, public to signed-in readers.
+
 
 ### Added
 
 - Profile pages: each reader has a page with a banner, profile picture, bio,
-  counts, up to four favourite books and their library with All / Read /
+  counts, favourite books and their library with All / Read /
   Unread, search and sort. Edit profile opens on the page itself.
 - Who can see your profile: friends only (the default; your library follows
   the sharing you chose for each friend) or anyone with the link. Share the
