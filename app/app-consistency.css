@@ -1277,3 +1277,6 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .account-menu .setting-switch.on, .setting-switch.on { background:#2f8a5c; }
 .setting-switch.on > span { transform:translateX(18px); }
 @media (prefers-reduced-motion: reduce) { .setting-switch, .setting-switch > span { transition:none; } }
+/* View Library is a link to the friend's page, drawn like the buttons beside it. */
+.social-row-actions a.social-view-library { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; padding:8px 10px; font-size:13px; font-weight:700; line-height:1.2; white-space:nowrap; text-decoration:none; color:inherit; box-sizing:border-box; }
+.social-row-actions a.social-view-library svg { width:16px; height:16px; flex:none; }

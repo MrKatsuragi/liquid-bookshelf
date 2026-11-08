@@ -225,3 +225,7 @@ test('links out of an open window (a friend in Friends, View profile in Settings
   assert.ok(!app.includes('href={profilePath(username)} onClick={onClose}'));
   assert.ok(app.includes('history.leaving = overlayLevel > 0; }') && app.includes('if (history.leaving) { if (overlayLevel === 0) history.leaving = false; return; }'));
 });
+
+test('View Library on a friend card opens their public page, like their name', () => {
+  assert.ok(social.includes('<Link className="soft-button social-view-library" href={profilePath(user.username)}>'));
+});
