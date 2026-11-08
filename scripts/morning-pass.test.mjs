@@ -235,3 +235,15 @@ test('the library loading screen has the computer header, chips and side bar, an
   assert.ok(skeleton.includes('className="desk-top skeleton-desk"') && skeleton.includes('className="side-nav skeleton-side"') && skeleton.includes('className="mobile-tabbar skeleton-tabbar"'));
   assert.ok(app.includes("['loading', 'ready'].includes(hydrationState) ? `app-shell has-desk"));
 });
+
+test('password reset: own email box, the reset session opens only the new-password page, then signs out everywhere', () => {
+  assert.ok(app.includes('value={resetEmail} onChange={(event) => setResetEmail(event.target.value)}'));
+  assert.ok(!app.includes("value={email.includes('@') ? email : ''}"));
+  assert.ok(app.includes('const recoveryMode = Boolean(session?.user) && (passwordResetOpen || isRecoverySession(session));'));
+  assert.ok(app.includes("if (configured && recoveryMode) {") && app.includes("await signOut('global');"));
+  assert.ok(app.includes("return (JSON.parse(json).amr || []).some((entry) => entry?.method === 'recovery');"));
+});
+
+test('signing out on a profile page loads it again as a signed-out visitor', () => {
+  assert.ok(app.includes("if (window.location.pathname !== '/') window.location.assign(window.location.href);"));
+});

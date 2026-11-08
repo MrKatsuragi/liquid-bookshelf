@@ -4,6 +4,21 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
+## v3.2.1 — Safer Password Reset
+
+### Fixed
+
+- Forgot password has its own email box again: typing into it works even when
+  the sign-in box was empty or held a username.
+- A password-reset link now opens only a Choose a new password page (in the
+  sign-in page's layout). It never opens your library; saving the new password
+  signs out on every device and returns to Sign in; Back to sign in leaves
+  without changing anything.
+- Signing out on a profile page reloads it, so it shows what a signed-out
+  visitor sees right away.
+
+---
+
 ## v3.2.0 — A New Look, Profiles & a Smoother Start
 
 ### New layout

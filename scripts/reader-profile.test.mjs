@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { isProfileHandle, profileCoverSrc, profileImageUrl, profileLanguage, profileLibraryQuery, profileNextOffset, profilePath } from '../lib/profile/view.js';
 import { createTranslator } from '../lib/i18n.js';
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+// Line endings depend on the checkout (Git may write CRLF on Windows); the checks read LF.
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const migration = read('supabase/migrations/20261107000000_reader_profiles.sql');
 const owner = '11111111-1111-4111-8111-111111111111', book = '22222222-2222-4222-8222-222222222222', version = 'a'.repeat(32);
 

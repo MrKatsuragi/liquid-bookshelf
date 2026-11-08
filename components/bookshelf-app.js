@@ -298,6 +298,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   // Forgot password: the reset email's link lands on /?reset-password=1 (via /auth/confirm),
   // signed in for the recovery, where the reader picks a new password.
   const [resetEmailState, setResetEmailState] = useState('');
+  const [resetEmail, setResetEmail] = useState('');
   const [passwordResetOpen, setPasswordResetOpen] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState('');
   const [acceptLegal, setAcceptLegal] = useState(false);
@@ -532,7 +533,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
 
   async function requestPasswordReset(event) {
     event.preventDefault();
-    const address = email.trim().toLowerCase();
+    const address = resetEmail.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) { setLoginError(t('resetNeedsEmail')); return; }
     if (!supabase || resetEmailState === 'sending') return;
     setLoginError('');
@@ -2559,9 +2560,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     if (nextUser) setSession((current) => (current ? { ...current, user: nextUser } : current));
   }
 
-  async function signOut() {
+  async function signOut(scope = 'local') {
     if (!supabase) return;
-    const { error } = await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut(scope === 'global' ? { scope: 'global' } : undefined);
     if (error) {
       showNotice(t(friendlyErrorKey(error)), 'error');
       return;
@@ -2571,6 +2572,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     setModal(null);
     resetSignedOutState();
     setSession(null);
+    // A profile page was drawn on the server for the signed-in reader (Edit profile, Settings):
+    // load it again so it shows what a signed-out visitor sees.
+    if (window.location.pathname !== '/') window.location.assign(window.location.href);
   }
 
   async function changeEmailAddress(nextEmail) {
@@ -3675,6 +3679,35 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     window.scrollTo(0, 0);
   });
   const Shell = embedded ? 'div' : 'main';
+  // Password reset: the email's link signs in only so a new password can be saved. While that
+  // session is open (the reset flag, or a session whose token says it came from a recovery
+  // link, even after a reload) the app shows nothing but the new-password page. Saving signs
+  // out everywhere and returns to Sign in; leaving signs out too.
+  const recoveryMode = Boolean(session?.user) && (passwordResetOpen || isRecoverySession(session));
+  if (configured && recoveryMode) {
+    return (
+      <main className="app-shell">
+        <RecoveryPage
+          t={t}
+          appLanguage={appLanguage}
+          onLanguageChange={handlePreAuthLanguageChange}
+          dismissGuard={dismissInteractionGuardRef.current}
+          onSubmit={async (nextPassword) => {
+            const { error } = await protectedRequest(() => supabase.auth.updateUser({ password: nextPassword }), 'password-reset');
+            if (error) return { ok: false, error: t(friendlyErrorKey(error)) };
+            setPasswordResetOpen(false);
+            await signOut('global');
+            setAuthMode('signin');
+            setPassword('');
+            showNotice(t('passwordResetDone'), 'success');
+            return { ok: true };
+          }}
+          onCancel={async () => { setPasswordResetOpen(false); await signOut(); setAuthMode('signin'); }}
+        />
+        {notice && createPortal(<button className={`notice ${notice.type || 'info'}`} onClick={() => setNotice(null)}>{notice.message}</button>, document.body)}
+      </main>
+    );
+  }
   const shellClass = embedded ? 'app-embedded' : configured && session && ['loading', 'ready'].includes(hydrationState) ? `app-shell has-desk${sideNavOpen ? ' side-nav-open' : ''}` : 'app-shell';
   return (
     <PrivateCoverCacheContext.Provider value={coverCacheContext}><Shell className={shellClass}>
@@ -3774,7 +3807,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                   <p className="auth-reset-hint">{t('resetPasswordHint')}</p>
                   <label className="auth-field" htmlFor="reset-email">
                     {t('email')}
-                    <input id="reset-email" name="email" autoComplete="email" autoCapitalize="none" spellCheck={false} inputMode="email" enterKeyHint="send" value={email.includes('@') ? email : ''} onChange={(event) => setEmail(event.target.value)} placeholder={t('email')} type="email" />
+                    <input id="reset-email" name="email" autoComplete="email" autoCapitalize="none" spellCheck={false} inputMode="email" enterKeyHint="send" value={resetEmail} onChange={(event) => setResetEmail(event.target.value)} placeholder={t('email')} type="email" autoFocus />
                   </label>
                   <p className="login-error" role="alert">{loginError}</p>
                   <button type="submit" className="primary-button" disabled={resetEmailState === 'sending'}><BusyLabel busy={resetEmailState === 'sending'} label={t('sendResetLink')} /></button>
@@ -3807,7 +3840,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                     enterKeyHint="go"
                   />
                 </label>
-                <button type="button" className="auth-footer-action auth-forgot-link" onClick={() => { setLoginError(''); setResetEmailState(''); setAuthMode('forgot'); }}>{t('forgotPassword')}</button>
+                <button type="button" className="auth-footer-action auth-forgot-link" onClick={() => { setLoginError(''); setResetEmailState(''); setResetEmail(email.includes('@') ? email.trim() : ''); setAuthMode('forgot'); }}>{t('forgotPassword')}</button>
                 <p className="login-error" role="alert">{loginError}</p><button type="submit" className="primary-button signin-submit" disabled={signInLoading || !authReady}>{(signInLoading || !authReady) && <LoaderCircle size={18} className="auth-spinner" aria-hidden="true" />}<span role={signInLoading || !authReady ? 'status' : undefined}>{t(!authReady ? 'preparingSignIn' : signInLoading ? 'signingIn' : 'signIn')}</span></button>
                 </form>
               </>
@@ -4221,19 +4254,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       {social.active && social.state.panel && createPortal(<PreviewSocialPanel t={t} dismissGuard={dismissInteractionGuardRef.current} social={social} tourExample={['friends', 'inbox'].includes(contextTour) ? contextTour : null} books={displayBooks} renderCover={book => <Cover book={book} large />} renderAvatar={person => <SocialAvatar person={person} />} />, document.body)}
       {social.active && social.state.notice && !social.state.panel && <div className="social-toast" role="status">{socialNoticeText(social.state,t)}</div>}
 
-      {passwordResetOpen && session?.user && (
-        <NewPasswordModal
-          t={t}
-          onClose={() => setPasswordResetOpen(false)}
-          onSubmit={async (nextPassword) => {
-            const { error } = await protectedRequest(() => supabase.auth.updateUser({ password: nextPassword }), 'password-reset');
-            if (error) return { ok: false, error: t(friendlyErrorKey(error)) };
-            showNotice(t('passwordChanged'), 'success');
-            setPasswordResetOpen(false);
-            return { ok: true };
-          }}
-        />
-      )}
       {configured && session && hydrationState === 'ready' && !accountSetupPending && (session.user.app_metadata?.tester === true || isFeedbackAdmin) && !testerButtonHidden && modal !== 'tester' && (
         <TesterFab label={t('testerTools')} onOpen={() => { setFilterMenuOpen(false); setArrangeMenuOpen(false); setOpenMenuId(null); closeSettings(); if (social.state.panel) social.close(); setModal('tester'); }} />
       )}
@@ -6671,6 +6691,71 @@ function preloadCoverUrl(url = '') {
 }
 
 // After a password-reset link: the reader is signed in for the recovery and picks a new password.
+// True when the session was opened by a password-reset link (its token's sign-in method is
+// "recovery"), so it may only be used to choose a new password.
+function isRecoverySession(session) {
+  try {
+    const part = String(session?.access_token || '').split('.')[1];
+    if (!part) return false;
+    const json = atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '='));
+    return (JSON.parse(json).amr || []).some((entry) => entry?.method === 'recovery');
+  } catch {
+    return false;
+  }
+}
+
+// The new-password page after a reset link: the sign-in page's own layout and card, with the
+// two password fields, Save and Back to sign in.
+function RecoveryPage({ onSubmit, onCancel, appLanguage, onLanguageChange, dismissGuard, t }) {
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [visible, setVisible] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  async function submit(event) {
+    event.preventDefault();
+    if (newPassword.length < 8 || newPassword !== confirmPassword) {
+      setError(newPassword.length < 8 ? t('passwordRules') : t('passwordsMustMatch'));
+      return;
+    }
+    setSaving(true);
+    const result = await onSubmit(newPassword);
+    setSaving(false);
+    if (!result?.ok) setError(result?.error || t('passwordChangeFailed'));
+  }
+  return (
+    <section className="auth-welcome">
+      <div className="auth-language-control auth-language-control-page">
+        <Dropdown value={appLanguage} options={appLanguages.map(([value, label]) => ({ value, label }))} onChange={onLanguageChange} label={t('language')} leadingIcon={<Globe2 size={15} />} dismissGuard={dismissGuard} compact />
+      </div>
+      <div className="auth-layout">
+        <div className="auth-copy">
+          <span className="auth-brand"><AppLogo />{t('appName')}</span>
+          <h1>{t('privateLibraryCopy')}</h1>
+          <p>{t('privateLibraryDescription')}</p>
+        </div>
+        <div className="glass auth-card">
+          <div className="auth-page-heading"><h1>{t('chooseNewPassword')}</h1></div>
+          <form onSubmit={submit} noValidate className="auth-stack">
+            <p className="auth-reset-hint">{t('newPasswordHint')}</p>
+            <label className="auth-field" htmlFor="recovery-password">
+              {t('newPassword')}
+              <PasswordField id="recovery-password" name="new-password" value={newPassword} onValueChange={(value) => { setNewPassword(value); setError(''); }} autoComplete="new-password" placeholder={t('newPassword')} visible={visible} onToggle={() => setVisible((current) => !current)} t={t} enterKeyHint="next" />
+            </label>
+            <label className="auth-field" htmlFor="recovery-confirm">
+              {t('confirmPassword')}
+              <PasswordField id="recovery-confirm" name="confirm-password" value={confirmPassword} onValueChange={(value) => { setConfirmPassword(value); setError(''); }} autoComplete="new-password" placeholder={t('confirmPassword')} visible={visible} onToggle={() => setVisible((current) => !current)} t={t} enterKeyHint="go" />
+            </label>
+            <p className="login-error" role="alert">{error}</p>
+            <button type="submit" className="primary-button" disabled={saving || !newPassword}><BusyLabel busy={saving} label={t('saveNewPassword')} busyLabel={t('saving')} /></button>
+            <button type="button" className="auth-footer-action auth-back-button" onClick={onCancel} disabled={saving}><ChevronLeft size={16} /> {t('backToSignIn')}</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function NewPasswordModal({ onClose, onSubmit, t }) {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');

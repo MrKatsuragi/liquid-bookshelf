@@ -17,7 +17,7 @@ test('the app reads the tour state through the revision check, and 3.2 shows its
   assert.ok(app.includes('setOnboardingCompleted(onboardingDone(profile.onboarding_completed_at));'));
   assert.ok(app.includes('setOnboardingCompleted(onboardingDone(data?.onboarding_completed_at));'));
   assert.ok(!app.includes('setOnboardingCompleted(Boolean('));
-  assert.equal(APP_VERSION, '3.2.0');
+  assert.equal(APP_VERSION, '3.2.1'); // a patch keeps the 3.2 splash
   assert.equal(CURRENT_RELEASE_ID, '3.2.0');
 });
 
