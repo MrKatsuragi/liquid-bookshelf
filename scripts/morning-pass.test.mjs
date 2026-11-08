@@ -256,3 +256,15 @@ test('narrow phones (or zoomed text): the feed card grows with its text; profile
   assert.ok(preview.includes('.shelf-feed-details > .shelf-feed-heading{height:3.9rem;overflow:hidden}'));
   assert.ok(consistency.includes('.profile-library-sort .dropdown-trigger > span { display:none; }'));
 });
+
+test('profile picture and banner: position and zoom before use; big photos are compressed, never refused for size', () => {
+  const adjuster = read('components/image-adjuster.js');
+  assert.ok(adjuster.includes('export async function encodeCanvas(canvas, maxBytes = 900 * 1024)'));
+  assert.ok(adjuster.includes("createImageBitmap(file, { imageOrientation: 'from-image' })"));
+  assert.ok(app.includes('<ImageAdjuster') && read('components/reader-profile-editor.js').includes('aspect={3}'));
+  assert.ok(!app.includes("if (file.size > 8 * 1024 * 1024) throw new Error(t('profileImageTooLarge'));"));
+});
+
+test('phones: a long profile name ends in … without cutting off y, g or p', () => {
+  assert.ok(consistency.includes('padding-block:.15em .3em; margin-block:-.15em -.3em;'));
+});

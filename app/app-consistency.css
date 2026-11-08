@@ -864,7 +864,9 @@
   .profile-stats { grid-column:1 / -1; justify-content:space-between; padding:12px 0; border-top:1px solid var(--room-edge); border-bottom:1px solid var(--room-edge); }
   /* Name, Edit profile and ⋯ share one row; a long name is shortened instead of wrapping. */
   .profile-name-row { flex-wrap:nowrap; }
-  .profile-name-row h1 { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:1.5rem; }
+  /* A long name ends in … ; the box keeps room above and below the letters (its edges are
+     trimmed to the capitals for centring), so y, g and p are never cut off. */
+  .profile-name-row h1 { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:1.5rem; padding-block:.15em .3em; margin-block:-.15em -.3em; }
   .profile-name-row > :not(h1) { flex:0 0 auto; }
   .profile-name-row { gap:8px; }
   .profile-name-row h1 { font-size:1.25rem; }
@@ -1306,3 +1308,20 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   .profile-stats dt { font-size:.62rem; letter-spacing:.06em; }
   .shelf-feed { gap:10px; padding:10px 12px; }
 }
+
+/* Position and zoom a new picture or banner (components/image-adjuster.js). */
+.image-adjuster-backdrop { z-index:1800; }
+.image-adjuster { display:grid; gap:12px; width:min(520px, 100%); max-height:calc(100dvh - 24px); box-sizing:border-box; padding:18px; overflow:auto; border:1px solid rgba(19, 40, 56, .14); border-radius:20px; background:var(--app-panel-surface); box-shadow:0 24px 70px rgba(0, 0, 0, .35); }
+[data-resolved-theme='dark'] .image-adjuster { border-color:rgba(235, 246, 248, .12); }
+.image-adjuster-header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.image-adjuster-header h2 { margin:0; font-size:1.25rem; }
+.image-adjuster-hint { margin:0; font-size:.86rem; opacity:.75; line-height:1.45; }
+.image-adjuster-frame { position:relative; width:100%; overflow:hidden; border-radius:14px; background:#0e1316; cursor:grab; touch-action:none; -webkit-user-select:none; user-select:none; }
+.image-adjuster-frame:active { cursor:grabbing; }
+.image-adjuster-frame.circle { width:min(100%, 320px); justify-self:center; border-radius:50%; box-shadow:0 0 0 2px rgba(235, 246, 248, .25); }
+.image-adjuster-frame img { position:absolute; top:50%; left:50%; max-width:none; pointer-events:none; }
+.image-adjuster-error { position:absolute; inset:0; display:grid; place-items:center; margin:0; padding:16px; text-align:center; }
+.image-adjuster-zoom { display:flex; align-items:center; gap:10px; }
+.image-adjuster-zoom input { flex:1 1 auto; accent-color:#527b74; }
+.image-adjuster-actions { display:flex; justify-content:flex-end; gap:8px; }
+.image-adjuster-actions .primary-button { min-width:140px; }

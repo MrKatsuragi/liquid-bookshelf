@@ -75,6 +75,7 @@ import { PreviewSocialPanel, SocialToolbar, usePreviewSocial } from '@/component
 import { FRIENDSHIP_CHANGED_EVENT, MobileTabBar, SHELL_OPEN_EVENT } from '@/components/mobile-tab-bar';
 import { LibrarySearch } from '@/components/library-search';
 import { TesterFab } from '@/components/tester-fab';
+import { ImageAdjuster } from '@/components/image-adjuster';
 import { DesktopChips, DesktopHeader, SideNav } from '@/components/desktop-shell';
 import BookFieldSearch from '@/components/book-field-search';
 import { selectedBookMetadata } from '@/lib/book-search/field-adapters';
@@ -2288,7 +2289,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     if (!file?.type?.startsWith('image/')) throw new Error(t('chooseImageFile'));
     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
     if (!allowedTypes.includes(file.type)) throw new Error(t('profileImageType'));
-    if (file.size > 8 * 1024 * 1024) throw new Error(t('profileImageTooLarge'));
 
     const image = await loadImageForCanvas(file);
     const size = 512;
@@ -6306,6 +6306,7 @@ function ProfileModal({ fromSettings = false, email, profileImage, profileAvatar
     setProfileView('main');
   }
 
+  const [adjustingPicture, setAdjustingPicture] = useState(null);
   async function useDraftProfileImage(file) {
     setProfileError('');
     setServerSaveState('idle');
@@ -6368,6 +6369,18 @@ function ProfileModal({ fromSettings = false, email, profileImage, profileAvatar
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" onPointerDown={closeProfile}>
       <section className="profile-modal glass" onPointerDown={(event) => event.stopPropagation()}>
+        {adjustingPicture && (
+          <ImageAdjuster
+            file={adjustingPicture}
+            shape="circle"
+            aspect={1}
+            outputWidth={512}
+            title={t('adjustPictureTitle')}
+            onCancel={() => setAdjustingPicture(null)}
+            onDone={(adjusted) => { setAdjustingPicture(null); useDraftProfileImage(adjusted); }}
+            t={t}
+          />
+        )}
         {/* Back sits in the header, beside the title of the page you are on: from a sub-page back to
             Account, and from Account back to Settings when it was opened there. */}
         <div className="modal-header editor-header settings-subpage-header">
@@ -6485,7 +6498,7 @@ function ProfileModal({ fromSettings = false, email, profileImage, profileAvatar
             <label className="file-picker">
             <Camera size={16} />
             {t('changeProfilePicture')}
-            <input type="file" accept="image/*" onChange={(event) => useDraftProfileImage(event.target.files?.[0])} />
+            <input type="file" accept="image/*" onChange={(event) => { const picked = event.target.files?.[0]; event.target.value = ''; if (picked) setAdjustingPicture(picked); }} />
             </label>
             {hasPendingCustomAvatar && <p className="profile-sync-note">{t('customImageSelected')}</p>}
             {serverSaveState === 'saving' && <p className="profile-server-state">{t('savingAvatarToServer')}</p>}

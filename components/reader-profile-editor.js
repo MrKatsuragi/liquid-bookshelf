@@ -9,6 +9,7 @@ import { lockBodyScroll } from '@/lib/ui/body-scroll-lock';
 import { profileImageUrl } from '@/lib/profile/view';
 import { BusyLabel } from '@/components/busy-dots';
 import ConfirmDialog from '@/components/confirm-dialog';
+import { ImageAdjuster } from '@/components/image-adjuster';
 import { ProfileCover } from '@/components/reader-profile';
 
 export const PROFILE_EDIT_EVENT = 'liquid-bookshelf:profile-edit';
@@ -106,11 +107,12 @@ function ProfileEditorDialog({ profile, supabase, t, onClose, onSaved }) {
 
   function requestClose() { if (saving) return; if (dirty) setConfirmClose(true); else onClose(); }
 
+  const [adjustingBanner, setAdjustingBanner] = useState(null);
   function pickBanner(file) {
     setError('');
     if (!file) return;
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { setError(t('chooseImageFile')); return; }
-    setBanner({ file, preview: URL.createObjectURL(file), removed: false });
+    if (!file.type.startsWith('image/')) { setError(t('chooseImageFile')); return; }
+    setAdjustingBanner(file);
   }
 
   async function save() {
@@ -152,7 +154,19 @@ function ProfileEditorDialog({ profile, supabase, t, onClose, onSaved }) {
             <span className="profile-field-label">{t('profileBanner')}</span>
             <div className="profile-banner-preview" style={currentBanner ? { backgroundImage: `url("${currentBanner}")` } : undefined}>{!currentBanner && <small>{t('profileBannerEmpty')}</small>}</div>
             <div className="profile-banner-actions">
-              <label className="soft-button"><ImagePlus size={16} />{t(currentBanner ? 'profileBannerChange' : 'profileBannerAdd')}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { pickBanner(event.target.files?.[0]); event.target.value = ''; }} /></label>
+              <label className="soft-button"><ImagePlus size={16} />{t(currentBanner ? 'profileBannerChange' : 'profileBannerAdd')}<input type="file" accept="image/*" onChange={(event) => { pickBanner(event.target.files?.[0]); event.target.value = ''; }} /></label>
+              {adjustingBanner && (
+                <ImageAdjuster
+                  file={adjustingBanner}
+                  shape="banner"
+                  aspect={3}
+                  outputWidth={1800}
+                  title={t('adjustBannerTitle')}
+                  onCancel={() => setAdjustingBanner(null)}
+                  onDone={(adjusted) => { setAdjustingBanner(null); setBanner({ file: adjusted, preview: URL.createObjectURL(adjusted), removed: false }); }}
+                  t={t}
+                />
+              )}
               {currentBanner && <button type="button" className="soft-button detail-delete" onClick={() => setBanner({ file: null, preview: '', removed: true })}><Trash2 size={16} />{t('profileBannerRemove')}</button>}
             </div>
           </div>

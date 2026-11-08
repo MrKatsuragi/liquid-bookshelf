@@ -4,6 +4,23 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
+## v4.0.2 — Adjustable Photos
+
+### Added
+
+- Choosing a profile picture or banner opens a Position step: drag to move
+  it, zoom with the slider, the buttons, the mouse wheel or two fingers; the
+  frame shows exactly what will be kept.
+
+### Fixed
+
+- Photos of any size can be used: they are scaled down and compressed in the
+  browser (no more "too large" for big phone photos).
+- On small phones a long profile name ends in … without cutting off the
+  bottom of letters like y, g and p.
+
+---
+
 ## v4.0.1 — Narrow Screens
 
 ### Fixed
