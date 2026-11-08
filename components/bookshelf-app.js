@@ -3607,6 +3607,51 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   }
   useEffect(() => { try { setSideNavOpen(localStorage.getItem('liquid-bookshelf:side-nav') === 'open'); } catch { /* Closed by default. */ } }, []);
   useEffect(() => { try { localStorage.setItem('liquid-bookshelf:side-nav', sideNavOpen ? 'open' : 'closed'); } catch { /* Not remembered. */ } }, [sideNavOpen]);
+  // Back (the phone's swipe, or the browser's button) steps out of what is open before it leaves
+  // the page: each window, sheet or nested view adds one history entry at the same address, and
+  // going back closes the top one (Friends → a friend's library → back → Friends). Closing a
+  // window with its own button removes its entries again, so history never fills with stale ones.
+  const overlayLevel = (arrangeMenuOpen ? 1 : 0)
+    + (settingsOpen ? (settingsView === 'main' ? 1 : 2) : 0)
+    + (modal ? ((modal === 'profile' && profileFromSettings) || (modal === 'edit' && editFromDetail) ? 2 : 1) : 0)
+    + (social.state.panel ? 1 + (social.state.panelStack?.length || 0) : 0);
+  const historyRef = useRef({ pushed: 0, ignoreNextPop: false, path: pathname });
+  const stepBackRef = useRef(() => {});
+  stepBackRef.current = () => {
+    if (confirmRequest) { setConfirmRequest(null); return; }
+    if (arrangeMenuOpen) { setArrangeMenuOpen(false); return; }
+    if (modal === 'add' || modal === 'view') { closeBookModal(); return; }
+    if (modal === 'edit') { if (editFromDetail) backToBookDetail(); else closeBookModal(); return; }
+    if (modal === 'profile') { setModal(null); if (profileFromSettings) { setProfileFromSettings(false); openSettings(); } return; }
+    if (modal) { setModal(null); return; }
+    if (settingsOpen) { if (settingsView !== 'main') setSettingsView('main'); else closeSettings(); return; }
+    if (social.state.panel) { if (social.state.panelStack?.length) social.back(); else social.close(); }
+  };
+  useEffect(() => {
+    const history = historyRef.current;
+    // A page change leaves the old page's entries behind; they belong to that page now.
+    if (history.path !== pathname) { history.path = pathname; history.pushed = 0; }
+    if (overlayLevel > history.pushed) {
+      for (let level = history.pushed + 1; level <= overlayLevel; level += 1) window.history.pushState({ ...window.history.state, liquidOverlay: level }, '');
+      history.pushed = overlayLevel;
+    } else if (overlayLevel < history.pushed) {
+      const steps = history.pushed - overlayLevel;
+      history.pushed = overlayLevel;
+      history.ignoreNextPop = true;
+      window.history.go(-steps);
+    }
+  }, [overlayLevel, pathname]);
+  useEffect(() => {
+    const onPop = () => {
+      const history = historyRef.current;
+      if (history.ignoreNextPop) { history.ignoreNextPop = false; return; }
+      if (history.pushed <= 0) return;
+      history.pushed -= 1;
+      stepBackRef.current();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
   const lastPathRef = useRef(pathname);
   useEffect(() => {
     if (lastPathRef.current === pathname) return;
@@ -3825,55 +3870,11 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
           />
           <PinnedToolbar><section className="toolbar glass" data-tour="controls">
             <div className="toolbar-group toolbar-left">
-            <div className="filter-popover-root" data-tour="filters">
-              <button
-                ref={filterMenuButtonRef}
-                type="button"
-                className={filterMenuOpen ? 'filter-menu-button active' : 'filter-menu-button'}
-                onClick={() => { setAccountMenuOpen(false); setArrangeMenuOpen(false); setOpenMenuId(null); setFilterMenuOpen((current) => !current); }}
-                aria-expanded={filterMenuOpen}
-                aria-controls="library-filter-tabs"
-                aria-label={t('libraryFilters')}
-                title={t('libraryFilters')}
-                data-interaction-debug="filter-trigger"
-              >
-                <Menu size={18} />
-              </button>
-              {filterMenuOpen && createPortal(
-                <div
-                  className="filter-dismiss-backdrop"
-                  aria-hidden="true"
-                  data-interaction-debug="menu-backdrop"
-                  onPointerDownCapture={closeFilterMenuFromBackdropClick}
-                  onPointerUp={(event) => event.stopPropagation()}
-                  onPointerCancel={cancelDismissInteraction}
-                  onClick={closeFilterMenuFromBackdropClick}
-                />,
-                document.body,
-              )}
-              {filterMenuOpen && (
-                <nav
-                  ref={filterMenuRef}
-                  id="library-filter-tabs"
-                  className="tabs open"
-                  data-tour="filters-menu"
-                  aria-label={t('libraryFilters')}
-                  data-interaction-debug="filter-menu"
-                >
-                  {/* Filters live in the filter sheet (top right); this menu takes you back to the whole
-                      library and holds Settings. */}
-                  <button type="button" className={filtersActive ? '' : 'active'} onClick={() => { resetFilters(); setFilterMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
-                    <Library size={15} />
-                    {t('myLibrary')}
-                  </button>
-                  <div className="filter-menu-divider" role="separator" />
-                  <button type="button" className="filter-menu-action" onClick={openSettings}>
-                    <Settings size={15} />
-                    {t('settingsTitle')}
-                  </button>
-                </nav>
-              )}
-            </div>
+            {/* Phones: the logo where the menu was; it takes you to the top of the library (Settings
+                are on your profile page). */}
+            <Link href="/" className="toolbar-logo" aria-label="Liquid Bookshelf" data-tour="filters" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+              <span className="app-logo"><img src="/liquid-bookshelf-icon.png" alt="" /></span>
+            </Link>
             <LibrarySearch variant="mobile" {...searchProps} />
             {/* Phones: the filter sheet (sort, Read/Unread, ownership, kind, view) opens from the
                 button at the right end of the bar; a dot shows when a filter is on. */}

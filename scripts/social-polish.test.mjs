@@ -27,8 +27,8 @@ test('Friends can be ordered by last activity or A–Z', () => {
 });
 
 test('Ignore has an icon like Accept, and Inbox actions use the Book Detail button style', () => {
-  assert.ok(social.includes("<button className=\"soft-button social-ignore\" onClick={()=>act({type:'ignore-request',id})}><X size={16}/>"));
-  assert.ok(social.includes("<button className=\"soft-button social-ignore\" onClick={()=>act({type:'ignore',id:item.id})}><X size={16}/>"));
+  assert.ok(social.includes("<button className=\"soft-button social-ignore\" disabled={Boolean(pending)} onClick={()=>run(`ignore-request:${id}`,{type:'ignore-request',id})}>{busyLabel(`ignore-request:${id}`,<X size={16}/>,"));
+  assert.ok(social.includes("social-ignore\" disabled={Boolean(pending)} onClick={()=>run(`ignore:${item.id}`,{type:'ignore',id:item.id})}>"));
   assert.ok(!social.includes("className=\"danger-button\" onClick={()=>act({type:'ignore"));
   assert.ok(css.includes('.detail-actions .detail-delete, .social-row-actions .social-ignore {'));
   assert.ok(css.includes('.detail-actions .detail-read, .social-row-actions .social-accept {'));

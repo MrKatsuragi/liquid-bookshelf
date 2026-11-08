@@ -190,3 +190,11 @@ test('phones: the top-right button opens the filter sheet; groups combine and ch
   assert.ok(app.includes("const filtersActive = readFilter !== 'all' || activeTab !== 'all' || typeFilter !== 'all';"));
   assert.ok(consistency.includes('.filter-sheet { display:flex; flex-direction:column;'));
 });
+
+test('Back closes the open window first; Inbox buttons show they are working; Share books in the friend menu', () => {
+  assert.ok(app.includes("window.history.pushState({ ...window.history.state, liquidOverlay: level }, '');"));
+  assert.ok(app.includes('if (social.state.panel) { if (social.state.panelStack?.length) social.back(); else social.close(); }'));
+  assert.ok(social.includes("const run=async(key,action)=>{if(pending)return;setPending(key);try{await act(action)}finally{setPending('')}};"));
+  assert.ok(social.includes("{t('socialShareBooks')}"));
+  assert.ok(read('app/(shell)/u/[username]/loading.js').includes('<div className="profile-head">'));
+});

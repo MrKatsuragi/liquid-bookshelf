@@ -25,6 +25,7 @@ test('editor fields carry example text and translated labels; Your copy groups s
 
 test('the phone menu holds My Library and Settings; filters live in the filter sheet', () => {
   assert.ok(!app.includes('const filterGroups =') && app.includes('bookMatchesType(book, typeFilter)'));
-  assert.ok(app.includes("onClick={() => { resetFilters(); setFilterMenuOpen(false);"));
-  assert.ok(!app.includes("{t('filterGroupManage')}") && app.includes('onClick={openSettings}>'));
+  // Phones: the logo stands where the menu was; Settings are on your profile page.
+  assert.ok(app.includes('className="toolbar-logo"') && !app.includes('<Menu size={18} />'));
+  assert.ok(!app.includes("{t('filterGroupManage')}") && app.includes('onSettings={openSettings}'));
 });
