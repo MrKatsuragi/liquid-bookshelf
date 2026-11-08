@@ -229,3 +229,9 @@ test('links out of an open window (a friend in Friends, View profile in Settings
 test('View Library on a friend card opens their public page, like their name', () => {
   assert.ok(social.includes('<Link className="soft-button social-view-library" href={profilePath(user.username)}>'));
 });
+
+test('the library loading screen has the computer header, chips and side bar, and the phone bars', () => {
+  const skeleton = read('components/loading-skeleton.js');
+  assert.ok(skeleton.includes('className="desk-top skeleton-desk"') && skeleton.includes('className="side-nav skeleton-side"') && skeleton.includes('className="mobile-tabbar skeleton-tabbar"'));
+  assert.ok(app.includes("['loading', 'ready'].includes(hydrationState) ? `app-shell has-desk"));
+});

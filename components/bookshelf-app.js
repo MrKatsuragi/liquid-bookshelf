@@ -3675,7 +3675,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     window.scrollTo(0, 0);
   });
   const Shell = embedded ? 'div' : 'main';
-  const shellClass = embedded ? 'app-embedded' : configured && session && hydrationState === 'ready' ? `app-shell has-desk${sideNavOpen ? ' side-nav-open' : ''}` : 'app-shell';
+  const shellClass = embedded ? 'app-embedded' : configured && session && ['loading', 'ready'].includes(hydrationState) ? `app-shell has-desk${sideNavOpen ? ' side-nav-open' : ''}` : 'app-shell';
   return (
     <PrivateCoverCacheContext.Provider value={coverCacheContext}><Shell className={shellClass}>
       {!configured && (

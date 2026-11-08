@@ -205,6 +205,20 @@
 .skeleton-card > div { display: grid; align-content: start; gap: 8px; }
 .skeleton-card-cover { width: 82px; aspect-ratio: 2 / 3; border-radius: 6px; }
 @keyframes skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+/* Computers: header, chips and side bar placeholders sit where the real ones will (same classes);
+   phones: the top bar and bottom bar placeholders. */
+.skeleton-round { width:40px; height:40px; border-radius:50%; }
+.skeleton-brand { width:150px; height:24px; border-radius:8px; }
+.skeleton-desk-search { width:100%; height:42px; border-radius:999px; }
+.skeleton-add { width:120px; height:40px; border-radius:999px; }
+.skeleton-chip-pill { width:92px; height:34px; border-radius:10px; }
+.skeleton-nav-icon { width:24px; height:24px; border-radius:7px; }
+.skeleton-nav-label { width:40px; height:9px; border-radius:4px; }
+.skeleton-tab { width:34px; height:34px; border-radius:50%; }
+.skeleton-tab-add { width:58px; height:58px; margin-top:-22px; border-radius:50%; }
+.skeleton-tabbar { justify-content:space-around; }
+@media (min-width: 801px) { .library-skeleton .skeleton-toolbar { display:none; } .library-skeleton .side-nav-item { cursor:default; } .library-skeleton .side-nav-item:hover { background:transparent; } }
+@media (max-width: 800px) { .skeleton-desk, .skeleton-side { display:none !important; } }
 @media (max-width: 600px) {
   .skeleton-pill { display: none; }
   .skeleton-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
