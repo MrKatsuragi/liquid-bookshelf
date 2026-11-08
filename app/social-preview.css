@@ -319,9 +319,11 @@ html,body{overflow-x:clip}
  .shelf-book-spine .shelf-spine-title{display:none}
  .shelf-book-spine::before{inset:0}
  /* The hidden description leaves the grid: label, heading, then the arrows at the bottom. */
- /* Height follows the text (larger text sizes, narrow phones): the arrows sit under the author,
-    never on top of it. The title keeps to two lines. */
- .shelf-feed-details{height:auto;min-height:140px;grid-template-rows:auto auto auto;align-content:space-between;gap:6px}
+ /* Fixed rows so the arrows never move between books. The heading has a fixed height (two
+    title lines and the author, sized in rem so it scales with the text), so on narrow phones or
+    zoomed text a long title is shortened instead of running under the arrows. */
+ .shelf-feed-details{height:calc(26px + 3.9rem + 48px);grid-template-rows:26px calc(3.9rem) minmax(0,1fr);gap:6px}
+ .shelf-feed-details > .shelf-feed-heading{height:3.9rem;overflow:hidden}
  .shelf-feed-heading{gap:2px}
  .shelf-feed-head{gap:8px}
  .shelf-feed-label{font-size:.78rem}

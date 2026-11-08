@@ -253,6 +253,6 @@ test('signing out always ends on the sign-in page; each password box has its own
 });
 
 test('narrow phones (or zoomed text): the feed card grows with its text; profile controls stay on one row', () => {
-  assert.ok(preview.includes('.shelf-feed-details{height:auto;min-height:140px;grid-template-rows:auto auto auto;'));
+  assert.ok(preview.includes('.shelf-feed-details > .shelf-feed-heading{height:3.9rem;overflow:hidden}'));
   assert.ok(consistency.includes('.profile-library-sort .dropdown-trigger > span { display:none; }'));
 });
