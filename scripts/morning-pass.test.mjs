@@ -251,3 +251,8 @@ test('signing out always ends on the sign-in page; each password box has its own
   const profile = read('components/reader-profile.js');
   assert.ok(profile.includes("svg.replace('<svg', '<svg xmlns=\"http://www.w3.org/2000/svg\"')") && profile.includes('navigator.share({ files: [file], title: document.title })'));
 });
+
+test('narrow phones (or zoomed text): the feed card grows with its text; profile controls stay on one row', () => {
+  assert.ok(preview.includes('.shelf-feed-details{height:auto;min-height:140px;grid-template-rows:auto auto auto;'));
+  assert.ok(consistency.includes('.profile-library-sort .dropdown-trigger > span { display:none; }'));
+});

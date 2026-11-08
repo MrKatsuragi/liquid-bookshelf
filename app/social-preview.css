@@ -319,12 +319,14 @@ html,body{overflow-x:clip}
  .shelf-book-spine .shelf-spine-title{display:none}
  .shelf-book-spine::before{inset:0}
  /* The hidden description leaves the grid: label, heading, then the arrows at the bottom. */
- .shelf-feed-details{height:140px;grid-template-rows:26px auto minmax(0,1fr);gap:6px}
+ /* Height follows the text (larger text sizes, narrow phones): the arrows sit under the author,
+    never on top of it. The title keeps to two lines. */
+ .shelf-feed-details{height:auto;min-height:140px;grid-template-rows:auto auto auto;align-content:space-between;gap:6px}
  .shelf-feed-heading{gap:2px}
  .shelf-feed-head{gap:8px}
  .shelf-feed-label{font-size:.78rem}
- .shelf-feed-title{font-size:1.05rem;line-height:1.2}
- .shelf-feed-author{font-size:.85rem;min-height:1.4em}
+ .shelf-feed-title{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:1.05rem;line-height:1.2;text-align:left}
+ .shelf-feed-author{overflow:hidden;font-size:.85rem;min-height:1.4em;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
  .shelf-feed-copy{display:none}
  .shelf-feed-nav{gap:8px;margin-top:2px}
  .shelf-feed-nav .icon-button{width:36px;height:36px;min-height:36px}
