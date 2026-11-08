@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { BookPlus, BookX, FlaskConical, Inbox, RotateCcw, UserPlus, Users, X } from "lucide-react";
+import { BookPlus, BookX, FlaskConical, HelpCircle, Inbox, RotateCcw, UserPlus, Users, X } from "lucide-react";
 import { BusyLabel } from "@/components/busy-dots";
 
 // Tester tools (account menu, tester accounts only; see lib/server/tester.js). Each button
@@ -10,12 +10,14 @@ const addAmounts = [10, 50, 100, 300];
 const removeAmounts = [10, 50];
 const relationKeys = { none: "testerNotFriends", pending: "testerSentRequest", friends: "testerFriendsLabel" };
 
-export default function TesterTools({ onClose, onChanged, onReset, t }) {
+export default function TesterTools({ onClose, onChanged, onReset, onReplayTutorial, t }) {
   const [status, setStatus] = useState(null);
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
   const [custom, setCustom] = useState("25");
   const [confirmReset, setConfirmReset] = useState(false);
+  // One part at a time, behind tabs: Library, Test friends, Tutorials, Start over.
+  const [tab, setTab] = useState("library");
 
   async function request(body, key) {
     setBusy(key || "load");
@@ -65,9 +67,14 @@ export default function TesterTools({ onClose, onChanged, onReset, t }) {
           <button type="button" className="icon-button soft" onClick={onClose} title={t("close")} aria-label={t("close")}><X size={18} /></button>
         </div>
         <div className="tester-tools-body">
+          <div className="tester-tools-tabs" role="tablist" aria-label={t("testerTools")}>
+            {[["library", t("testerLibrary")], ["friends", t("testerTestFriends")], ...(onReplayTutorial ? [["tutorials", t("testerTutorials")]] : []), ["reset", t("testerStartOver")]].map(([id, name]) => (
+              <button key={id} type="button" role="tab" id={`tester-tab-${id}`} aria-selected={tab === id} aria-controls={`tester-panel-${id}`} className={tab === id ? "filter-chip active" : "filter-chip"} onClick={() => { setTab(id); setConfirmReset(false); }}>{name}</button>
+            ))}
+          </div>
           {message && <p className="tester-tools-message" role="status">{message}</p>}
 
-          <section className="tester-tools-section">
+          {tab === "library" && <section className="tester-tools-section" role="tabpanel" id="tester-panel-library" aria-labelledby="tester-tab-library">
             <h3><BookPlus size={16} /> {t("testerLibrary")}</h3>
             <p className="tester-tools-hint">{status ? t("testerBookCount", { count: status.books, max: status.maxBooks }) : t("testerLoading")} {t("testerSampleNote")}</p>
             {status?.safe && <p className="tester-tools-hint tester-tools-safe">{t("testerOwnerNote")}</p>}
@@ -87,9 +94,9 @@ export default function TesterTools({ onClose, onChanged, onReset, t }) {
               <button type="button" className="ghost-button" disabled={disabled || !customValid} onClick={() => act({ action: "add-books", count: customCount }, "add-custom", (value) => t("testerAdded", { count: value.added }), "library")}>{label("add-custom", t("testerAdd"))}</button>
               <button type="button" className="ghost-button" disabled={disabled || !customValid} onClick={() => act({ action: "remove-books", count: customCount }, "remove-custom", (value) => t("testerRemoved", { count: value.removed }), "library")}>{label("remove-custom", t("testerRemove"))}</button>
             </div>
-          </section>
+          </section>}
 
-          <section className="tester-tools-section">
+          {tab === "friends" && <section className="tester-tools-section" role="tabpanel" id="tester-panel-friends" aria-labelledby="tester-tab-friends">
             <h3><Users size={16} /> {t("testerTestFriends")}</h3>
             <p className="tester-tools-hint">{t("testerFriendsHint")}</p>
             <ul className="tester-tools-friends">
@@ -108,9 +115,17 @@ export default function TesterTools({ onClose, onChanged, onReset, t }) {
               <button type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "make-friends" }, "friends", () => t("testerMadeFriends"), "social")}>{label("friends", t("testerMakeFriends"))}</button>
               <button type="button" className="ghost-button" disabled={disabled} onClick={() => act({ action: "clear-friends" }, "clear", () => t("testerFriendsCleared"), "social")}>{label("clear", t("testerClearFriends"))}</button>
             </div>
-          </section>
+          </section>}
 
-          <section className="tester-tools-section">
+          {onReplayTutorial && tab === "tutorials" && (
+            <section className="tester-tools-section" role="tabpanel" id="tester-panel-tutorials" aria-labelledby="tester-tab-tutorials">
+              <h3><HelpCircle size={16} /> {t("testerTutorials")}</h3>
+              <p className="tester-tools-hint">{t("testerTutorialsHint")}</p>
+              <div className="tester-tools-row"><button type="button" className="ghost-button" disabled={disabled} onClick={onReplayTutorial}>{t("replayTutorial")}</button></div>
+            </section>
+          )}
+
+          {tab === "reset" && <section className="tester-tools-section" role="tabpanel" id="tester-panel-reset" aria-labelledby="tester-tab-reset">
             <h3><RotateCcw size={16} /> {t("testerStartOver")}</h3>
             <p className="tester-tools-hint">{t(status?.safe ? "testerOwnerStartOverHint" : "testerStartOverHint")}</p>
             {confirmReset ? (
@@ -121,7 +136,7 @@ export default function TesterTools({ onClose, onChanged, onReset, t }) {
             ) : (
               <div className="tester-tools-row"><button type="button" className="ghost-button danger" disabled={disabled} onClick={() => setConfirmReset(true)}>{t("testerResetNew")}</button></div>
             )}
-          </section>
+          </section>}
         </div>
       </section>
     </div>

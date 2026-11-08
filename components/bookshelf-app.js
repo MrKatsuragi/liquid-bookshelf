@@ -6,7 +6,7 @@ import { observeTitleVisibility } from '@/lib/ui/viewport-observer';
 import { createLocalObjectUrl, revokeLocalObjectUrl } from '@/lib/ui/local-object-urls';
 import { useFloatingMenu } from './use-floating-menu';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   ArrowDownAZ,
   LoaderCircle,
@@ -72,6 +72,7 @@ import { useLiveSocial } from '@/components/live-social';
 import { PreviewSocialPanel, SocialToolbar, usePreviewSocial } from '@/components/preview-social';
 import { FRIENDSHIP_CHANGED_EVENT, MobileTabBar, SHELL_OPEN_EVENT } from '@/components/mobile-tab-bar';
 import { LibrarySearch } from '@/components/library-search';
+import { TesterFab } from '@/components/tester-fab';
 import { DesktopChips, DesktopHeader, SideNav } from '@/components/desktop-shell';
 import BookFieldSearch from '@/components/book-field-search';
 import { selectedBookMetadata } from '@/lib/book-search/field-adapters';
@@ -261,6 +262,7 @@ export const PrivateCoverCacheContext = createContext(null);
 // Friends, Inbox, Add Book and the phone bar.
 export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled = false, hostedSocial = false, checklistPreview = false, children = null }) {
   const pathname = usePathname();
+  const router = useRouter();
   const embedded = Boolean(pathname) && pathname !== '/';
   const [session, setSession] = useState(null);
   const [arrangeMenuOpen, setArrangeMenuOpen] = useState(false);
@@ -3585,14 +3587,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       onEditProfile: () => { close(); setProfileFromSettings(close === closeSettings); setModal('profile'); },
       onExport: () => { close(); exportLibraryToExcel(); },
       onOpenTesterTools: session?.user?.app_metadata?.tester === true || isFeedbackAdmin ? () => { close(); setModal('tester'); } : undefined,
-      // On a profile page the tour has no library to point at, so it is offered from the library only.
-      onReplayTutorial: embedded ? undefined : () => {
-        // Reset Tutorials: every menu tour shows again, and the main tour starts now.
-        close();
-        resetContextTours();
-        setContextTour(null);
-        restartOnboarding({ replay: true });
-      },
       onSignOut: () => {
         close();
         setConfirmRequest({
@@ -4222,10 +4216,23 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
           }}
         />
       )}
+      {configured && session && hydrationState === 'ready' && !accountSetupPending && (session.user.app_metadata?.tester === true || isFeedbackAdmin) && modal !== 'tester' && (
+        <TesterFab label={t('testerTools')} onOpen={() => { setFilterMenuOpen(false); setArrangeMenuOpen(false); setOpenMenuId(null); closeSettings(); if (social.state.panel) social.close(); setModal('tester'); }} />
+      )}
+
       {modal === 'tester' && (
         <TesterTools
           t={t}
           onClose={() => setModal(null)}
+          // Reset tutorials: every menu tour shows again, and the welcome tour starts now (in the
+          // library; on a profile page it starts once you are back there).
+          onReplayTutorial={() => {
+            setModal(null);
+            resetContextTours();
+            setContextTour(null);
+            if (embedded) { router.push('/'); }
+            restartOnboarding({ replay: true });
+          }}
           onChanged={async (changed) => {
             if (changed !== 'social') await refreshLibrary();
             if (changed !== 'library') social.refresh?.();

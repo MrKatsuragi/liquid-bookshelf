@@ -198,3 +198,11 @@ test('Back closes the open window first; Inbox buttons show they are working; Sh
   assert.ok(social.includes("{t('socialShareBooks')}"));
   assert.ok(read('app/(shell)/u/[username]/loading.js').includes('<div className="profile-head">'));
 });
+
+test('tester tools: a movable round button, tabs, and Reset tutorials lives there (not in Settings)', () => {
+  const fab = read('components/tester-fab.js'), tools = read('components/tester-tools.js');
+  assert.ok(fab.includes("localStorage.setItem(POSITION_KEY, JSON.stringify(clamped))") && fab.includes('if (!state.moved) { onOpen(); return; }'));
+  assert.ok(app.includes("<TesterFab label={t('testerTools')}") && app.includes('onReplayTutorial={() => {'));
+  assert.ok(!app.includes('onReplayTutorial: embedded ? undefined'));
+  assert.ok(tools.includes('role="tablist"') && tools.includes('{tab === "library" && <section'));
+});
