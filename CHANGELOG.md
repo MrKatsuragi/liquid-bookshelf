@@ -4,22 +4,10 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
-## v3.2.1 — Safer Password Reset
+## v4.0.0 — A New Look, Profiles & a Smoother Start
 
-### Fixed
-
-- Forgot password has its own email box again: typing into it works even when
-  the sign-in box was empty or held a username.
-- A password-reset link now opens only a Choose a new password page (in the
-  sign-in page's layout). It never opens your library; saving the new password
-  signs out on every device and returns to Sign in; Back to sign in leaves
-  without changing anything.
-- Signing out on a profile page reloads it, so it shows what a signed-out
-  visitor sees right away.
-
----
-
-## v3.2.0 — A New Look, Profiles & a Smoother Start
+This overhaul was first published on 7 November 2026 as v3.2.0 and v3.2.1;
+it is version 4.0.0.
 
 ### New layout
 
@@ -116,6 +104,16 @@ All notable Liquid Bookshelf updates are documented here.
 
 ### Fixed
 
+- Forgot password has its own email box again: typing into it works even when
+  the sign-in box was empty or held a username.
+- A password-reset link now opens only a Choose a new password page (in the
+  sign-in page's layout). It never opens your library; saving the new password
+  signs out on every device and returns to Sign in; Back to sign in leaves
+  without changing anything.
+- Each password box on the new-password page has its own show / hide button.
+- Signing out always goes to the sign-in page, also from a profile page.
+- Share QR code → Share image works: the picture is ready when the window
+  opens, so the phone's share sheet (or a download on computers) opens at once.
 - Covers in a friend's library load again (Open Library covers were blocked).
 - Safari no longer selects text when you press and hold a book.
 - Covers view, Book Detail and headers look the same as the rest of the app

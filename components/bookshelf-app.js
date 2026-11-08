@@ -2572,9 +2572,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     setModal(null);
     resetSignedOutState();
     setSession(null);
-    // A profile page was drawn on the server for the signed-in reader (Edit profile, Settings):
-    // load it again so it shows what a signed-out visitor sees.
-    if (window.location.pathname !== '/') window.location.assign(window.location.href);
+    // Signing out always ends on the sign-in page, wherever it started (a profile page was drawn
+    // on the server for the signed-in reader, so it is left behind).
+    if (window.location.pathname !== '/') window.location.assign('/');
   }
 
   async function changeEmailAddress(nextEmail) {
@@ -6709,7 +6709,9 @@ function isRecoverySession(session) {
 function RecoveryPage({ onSubmit, onCancel, appLanguage, onLanguageChange, dismissGuard, t }) {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [visible, setVisible] = useState(false);
+  // Each box has its own eye.
+  const [newVisible, setNewVisible] = useState(false);
+  const [confirmVisible, setConfirmVisible] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   async function submit(event) {
@@ -6740,11 +6742,11 @@ function RecoveryPage({ onSubmit, onCancel, appLanguage, onLanguageChange, dismi
             <p className="auth-reset-hint">{t('newPasswordHint')}</p>
             <label className="auth-field" htmlFor="recovery-password">
               {t('newPassword')}
-              <PasswordField id="recovery-password" name="new-password" value={newPassword} onValueChange={(value) => { setNewPassword(value); setError(''); }} autoComplete="new-password" placeholder={t('newPassword')} visible={visible} onToggle={() => setVisible((current) => !current)} t={t} enterKeyHint="next" />
+              <PasswordField id="recovery-password" name="new-password" value={newPassword} onValueChange={(value) => { setNewPassword(value); setError(''); }} autoComplete="new-password" placeholder={t('newPassword')} visible={newVisible} onToggle={() => setNewVisible((current) => !current)} t={t} enterKeyHint="next" />
             </label>
             <label className="auth-field" htmlFor="recovery-confirm">
               {t('confirmPassword')}
-              <PasswordField id="recovery-confirm" name="confirm-password" value={confirmPassword} onValueChange={(value) => { setConfirmPassword(value); setError(''); }} autoComplete="new-password" placeholder={t('confirmPassword')} visible={visible} onToggle={() => setVisible((current) => !current)} t={t} enterKeyHint="go" />
+              <PasswordField id="recovery-confirm" name="confirm-password" value={confirmPassword} onValueChange={(value) => { setConfirmPassword(value); setError(''); }} autoComplete="new-password" placeholder={t('confirmPassword')} visible={confirmVisible} onToggle={() => setConfirmVisible((current) => !current)} t={t} enterKeyHint="go" />
             </label>
             <p className="login-error" role="alert">{error}</p>
             <button type="submit" className="primary-button" disabled={saving || !newPassword}><BusyLabel busy={saving} label={t('saveNewPassword')} busyLabel={t('saving')} /></button>
@@ -6753,47 +6755,6 @@ function RecoveryPage({ onSubmit, onCancel, appLanguage, onLanguageChange, dismi
         </div>
       </div>
     </section>
-  );
-}
-
-function NewPasswordModal({ onClose, onSubmit, t }) {
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [visible, setVisible] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  async function submit(event) {
-    event.preventDefault();
-    if (newPassword.length < 8 || newPassword !== confirmPassword) {
-      setError(newPassword.length < 8 ? t('passwordRules') : t('passwordsMustMatch'));
-      return;
-    }
-    setSaving(true);
-    const result = await onSubmit(newPassword);
-    setSaving(false);
-    if (!result?.ok) setError(result?.error || t('passwordChangeFailed'));
-  }
-  return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="new-password-title">
-      <form className="profile-modal glass new-password-modal" onSubmit={submit}>
-        <div className="modal-header editor-header">
-          <h2 id="new-password-title">{t('chooseNewPassword')}</h2>
-          <button type="button" className="icon-button soft" onClick={onClose} title={t('close')} aria-label={t('close')}><X size={18} /></button>
-        </div>
-        <label className="auth-field">
-          {t('newPassword')}
-          <PasswordField value={newPassword} onValueChange={setNewPassword} autoComplete="new-password" visible={visible} onToggle={() => setVisible((current) => !current)} t={t} />
-        </label>
-        <label className="auth-field">
-          {t('confirmPassword')}
-          <PasswordField value={confirmPassword} onValueChange={setConfirmPassword} autoComplete="new-password" visible={visible} onToggle={() => setVisible((current) => !current)} t={t} />
-        </label>
-        {error && <p className="profile-error">{error}</p>}
-        <div className="confirm-actions">
-          <button type="submit" className="primary-button" disabled={saving || !newPassword}><BusyLabel busy={saving} label={t('saveNewPassword')} busyLabel={t('saving')} /></button>
-        </div>
-      </form>
-    </div>
   );
 }
 

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { foldSearchText } from '../lib/search-fold.js';
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+// Line endings depend on the checkout (Git may write CRLF on Windows); the checks read LF.
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const app = read('components/bookshelf-app.js'), social = read('components/preview-social.js');
 const consistency = read('app/app-consistency.css'), preview = read('app/social-preview.css');
 
@@ -244,6 +245,9 @@ test('password reset: own email box, the reset session opens only the new-passwo
   assert.ok(app.includes("return (JSON.parse(json).amr || []).some((entry) => entry?.method === 'recovery');"));
 });
 
-test('signing out on a profile page loads it again as a signed-out visitor', () => {
-  assert.ok(app.includes("if (window.location.pathname !== '/') window.location.assign(window.location.href);"));
+test('signing out always ends on the sign-in page; each password box has its own eye; the QR picture loads', () => {
+  assert.ok(app.includes("if (window.location.pathname !== '/') window.location.assign('/');"));
+  assert.ok(app.includes('visible={newVisible}') && app.includes('visible={confirmVisible}') && !app.includes('function NewPasswordModal('));
+  const profile = read('components/reader-profile.js');
+  assert.ok(profile.includes("svg.replace('<svg', '<svg xmlns=\"http://www.w3.org/2000/svg\"')") && profile.includes('navigator.share({ files: [file], title: document.title })'));
 });

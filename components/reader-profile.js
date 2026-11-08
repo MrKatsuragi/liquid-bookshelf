@@ -174,10 +174,17 @@ export function ProfileShareMenu({ path, isPublic, self, language, userId = '', 
 // The QR code, with a button that sends it as a picture (the phone's share sheet), or saves it
 // where sharing files isn't possible.
 function ProfileQrDialog({ svg, path, username, t, onClose }) {
-  const [busy, setBusy] = useState(false);
+  const [file, setFile] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    pngFile().then((made) => { if (!cancelled) setFile(made); }).catch(() => {});
+    return () => { cancelled = true; };
+    // Made once per QR code.
+  }, [svg]);
   async function pngFile() {
     const image = new Image();
-    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    const source = svg.includes('xmlns=') ? svg : svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(source)}`;
     await image.decode();
     const size = 720, margin = 48;
     const canvas = document.createElement('canvas');
@@ -190,25 +197,18 @@ function ProfileQrDialog({ svg, path, username, t, onClose }) {
     canvas.width = 0; canvas.height = 0;
     return new File([blob], `${(username || 'profile').replace(/[^\p{L}\p{N}_.-]/gu, '')}-liquid-bookshelf-qr.png`, { type: 'image/png' });
   }
-  async function shareImage() {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const file = await pngFile();
-      if (navigator.canShare?.({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: document.title }); } catch { /* Cancelled. */ }
-      } else {
-        const href = URL.createObjectURL(file);
-        const link = document.createElement('a');
-        link.href = href; link.download = file.name;
-        document.body.append(link); link.click(); link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(href), 1000);
-      }
-    } catch {
-      // Sharing is optional; the code stays on screen to scan or screenshot.
-    } finally {
-      setBusy(false);
+  function shareImage() {
+    if (!file) return;
+    if (navigator.canShare?.({ files: [file] })) {
+      navigator.share({ files: [file], title: document.title }).catch(() => { /* Cancelled. */ });
+      return;
     }
+    // No file sharing here (most computers): save the picture instead.
+    const href = URL.createObjectURL(file);
+    const link = document.createElement('a');
+    link.href = href; link.download = file.name;
+    document.body.append(link); link.click(); link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(href), 1000);
   }
   return (
     <div className="modal-backdrop profile-qr-backdrop" onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
@@ -216,7 +216,7 @@ function ProfileQrDialog({ svg, path, username, t, onClose }) {
         <button type="button" className="icon-button soft" onClick={onClose} aria-label={t('close')}><X size={18} /></button>
         <div className="profile-qr-code" dangerouslySetInnerHTML={{ __html: svg }} />
         <p>{path}</p>
-        <button type="button" className="primary-button profile-qr-share" onClick={shareImage} disabled={busy}><Share2 size={16} />{t('profileShareQrImage')}</button>
+        <button type="button" className="primary-button profile-qr-share" onClick={shareImage} disabled={!file}><Share2 size={16} />{t('profileShareQrImage')}</button>
       </section>
     </div>
   );
