@@ -334,7 +334,18 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const storageUrlCacheRef = useRef(null);
   storageUrlCacheRef.current ||= createSignedUrlCache();
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-  const isFeedbackAdmin = useFeedbackAdmin(session?.user?.id, accountMenuOpen);
+  // Checked once per signed-in account (the old account menu that used to trigger it is gone):
+  // the owner gets the Tester tools button and the feedback inbox link.
+  const isFeedbackAdmin = useFeedbackAdmin(session?.user?.id, Boolean(session?.user));
+  // Testers can hide the round Tester tools button (Settings); remembered in this browser.
+  const [testerButtonHidden, setTesterButtonHidden] = useState(false);
+  useEffect(() => { try { setTesterButtonHidden(localStorage.getItem('liquid-bookshelf:tester-button') === 'hidden'); } catch { /* Shown. */ } }, []);
+  function toggleTesterButton() {
+    setTesterButtonHidden((hidden) => {
+      try { localStorage.setItem('liquid-bookshelf:tester-button', hidden ? 'shown' : 'hidden'); } catch { /* Not remembered. */ }
+      return !hidden;
+    });
+  }
   const [accountMenuView, setAccountMenuView] = useState('main');
   const [countryCode, setCountryCode] = useState('');
   const [countryInitializedAt, setCountryInitializedAt] = useState('');
@@ -3587,6 +3598,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       onEditProfile: () => { close(); setProfileFromSettings(close === closeSettings); setModal('profile'); },
       onExport: () => { close(); exportLibraryToExcel(); },
       onOpenTesterTools: session?.user?.app_metadata?.tester === true || isFeedbackAdmin ? () => { close(); setModal('tester'); } : undefined,
+      testerButtonShown: !testerButtonHidden,
+      onToggleTesterButton: toggleTesterButton,
       onSignOut: () => {
         close();
         setConfirmRequest({
@@ -4216,7 +4229,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
           }}
         />
       )}
-      {configured && session && hydrationState === 'ready' && !accountSetupPending && (session.user.app_metadata?.tester === true || isFeedbackAdmin) && modal !== 'tester' && (
+      {configured && session && hydrationState === 'ready' && !accountSetupPending && (session.user.app_metadata?.tester === true || isFeedbackAdmin) && !testerButtonHidden && modal !== 'tester' && (
         <TesterFab label={t('testerTools')} onOpen={() => { setFilterMenuOpen(false); setArrangeMenuOpen(false); setOpenMenuId(null); closeSettings(); if (social.state.panel) social.close(); setModal('tester'); }} />
       )}
 
@@ -4747,6 +4760,8 @@ function AccountMenu({
   onExport,
   onReplayTutorial,
   onOpenTesterTools,
+  testerButtonShown = true,
+  onToggleTesterButton,
   onSignOut,
   t,
 }) {
@@ -4843,6 +4858,12 @@ function AccountMenu({
           <button type="button" className="account-menu-row" onClick={onOpenTesterTools} role="menuitem" aria-haspopup="dialog">
             <span><FlaskConical size={16} /> {t('testerTools')}</span>
           </button>
+        )}
+        {onOpenTesterTools && onToggleTesterButton && (
+          <div className="account-menu-row account-setting-row">
+            <span><FlaskConical size={16} /> {t('testerButtonSetting')}</span>
+            <button type="button" role="switch" aria-checked={testerButtonShown} aria-label={t('testerButtonSetting')} className={testerButtonShown ? 'setting-switch on' : 'setting-switch'} onClick={onToggleTesterButton}><span /></button>
+          </div>
         )}
       </div>
       <FeedbackMenu isAdmin={isFeedbackAdmin} onOpenFeedback={onOpenFeedback} t={t} />

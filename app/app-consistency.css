@@ -1270,3 +1270,10 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .tester-fab { position:fixed; z-index:calc(var(--z-toolbar) + 8); display:grid; place-items:center; width:52px; height:52px; padding:0; border:1px solid rgba(19, 40, 56, .14); border-radius:50%; background:#e9efec; color:#152838; box-shadow:0 10px 26px rgba(19, 40, 56, .28); cursor:grab; touch-action:none; -webkit-user-select:none; user-select:none; }
 .tester-fab:active { cursor:grabbing; }
 [data-resolved-theme='dark'] .tester-fab { border-color:rgba(235, 246, 248, .14); background:#2b353b; color:#eef4f5; box-shadow:0 12px 30px rgba(0, 0, 0, .45); }
+
+/* An on/off switch inside a Settings row (Tester tools button). */
+.account-menu .setting-switch, .setting-switch { position:relative; flex:0 0 auto; width:46px; min-width:46px; height:28px; min-height:28px; margin:0; padding:0; border:0; border-radius:999px; background:color-mix(in srgb, currentColor 22%, transparent); cursor:pointer; transition:background 160ms ease; }
+.setting-switch > span { position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgb(0 0 0 / .3); transition:transform 160ms ease; }
+.account-menu .setting-switch.on, .setting-switch.on { background:#2f8a5c; }
+.setting-switch.on > span { transform:translateX(18px); }
+@media (prefers-reduced-motion: reduce) { .setting-switch, .setting-switch > span { transition:none; } }

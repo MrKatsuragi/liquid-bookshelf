@@ -206,3 +206,9 @@ test('tester tools: a movable round button, tabs, and Reset tutorials lives ther
   assert.ok(!app.includes('onReplayTutorial: embedded ? undefined'));
   assert.ok(tools.includes('role="tablist"') && tools.includes('{tab === "library" && <section'));
 });
+
+test('the owner check runs on sign-in (not only from the old account menu); Settings can hide the tester button', () => {
+  assert.ok(app.includes('const isFeedbackAdmin = useFeedbackAdmin(session?.user?.id, Boolean(session?.user));'));
+  assert.ok(app.includes("&& !testerButtonHidden && modal !== 'tester' && ("));
+  assert.ok(app.includes("{t('testerButtonSetting')}") && app.includes('role="switch" aria-checked={testerButtonShown}'));
+});
