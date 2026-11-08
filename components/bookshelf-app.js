@@ -3624,7 +3624,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     + (settingsOpen ? (settingsView === 'main' ? 1 : 2) : 0)
     + (modal ? ((modal === 'profile' && profileFromSettings) || (modal === 'edit' && editFromDetail) ? 2 : 1) : 0)
     + (social.state.panel ? 1 + (social.state.panelStack?.length || 0) : 0);
-  const historyRef = useRef({ pushed: 0, ignoreNextPop: false, path: pathname });
+  const historyRef = useRef({ pushed: 0, ignoreNextPop: false, path: pathname, leaving: false });
   const stepBackRef = useRef(() => {});
   stepBackRef.current = () => {
     if (confirmRequest) { setConfirmRequest(null); return; }
@@ -3638,8 +3638,11 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   };
   useEffect(() => {
     const history = historyRef.current;
-    // A page change leaves the old page's entries behind; they belong to that page now.
-    if (history.path !== pathname) { history.path = pathname; history.pushed = 0; }
+    // A page change leaves the old page's entries behind; they belong to that page now. Windows
+    // still open close because of the page change (see the pathname effect below), and that
+    // closing must not step history back, or the new page would be undone.
+    if (history.path !== pathname) { history.path = pathname; history.pushed = 0; history.leaving = overlayLevel > 0; }
+    if (history.leaving) { if (overlayLevel === 0) history.leaving = false; return; }
     if (overlayLevel > history.pushed) {
       for (let level = history.pushed + 1; level <= overlayLevel; level += 1) window.history.pushState({ ...window.history.state, liquidOverlay: level }, '');
       history.pushed = overlayLevel;
@@ -4812,11 +4815,11 @@ function AccountMenu({
     <>
       {/* Your picture and name open your profile page; account details are a row below. */}
       <div className="account-menu-profile">
-        {profilePath(username) ? <Link href={profilePath(username)} onClick={onClose} className="account-menu-avatar-link" aria-label={t('viewProfile')}><Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} large /></Link> : <Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} large />}
+        {profilePath(username) ? <Link href={profilePath(username)} className="account-menu-avatar-link" aria-label={t('viewProfile')}><Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} large /></Link> : <Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} large />}
         <div>
           <strong>{username || t('profile')}</strong>
           <span>{email}</span>
-          {profilePath(username) ? <Link href={profilePath(username)} onClick={onClose}>{t('viewProfile')}</Link> : <button type="button" onClick={onEditProfile}>{t('editYourProfile')}</button>}
+          {profilePath(username) ? <Link href={profilePath(username)}>{t('viewProfile')}</Link> : <button type="button" onClick={onEditProfile}>{t('editYourProfile')}</button>}
         </div>
       </div>
       <div className="account-menu-section">
@@ -6364,7 +6367,7 @@ function ProfileModal({ fromSettings = false, email, profileImage, profileAvatar
                 <strong>{savedProfile.username || t('readerFallback')}</strong>
                 <span>{email || t('notSignedIn')}</span>
               </div>
-              {profilePath(savedProfile.username) && <Link className="soft-button account-view-profile" href={profilePath(savedProfile.username)} onClick={onClose}><UserRound size={15} /> {t('viewProfile')}</Link>}
+              {profilePath(savedProfile.username) && <Link className="soft-button account-view-profile" href={profilePath(savedProfile.username)}><UserRound size={15} /> {t('viewProfile')}</Link>}
             </div>
             <section className="account-group" aria-labelledby="account-profile-title">
               <h3 id="account-profile-title">{t('accountProfileSection')}</h3>

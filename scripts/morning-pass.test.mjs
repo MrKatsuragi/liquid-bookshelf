@@ -219,3 +219,9 @@ test('Settings: Export in the Settings section; an Admin section only for tester
   assert.ok(!app.includes("{t('menuLibrary')}") && !settings.includes("t('testerTools')"));
   assert.ok(settings.includes("{onOpenTesterTools && (") && settings.includes("{isFeedbackAdmin && ("));
 });
+
+test('links out of an open window (a friend in Friends, View profile in Settings) reach the new page', () => {
+  assert.ok(!social.includes("onClick={()=>social.close()}>{identity(user)}</Link>"), 'the page change closes the window, not the link');
+  assert.ok(!app.includes('href={profilePath(username)} onClick={onClose}'));
+  assert.ok(app.includes('history.leaving = overlayLevel > 0; }') && app.includes('if (history.leaving) { if (overlayLevel === 0) history.leaving = false; return; }'));
+});
