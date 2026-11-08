@@ -34,6 +34,8 @@ import {
   Library,
   ListChecks,
   SlidersHorizontal,
+  ArrowUpRight,
+  Shield,
   Settings,
   LockKeyhole,
   LogOut,
@@ -4843,30 +4845,30 @@ function AccountMenu({
           <small>{currentCountry}</small>
           <ChevronRight size={15} />
         </button>
-      </div>
-      <div className="account-menu-section">
-        <span className="menu-section-label">{t('menuLibrary')}</span>
         <button type="button" className="account-menu-row" onClick={onExport} role="menuitem">
           <span><Download size={16} /> {t('exportLibrary')}</span>
         </button>
-        {onReplayTutorial && (
-          <button type="button" className="account-menu-row" onClick={onReplayTutorial} role="menuitem">
-            <span><HelpCircle size={16} /> {t('replayTutorial')}</span>
-          </button>
-        )}
-        {onOpenTesterTools && (
-          <button type="button" className="account-menu-row" onClick={onOpenTesterTools} role="menuitem" aria-haspopup="dialog">
-            <span><FlaskConical size={16} /> {t('testerTools')}</span>
-          </button>
-        )}
-        {onOpenTesterTools && onToggleTesterButton && (
-          <div className="account-menu-row account-setting-row">
-            <span><FlaskConical size={16} /> {t('testerButtonSetting')}</span>
-            <button type="button" role="switch" aria-checked={testerButtonShown} aria-label={t('testerButtonSetting')} className={testerButtonShown ? 'setting-switch on' : 'setting-switch'} onClick={onToggleTesterButton}><span /></button>
-          </div>
-        )}
       </div>
-      <FeedbackMenu isAdmin={isFeedbackAdmin} onOpenFeedback={onOpenFeedback} t={t} />
+      {/* Testers and the owner only: the round Tester tools button on or off; the owner also gets
+          the admin page. */}
+      {onOpenTesterTools && (
+        <div className="account-menu-section">
+          <span className="menu-section-label">{t('menuAdmin')}</span>
+          {onToggleTesterButton && (
+            <div className="account-menu-row account-setting-row">
+              <span><FlaskConical size={16} /> {t('testerButtonSetting')}</span>
+              <button type="button" role="switch" aria-checked={testerButtonShown} aria-label={t('testerButtonSetting')} className={testerButtonShown ? 'setting-switch on' : 'setting-switch'} onClick={onToggleTesterButton}><span /></button>
+            </div>
+          )}
+          {isFeedbackAdmin && (
+            <a className="account-menu-row" role="menuitem" href="/admin/feedback">
+              <span><Shield size={16} /> {t('adminPage')}</span>
+              <ArrowUpRight size={15} aria-hidden="true" className="menu-row-opens" />
+            </a>
+          )}
+        </div>
+      )}
+      <FeedbackMenu onOpenFeedback={onOpenFeedback} t={t} />
       {/* Always within reach, however long the library is. */}
       <div className="account-menu-section"><span className="menu-section-label">{t('legalMenuLabel')}</span>
         <a className="account-menu-row" role="menuitem" href="/terms" target="_blank" rel="noopener"><span><FileText size={16} /> {t('termsOfService')}</span></a>

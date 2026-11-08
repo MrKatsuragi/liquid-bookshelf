@@ -212,3 +212,10 @@ test('the owner check runs on sign-in (not only from the old account menu); Sett
   assert.ok(app.includes("&& !testerButtonHidden && modal !== 'tester' && ("));
   assert.ok(app.includes("{t('testerButtonSetting')}") && app.includes('role="switch" aria-checked={testerButtonShown}'));
 });
+
+test('Settings: Export in the Settings section; an Admin section only for testers and the owner', () => {
+  const settings = app.slice(app.indexOf("<span className=\"menu-section-label\">{t('menuSettings')}</span>"), app.indexOf('<FeedbackMenu onOpenFeedback={onOpenFeedback} t={t} />'));
+  assert.ok(settings.indexOf("t('exportLibrary')") < settings.indexOf("t('menuAdmin')"));
+  assert.ok(!app.includes("{t('menuLibrary')}") && !settings.includes("t('testerTools')"));
+  assert.ok(settings.includes("{onOpenTesterTools && (") && settings.includes("{isFeedbackAdmin && ("));
+});
