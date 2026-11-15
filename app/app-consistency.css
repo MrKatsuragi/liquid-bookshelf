@@ -979,7 +979,7 @@ button.account-row:hover { background:color-mix(in srgb, currentColor 5%, transp
 .profile-modal .account-row-field input { width:100%; height:38px; padding:0; border:0; background:transparent; color:inherit; font:inherit; font-weight:600; text-align:right; box-shadow:none; outline:none; }
 .account-row-field .username-status-icon { right:0; }
 .profile-modal .account-row-field .username-field:has(.username-status-icon) input { padding-right:30px; }
-.account-save-bar { position:sticky; bottom:calc(-1 * var(--app-panel-padding)); gap:8px; margin:16px calc(-1 * var(--app-panel-padding)) 0; padding:12px var(--app-panel-padding); border-top:1px solid color-mix(in srgb, currentColor 10%, transparent); background:var(--app-panel-surface); }
+.account-save-bar { position:sticky; z-index:2; bottom:calc(-1 * var(--app-panel-padding)); gap:8px; margin:16px calc(-1 * var(--app-panel-padding)) 0; padding:12px var(--app-panel-padding); border-top:1px solid color-mix(in srgb, currentColor 10%, transparent); background:var(--app-panel-surface); }
 .profile-modal .profile-version { margin-top:18px; padding-top:10px; }
 @media (max-width: 520px) {
   .account-identity { grid-template-columns:auto minmax(0, 1fr); }

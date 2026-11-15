@@ -73,6 +73,11 @@ import com.liquidbookshelf.app.ui.feed.profileEdits
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.providers.Google
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.res.painterResource
+import com.liquidbookshelf.app.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
@@ -100,7 +105,7 @@ private fun AccountList(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun AccountRow(
     label: String, icon: ImageVector? = null, divider: Boolean = false, onClick: (() -> Unit)? = null,
-    value: @Composable RowScope.() -> Unit = {},
+    leading: (@Composable () -> Unit)? = null, value: @Composable RowScope.() -> Unit = {},
 ) {
     if (divider) Box(Modifier.fillMaxWidth().height(.8.dp).background(palette.text.copy(alpha = .09f)))
     val source = remember { MutableInteractionSource() }
@@ -111,6 +116,7 @@ private fun AccountRow(
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (icon != null) Icon(icon, null, Modifier.size(18.dp), tint = palette.text)
+        leading?.invoke()
         Text(label, color = palette.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically, content = value)
         if (onClick != null) Icon(Lucide.ChevronRight, null, Modifier.size(18.dp), tint = palette.text)
@@ -208,10 +214,54 @@ fun AccountScreen() {
             AccountList {
                 AccountRow(t("email"), Lucide.Mail, onClick = { Nav.go(Screen.AccountEmail) }) { RowValue(Session.email) }
                 AccountRow(t("password"), Lucide.LockKeyhole, divider = true, onClick = { Nav.go(Screen.AccountPassword) }) { RowValue(t("changePassword")) }
+                GoogleRow()
             }
             PanelDivider(Modifier.padding(top = 8.dp))
             Text(APP_VERSION_LABEL, color = palette.muted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
+    }
+}
+
+/**
+ * Google in the Sign-in list, like the website: Connected / Not connected and a Connect or Disconnect button.
+ * Connecting opens Google in the browser and comes back through liquidbookshelf://login (MainActivity).
+ * Disconnect only works while another sign-in method remains, so nobody locks themselves out.
+ */
+@Composable
+private fun GoogleRow() {
+    val scope = rememberCoroutineScope()
+    var identities by remember { mutableStateOf(supabase.auth.currentUserOrNull()?.identities.orEmpty()) }
+    var busy by remember { mutableStateOf(false) }
+    // Every session update (including the return from Google) refreshes the list; one server read on open.
+    LaunchedEffect(Unit) { supabase.auth.sessionStatus.collect { identities = supabase.auth.currentUserOrNull()?.identities.orEmpty() } }
+    LaunchedEffect(Unit) { runCatching { supabase.auth.retrieveUserForCurrentSession(updateSession = true) } }
+    val google = identities.firstOrNull { it.provider == "google" }
+    AccountRow(
+        "Google", divider = true,
+        leading = { Image(painterResource(R.drawable.google_icon), null, Modifier.size(18.dp).clip(CircleShape)) },
+    ) {
+        Text(t(if (google != null) "connected" else "notConnected"), color = palette.text.copy(alpha = .72f), fontSize = 14.sp, maxLines = 1)
+        val shape = RoundedCornerShape(9.dp)
+        Text(
+            t(if (google != null) "disconnect" else "connect"), color = palette.softText, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.clip(shape).background(if (google != null) palette.ghost else palette.softBg).border(.8.dp, palette.softBorder, shape)
+                .clickable(enabled = !busy) {
+                    busy = true
+                    scope.launch {
+                        try {
+                            if (google == null) supabase.auth.linkIdentity(Google)
+                            else if (identities.size <= 1) Toasts.show(tr("cannotDisconnectOnlyMethod"), ToastKind.Error)
+                            else {
+                                supabase.auth.unlinkIdentity(google.identityId ?: error("Google identity has no id"))
+                                identities = supabase.auth.currentUserOrNull()?.identities.orEmpty()
+                            }
+                        } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                            Toasts.show(tr(if (google == null) "oauthCouldNotConnect" else "oauthCouldNotDisconnect"), ToastKind.Error)
+                        } finally { busy = false }
+                    }
+                }
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        )
     }
 }
 
