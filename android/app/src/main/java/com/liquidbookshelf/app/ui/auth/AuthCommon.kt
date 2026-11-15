@@ -2,9 +2,6 @@
 package com.liquidbookshelf.app.ui.auth
 
 import com.liquidbookshelf.app.ui.Lucide
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -60,10 +57,6 @@ private val USERNAME_RE = Regex("^[\\p{L}\\p{N}_.-]+$")
 
 fun validUsername(value: String): Boolean = value.trim().let { it.length in 3..32 && USERNAME_RE.matches(it) }
 fun nowIso(): String = java.time.Instant.now().toString()
-
-fun openUrl(context: Context, url: String) {
-    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-}
 
 enum class NameStatus { Idle, Checking, Available, Taken, Invalid, Unavailable }
 
@@ -122,15 +115,16 @@ fun UsernameField(
     }
 }
 
-/** "I agree to the Terms of Service and the Privacy Policy." with both links opening in the browser. */
+/** "I agree to the Terms of Service and the Privacy Policy." with both links opening the text inside the app. */
 @Composable
 fun LegalAgreeRow(checked: Boolean, onChange: (Boolean) -> Unit, error: String? = null) {
+    var reading by remember { mutableStateOf<String?>(null) }
     val link = SpanStyle(color = palette.accent, textDecoration = TextDecoration.Underline, fontWeight = FontWeight.SemiBold)
     val text = buildAnnotatedString {
         append(t("legalAgreePrefix") + " ")
-        withLink(LinkAnnotation.Url(Config.SITE + "/terms", TextLinkStyles(link))) { append(t("termsOfService")) }
+        withLink(LinkAnnotation.Clickable("terms", TextLinkStyles(link)) { reading = "terms" }) { append(t("termsOfService")) }
         append(" " + t("legalAnd") + " ")
-        withLink(LinkAnnotation.Url(Config.SITE + "/privacy", TextLinkStyles(link))) { append(t("privacyPolicy")) }
+        withLink(LinkAnnotation.Clickable("privacy", TextLinkStyles(link)) { reading = "privacy" }) { append(t("privacyPolicy")) }
         append(t("legalAgreeSuffix"))
     }
     Column {
@@ -140,6 +134,7 @@ fun LegalAgreeRow(checked: Boolean, onChange: (Boolean) -> Unit, error: String? 
         }
         if (error != null) Text(error, color = palette.dangerAccent, fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp))
     }
+    reading?.let { LegalDialog(it) { reading = null } }
 }
 
 @Composable

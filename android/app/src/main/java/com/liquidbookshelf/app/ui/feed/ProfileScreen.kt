@@ -98,13 +98,13 @@ fun ProfileScreen(username: String) {
     var failed by remember { mutableStateOf(false) }
     var profile by remember { mutableStateOf<ReaderProfile?>(null) }
     var relation by remember { mutableStateOf("none") }
-    var editing by remember { mutableStateOf(false) }
+    val edits by profileEdits.collectAsState()
     var menu by remember { mutableStateOf(false) }
     var qr by remember { mutableStateOf(false) }
     var unfriend by remember { mutableStateOf(false) }
     val lib = remember(username) { ProfileLibraryState() }
 
-    LaunchedEffect(username, reload) {
+    LaunchedEffect(username, reload, edits) {
         loading = profile == null; failed = false
         try {
             profile = fetchReaderProfile(username)
@@ -115,7 +115,7 @@ fun ProfileScreen(username: String) {
     val p = profile
     val own = p?.access == "self" || (p == null && isTab)
     val showLibrary = p != null && p.access != "limited" && p.libraryVisible
-    LaunchedEffect(p?.userId, lib.query, showLibrary, reload) { if (showLibrary) lib.load(p.username, false) }
+    LaunchedEffect(p?.userId, lib.query, showLibrary, reload, edits) { if (showLibrary) lib.load(p.username, false) }
     LaunchedEffect(lib.search) {
         if (lib.search.trim() != lib.query.search) { delay(300); lib.query = lib.query.copy(search = lib.search.trim()) }
     }
@@ -131,15 +131,14 @@ fun ProfileScreen(username: String) {
             Image(painterResource(R.drawable.ic_foreground), null, Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)))
             Text("Liquid Bookshelf", Modifier.weight(1f).padding(horizontal = 10.dp), color = palette.text, fontSize = 15.sp,
                 fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (own && !editing) GlassIconButton(Lucide.Settings, t("settingsTitle"), { Nav.go(Screen.Settings) }, Modifier.padding(end = 10.dp), size = 40.dp)
+            if (own) GlassIconButton(Lucide.Settings, t("settingsTitle"), { Nav.go(Screen.Settings) }, Modifier.padding(end = 10.dp), size = 40.dp)
         }
         Column(Modifier.fillMaxSize()) {
             when {
-                editing && p != null -> ProfileEditor(p, { editing = false }, { editing = false; reload++ })
                 loading -> ProfileSkeleton()
                 failed -> EmptyState(tr("errorGeneric"), action = { SoftButton(t("profileTryAgain"), { reload++ }) })
                 p == null -> EmptyState(t("profileNotFound"), t("profileNotFoundBody"))
-                else -> ProfileBody(p, own, relation, lib, onEdit = { editing = true }, onAddFriend = {
+                else -> ProfileBody(p, own, relation, lib, onEdit = { Nav.go(Screen.ProfileEdit(p)) }, onAddFriend = {
                     scope.launch { addFriend(p.userId) { relation = "sent" } }
                 }, onMore = { scope.launch { lib.load(p.username, true) } }, trailing = {
                     if (canShare) Box {
@@ -244,7 +243,8 @@ private fun ProfileBody(
                 item {
                     Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
                         Hairline()
-                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                        // The 12 dp sits on the row (.profile-stats padding), so the separators stop short of the lines.
+                        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp).height(IntrinsicSize.Min)) {
                             Stat(s.books, t("profileBooks")); VDivider(); Stat(s.thisYear, t("profileThisYear")); VDivider()
                             Stat(s.read, t("profileRead")); VDivider(); Stat(s.friends, t("profileFriends"))
                         }
@@ -282,7 +282,7 @@ private fun Heading(text: String, count: Int? = null) = Column(Modifier.padding(
 }
 
 @Composable
-private fun RowScope.Stat(value: Int, label: String) = Column(Modifier.weight(1f).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun RowScope.Stat(value: Int, label: String) = Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
     Text("$value", color = palette.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
     Text(label.uppercase(), color = palette.roomMuted, fontSize = 11.8.sp, fontWeight = FontWeight.Bold, letterSpacing = .95.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }

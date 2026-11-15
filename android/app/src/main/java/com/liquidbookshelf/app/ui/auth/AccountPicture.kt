@@ -1,4 +1,4 @@
-// Profile picture block of the Account page: built-in avatars or an uploaded photo.
+// Edit Profile Picture page of Settings: built-in avatars or an uploaded photo.
 package com.liquidbookshelf.app.ui.auth
 
 import android.content.Context
@@ -11,12 +11,21 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.text.style.TextAlign
+import com.liquidbookshelf.app.ui.Lucide
+import com.liquidbookshelf.app.ui.Nav
+import com.liquidbookshelf.app.ui.OwnAvatar
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
@@ -40,9 +49,6 @@ import com.liquidbookshelf.app.data.DEFAULT_AVATARS
 import com.liquidbookshelf.app.data.Session
 import com.liquidbookshelf.app.data.supabase
 import com.liquidbookshelf.app.ui.Avatar
-import com.liquidbookshelf.app.ui.Panel
-import com.liquidbookshelf.app.ui.PrimaryButton
-import com.liquidbookshelf.app.ui.SoftButton
 import com.liquidbookshelf.app.ui.ToastKind
 import com.liquidbookshelf.app.ui.Toasts
 import com.liquidbookshelf.app.ui.palette
@@ -113,9 +119,9 @@ private suspend fun saveAvatar(builtinId: String?, photo: ByteArray?) {
     if (previous != null && previous != newPath) runCatching { bucket.delete(previous) }
 }
 
-/** Account page block: 8 built-in avatars or a photo from the system picker. */
+/** Edit Profile Picture page: preview, the 8 built-in pictures, a photo from the system picker, then Back / Save. */
 @Composable
-fun PictureSection() {
+fun AccountPictureScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val profile by Session.profile.collectAsState()
@@ -133,38 +139,53 @@ fun PictureSection() {
     }
     val selected = pendingId ?: if (photo == null && profile?.avatarPath.isNullOrBlank()) profile?.profileAvatarId else null
     val name = profile?.username?.ifBlank { null } ?: Session.email
+    val tileShape = RoundedCornerShape(10.dp)
 
-    Panel {
-        Text(t("accountPicture"), color = palette.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-        if (preview != null) {
-            Image(preview, null, Modifier.padding(top = 12.dp).size(88.dp).clip(CircleShape), contentScale = ContentScale.Crop)
-            Text(t("avatarsSyncNote"), color = palette.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
-        }
-        Text(t("defaultProfilePictures"), color = palette.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
-        DEFAULT_AVATARS.chunked(4).forEach { row ->
-            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                row.forEach { id ->
-                    Avatar(
-                        name, Modifier.clickable { pendingId = id; photo = null }
-                            .then(if (id == selected) Modifier.border(3.dp, palette.accent, CircleShape) else Modifier),
-                        size = 56.dp, avatarId = id,
-                    )
+    SettingsPage(t("editProfilePicture")) {
+        SettingsBody {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                when {
+                    preview != null -> Image(preview, null, Modifier.size(88.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                    pendingId != null -> Avatar(name, size = 88.dp, avatarId = pendingId)
+                    else -> OwnAvatar(size = 88.dp)
+                }
+            }
+            if (preview != null) Text(t("avatarsSyncNote"), color = palette.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            DEFAULT_AVATARS.chunked(4).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { id ->
+                        val on = id == selected
+                        Box(
+                            Modifier.weight(1f).height(52.dp).clip(tileShape)
+                                .background(palette.text.copy(alpha = if (on) .12f else .05f))
+                                .border(.8.dp, if (on) palette.accent else palette.text.copy(alpha = .1f), tileShape)
+                                .clickable { pendingId = id; photo = null },
+                            contentAlignment = Alignment.Center,
+                        ) { Avatar(name, size = 36.dp, avatarId = id) }
+                    }
+                }
+            }
+            Column(
+                Modifier.fillMaxWidth().height(68.dp).clip(tileShape).background(palette.text.copy(alpha = .05f))
+                    .border(.8.dp, palette.text.copy(alpha = .1f), tileShape)
+                    .clickable { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+            ) {
+                Icon(Lucide.Camera, null, Modifier.size(16.dp), tint = palette.text)
+                Text(t("changeProfilePicture"), color = palette.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+            ChildActions(t("saveChanges"), pendingId != null || photo != null, busy, Lucide.Check) {
+                busy = true
+                scope.launch {
+                    try {
+                        saveAvatar(pendingId, photo)
+                        Toasts.show(tr("profileSaved"), ToastKind.Success)
+                        Nav.back()
+                    } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                        Toasts.show(tr("profilePictureUploadFailed"), ToastKind.Error)
+                    } finally { busy = false }
                 }
             }
         }
-        SoftButton(t("changeProfilePicture"), { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, Modifier.fillMaxWidth())
-        if (pendingId != null || photo != null) PrimaryButton(t("saveChanges"), {
-            if (busy) return@PrimaryButton
-            busy = true
-            scope.launch {
-                try {
-                    saveAvatar(pendingId, photo)
-                    pendingId = null; photo = null
-                    Toasts.show(tr("profileSaved"), ToastKind.Success)
-                } catch (e: CancellationException) { throw e } catch (e: Exception) {
-                    Toasts.show(tr("profilePictureUploadFailed"), ToastKind.Error)
-                } finally { busy = false }
-            }
-        }, Modifier.fillMaxWidth().padding(top = 8.dp), busy = busy)
     }
 }

@@ -19,12 +19,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.liquidbookshelf.app.data.Config
 import com.liquidbookshelf.app.data.LEGAL_VERSION
 import com.liquidbookshelf.app.data.Profile
 import com.liquidbookshelf.app.data.Session
@@ -58,6 +56,7 @@ fun AccountSetupScreen() {
     var username by rememberSaveable { mutableStateOf("") }
     var agreed by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var reading by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var takenName by remember { mutableStateOf<String?>(null) }
     val status = usernameStatus(username, knownTaken = takenName)
@@ -103,9 +102,8 @@ fun AccountSetupScreen() {
                 if (legalPending) LegalAgreeRow(agreed, { agreed = it })
             } else {
                 Text(t("legalPromptBody"), color = palette.text)
-                val context = LocalContext.current
-                LinkButton(t("termsOfService"), { openUrl(context, Config.SITE + "/terms") })
-                LinkButton(t("privacyPolicy"), { openUrl(context, Config.SITE + "/privacy") })
+                LinkButton(t("termsOfService"), { reading = "terms" })
+                LinkButton(t("privacyPolicy"), { reading = "privacy" })
             }
             error?.let { Text(it, color = palette.dangerAccent) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -114,4 +112,5 @@ fun AccountSetupScreen() {
             }
         }
     }
+    reading?.let { LegalDialog(it) { reading = null } }
 }

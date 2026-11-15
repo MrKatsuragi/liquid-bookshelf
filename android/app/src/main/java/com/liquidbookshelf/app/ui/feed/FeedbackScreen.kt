@@ -73,7 +73,10 @@ fun FeedbackScreen(kind: String) {
     var menu by remember { mutableStateOf(false) }
 
     val dirty = listOf(title, description, expected, steps, benefit, category).any { it.isNotBlank() } || shotUri != null
-    fun leave() { if (dirty && !busy) discard = true else Nav.back() }
+    // Back returns to Settings; X (all = true) closes the whole Settings window. Unsent text is confirmed first.
+    var leaveAll by remember { mutableStateOf(false) }
+    fun exit(all: Boolean) { if (all) Nav.closeSettings() else Nav.back() }
+    fun leave(all: Boolean = false) { if (dirty && !busy) { leaveAll = all; discard = true } else exit(all) }
     BackHandler(enabled = dirty) { leave() }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
@@ -141,7 +144,7 @@ fun FeedbackScreen(kind: String) {
         }
     }
 
-    ScreenScaffold(t(if (bug) "feedbackBugTitle" else "feedbackIdeaTitle"), onBack = { leave() }, panel = true) {
+    ScreenScaffold(t(if (bug) "feedbackBugTitle" else "feedbackIdeaTitle"), onBack = { leave() }, panel = true, showBack = Nav.settingsBack, onClose = { leave(all = true) }) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -193,6 +196,6 @@ fun FeedbackScreen(kind: String) {
     }
     if (discard) ConfirmDialog(
         t(if (bug) "feedbackDiscardBug" else "feedbackDiscardIdea"), t("feedbackDiscardMessage"), t("feedbackDiscard"),
-        onConfirm = { Nav.back() }, onDismiss = { discard = false }, danger = true, cancelLabel = t("feedbackKeepWriting"),
+        onConfirm = { exit(leaveAll) }, onDismiss = { discard = false }, danger = true, cancelLabel = t("feedbackKeepWriting"),
     )
 }

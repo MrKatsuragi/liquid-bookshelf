@@ -251,6 +251,8 @@ fun ScreenScaffold(
     onBack: (() -> Unit)? = { Nav.back() },
     actions: @Composable RowScope.() -> Unit = {},
     panel: Boolean = false,
+    showBack: Boolean = false,
+    onClose: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // `panel`: the website's teal window (Friends, Inbox, book page, forms) with the title left and a close X right.
@@ -260,13 +262,14 @@ fun ScreenScaffold(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (!panel && onBack != null) IconButton(onClick = onBack) { Icon(Lucide.ArrowLeft, t("back"), tint = palette.text) }
+            else if (panel && showBack && onBack != null) { Spacer(Modifier.width(3.dp)); GlassIconButton(Lucide.ChevronLeft, t("back"), onBack); Spacer(Modifier.width(6.dp)) }
             else Spacer(Modifier.width(if (panel) 3.dp else 12.dp))
             Text(
                 title, Modifier.weight(1f).padding(horizontal = 4.dp), color = palette.text,
                 fontSize = if (panel) 18.4.sp else 20.sp, fontWeight = if (panel) FontWeight.Bold else FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             actions()
-            if (panel) GlassIconButton(Lucide.X, t("close"), onBack ?: { Nav.go(Screen.Home) })
+            if (panel) GlassIconButton(Lucide.X, t("close"), onClose ?: onBack ?: { Nav.go(Screen.Home) })
         }
         PanelDivider()
         Column(Modifier.fillMaxSize().padding(bottom = LocalBottomBarSpace.current), content = content)

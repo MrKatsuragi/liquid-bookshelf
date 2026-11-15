@@ -50,7 +50,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import com.liquidbookshelf.app.data.Config
 import com.liquidbookshelf.app.data.Session
 import com.liquidbookshelf.app.data.SiteApi
 import com.liquidbookshelf.app.ui.ConfirmDialog
@@ -83,7 +82,7 @@ private fun countryName(code: String, language: String): String =
     Locale.Builder().setRegion(code).build().getDisplayCountry(Locale.forLanguageTag(language)).ifBlank { code }
 
 @Composable
-private fun SectionTitle(text: String) {
+internal fun SectionTitle(text: String) {
     Text(text.uppercase(), color = palette.muted, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, modifier = Modifier.padding(top = 14.dp, bottom = 2.dp))
 }
 
@@ -169,7 +168,7 @@ fun SettingsScreen() {
         } catch (e: CancellationException) { throw e } catch (e: Exception) { /* detection is optional */ }
     }
 
-    ScreenScaffold(t("settingsTitle"), onBack = { Nav.back() }, panel = true) {
+    ScreenScaffold(t("settingsTitle"), onBack = { Nav.back() }, panel = true, onClose = { Nav.closeSettings() }) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp + LocalBottomBarSpace.current)) {
             Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 OwnAvatar(size = 72.dp)
@@ -220,8 +219,8 @@ fun SettingsScreen() {
             SettingsRow(t("feedbackMenuIdea"), Lucide.Lightbulb, onClick = { Nav.go(Screen.Feedback("ideas")) }) { Chevron() }
             PanelDivider()
             SectionTitle(t("legalMenuLabel"))
-            SettingsRow(t("termsOfService"), Lucide.FileText, onClick = { openUrl(context, Config.SITE + "/terms") }) { Chevron() }
-            SettingsRow(t("privacyPolicy"), Lucide.Shield, onClick = { openUrl(context, Config.SITE + "/privacy") }) { Chevron() }
+            SettingsRow(t("termsOfService"), Lucide.FileText, onClick = { Nav.go(Screen.Legal("terms")) }) { Chevron() }
+            SettingsRow(t("privacyPolicy"), Lucide.Shield, onClick = { Nav.go(Screen.Legal("privacy")) }) { Chevron() }
             PanelDivider()
             SettingsRow(t("signOut"), Lucide.LogOut, danger = true, onClick = { confirmOut = true })
         }

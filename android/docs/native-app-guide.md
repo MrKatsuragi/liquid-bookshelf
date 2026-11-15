@@ -8,7 +8,8 @@ A real native app (Kotlin + Jetpack Compose). It shares the website's backend: t
 ```
 android/
   build.sh                     build script (JDK, Android SDK, Gradle and the signing key live in ~/android-toolchain)
-  tools/gen-strings.mjs        copies lib/i18n.js into app/src/main/assets/i18n.json
+  tools/gen-strings.mjs        copies lib/i18n.js and lib/legal.js into assets (i18n.json, legal.json); fails if the app
+                               uses a text key the website no longer has
   docs/contract-*.md           exact behaviour + backend contract of each website area (source of truth for screens)
   app/src/main/java/com/liquidbookshelf/app/
     App.kt, MainActivity.kt
@@ -52,6 +53,9 @@ android/
 5. **Navigation**: `Nav.go(Screen.X)`, `Nav.back()`. The system back button already pops the stack; screens with unsaved
    input add their own `BackHandler` + discard dialog. State that must survive leaving and returning (filters, scroll) goes in
    `rememberSaveable` or a small `object`.
+   Settings and the pages opened from it (Account and its picture/email/password pages, Feedback, Terms, Privacy) are one
+   window: build them with `SettingsPage(title)`, which shows a back arrow when there is a previous Settings page and an X
+   that closes all of Settings (`Nav.closeSettings()`). Pages that must hide the bottom bar (Edit profile) are pushed screens.
 6. **Errors**: never crash and never show raw backend text. Wrap calls in try/catch and use `Toasts.error(e)` or the exact
    message the contract names. Long work runs in `rememberCoroutineScope()`; buttons show `busy`.
 7. **Not in the Android app** (leave out): welcome/menu tours, getting-started checklist, What's New splash, tester and admin
