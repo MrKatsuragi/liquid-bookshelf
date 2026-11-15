@@ -1,3 +1,4 @@
+import { createRateLimiter, overIpLimit } from '@/lib/server/rate-limit';
 import { privateJson } from '@/lib/server/private-json';
 import { socialSession } from '@/lib/server/social-session';
 import { socialAssetAdmin } from '@/lib/server/social-assets';
@@ -6,12 +7,16 @@ import { validSocialStoragePath } from '@/lib/social/image';
 import { isProfileUuid } from '@/lib/profile/view';
 
 export const runtime = 'nodejs';
+// A profile page loads many covers at once; this only stops one address from draining storage traffic.
+const perIp = createRateLimiter({ limit: 300, windowMs: 60 * 1000 });
 const fail = (error, status) => privateJson({ error }, status);
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp'];
 
 // A profile picture or a cover kept in private storage. profile_asset checks the viewer;
 // pictures of public profiles may be cached by the CDN (the URL carries a revision).
 export async function GET(request) {
+  const limited = overIpLimit(perIp, request);
+  if (limited) return limited;
   const url = new URL(request.url);
   const owner = url.searchParams.get('owner'), kind = url.searchParams.get('kind'), book = url.searchParams.get('book');
   if (!isProfileUuid(owner) || !['avatar', 'banner', 'cover'].includes(kind) || (kind === 'cover' && !isProfileUuid(book))) return fail('Invalid image.', 400);

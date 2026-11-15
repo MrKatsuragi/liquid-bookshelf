@@ -73,6 +73,7 @@ import com.liquidbookshelf.app.ui.Nav
 import com.liquidbookshelf.app.ui.PrimaryButton
 import com.liquidbookshelf.app.ui.Screen
 import com.liquidbookshelf.app.ui.ScreenScaffold
+import com.liquidbookshelf.app.ui.library.fold
 import com.liquidbookshelf.app.ui.SoftButton
 import com.liquidbookshelf.app.ui.palette
 import com.liquidbookshelf.app.ui.t
@@ -251,9 +252,10 @@ fun ProfileEditor(profile: ReaderProfile) {
                 if (favs.size < FAVORITES_LIMIT) {
                     LbTextField(query, { query = it }, "", placeholder = t("profileFavoritesSearch"),
                         trailing = { Icon(Lucide.Search, null, Modifier.padding(end = 12.dp).size(18.dp), tint = palette.muted) })
-                    val term = query.trim().lowercase()
+                    // fold(): case, accents and Turkish I/İ/ı/i match the same way as the library search.
+                    val term = fold(query)
                     if (term.isNotEmpty()) books.asSequence()
-                        .filter { it.status != "suggested" && it.id !in favs && (term in it.title.lowercase() || term in it.author.lowercase()) }
+                        .filter { it.status != "suggested" && it.id !in favs && term in fold(it.title + " " + it.author) }
                         .take(6).forEach { book ->
                             Row(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { favs.add(book.id); query = "" }.padding(vertical = 4.dp),

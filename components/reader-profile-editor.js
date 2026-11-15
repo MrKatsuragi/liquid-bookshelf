@@ -19,21 +19,6 @@ export const FAVORITES_LIMIT = 8;
 
 // A stable 32-hex cache key for a cover in the owner's own storage (the image route only
 // needs it to change when the cover does).
-function coverVersion(text) {
-  let out = '';
-  for (let seed = 0; seed < 4; seed += 1) {
-    let hash = 0x811c9dc5 ^ seed;
-    for (const char of text) hash = Math.imul(hash ^ char.codePointAt(0), 0x01000193) >>> 0;
-    out += hash.toString(16).padStart(8, '0');
-  }
-  return out;
-}
-
-function asProfileBook(row) {
-  const external = !row.cover_path && /^https:\/\//.test(row.cover_url || '') && !/\/storage\/v1\//.test(row.cover_url) ? row.cover_url : null;
-  return { id: row.id, title: row.title, author: row.author, cover_url: external, cover_revision: row.cover_path ? coverVersion(row.cover_path + (row.updated_at || '')) : null };
-}
-
 // Banners are scaled down and re-encoded in the browser so uploads stay small.
 async function bannerBlob(file) {
   const bitmap = await createImageBitmap(file);
@@ -90,20 +75,20 @@ function ProfileEditorDialog({ profile, supabase, t, onClose, onSaved }) {
     return () => document.removeEventListener('keydown', onKey);
   });
 
-  // Your own books for the favourites picker, searched in the database (titles and authors).
+  // Your own books for the favourites picker. The profile library search folds case, accents and
+  // Turkish I/İ/ı/i the same way the app's search does (a plain ILIKE missed "ilber" for "İlber").
   useEffect(() => {
     const term = query.trim();
-    if (!term || !supabase) { setResults([]); return undefined; }
+    if (!term || !profile.username) { setResults([]); return undefined; }
     let cancelled = false;
     const timer = window.setTimeout(async () => {
-      // PostgREST filter syntax reserves these characters; they rarely matter in a title search.
-      const like = `%${term.replace(/[\\%_,().*:"]/g, ' ').trim()}%`;
-      const { data } = await supabase.from('books').select('id,title,author,cover_url,cover_path,updated_at')
-        .eq('user_id', profile.userId).neq('status', 'suggested').or(`title.ilike.${like},author.ilike.${like}`).order('title').limit(6);
-      if (!cancelled) setResults((data || []).map(asProfileBook));
+      const params = new URLSearchParams({ u: profile.username, q: term.slice(0, 80), sort: 'title' });
+      const response = await fetch(`/api/profile/books?${params}`, { credentials: 'same-origin', cache: 'no-store' }).catch(() => null);
+      const data = response?.ok ? await response.json().catch(() => null) : null;
+      if (!cancelled) setResults((data?.books || []).slice(0, 6));
     }, 250);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [query, supabase, profile.userId]);
+  }, [query, profile.username]);
 
   function requestClose() { if (saving) return; if (dirty) setConfirmClose(true); else onClose(); }
 
