@@ -82,18 +82,22 @@ export function DesktopChips({ groups, t }) {
 }
 
 // Side bar. Narrow: Home and Friends with their names under the icons, Settings at the bottom.
-// Open (☰): Home; Friends with up to five friends (Show more adds five; the middle scrolls);
+// Open (☰): Home; a Friends section headed by the Friends button, with up to five friends under it
+// (Show more adds five; the middle scrolls);
 // the kinds of book; Settings stays fixed at the bottom.
 export function SideNav({ open, current, onHome, onFriends, friends = [], renderAvatar, profileHref, types, onSettings, t }) {
   const [shown, setShown] = useState(5);
   const kindIcon = { book: BookOpen, comics: PanelsTopLeft, manga: Layers };
+  const friendsButton = <button type="button" className={current === 'friends' ? 'side-nav-item is-current' : 'side-nav-item'} onClick={onFriends} data-tour="social-friends"><Users size={22} /><span>{t('socialFriends')}</span></button>;
   return (
     <nav className={open ? 'side-nav is-open' : 'side-nav'} aria-label={t('mobileNavigation')}>
       <div className="side-nav-scroll">
         <button type="button" className={current === 'home' ? 'side-nav-item is-current' : 'side-nav-item'} onClick={onHome}><House size={22} /><span>{t('navHome')}</span></button>
-        {onFriends && <button type="button" className={current === 'friends' ? 'side-nav-item is-current' : 'side-nav-item'} onClick={onFriends} data-tour="social-friends"><Users size={22} /><span>{t('socialFriends')}</span></button>}
-        {open && onFriends && friends.length > 0 && (
+        {onFriends && !open && friendsButton}
+        {onFriends && open && (
+          // Open: the Friends button heads its own section, with your friends right under it.
           <div className="side-nav-section side-nav-friends">
+            {friendsButton}
             {friends.slice(0, shown).map((friend) => {
               const href = profileHref(friend);
               const body = <>{renderAvatar(friend)}<span>{friend.username}</span></>;

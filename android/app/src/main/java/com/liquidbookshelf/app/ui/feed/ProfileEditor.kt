@@ -209,26 +209,26 @@ fun ProfileBannerField(details: ProfileDetails, busy: Boolean) {
                 !hasBanner -> Text(t("profileBannerEmpty"), Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 52.dp), color = palette.muted, fontSize = 14.sp, textAlign = TextAlign.Center)
             }
             if (hasBanner) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))))
-            Row(Modifier.align(Alignment.BottomEnd).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BannerPill(t(if (hasBanner) "profileBannerChange" else "profileBannerAdd"), Lucide.ImagePlus, !busy) {
+            Row(Modifier.align(Alignment.BottomStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BannerIconButton(t(if (hasBanner) "profileBannerChange" else "profileBannerAdd"), Lucide.ImagePlus, Color(0xFF10161A).copy(alpha = .74f), !busy) {
                     picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }
-                if (hasBanner) BannerPill(t("profileBannerRemove"), Lucide.Trash2, !busy) { details.bannerBytes = null; details.bannerRemoved = true }
+                // Brick red is the app's destructive colour.
+                if (hasBanner) BannerIconButton(t("profileBannerRemove"), Lucide.Trash2, Color(0xFFA3392B), !busy) { details.bannerBytes = null; details.bannerRemoved = true }
             }
         }
     }
 }
 
-/** Small dark pill that stays readable on any banner photo. */
+/** Round icon-only button that stays readable on any banner photo; the description keeps it readable for screen readers. */
 @Composable
-private fun BannerPill(text: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.height(34.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .55f))
-            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+private fun BannerIconButton(description: String, icon: ImageVector, background: Color, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(38.dp).clip(CircleShape).background(background).border(1.dp, Color.White.copy(alpha = .2f), CircleShape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, null, Modifier.size(16.dp), tint = Color.White)
-        Text(text, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Icon(icon, description, Modifier.size(18.dp), tint = Color.White)
     }
 }
 

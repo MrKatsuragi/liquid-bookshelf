@@ -61,7 +61,8 @@ export function Avatar({ email, username, src, avatarId, large = false }) {
 // (iPhone Safari kills the page at about 2 GB; see the JetsamEvent of 2026-11-04).
 const coverUnloadMargin = '1500px 0px';
 
-export function Cover({ book, large = false, priority = false, full = false }) {
+// clothTitle: the title that picks the cloth colour, when it should lag behind the typed title (the editor).
+export function Cover({ book, large = false, priority = false, full = false, clothTitle = book.title }) {
   const [failedUrl, setFailedUrl] = useState('');
   const context=useContext(PrivateCoverCacheContext);
   const element=useRef(null);
@@ -101,7 +102,7 @@ export function Cover({ book, large = false, priority = false, full = false }) {
   const titled = full && !showImage && Boolean(book.title) && (coverUrl ? failedUrl === coverUrl : !image);
   return (
     <span ref={element} className={`book-cover${large ? ' large' : ''}${titled ? ' titled' : showImage ? '' : ' placeholder'}`}
-      {...(titled ? { style: { '--cloth': clothColor(book.title) }, role: 'img', 'aria-label': `${book.title} cover` } : {})}>
+      {...(titled ? { style: { '--cloth': clothColor(clothTitle) }, role: 'img', 'aria-label': `${book.title} cover` } : {})}>
       {titled ? <span className="titled-cover-text"><strong>{book.title}</strong>{book.author && <small>{book.author}</small>}</span> : showImage ? <img
           src={coverUrl}
           alt={`${book.title || 'Book'} cover`}

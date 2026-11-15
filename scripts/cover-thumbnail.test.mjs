@@ -27,7 +27,7 @@ test('cards, spines and menus use thumbnails; only big covers ask for the full i
   const app = appSource();
   const feed = readFileSync(new URL('../components/library-highlights.js', import.meta.url), 'utf8');
   assert.ok(app.includes('{thumbnail:!full}'));
-  assert.ok(app.includes('<div className="book-detail-cover"><Cover book={coverPreviewBook} large priority full /></div>'));
+  assert.ok(app.includes('<div className="book-detail-cover"><Cover book={coverPreviewBook} clothTitle={clothTitle} large priority full /></div>'));
   assert.ok(app.includes('<Cover book={book} large priority={index < 6} />'));
   assert.ok(feed.includes('renderCover?.(book, { full: true })'));
   assert.ok(feed.includes('{renderCover?.(book)}'));

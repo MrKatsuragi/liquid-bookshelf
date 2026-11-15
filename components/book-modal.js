@@ -118,6 +118,12 @@ export function BookModal({
     suggestions.slice(0, 5).forEach((book) => preloadCoverUrl(book.displayCover || book.cover_url));
   }, [suggestions]);
   useEffect(() => { recordDismissDebug('book-mount'); return () => { recordDismissDebug('book-cleanup'); identifierLookupAbortRef.current?.abort(); }; }, []);
+  // The drawn cover's colour comes from the title; it waits until typing pauses so it doesn't flicker per letter.
+  const [clothTitle, setClothTitle] = useState(draft.title);
+  useEffect(() => {
+    const timer = setTimeout(() => setClothTitle(draft.title), 1000);
+    return () => clearTimeout(timer);
+  }, [draft.title]);
   const coverPreviewBook = {
     ...draft,
     cover_url: draft.coverPreviewUrl || (draft.removeCover ? '' : (draft.cover_display_url || draft.cover_url)),
@@ -284,7 +290,7 @@ export function BookModal({
   const detailValues = [[t('publisher'), draft.publisher], [t('language'), draft.language ? localizeBookLanguageLabel(draft.language, t) : ''], [t('year'), draft.publication_year],
     [t('series'), draft.series ? [draft.series, draft.issue_number && `#${draft.issue_number}`].filter(Boolean).join(' ') : ''], ['ISBN', draft.isbn]].filter(([, value]) => value);
   const detailMetadata = <div className="book-detail-metadata">
-        <div className="book-detail-cover"><Cover book={coverPreviewBook} large priority full /></div>
+        <div className="book-detail-cover"><Cover book={coverPreviewBook} clothTitle={clothTitle} large priority full /></div>
         <Badges detail book={{ ...draft, tags: draft.tags.map(name => ({ id: name, name })) }} t={t} />
         <dl className="detail-values">{detailValues.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
         <div className="detail-actions" data-tour="detail-actions">{onAddToLibrary && <button type="button" className="soft-button detail-edit detail-add" onClick={onAddToLibrary}><BookPlus size={16} /> {t('addToLibrary')}</button>}{!readOnly && <button type="button" className="soft-button detail-edit" onClick={onEditMode}><Pencil size={16} /> {t('edit')}</button>}{onShare && <button type="button" className="soft-button detail-share" onClick={onShare}><Share2 size={16} /> {t('socialShare')}</button>}{onToggleRead && <button type="button" className="soft-button detail-read" aria-pressed={Boolean(draft.is_read)} onClick={onToggleRead}>{draft.is_read ? <Circle size={16} /> : <CheckCircle2 size={16} />} {draft.is_read ? t('markUnread') : t('markRead')}</button>}{onDelete && <button type="button" className="soft-button detail-delete danger" onClick={onDelete}><Trash2 size={16} /> {t('delete')}</button>}</div>
@@ -339,7 +345,7 @@ export function BookModal({
               {/* The cover, its buttons, and Find Cover's result right under them. */}
               <div className="editor-cover-column">
               <div className="editable-cover" data-tour="add-cover">
-                <Cover book={coverPreviewBook} large priority full />
+                <Cover book={coverPreviewBook} clothTitle={clothTitle} large priority full />
                 <div className="cover-overlay-actions">
                   <button type="button" className="cover-overlay-button" title={t('findCover')} aria-label={t('findCover')} aria-busy={coverSearching} disabled={coverSearching} onClick={findCover}><WandSparkles size={16} /><span className="cover-action-label"><BusyLabel busy={coverSearching} label={t('findCover')} busyLabel={t('coverSearching')} /></span></button>
                   <label className="cover-overlay-button" title={t('uploadCover')} aria-label={t('uploadCover')}>

@@ -228,7 +228,8 @@ html,body{overflow-x:clip}
 .shelf-tone-probe { position:absolute; width:1px; height:1px; overflow:hidden; opacity:0; pointer-events:none; }
 /* Bookends are toned down with color-mix rather than a filter: no extra compositing layers. */
 .shelf-filler { position:relative; flex:0 0 var(--filler-width); display:grid; height:calc(var(--h) * var(--filler-ratio)); place-items:center; overflow:hidden; border-radius:3px 2px 2px 3px; background:linear-gradient(90deg,rgba(0,0,0,.22),rgba(255,255,255,.05) 40%,rgba(0,0,0,.24)),color-mix(in srgb,var(--spine-color) 55%,#5b6a70); color:var(--spine-text); opacity:.42; pointer-events:none; user-select:none; }
-[data-resolved-theme='light'] .shelf-filler { background:linear-gradient(90deg,rgba(0,0,0,.08),rgba(255,255,255,.2) 40%,rgba(0,0,0,.1)),color-mix(in srgb,var(--spine-color) 35%,#b9c3c3); color:#4c5b60; opacity:.5; }
+/* Light theme: the same cloth colours softened with warm paper, not washed to grey. */
+[data-resolved-theme='light'] .shelf-filler { background:linear-gradient(90deg,rgba(0,0,0,.16),rgba(255,255,255,.1) 40%,rgba(0,0,0,.18)),color-mix(in srgb,var(--spine-color) 72%,#c9bea8); color:#f6f1e6; opacity:.62; box-shadow:0 4px 10px rgba(19,40,56,.12); }
 [data-resolved-theme='light'] .shelf-book-spine { box-shadow:inset 0 0 0 1px rgba(0,0,0,.12),0 8px 16px rgba(19,40,56,.28); }
 .shelf-filler .shelf-spine-title { font-size:11px; }
 .shelf-feed-books { position:relative; flex:0 0 auto; width:calc((var(--count) - 1) * (var(--spine) + var(--gap)) + var(--cover)); height:var(--h); perspective:1100px; }

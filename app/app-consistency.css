@@ -896,13 +896,16 @@
 /* Edit profile on the profile page: banner, bio, favourites, who can see it. */
 .profile-editor { width:min(560px, 100%); }
 .profile-banner-field { display:grid; gap:8px; }
-.profile-banner-preview { position:relative; display:grid; place-items:center; overflow:hidden; padding:12px 12px 56px; border:1.5px dashed color-mix(in srgb, currentColor 22%, transparent); border-radius:14px; background:center / cover no-repeat; text-align:center; }
+.profile-banner-preview { position:relative; display:grid; place-items:center; aspect-ratio:2.4; overflow:hidden; padding:12px 12px 56px; border:1.5px dashed color-mix(in srgb, currentColor 22%, transparent); border-radius:14px; background:center / cover no-repeat; text-align:center; }
 .profile-banner-preview.has-image { border-style:solid; }
 .profile-banner-preview.has-image::after { content:''; position:absolute; inset:0; background:linear-gradient(to bottom, transparent 38%, rgb(0 0 0 / .28) 62%, rgb(0 0 0 / .66)); pointer-events:none; }
 .profile-banner-preview small { opacity:.7; font-size:.8rem; }
-.profile-banner-actions { position:absolute; z-index:1; right:10px; bottom:10px; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
-.profile-banner-actions > :is(label, button) { position:relative; display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:0 12px; border:1px solid rgb(255 255 255 / .2); border-radius:10px; background:rgb(16 22 26 / .74); color:#fff; font-size:13px; font-weight:700; cursor:pointer; }
+.profile-banner-actions { position:absolute; z-index:1; left:10px; bottom:10px; display:flex; gap:8px; }
+.profile-banner-actions > :is(label, button) { position:relative; display:inline-grid; place-items:center; width:38px; height:38px; padding:0; border:1px solid rgb(255 255 255 / .2); border-radius:50%; background:rgb(16 22 26 / .74); color:#fff; cursor:pointer; }
 .profile-banner-actions > :is(label, button):hover { background:rgb(16 22 26 / .9); }
+/* Remove is the brick-red destructive colour. */
+.profile-banner-actions > button.danger { background:#a3392b; }
+.profile-banner-actions > button.danger:hover { background:#8c2f23; }
 .profile-banner-actions input { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
 .profile-account-link { justify-self:start; color:inherit; font-size:.85rem; font-weight:700; opacity:.8; }
 
@@ -1225,10 +1228,11 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   .desk-chip-group { display:flex; flex:0 0 auto; gap:8px; padding-right:14px; border-right:1px solid rgba(19, 40, 56, .14); }
   [data-resolved-theme='dark'] .desk-chip-group { border-color:rgba(235, 246, 248, .12); }
   .desk-chip-group:last-child { padding-right:0; border-right:0; }
-  .desk-chip { display:inline-flex; align-items:center; gap:6px; height:34px; padding:0 14px; border:0; border-radius:10px; background:#e9efec; color:#152838; font:inherit; font-size:14px; font-weight:600; white-space:nowrap; cursor:pointer; }
-  .desk-chip:hover { background:#dfe7e3; }
-  .desk-chip.active { background:#132838; color:#fff; }
-  [data-resolved-theme='dark'] .desk-chip { background:#2b353b; color:#eef4f5; }
+  /* Light chips are white with an edge so they stand out from the pale bar behind them. */
+  .desk-chip { display:inline-flex; align-items:center; gap:6px; height:34px; padding:0 14px; border:1px solid rgba(19, 40, 56, .16); border-radius:10px; background:#fff; box-shadow:0 1px 2px rgba(19, 40, 56, .08); color:#152838; font:inherit; font-size:14px; font-weight:600; white-space:nowrap; cursor:pointer; }
+  .desk-chip:hover { background:#f2f6f4; border-color:rgba(19, 40, 56, .28); }
+  .desk-chip.active { border-color:#132838; background:#132838; color:#fff; }
+  [data-resolved-theme='dark'] .desk-chip { border-color:transparent; background:#2b353b; box-shadow:none; color:#eef4f5; }
   [data-resolved-theme='dark'] .desk-chip:hover { background:#33404a; }
   [data-resolved-theme='dark'] .desk-chip.active { background:#eef4f5; color:#142027; }
   .desk-chips-arrow { position:absolute; z-index:1; top:calc(50% - 2px); display:grid; place-items:center; width:36px; height:36px; padding:0; border:0; border-radius:50%; background:#e3eae7; color:inherit; transform:translateY(-50%); cursor:pointer; box-shadow:0 0 0 8px #e3eae7; }
