@@ -3875,6 +3875,12 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             </div>}
             </div>
           </div>
+          {/* Readable without an account, for visitors and Google's sign-in branding check. */}
+          <footer className="app-footer">
+            <a href="/about">{t('aboutApp')}</a>
+            <a href="/terms">{t('termsOfService')}</a>
+            <a href="/privacy">{t('privacyPolicy')}</a>
+          </footer>
         </section>
       )}
 

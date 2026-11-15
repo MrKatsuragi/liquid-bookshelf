@@ -12,6 +12,10 @@ const sections = [
     'Keep track of the books you own, borrow, lend and read. Add a book by searching for its title, author or ISBN, or by scanning its barcode, and Liquid Bookshelf fills in the details and the cover.',
     'Mark books read or unread, sort and filter your shelves, add tags and personal notes, and export your whole library whenever you like.',
   ]],
+  ['Why you need an account', [
+    'Your library is saved to your account, not just to one device. That way you can open it on your phone, tablet and computer, and no book is ever lost when you clear your browser or switch to a new phone or computer.',
+    'Signing in also keeps your library private: only you, and the friends you choose, can see it.',
+  ]],
   ['Private by default', [
     'Your library is yours. Nobody else sees it unless you choose to share it with a friend. Your reader profile only becomes public if you turn that on yourself.',
   ]],
