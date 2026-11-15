@@ -17,7 +17,7 @@ let server,checks=0;
 try{
  await writeFile(page,`'use client';
 import {useState,useRef} from 'react';
-import {BookModal,BookCard} from '@/components/bookshelf-app';
+import {BookModal} from '@/components/book-modal';import {BookCard} from '@/components/book-card';
 import LibraryHighlights from '@/components/library-highlights';
 import {canonicalBook} from '@/lib/community/model';
 import {selectedBookMetadata} from '@/lib/book-search/field-adapters';

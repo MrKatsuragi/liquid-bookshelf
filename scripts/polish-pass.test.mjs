@@ -4,8 +4,10 @@ import { readFileSync, existsSync } from 'node:fs';
 import { friendlyErrorKey } from '../lib/ui/friendly-error.js';
 import { checklistModel } from '../lib/getting-started.js';
 import { createTranslator } from '../lib/i18n.js';
+import { has } from './source-text.mjs';
+import { appSource } from './app-source.mjs';
 
-const app = readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+const app = appSource();
 
 test('errors become one short plain message, never the raw text', () => {
   assert.equal(friendlyErrorKey({ message: 'Failed to fetch' }), 'errorOffline');
@@ -58,7 +60,7 @@ test('loading screens and busy dots wait a second; the card chip is a label; boo
   assert.ok(app.includes("<BusyLabel busy={saving} busyLabel={t('saving')}><Check size={18} /> {mode === 'add' ? t('saveBook') : t('saveChanges')}</BusyLabel>"));
   assert.ok(!app.includes('badge-toggle'));
   assert.ok(app.includes('lightHaptic();\n        onOpen?.();') || app.includes('lightHaptic();\r\n        onOpen?.();'));
-  assert.ok(readFileSync(new URL('../components/preview-social.js', import.meta.url), 'utf8').includes('const onOpen=kind=>{lightHaptic();openPanel(kind)}'));
+  assert.ok(has(readFileSync(new URL('../components/preview-social.js', import.meta.url), 'utf8'), 'const onOpen=kind=>{lightHaptic();openPanel(kind)}'));
 });
 
 test('Terms and Privacy: pages exist, sign-up requires the agreement, existing accounts are asked once', async () => {

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDismissInteractionGuard } from '../lib/ui/dismiss-interaction-guard.js';
+import { appSource } from './app-source.mjs';
 
 test('outside pointerdown consumes the follow-up click instead of opening a book', () => {
   const guard = createDismissInteractionGuard();
@@ -214,8 +215,7 @@ test('a delayed Safari click without pointerId still belongs to its blocked poin
 });
 
 test('right-clicking another book while a quick menu is open switches the menu, not the browser menu', async () => {
-  const { readFile } = await import('node:fs/promises');
-  const app = await readFile(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+  const app = appSource();
   assert.ok(app.includes('onContextMenu={switchBookMenuFromBackdrop}'));
   const handler = app.slice(app.indexOf('function switchBookMenuFromBackdrop'), app.indexOf('function cancelDismissInteraction'));
   assert.ok(handler.includes('event.preventDefault()'));
@@ -224,8 +224,7 @@ test('right-clicking another book while a quick menu is open switches the menu, 
 });
 
 test('the read chip on a card is a plain label (no accidental Read/Unread switch)', async () => {
-  const { readFile } = await import('node:fs/promises');
-  const app = await readFile(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+  const app = appSource();
   assert.ok(!app.includes('badge-toggle'));
   assert.ok(!app.includes('onToggleRead={readOnly'));
 });

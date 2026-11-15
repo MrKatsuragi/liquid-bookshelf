@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { thumbnailSize, THUMBNAIL_WIDTH } from '../lib/ui/cover-thumbnail.js';
 import { createPrivateLibraryCache, imageIdentity, thumbnailVersion } from '../lib/cache/private-library.js';
+import { appSource } from './app-source.mjs';
 
 test('large covers shrink to the thumbnail width, keeping their shape; small ones are kept', () => {
   assert.deepEqual(thumbnailSize(900, 1400), { width: THUMBNAIL_WIDTH, height: 498 });
@@ -23,7 +24,7 @@ test('thumbnails are cached apart from full covers and fall back to the full ima
 });
 
 test('cards, spines and menus use thumbnails; only big covers ask for the full image', () => {
-  const app = readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+  const app = appSource();
   const feed = readFileSync(new URL('../components/library-highlights.js', import.meta.url), 'utf8');
   assert.ok(app.includes('{thumbnail:!full}'));
   assert.ok(app.includes('<div className="book-detail-cover"><Cover book={coverPreviewBook} large priority full /></div>'));
@@ -33,7 +34,7 @@ test('cards, spines and menus use thumbnails; only big covers ask for the full i
 });
 
 test('small covers unload far off screen and reload on the way back; big covers stay', () => {
-  const app = readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+  const app = appSource();
   const cover = app.slice(app.indexOf('export function Cover('), app.indexOf('function isMetadataTag'));
   assert.ok(app.includes("const coverUnloadMargin = '1500px 0px';"));
   assert.ok(cover.includes('setNear(entries[entries.length-1].isIntersecting)'));

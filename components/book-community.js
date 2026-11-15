@@ -1,4 +1,5 @@
 'use client';
+
 import { demoCommunity, demoRatingSummary } from '@/lib/community/demo';
 import ConfirmDialog from '@/components/confirm-dialog';
 import { ratingFromPointer } from '@/lib/community/rating-pointer';
@@ -6,130 +7,356 @@ import { summaryAfterRating } from '@/lib/community/model';
 import { memo, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { BookOpen, Star, Send, Trash2 } from 'lucide-react';
 
-export default function BookCommunity({ metadata, ratingExtra = null, notes = null, entity, renderAvatar, viewerProfile, communityMode = 'live', t = key => key }) {
+export default function BookCommunity({
+  metadata,
+  ratingExtra = null,
+  notes = null,
+  entity,
+  renderAvatar,
+  viewerProfile,
+  communityMode = 'live',
+  t = key => key
+}) {
   const key = entity?.canonical_key || '';
-  const [data, setData] = useState(null), [rating, setRating] = useState(null);
-  const [body, setBody] = useState(''), [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [pendingDelete, setPendingDelete] = useState(null);
-  const lock = useRef(false), list = useRef(null), composer = useRef(null), baseline = useRef(null), currentKey = useRef(key);
+  const [data, setData] = useState(null);
+  const [rating, setRating] = useState(null);
+  const [body, setBody] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const lock = useRef(false);
+  const list = useRef(null);
+  const composer = useRef(null);
+  const baseline = useRef(null);
+  const currentKey = useRef(key);
   currentKey.current = key;
   useEffect(() => {
     const controller = new AbortController();
-    setData(null); setMessage(''); setBody(''); setRating(null); setBusy(false); setPendingDelete(null); lock.current = false;
+    setData(null);
+    setMessage('');
+    setBody('');
+    setRating(null);
+    setBusy(false);
+    setPendingDelete(null);
+    lock.current = false;
     if (!key) return () => controller.abort();
     if (communityMode === 'demo') {
-      const loaded = demoCommunity(key); baseline.current = loaded.summary; setData(loaded); return () => controller.abort();
+      const loaded = demoCommunity(key);
+      baseline.current = loaded.summary;
+      setData(loaded);
+      return () => controller.abort();
     }
-    fetch(`/api/community?key=${encodeURIComponent(key)}`, { signal: controller.signal }).then(async response => {
+    fetch(`/api/community?key=${encodeURIComponent(key)}`, {
+      signal: controller.signal
+    }).then(async response => {
       const contentType = response.headers.get('content-type') || '';
       if (!response.ok || !contentType.includes('application/json')) throw new Error('load');
       const result = await response.json();
-      if (!controller.signal.aborted) { baseline.current = result.summary; setData({ ...result, mode: 'live' }); setRating(result.myRating || null); }
-    }).catch(error => { if (error.name !== 'AbortError') setMessage(t('communityLoadFailed')); });
+      if (!controller.signal.aborted) {
+        baseline.current = result.summary;
+        setData({
+          ...result,
+          mode: 'live'
+        });
+        setRating(result.myRating || null);
+      }
+    }).catch(error => {
+      if (error.name !== 'AbortError') setMessage(t('communityLoadFailed'));
+    });
     return () => controller.abort();
   }, [key, communityMode]);
-
   async function write(action, value) {
     if (lock.current) return;
     if (communityMode === 'demo') {
       if (action === 'rating') {
-        const previous = rating; setRating(value.rating || null);
-        setData(current => ({ ...current, summary: demoRatingSummary(current.summary, value.rating, previous) }));
+        const previous = rating;
+        setRating(value.rating || null);
+        setData(current => ({
+          ...current,
+          summary: demoRatingSummary(current.summary, value.rating, previous)
+        }));
       } else if (value.body.trim()) {
-        setData(current => ({ ...current, comments: [...current.comments, { id: `local-${current.comments.length}`, isOwn: true, body: value.body.trim(), created_at: new Date().toISOString(), profile: viewerProfile || { username: t('communityYou') } }] })); setBody('');
+        setData(current => ({
+          ...current,
+          comments: [...current.comments, {
+            id: `local-${current.comments.length}`,
+            isOwn: true,
+            body: value.body.trim(),
+            created_at: new Date().toISOString(),
+            profile: viewerProfile || {
+              username: t('communityYou')
+            }
+          }]
+        }));
+        setBody('');
       }
-      setMessage(''); return;
+      setMessage('');
+      return;
     }
     if (!data?.available) return;
-    const writingKey = key; lock.current = true; setBusy(true); setMessage('');
+    const writingKey = key;
+    lock.current = true;
+    setBusy(true);
+    setMessage('');
     // Show the new rating now; the server reply corrects it, a failure restores the old one.
-    const previousRating = rating, previousSummary = data.summary;
-    if (action === 'rating') { setRating(value.rating || null); setData(current => ({ ...current, summary: summaryAfterRating(current.summary, value.rating, previousRating) })); }
+    const previousRating = rating;
+    const previousSummary = data.summary;
+    if (action === 'rating') {
+      setRating(value.rating || null);
+      setData(current => ({
+        ...current,
+        summary: summaryAfterRating(current.summary, value.rating, previousRating)
+      }));
+    }
     try {
-      const response = await fetch('/api/community', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, entity, ...value }) });
+      const response = await fetch('/api/community', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          action,
+          entity,
+          ...value
+        })
+      });
       if (!response.ok || !(response.headers.get('content-type') || '').includes('application/json')) throw new Error('save');
-      const result = await response.json(); if (currentKey.current !== writingKey) return;
-      if (action === 'rating') { setRating(result.rating || null); setData(current => ({ ...current, summary: result.summary || current.summary })); }
-      else { setData(current => ({ ...current, comments: [...current.comments, { ...result.comment, isOwn: true, profile: { ...result.comment.profile, avatarUrl: viewerProfile?.avatarUrl || '' } }] })); setBody(''); }
+      const result = await response.json();
+      if (currentKey.current !== writingKey) return;
+      if (action === 'rating') {
+        setRating(result.rating || null);
+        setData(current => ({
+          ...current,
+          summary: result.summary || current.summary
+        }));
+      } else {
+        setData(current => ({
+          ...current,
+          comments: [...current.comments, {
+            ...result.comment,
+            isOwn: true,
+            profile: {
+              ...result.comment.profile,
+              avatarUrl: viewerProfile?.avatarUrl || ''
+            }
+          }]
+        }));
+        setBody('');
+      }
     } catch {
       if (currentKey.current !== writingKey) return;
-      if (action === 'rating') { setRating(previousRating); setData(current => ({ ...current, summary: previousSummary })); }
+      if (action === 'rating') {
+        setRating(previousRating);
+        setData(current => ({
+          ...current,
+          summary: previousSummary
+        }));
+      }
       setMessage(action === 'rating' ? t('communityRatingFailed') : t('communityCommentFailed'));
+    } finally {
+      if (currentKey.current === writingKey) {
+        lock.current = false;
+        setBusy(false);
+      }
     }
-    finally { if (currentKey.current === writingKey) { lock.current = false; setBusy(false); } }
   }
 
   // Own comments only. Removed optimistically, restored in place if the server refuses.
   async function removeComment(id) {
     setPendingDelete(null);
-    const comments = data?.comments || []; const index = comments.findIndex(comment => comment.id === id);
+    const comments = data?.comments || [];
+    const index = comments.findIndex(comment => comment.id === id);
     if (index < 0 || !comments[index].isOwn) return;
     const removed = comments[index];
-    setData(current => ({ ...current, comments: current.comments.filter(comment => comment.id !== id) })); setMessage('');
+    setData(current => ({
+      ...current,
+      comments: current.comments.filter(comment => comment.id !== id)
+    }));
+    setMessage('');
     if (communityMode === 'demo') return;
     const deletingKey = key;
     try {
-      const response = await fetch('/api/community', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ commentId: id }) });
+      const response = await fetch('/api/community', {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          commentId: id
+        })
+      });
       if (!response.ok) throw new Error('delete');
     } catch {
       if (currentKey.current !== deletingKey) return;
-      setData(current => current && !current.comments.some(comment => comment.id === id) ? { ...current, comments: [...current.comments.slice(0, index), removed, ...current.comments.slice(index)] } : current);
+      setData(current => current && !current.comments.some(comment => comment.id === id) ? {
+        ...current,
+        comments: [...current.comments.slice(0, index), removed, ...current.comments.slice(index)]
+      } : current);
       setMessage(t('communityDeleteFailed'));
     }
   }
-
-  useEffect(() => { const input = composer.current; if (!input) return; input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 172)}px`; input.style.overflowY = input.scrollHeight > 172 ? 'auto' : 'hidden'; }, [body, data]);
-  const onSelectRating = useCallback(value => write('rating', { rating: value }), [communityMode, data?.available, rating, key]);
+  useEffect(() => {
+    const input = composer.current;
+    if (!input) return;
+    input.style.height = 'auto';
+    input.style.height = `${Math.min(input.scrollHeight, 172)}px`;
+    input.style.overflowY = input.scrollHeight > 172 ? 'auto' : 'hidden';
+  }, [body, data]);
+  const onSelectRating = useCallback(value => write('rating', {
+    rating: value
+  }), [communityMode, data?.available, rating, key]);
   const summary = data?.summary;
-  return <><div className="book-details-column">{metadata}<section className="book-rating" data-tour="detail-rating" aria-label={t('communityRatingAria')} data-community-mode={communityMode}>
-    {!key ? <div className="community-unmatched"><BookOpen size={32} /><h3>{t('communityUnavailableTitle')}</h3><p>{t('communityUnavailableBody')}</p></div> : <>
-      {communityMode === 'demo' && <p className="community-demo">{t('communityDemoNote')}</p>}
-      <div className="rating-row"><h3>{t('communityRatingTitle')}</h3>
-        <div className="rating-average" aria-live="polite">{summary?.count ? <strong className="rating-average-value">{summary.average.toFixed(1)}</strong> : null}<span className="rating-average-count">{summary?.count ? t('communityRatingCount', { count: summary.count }) : t('communityNoRatings')}</span></div>
-        <div className="rating-controls"><RatingControl rating={rating} disabled={busy || !data?.available} onSelect={onSelectRating} t={t} />
-          {rating ? <p className="rating-own">{t('communityYourRating', { rating: rating.toFixed(1) })} · <button type="button" className="rating-clear" disabled={busy || !data?.available} onClick={() => onSelectRating(0)}>{t('communityClearRating')}</button></p> : null}</div></div>
-    </>}{ratingExtra}</section></div><aside className="book-community" data-tour="detail-community" aria-label={t('communityLabel')} data-community-mode={communityMode}>
-      <h3>{t('communityCommentsTitle')}</h3><p className="muted">{t('communityCommentsPublic')}</p>
-      <div className="community-conversation" ref={list}>{data?.comments?.map(comment => <article className={`community-message${comment.isOwn ? ' is-own' : comment.isFriend ? ' is-friend' : ''}`} key={comment.id}>
-        <header className="message-byline"><span className="message-identity">{renderAvatar?.(comment.profile) || <span className="avatar fallback">{comment.profile.username[0]}</span>}<strong>{comment.profile.username}</strong>{comment.isFriend && <span className="friend-badge">{t('socialFriend')}</span>}</span><span className="message-meta"><time dateTime={comment.created_at}>{new Date(comment.created_at).toLocaleString([], { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' })}</time>{comment.isOwn && <button type="button" className="comment-delete" aria-label={t('communityDeleteComment')} title={t('communityDeleteComment')} onClick={() => setPendingDelete(comment.id)}><Trash2 size={15} /></button>}</span></header><p>{comment.body}</p>
-      </article>)}{data && !data.comments.length && <p className="community-empty">{t('communityStartConversation')}</p>}</div>
-      <div className="community-composer">{renderAvatar?.(viewerProfile || { username: t('communityYou') })}<div className="community-composer-field"><textarea ref={composer} aria-label={t('communityComposerAria')} placeholder={communityMode === 'demo' ? t('communityComposerPlaceholderDemo') : t('communityComposerPlaceholder')} value={body} maxLength={1000} rows={1} onChange={event => setBody(event.target.value)} /><button type="button" className="icon-button soft community-send" aria-label={t('communitySendComment')} disabled={busy || !body.trim() || !data?.available} onClick={() => write('comment',{body})}><Send size={16}/></button></div></div><small className="muted">{body.length}/1000</small>
-    {message && <p role="status" className="community-status">{message}</p>}
-    {notes}
-  </aside>
-  {pendingDelete && <ConfirmDialog topLayer t={t} onClose={() => setPendingDelete(null)} request={{ title: t('communityDeleteTitle'), message: t('communityDeleteBody'), danger: true, confirmLabel: t('communityDeleteConfirm'), onConfirm: () => removeComment(pendingDelete) }} />}</>;
+  return <>
+    <div className="book-details-column">
+      {metadata}
+      <section className="book-rating" data-tour="detail-rating" aria-label={t('communityRatingAria')} data-community-mode={communityMode}>
+        {!key ? <div className="community-unmatched">
+          <BookOpen size={32} />
+          <h3>{t('communityUnavailableTitle')}</h3>
+          <p>{t('communityUnavailableBody')}</p>
+        </div> : <>
+          {communityMode === 'demo' && <p className="community-demo">{t('communityDemoNote')}</p>}
+          <div className="rating-row">
+            <h3>{t('communityRatingTitle')}</h3>
+            <div className="rating-average" aria-live="polite">
+              {summary?.count ? <strong className="rating-average-value">{summary.average.toFixed(1)}</strong> : null}
+              <span className="rating-average-count">{summary?.count ? t('communityRatingCount', {
+                  count: summary.count
+                }) : t('communityNoRatings')}</span>
+            </div>
+            <div className="rating-controls">
+              <RatingControl rating={rating} disabled={busy || !data?.available} onSelect={onSelectRating} t={t} />
+              {rating ? <p className="rating-own">{t('communityYourRating', {
+                  rating: rating.toFixed(1)
+                })} · <button type="button" className="rating-clear" disabled={busy || !data?.available} onClick={() => onSelectRating(0)}>{t('communityClearRating')}</button></p> : null}
+            </div>
+          </div>
+        </>}
+        {ratingExtra}
+      </section>
+    </div>
+    <aside className="book-community" data-tour="detail-community" aria-label={t('communityLabel')} data-community-mode={communityMode}>
+      <h3>{t('communityCommentsTitle')}</h3>
+      <p className="muted">{t('communityCommentsPublic')}</p>
+      <div className="community-conversation" ref={list}>
+        {data?.comments?.map(comment => <article className={`community-message${comment.isOwn ? ' is-own' : comment.isFriend ? ' is-friend' : ''}`} key={comment.id}>
+          <header className="message-byline">
+            <span className="message-identity">
+              {renderAvatar?.(comment.profile) || <span className="avatar fallback">{comment.profile.username[0]}</span>}
+              <strong>{comment.profile.username}</strong>
+              {comment.isFriend && <span className="friend-badge">{t('socialFriend')}</span>}
+            </span>
+            <span className="message-meta">
+              <time dateTime={comment.created_at}>{new Date(comment.created_at).toLocaleString([], {
+                  month: 'short',
+                  day: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit'
+                })}</time>
+              {comment.isOwn && <button type="button" className="comment-delete" aria-label={t('communityDeleteComment')} title={t('communityDeleteComment')} onClick={() => setPendingDelete(comment.id)}><Trash2 size={15} /></button>}
+            </span>
+          </header>
+          <p>{comment.body}</p>
+        </article>)}
+        {data && !data.comments.length && <p className="community-empty">{t('communityStartConversation')}</p>}
+      </div>
+      <div className="community-composer">
+        {renderAvatar?.(viewerProfile || {
+          username: t('communityYou')
+        })}
+        <div className="community-composer-field">
+          <textarea ref={composer} aria-label={t('communityComposerAria')} placeholder={communityMode === 'demo' ? t('communityComposerPlaceholderDemo') : t('communityComposerPlaceholder')} value={body} maxLength={1000} rows={1} onChange={event => setBody(event.target.value)} />
+          <button type="button" className="icon-button soft community-send" aria-label={t('communitySendComment')} disabled={busy || !body.trim() || !data?.available} onClick={() => write('comment', {
+            body
+          })}><Send size={16} /></button>
+        </div>
+      </div>
+      <small className="muted">{body.length}/1000</small>
+      {message && <p role="status" className="community-status">{message}</p>}
+      {notes}
+    </aside>
+    {pendingDelete && <ConfirmDialog topLayer t={t} onClose={() => setPendingDelete(null)} request={{
+      title: t('communityDeleteTitle'),
+      message: t('communityDeleteBody'),
+      danger: true,
+      confirmLabel: t('communityDeleteConfirm'),
+      onConfirm: () => removeComment(pendingDelete)
+    }} />}
+  </>;
 }
 
 // Stars are painted straight onto the DOM while hovering/dragging, so pointer movement never re-renders React.
 // Drag left of the first star (after actually moving) to select 0, which clears the rating.
-const RatingControl = memo(function RatingControl({ rating, disabled, onSelect, t }) {
-  const group = useRef(null), drag = useRef(null), shown = useRef(rating ?? 0), hintId = useId(), current = rating ?? 0;
+const RatingControl = memo(function RatingControl({
+  rating,
+  disabled,
+  onSelect,
+  t
+}) {
+  const group = useRef(null);
+  const drag = useRef(null);
+  const shown = useRef(rating ?? 0);
+  const hintId = useId();
+  const current = rating ?? 0;
   const paint = useCallback(value => {
-    if (shown.current === value) return; shown.current = value;
-    group.current?.querySelectorAll('.star-fill').forEach((fill, index) => { fill.style.width = `${Math.max(0, Math.min(1, value - index)) * 100}%`; });
+    if (shown.current === value) return;
+    shown.current = value;
+    group.current?.querySelectorAll('.star-fill').forEach((fill, index) => {
+      fill.style.width = `${Math.max(0, Math.min(1, value - index)) * 100}%`;
+    });
   }, []);
-  useEffect(() => { shown.current = -1; paint(current); }, [current, paint]);
+  useEffect(() => {
+    shown.current = -1;
+    paint(current);
+  }, [current, paint]);
   function valueAt(clientX, allowZero) {
     return ratingFromPointer(clientX, group.current.getBoundingClientRect(), 6, allowZero);
   }
   function finish(event, commit) {
-    const active = drag.current; if (!active || active.id !== event.pointerId) return;
-    drag.current = null; try { group.current.releasePointerCapture(event.pointerId); } catch {}
+    const active = drag.current;
+    if (!active || active.id !== event.pointerId) return;
+    drag.current = null;
+    try {
+      group.current.releasePointerCapture(event.pointerId);
+    } catch {}
     const value = commit ? valueAt(event.clientX, active.moved) : current;
-    if (commit && value !== current) onSelect(value); else paint(current);
+    if (commit && value !== current) onSelect(value);else paint(current);
   }
-  return <div className="rating-stars" ref={group} role="group" aria-label={t('communityYourRatingAria')} aria-describedby={hintId} title={t('communityChooseStar')}
-      onPointerDown={event => { if (disabled || (event.pointerType === 'mouse' && event.button !== 0)) return; drag.current = { id: event.pointerId, startX: event.clientX, moved: false }; try { group.current.setPointerCapture(event.pointerId); } catch {} paint(valueAt(event.clientX, false)); }}
-      onPointerMove={event => {
-        if (disabled) return;
-        const active = drag.current;
-        if (active) { if (active.id !== event.pointerId) return; if (!active.moved && Math.abs(event.clientX - active.startX) > 3) active.moved = true; paint(valueAt(event.clientX, active.moved)); }
-        else if (event.pointerType === 'mouse') paint(valueAt(event.clientX, false));
-      }}
-      onPointerUp={event => finish(event, true)} onPointerCancel={event => finish(event, false)}
-      onPointerLeave={() => { if (!drag.current) paint(current); }}>
-      <span id={hintId} hidden>{t('communityChooseStar')}</span>
-      {[0,1,2,3,4].map(index => <span className="rating-star" key={index}><Star className="star-outline"/><span className="star-fill" style={{ width: `${Math.max(0, Math.min(1, current - index)) * 100}%` }}><Star/></span>{[.5,1].map(half => <button type="button" key={half} aria-label={t('communityRateStars', { count: index + half })} aria-pressed={rating === index + half} disabled={disabled}
-        onFocus={event => { if (event.currentTarget.matches(':focus-visible')) paint(index + half); }} onBlur={() => paint(current)}
-        onClick={event => { if (event.detail === 0) onSelect(index + half); }} />)}</span>)}
-    </div>;
+  return <div className="rating-stars" ref={group} role="group" aria-label={t('communityYourRatingAria')} aria-describedby={hintId} title={t('communityChooseStar')} onPointerDown={event => {
+    if (disabled || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    drag.current = {
+      id: event.pointerId,
+      startX: event.clientX,
+      moved: false
+    };
+    try {
+      group.current.setPointerCapture(event.pointerId);
+    } catch {}
+    paint(valueAt(event.clientX, false));
+  }} onPointerMove={event => {
+    if (disabled) return;
+    const active = drag.current;
+    if (active) {
+      if (active.id !== event.pointerId) return;
+      if (!active.moved && Math.abs(event.clientX - active.startX) > 3) active.moved = true;
+      paint(valueAt(event.clientX, active.moved));
+    } else if (event.pointerType === 'mouse') paint(valueAt(event.clientX, false));
+  }} onPointerUp={event => finish(event, true)} onPointerCancel={event => finish(event, false)} onPointerLeave={() => {
+    if (!drag.current) paint(current);
+  }}>
+    <span id={hintId} hidden>{t('communityChooseStar')}</span>
+    {[0, 1, 2, 3, 4].map(index => <span className="rating-star" key={index}>
+      <Star className="star-outline" />
+      <span className="star-fill" style={{
+        width: `${Math.max(0, Math.min(1, current - index)) * 100}%`
+      }}><Star /></span>
+      {[.5, 1].map(half => <button type="button" key={half} aria-label={t('communityRateStars', {
+        count: index + half
+      })} aria-pressed={rating === index + half} disabled={disabled} onFocus={event => {
+        if (event.currentTarget.matches(':focus-visible')) paint(index + half);
+      }} onBlur={() => paint(current)} onClick={event => {
+        if (event.detail === 0) onSelect(index + half);
+      }} />)}
+    </span>)}
+  </div>;
 });

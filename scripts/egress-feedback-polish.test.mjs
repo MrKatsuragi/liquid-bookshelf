@@ -35,7 +35,7 @@ test('sign-out invalidation prevents an old in-flight URL from repopulating cach
   assert.equal(await cache.resolve('user','covers','path',async()=>'new'),'new');
 });
 test('same-account token refresh preserves hydration generation and does not request a reload', () => {
-  const source=readFileSync(new URL('../components/bookshelf-app.js',import.meta.url),'utf8');
+  const source=appSource();
   const start=source.indexOf("supabase.auth.onAuthStateChange((event, incomingSession) => {")+"supabase.auth.onAuthStateChange((event, incomingSession) => {".length;
   const body=source.slice(start,source.indexOf('\n    });',start));
   let session, reloads=0, settlements=0;
@@ -52,7 +52,7 @@ test('same-account token refresh preserves hydration generation and does not req
   assert.equal(queued.length,1);queued[0]();assert.equal(settlements,1);assert.equal(pendingSettles.size,0);
 });
 test('cover lazy-loading, view stability and auth listener cleanup remain intact', () => {
-  const source=readFileSync(new URL('../components/bookshelf-app.js',import.meta.url),'utf8');
+  const source=appSource();
   assert.ok(source.includes("loading={priority ? 'eager' : 'lazy'}"));
   assert.ok(source.includes('listener.subscription.unsubscribe()'));
   assert.ok(source.includes('storageUrlCacheRef.current.clear()'));
@@ -76,3 +76,4 @@ test('delete toast translations and feedback confirmation share the existing com
   assert.ok(source.includes('danger: true'));
   assert.ok(source.includes('aria-invalid='));
 });
+import { appSource } from './app-source.mjs';

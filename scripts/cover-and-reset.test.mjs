@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { has } from './source-text.mjs';
+import { appSource } from './app-source.mjs';
 
-const app = await readFile(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+const app = appSource();
 const confirm = await readFile(new URL('../app/auth/confirm/route.js', import.meta.url), 'utf8');
 
 test('Find Cover is busy while searching and always says what happened', () => {
@@ -36,10 +38,10 @@ test('reset links go to the new-password screen', () => {
 test('share, inbox and detail polish', async () => {
   const social = await readFile(new URL('../components/preview-social.js', import.meta.url), 'utf8');
   const css = await readFile(new URL('../app/social-preview.css', import.meta.url), 'utf8');
-  assert.ok(!social.includes('social-reading-state'), 'share list shows no read/unread line');
-  assert.ok(social.includes("<h3>{t('socialReviewSend')}</h3>"), 'step 3 has a title like the other steps');
-  assert.ok(social.includes("{shownInbox.length>0&&<h3>{t('socialThoughtOfYou')}"), 'no empty recommendations heading');
-  assert.ok(social.includes("'socialNotificationsOne':'socialNotifications'"), 'hub counts notifications');
+  assert.ok(!has(social, 'social-reading-state'), 'share list shows no read/unread line');
+  assert.ok(has(social, "<h3>{t('socialReviewSend')}</h3>"), 'step 3 has a title like the other steps');
+  assert.ok(has(social, "{shownInbox.length>0&&<h3>{t('socialThoughtOfYou')}"), 'no empty recommendations heading');
+  assert.ok(has(social, "'socialNotificationsOne':'socialNotifications'"), 'hub counts notifications');
   assert.match(css, /\.detail-actions button \{ display:inline-flex; align-items:center; justify-content:center;/);
   assert.ok(app.includes("shortLabel: value === 'all' ? t('allShort') : shortLabel"));
 });

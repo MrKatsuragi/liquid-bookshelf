@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
+import { appSource } from './app-source.mjs';
 
-const source = fs.readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+const source = appSource();
 // The themed Dropdown lives in its own module.
 const dropdownSource = fs.readFileSync(new URL('../components/dropdown.js', import.meta.url), 'utf8');
 const dropdownStart = dropdownSource.indexOf('export default function Dropdown(');

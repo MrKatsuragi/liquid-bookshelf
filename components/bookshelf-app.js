@@ -1,10 +1,8 @@
 'use client';
 
-import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { observeTitleVisibility } from '@/lib/ui/viewport-observer';
 import { createLocalObjectUrl, revokeLocalObjectUrl } from '@/lib/ui/local-object-urls';
-import { useFloatingMenu } from './use-floating-menu';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -13,84 +11,38 @@ import {
   BookMarked,
   BookPlus,
   BookOpen,
-  Camera,
-  Check,
-  CheckCircle2,
-  XCircle,
-  CheckSquare,
-  ChevronDown,
   ChevronLeft,
-  ChevronRight,
-  Circle,
-  Download,
-  Eraser,
-  FileText,
-  Eye,
-  EyeOff,
   Globe2,
   Grid2X2,
-  HelpCircle,
   ImageIcon,
   Library,
-  ListChecks,
   SlidersHorizontal,
-  ArrowUpRight,
-  Shield,
-  Settings,
-  LockKeyhole,
-  LogOut,
-  Mail,
-  Menu,
-  Monitor,
-  MoreVertical,
-  Moon,
-  Palette,
-  Pencil,
   Rows3,
-  Search,
-  Share2,
-  Sparkles,
-  Square,
-  Star,
-  Sun,
-  Tag,
-  Trash2,
-  Undo2,
-  Upload,
-  UserCircle,
   UserRound,
-  WandSparkles,
-  X,
-  FlaskConical,
 } from 'lucide-react';
-import FeedbackMenu, { useFeedbackAdmin } from '@/components/feedback-menu';
+import { useFeedbackAdmin } from '@/components/feedback-menu';
 import FeedbackForm from '@/components/feedback-form';
 import ConfirmDialog from '@/components/confirm-dialog';
 import TesterTools from '@/components/tester-tools';
 import LibraryHighlights from '@/components/library-highlights';
-import BookCommunity from '@/components/book-community';
 import { socialNoticeText } from '@/lib/social/messages';
 import { useLiveSocial } from '@/components/live-social';
 import { PreviewSocialPanel, SocialToolbar, usePreviewSocial } from '@/components/preview-social';
 import { FRIENDSHIP_CHANGED_EVENT, MobileTabBar, SHELL_OPEN_EVENT } from '@/components/mobile-tab-bar';
 import { LibrarySearch } from '@/components/library-search';
 import { TesterFab } from '@/components/tester-fab';
-import { ImageAdjuster } from '@/components/image-adjuster';
 import { DesktopChips, DesktopHeader, SideNav } from '@/components/desktop-shell';
-import BookFieldSearch from '@/components/book-field-search';
 import { selectedBookMetadata } from '@/lib/book-search/field-adapters';
 import { canonicalBook } from '@/lib/community/model';
-import { changedBookIds, coverVersion, createPrivateLibraryCache, bookImageIdentity, mergeLibraryManifest } from '@/lib/cache/private-library';
+import { changedBookIds, createPrivateLibraryCache, mergeLibraryManifest } from '@/lib/cache/private-library';
 import { fetchLibraryDelta } from '@/lib/cache/library-sync';
 import { createSignedUrlCache } from '@/lib/ui/signed-url-cache';
 import { localDateKey, previousLocalDateKey, lockDailyBook } from '@/lib/daily-book';
-import BarcodeScanner from '@/components/barcode-scanner';
 import Dropdown from '@/components/dropdown';
 import { blurActiveFormControl } from '@/lib/ui/blur-active-control';
-import { coverCandidateKey } from '@/lib/book-search/candidates';
-import { detectIdentifier, identifierStatusKey, isExactIdentifier } from '@/lib/book-search/identifier';
+import { detectIdentifier } from '@/lib/book-search/identifier';
 import { buildBookSearchRequest } from '@/lib/book-search/request';
-import { countryAppLanguage, countryNames, filterCountryOptions, normalizeCountryCode, shouldAutoDetectCountry } from '@/lib/book-search/country';
+import { countryAppLanguage, normalizeCountryCode, shouldAutoDetectCountry } from '@/lib/book-search/country';
 import { enrichSuggestionCovers, fetchSuggestionCover, withEnrichedCover } from '@/lib/book-search/cover-enrichment';
 import { normalizeSearchLanguage } from '@/lib/book-search/session-language';
 import { isMissingCountryColumnError, mergeProfileData, PROFILE_COUNTRY_SELECT } from '@/lib/profile-persistence';
@@ -102,7 +54,6 @@ import { matchesCredentialSession } from '@/lib/auth/credential-session';
 import { isAuthSessionError, withAuthRetry } from '@/lib/supabase/session-recovery';
 import { createDismissInteractionGuard } from '@/lib/ui/dismiss-interaction-guard';
 import { lockBodyScroll } from '@/lib/ui/body-scroll-lock';
-import { lightHaptic } from '@/lib/ui/haptic';
 import { friendlyErrorKey } from '@/lib/ui/friendly-error';
 import { onboardingDone, TOUR_REVISION_AT } from '@/lib/onboarding';
 import { LEGAL_VERSION } from '@/lib/legal';
@@ -111,14 +62,22 @@ import { BusyLabel } from '@/components/busy-dots';
 import GettingStarted, { checklistModel, markChecklist, readChecklistState } from '@/components/getting-started';
 import { keepFocusedFieldVisible } from '@/lib/ui/keyboard-reveal';
 import { startDismissDebug, recordDismissDebug } from '@/lib/ui/dismiss-debug';
-import { APP_DISPLAY_VERSION, CURRENT_RELEASE_ID, RELEASE_NOTES_URL } from '@/lib/release';
-import { buildDefaultAvatarSvg, defaultAvatarOptions } from '@/lib/ui/default-avatars';
-import { clothColor } from '@/lib/ui/cloth-color';
+import { CURRENT_RELEASE_ID } from '@/lib/release';
 import { profilePath } from '@/lib/profile/view';
 import { foldSearchText } from '@/lib/search-fold';
 import { useReorderAnimation } from '@/lib/ui/reorder-animation';
+import { canUseObjectUrls, formatExportTimestamp, formatSupabaseProfileSyncError, inferMetadataFromTags, isBookDraftDirty, isBookLookupReady, isMetadataTag, isMissingBookIdentifierColumnError, isMissingBookMetadataColumnError, isMissingColumnError, isMissingProfileExperienceColumnError, isPostReleaseAccount, isRecoverySession, isValidUsernameValue, localizeBookLanguageLabel, normalizeBookLanguage, normalizeBookMediaType, normalizeTagList, normalizeTheme, pickRandomDefaultAvatarId, preloadCoverUrl, resolveThemePreference, safeDecodePath, sanitizeFilenamePart } from '@/lib/library-helpers';
+import { Avatar, Cover, PrivateCoverCacheContext, SocialAvatar } from '@/components/book-cover';
+import { AppLogo, OAuthButtons, PasswordField, RecoveryPage, UsernameInput, UsernameSetupPrompt } from '@/components/account-forms';
+import { BulkActionBar, FilterSheet, InteractionDebugPanel, PinnedToolbar, ReleaseSplash } from '@/components/library-panels';
+import { Badges, BookCard } from '@/components/book-card';
+import { AccountMenu } from '@/components/account-menu';
+import { BookModal, LendingDialog } from '@/components/book-modal';
+import { ProfileModal } from '@/components/profile-modal';
+import { OnboardingTour } from '@/components/onboarding-tour';
 
 const supabase = createSupabaseBrowserClient();
+
 const baseTabs = [
   // My Library is every book: owned, lent, borrowed and suggested.
   { id: 'all', name: 'My Library', icon: Library, kind: 'system', group: 'show' },
@@ -127,15 +86,18 @@ const baseTabs = [
   { id: 'lent', name: 'Lent', icon: UserRound, kind: 'system', group: 'ownership' },
   { id: 'borrowed', name: 'Borrowed', icon: BookOpen, kind: 'system', group: 'ownership' },
 ];
+
 // The filter menu lists its filters under these headings, then Select Books under Manage.
 // My Library leads the menu on its own, with no heading.
 // Kinds of book: the side bar lists all three; the phone menu lists them once the library has a
 // comic or a manga.
 const bookTypes = [['book', ['book', '', null, undefined]], ['comics', ['comic', 'graphic_novel']], ['manga', ['manga']]];
+
 function bookMatchesType(book, type) {
   const kinds = bookTypes.find(([id]) => id === type)?.[1];
   return !kinds || kinds.includes(book.media_type);
 }
+
 const emptyDraft = {
   id: null,
   title: '',
@@ -161,6 +123,7 @@ const emptyDraft = {
   tagInput: '',
   metadataTags: [],
 };
+
 const sortOptions = [
   ['recent', 'Recently added'],
   ['title-asc', 'Title A-Z'],
@@ -168,47 +131,24 @@ const sortOptions = [
   ['author-asc', 'Author A-Z'],
   ['author-desc', 'Author Z-A'],
 ];
+
 const viewOptions = [
   ['list', Rows3, 'List'],
   ['medium', Grid2X2, 'Grid'],
   ['cover', ImageIcon, 'Covers'],
 ];
-const searchLanguageOptions = [
-  ['all', 'All Languages', 'All'],
-  ['tr', 'Turkish', 'TR'],
-  ['en', 'English', 'EN'],
-  ['de', 'German', 'DE'],
-];
-const bookLanguageOptions = [
-  ['', ''],
-  ['tr', 'Turkish'],
-  ['en', 'English'],
-  ['de', 'German'],
-  ['other', 'Other'],
-];
-const bookMediaTypeOptions = [
-  ['book', 'mediaBook'],
-  ['comic', 'mediaComic'],
-  ['graphic_novel', 'mediaGraphicNovel'],
-  ['manga', 'mediaManga'],
-];
-const themeOptions = [
-  ['light', Sun, 'Light'],
-  ['dark', Moon, 'Dark'],
-  ['system', Monitor, 'System'],
-];
+
 const bookCoverBucket = 'book-covers';
+
 const themeStorageKey = 'liquid-bookshelf:theme';
+
 const preAuthLanguageKey = 'liquid_bookshelf_language';
+
 const searchLanguageStorageKey = 'liquid-bookshelf:book-search-language';
+
 const currentReleaseId = CURRENT_RELEASE_ID;
-const releaseProfileCutoff = '2026-08-11T00:00:00.000Z';
-const releaseNotesUrl = RELEASE_NOTES_URL;
+
 const largeMetadataKeyPattern = /(profile_?image|image|avatar|photo|picture|pfp)/i;
-const avatarLabelKeys = {
-  'male-1': 'avatarMale1', 'male-2': 'avatarMale2', 'male-3': 'avatarMale3', 'male-4': 'avatarMale4',
-  'female-1': 'avatarFemale1', 'female-2': 'avatarFemale2', 'female-3': 'avatarFemale3', 'female-4': 'avatarFemale4',
-};
 
 function readSearchLanguageSession() {
   try {
@@ -224,20 +164,6 @@ function writeSearchLanguageSession(value) {
   } catch {
     // Session storage can be unavailable in privacy-restricted browsers.
   }
-}
-
-function normalizeUsernameValue(value) {
-  return String(value || '').trim().toLowerCase();
-}
-
-function isValidUsernameValue(value) {
-  const normalized = normalizeUsernameValue(value);
-  return normalized.length >= 3 && normalized.length <= 32 && /^[\p{L}\p{N}_.-]+$/u.test(normalized);
-}
-
-// A typed address with a broken %-escape must not crash the page.
-function safeDecodePath(value = '') {
-  try { return decodeURIComponent(value); } catch { return value; }
 }
 
 function readPreAuthLanguage() {
@@ -257,8 +183,6 @@ function interactionDebugElement(target) {
 function interactionDebugTarget(target) {
   return interactionDebugElement(target)?.dataset.interactionDebug || null;
 }
-
-export const PrivateCoverCacheContext = createContext(null);
 
 // The app stays mounted across / and /u/… (app/(shell)/layout.js). Away from /, it shows that
 // page (a reader's profile) instead of the library but keeps its windows: account settings,
@@ -379,8 +303,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const [profileAvatarPath, setProfileAvatarPath] = useState('');
   const [authIdentities, setAuthIdentities] = useState([]);
   const [onboardingCompleted, setOnboardingCompleted] = useState(false);
-  const [onboardingCompletedAt, setOnboardingCompletedAt] = useState('');
-  const [onboardingSkippedAt, setOnboardingSkippedAt] = useState('');
   const [lastSeenRelease, setLastSeenRelease] = useState('');
   const [profileReady, setProfileReady] = useState(false);
   const [authReady, setAuthReady] = useState(false);
@@ -412,7 +334,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const countryDetectionAttemptRef = useRef('');
   const noticeTimer = useRef(null);
   const selectedBookNoticeTimer = useRef(null);
-  const filterMenuButtonRef = useRef(null);
   const filterMenuRef = useRef(null);
   const accountButtonRef = useRef(null);
   const accountMenuRef = useRef(null);
@@ -786,7 +707,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     return () => media.removeEventListener('change', updateMobileTourLayout);
   }, []);
 
-
   // Phones: while the tour describes Sort & View, its menu is open (and closes again after).
   useEffect(() => {
     if (tourActive && tourTarget === 'arrange-menu') {
@@ -1118,13 +1038,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     event.stopPropagation();
     if (event.type === 'click') event.preventDefault();
     if (event.type === 'click') onDismiss();
-  }
-
-  function closeFilterMenuFromBackdropClick(event) {
-    consumeDismissClick(event, () => {
-      tourOpenedFilterMenu.current = false;
-      setFilterMenuOpen(false);
-    });
   }
 
   function closeAccountMenuFromBackdropClick(event) {
@@ -1673,8 +1586,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     countryDetectionAttemptRef.current = '';
     setAuthIdentities([]);
     setOnboardingCompleted(false);
-    setOnboardingCompletedAt('');
-    setOnboardingSkippedAt('');
     setLastSeenRelease('');
     setProfileReady(false);
     setProfileLoadError('');
@@ -1731,8 +1642,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     setProfileAvatarId('');
     setProfileAvatarPath('');
     setOnboardingCompleted(false);
-    setOnboardingCompletedAt('');
-    setOnboardingSkippedAt('');
     setLastSeenRelease('');
     setUsername('');
   }
@@ -1942,8 +1851,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     setUsername(profile.username || fallbackUsername);
     setAppLanguage(appLanguageOverride || normalizeAppLanguage(profile.app_language || 'en'));
     setOnboardingCompleted(onboardingDone(profile.onboarding_completed_at));
-    setOnboardingCompletedAt(profile.onboarding_completed_at || '');
-    setOnboardingSkippedAt('');
     setLastSeenRelease(profile.last_seen_release || '');
     setProfileAvatarPath(profile.avatar_path || '');
     setProfileAvatarId(profile.avatar_path ? '' : (profile.profile_avatar_id || fallbackAvatarId));
@@ -3211,7 +3118,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     if (value.startsWith('show:')) setReadFilter(value.slice(5));
     else setSortBy(value);
   }
-  const allTabs = localizedTabs;
   const typeLabels = { book: t('mediaBook'), comics: t('filterComics'), manga: t('mediaManga') };
   const typeOptions = bookTypes.map(([value]) => ({ value, label: typeLabels[value], active: typeFilter === value }));
   const chooseType = (value) => setTypeFilter((current) => (current === value ? 'all' : value));
@@ -3511,7 +3417,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     setSelectedIds(new Set(visibleBooks.map((book) => book.id)));
   }
 
-  async function persistOnboardingState(kind) {
+  async function persistOnboardingState() {
     if (!supabase || !session?.user) return false;
     // Never before the tour's revision, so a device clock running behind can't make it repeat.
     const timestamp = new Date(Math.max(Date.now(), Date.parse(TOUR_REVISION_AT))).toISOString();
@@ -3533,12 +3439,10 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       return false;
     }
     setOnboardingCompleted(onboardingDone(data?.onboarding_completed_at));
-    setOnboardingCompletedAt(data?.onboarding_completed_at || timestamp);
-    setOnboardingSkippedAt(kind === 'skipped' ? timestamp : '');
     return true;
   }
 
-  async function finishOnboarding(kind = 'completed') {
+  async function finishOnboarding() {
     const isReplay = tourReplayMode;
     autoOnboardingHandledRef.current = true;
     if (tourOpenedFilterMenu.current) {
@@ -3551,7 +3455,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       setTourReplayMode(false);
       return;
     }
-    await persistOnboardingState(kind);
+    await persistOnboardingState();
   }
 
   const signedOut = configured && !session;
@@ -4150,8 +4054,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             document.body,
           )}
 
-
-
       {configured && session && hydrationState === 'ready' && settingsOpen && createPortal(
         <AccountMenu variant="page" onClose={closeSettings} {...accountPanelProps(closeSettings, setSettingsView)} view={settingsView} setView={setSettingsView} />,
         document.body,
@@ -4385,8 +4287,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         <OnboardingTour
           step={tourStep}
           setStep={setTourStep}
-          onSkip={() => finishOnboarding('skipped')}
-          onFinish={() => finishOnboarding('completed')}
+          onSkip={() => finishOnboarding()}
+          onFinish={() => finishOnboarding()}
           mobileTargets={mobileTourLayout}
           hasBooks={books.length > 0}
           socialEnabled={social.active}
@@ -4413,1463 +4315,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   );
 }
 
-function InteractionDebugPanel({ events, menuOpen, onClear }) {
-  return (
-    <aside className="interaction-debug-panel" aria-live="polite">
-      <div className="interaction-debug-header">
-        <strong>Interaction debug</strong>
-        <button type="button" onClick={onClear}>Clear Log</button>
-      </div>
-      <div className="interaction-debug-state">Menu: {menuOpen ? 'open' : 'closed'}</div>
-      <ol>
-        {events.map((event, index) => (
-          <li key={`${event.timeStamp}-${index}`}>
-            <span>{index + 1}. {event.type}</span>
-            <span>{event.target}</span>
-            <span>{event.pointerType} p:{event.pointerId}</span>
-            <span>{event.menuOpen ? 'open' : 'closed'}</span>
-            <span>{event.editOpen ? `edit:${event.activeEditBookId || 'open'}` : `modal:${event.modal || 'none'}`}</span>
-            <span>{event.currentTarget} @{event.timeStamp}</span>
-            {event.rect && <span>{event.rect}</span>}
-          </li>
-        ))}
-      </ol>
-    </aside>
-  );
-}
-
-function ReleaseSplash({ onContinue, t }) {
-  return createPortal(
-    <div className="modal-backdrop update-splash-backdrop" role="presentation">
-      <section className="glass update-splash" role="dialog" aria-modal="true" aria-labelledby="update-splash-title">
-        <span>{t('whatsNewEyebrow')}</span>
-        <h2 id="update-splash-title">{t('whatsNewTitle')}</h2>
-        <p>{t('whatsNewIntro')}</p>
-        <ul>
-          {/* A release lists only the highlights it has; untranslated keys fall back to their name and are skipped. */}
-          {['whatsNewHighlightExperience', 'whatsNewHighlightLanguages', 'whatsNewHighlightDiscovery', 'whatsNewHighlightCovers', 'whatsNewHighlightProfiles', 'whatsNewHighlightExport', 'whatsNewHighlightEditing']
-            .filter((key) => t(key) !== key)
-            .map((key) => <li key={key}>{t(key)}</li>)}
-        </ul>
-        <div className="confirm-actions">
-          <button
-            type="button"
-            className="ghost-button"
-            onClick={() => window.open(releaseNotesUrl, '_blank', 'noopener,noreferrer')}
-          >
-            {t('viewFullUpdateNotes')}
-          </button>
-          <button type="button" className="primary-button" onClick={onContinue}>
-            {t('gotIt')}
-          </button>
-        </div>
-      </section>
-    </div>,
-    document.body,
-  );
-}
-
-function BulkActionBar({
-  selectedCount,
-  totalVisible,
-  progress,
-  onSelectAll,
-  onClear,
-  onMarkRead,
-  onMarkUnread,
-  onShare,
-  onFindCovers,
-  onMarkLent,
-  onDelete,
-  t,
-}) {
-  const disabled = selectedCount === 0;
-  // Phones show one row; the action groups move into a small menu behind ⋯.
-  const [moreOpen, setMoreOpen] = useState(false);
-  const barRef = useRef(null);
-  useEffect(() => {
-    if (!moreOpen) return undefined;
-    const closeOutside = (event) => { if (!barRef.current?.contains(event.target)) setMoreOpen(false); };
-    const closeOnEscape = (event) => { if (event.key === 'Escape') setMoreOpen(false); };
-    document.addEventListener('pointerdown', closeOutside);
-    document.addEventListener('keydown', closeOnEscape);
-    return () => {
-      document.removeEventListener('pointerdown', closeOutside);
-      document.removeEventListener('keydown', closeOnEscape);
-    };
-  }, [moreOpen]);
-
-  return (
-    <section className="bulk-bar glass" data-tour="bulk-bar" aria-label={t('bulkActions')} ref={barRef}>
-      {progress && <span className="bulk-progress">{progress}</span>}
-      <div className="bulk-actions">
-        <div className="bulk-action-group bulk-selection-group"><span className="bulk-section-label">{t('bulkSelection')}</span><strong>{selectedCount} {t('selected')}</strong><div><button type="button" onClick={onSelectAll} disabled={totalVisible === 0}><ListChecks size={15} /> <span className="bulk-button-label">{t('selectAllVisible')}</span></button><button type="button" className="clear-selection" onClick={onClear} aria-label={t('clearSelection')}><Eraser size={15} /> <span className="bulk-button-label">{t('clearSelection')}</span></button></div></div>
-        <button type="button" className="bulk-more-button" aria-label={t('bulkActions')} aria-expanded={moreOpen} aria-controls="bulk-more-panel" onClick={() => setMoreOpen((open) => !open)}><MoreVertical size={18} /></button>
-        <div id="bulk-more-panel" data-tour="bulk-more" className={`bulk-more-panel ${moreOpen ? 'open' : ''}`} onClick={(event) => { if (event.target.closest('button')) setMoreOpen(false); }}>
-          <div className="bulk-action-group"><span className="bulk-section-label">{t('bulkReadingStatus')}</span><div><button type="button" onClick={onMarkRead} disabled={disabled}><CheckCircle2 size={15} /> {t('markRead')}</button><button type="button" onClick={onMarkUnread} disabled={disabled}><Circle size={15} /> {t('markUnread')}</button></div></div>
-          <div className="bulk-action-group"><span className="bulk-section-label">{t('bulkActionsGroup')}</span><div><button type="button" onClick={onShare} disabled={disabled}><Share2 size={15} /> {t('socialShare')}</button><button type="button" onClick={onFindCovers} disabled={disabled}><WandSparkles size={15} /> {t('autoFindCovers')}</button><button type="button" onClick={onMarkLent} disabled={disabled}><UserRound size={15} /> {t('markLent')}</button></div></div>
-          <div className="bulk-action-group bulk-danger-group"><div><button type="button" className="danger" onClick={onDelete} disabled={disabled}><Trash2 size={16} /> {t('delete')}</button></div></div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function AppLogo() {
-  return (
-    <span className="app-logo" aria-hidden="true">
-      <img src="/liquid-bookshelf-logo.png" alt="" />
-    </span>
-  );
-}
-
-function PinnedToolbar({ children }) {
-  const dock = useRef(null);
-  useLayoutEffect(() => {
-    const node = dock.current;
-    const toolbar = node?.firstElementChild;
-    if (!toolbar) return undefined;
-    // Set on the root: the dock and the sticky selection bar both size from it.
-    const measure = () => document.documentElement.style.setProperty('--toolbar-height', `${toolbar.offsetHeight}px`);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(toolbar);
-    return () => observer.disconnect();
-  }, []);
-  return <div ref={dock} className="toolbar-dock">{children}</div>;
-}
-
-
-// A username box with its availability shown inside it: a green check when it's free, a red cross
-// when it's taken or breaks the rules.
-function UsernameInput({ id, name, value, onChange, status, invalid = false, autoFocus = false, t }) {
-  const bad = status === 'taken' || status === 'invalid';
-  const label = status === 'available' ? t('usernameAvailable') : status === 'taken' ? t('usernameTaken') : status === 'invalid' ? t('usernameRules') : '';
-  return (
-    <span className="username-field">
-      <input id={id} name={name} autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus={autoFocus} value={value} onChange={(event) => onChange(event.target.value)} placeholder={t('username')} aria-invalid={invalid || bad || undefined} aria-describedby={label ? `${id}-status` : undefined} />
-      {label && (
-        <span id={`${id}-status`} className={`username-status-icon ${bad ? 'taken' : 'available'}`} role="img" aria-label={label} title={label}>
-          {bad ? <XCircle size={20} /> : <CheckCircle2 size={20} />}
-        </span>
-      )}
-    </span>
-  );
-}
-
-// Checks a username against the server while it's being typed (debounced).
-function useUsernameAvailability(value, enabled = true) {
-  const [status, setStatus] = useState('idle');
-  useEffect(() => {
-    const trimmed = value.trim();
-    if (!enabled || !trimmed) { setStatus('idle'); return undefined; }
-    if (!isValidUsernameValue(trimmed)) { setStatus('invalid'); return undefined; }
-    const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
-      setStatus('checking');
-      try {
-        const response = await fetch('/api/auth/username-availability', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: trimmed }), signal: controller.signal });
-        const result = await response.json();
-        setStatus(result.available ? 'available' : (result.invalid ? 'invalid' : (result.unavailable || !response.ok ? 'unavailable' : 'taken')));
-      } catch (error) {
-        if (error?.name !== 'AbortError') setStatus('unavailable');
-      }
-    }, 350);
-    return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [value, enabled]);
-  return [status, setStatus];
-}
-
-// First step for accounts without a username (Google sign-ups): choose one before anything else,
-// and accept the Terms in the same step when they haven't yet.
-function UsernameSetupPrompt({ supabase, userId, legalPending, onDone, onSignOut, t }) {
-  const [value, setValue] = useState('');
-  const [accept, setAccept] = useState(false);
-  const [tried, setTried] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const [status, setStatus] = useUsernameAvailability(value);
-  const usernameInvalid = tried && (!isValidUsernameValue(value) || status === 'taken');
-  const legalInvalid = tried && legalPending && !accept;
-
-  async function save(event) {
-    event.preventDefault();
-    if (saving || !supabase) return;
-    setTried(true);
-    setError('');
-    const nextUsername = value.trim();
-    if (!isValidUsernameValue(nextUsername)) { setError(t('usernameRules')); return; }
-    if (status === 'taken') { setError(t('usernameTaken')); return; }
-    if (legalPending && !accept) { setError(t('legalAcceptFirst')); return; }
-    setSaving(true);
-    try {
-      const { error: saveError } = await supabase.from('profiles').upsert({ user_id: userId, username: nextUsername }).select('username').single();
-      if (saveError) {
-        const taken = saveError.code === '23505' || /profiles_username_ci_key|duplicate|unique/i.test(saveError.message || '');
-        if (taken) setStatus('taken');
-        setError(taken ? t('usernameTaken') : t(friendlyErrorKey(saveError)));
-        return;
-      }
-      let nextUser = null;
-      if (legalPending) {
-        const { data, error: legalError } = await supabase.auth.updateUser({ data: { username: nextUsername, legal_version: LEGAL_VERSION, legal_accepted_at: new Date().toISOString() } });
-        if (legalError) { setError(t(friendlyErrorKey(legalError))); return; }
-        nextUser = data?.user || null;
-      }
-      onDone(nextUsername, nextUser);
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <div className="modal-backdrop legal-prompt-backdrop" role="dialog" aria-modal="true" aria-labelledby="username-setup-title">
-      <form className="legal-prompt username-setup auth-stack" onSubmit={save} noValidate>
-        <h2 id="username-setup-title">{t('usernameSetupTitle')}</h2>
-        <p>{t('usernameSetupBody')}</p>
-        <label className={`auth-field${usernameInvalid ? ' invalid' : ''}`} htmlFor="username-setup-input">
-          {t('username')}
-          <UsernameInput id="username-setup-input" name="username" value={value} onChange={setValue} status={status} invalid={usernameInvalid} autoFocus t={t} />
-        </label>
-        {legalPending && (
-          <label className={`legal-accept${legalInvalid ? ' invalid' : ''}`}>
-            <input type="checkbox" checked={accept} onChange={(event) => setAccept(event.target.checked)} aria-invalid={legalInvalid || undefined} />
-            <span>{t('legalAgreePrefix')} <a href="/terms" target="_blank" rel="noopener">{t('termsOfService')}</a> {t('legalAnd')} <a href="/privacy" target="_blank" rel="noopener">{t('privacyPolicy')}</a>{t('legalAgreeSuffix')}</span>
-          </label>
-        )}
-        {error && <p className="login-error" role="alert">{error}</p>}
-        <div className="legal-prompt-actions">
-          <button type="button" className="ghost-button" onClick={onSignOut} disabled={saving}>{t('signOut')}</button>
-          <button type="submit" className="primary-button" disabled={saving}><BusyLabel busy={saving} label={t('continue')} /></button>
-        </div>
-      </form>
-    </div>
-  );
-}
-
-function PasswordField({ id, name, autoComplete, value, onValueChange, placeholder, visible, onToggle, t, invalid = false, required = false, inputRef: providedInputRef, enterKeyHint }) {
-  const [capsLock, setCapsLock] = useState(false);
-  const generatedId = useId();
-  const warningId = `${id || generatedId}-caps-lock`;
-  const updateCapsLock = event => setCapsLock(Boolean(event.getModifierState?.('CapsLock')));
-  const localInputRef = useRef(null);
-  const inputRef = providedInputRef || localInputRef;
-
-  function toggleVisibility() {
-    const input = inputRef.current;
-    const hadFocus = document.activeElement === input;
-    const selectionStart = input?.selectionStart ?? value.length;
-    const selectionEnd = input?.selectionEnd ?? value.length;
-    onToggle();
-    if (!hadFocus) return;
-    window.requestAnimationFrame(() => {
-      if (document.activeElement !== input) input?.focus({ preventScroll: true });
-      try {
-        input?.setSelectionRange(selectionStart, selectionEnd);
-      } catch {
-        // Some mobile browsers briefly reject selection restoration during a type change.
-      }
-    });
-  }
-
-  return (
-    <span className="password-field">
-      <input
-        ref={inputRef}
-        id={id || generatedId}
-        name={name}
-        autoComplete={autoComplete}
-        value={value}
-        onChange={(event) => onValueChange?.(event.target.value)}
-        placeholder={placeholder}
-        type={visible ? 'text' : 'password'}
-        required={required}
-        enterKeyHint={enterKeyHint}
-        autoCapitalize="none"
-        autoCorrect="off"
-        spellCheck={false}
-        onKeyDown={updateCapsLock}
-        onKeyUp={updateCapsLock}
-        onBlur={() => setCapsLock(false)}
-        aria-describedby={capsLock ? warningId : undefined}
-        aria-invalid={invalid || undefined}
-      />
-      <button
-        type="button"
-        className="password-toggle"
-        aria-label={visible ? t('hidePassword') : t('showPassword')}
-        title={visible ? t('hidePassword') : t('showPassword')}
-        onPointerDown={(event) => event.preventDefault()}
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={toggleVisibility}
-      >
-        {visible ? <EyeOff size={17} /> : <Eye size={17} />}
-      </button>
-      {capsLock && <span id={warningId} className="caps-lock-warning" role="status">{t('capsLockOn')}</span>}
-    </span>
-  );
-}
-
-function OAuthButtons({ onProvider, t }) {
-  return (
-    <div className="oauth-buttons">
-      <button type="button" className="oauth-button" onClick={() => onProvider('google')}>
-        <img className="oauth-provider-mark google" src="/assets/google-icon.jpg" alt="" aria-hidden="true" />
-        {t('continueWithGoogle')}
-      </button>
-    </div>
-  );
-}
-
-function CountryPicker({ value, locale, onChange, t }) {
-  const [query, setQuery] = useState('');
-  const countries = useMemo(() => countryNames(locale), [locale]);
-  const options = useMemo(() => filterCountryOptions(countries, query), [countries, query]);
-  const selected = countries.find((option) => option.code === value);
-  return (
-    <div className="country-picker">
-      <div className="country-picker-current" aria-live="polite">
-        <span>{t('currentCountry')}</span>
-        <strong>{selected?.name || t('countryUnset')}</strong>
-      </div>
-      <input
-        type="search"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder={t('countrySearchPlaceholder')}
-        aria-label={t('countrySearchPlaceholder')}
-      />
-      <div className="country-options" role="listbox" aria-label={t('countryRegion')}>
-        {options.map((option) => (
-          <button
-            type="button"
-            key={option.code}
-            role="option"
-            aria-selected={option.code === value}
-            className={option.code === value ? 'selected' : ''}
-            onClick={() => onChange(option.code)}
-          >
-            <span>{option.name}</span>
-            <small>{option.code}</small>
-            {option.code === value && <Check size={14} />}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function AccountMenu({
-  variant = 'menu',
-  onClose,
-  dismissGuard,
-  onOpenSocial,
-  socialCount,
-  onOpenFeedback,
-  isFeedbackAdmin,
-  refObject,
-  style,
-  view,
-  setView,
-  email,
-  username,
-  profileImage,
-  profileAvatarId,
-  themePreference,
-  onThemeChange,
-  appLanguage,
-  onLanguageChange,
-  countryCode,
-  onCountryChange,
-  onEditProfile,
-  onExport,
-  onReplayTutorial,
-  onOpenTesterTools,
-  testerButtonShown = true,
-  onToggleTesterButton,
-  onSignOut,
-  t,
-}) {
-  const currentCountry = countryNames(appLanguage).find((option) => option.code === countryCode)?.name || t('countryUnset');
-
-  // The menu (computers, from the toolbar picture) and the Settings page share these rows;
-  // the page is a full screen on phones and a panel on computers.
-  const page = variant === 'page';
-  const frame = (children) => page ? (
-    <div className="modal-backdrop settings-backdrop" onClick={(event) => { if (event.target === event.currentTarget) onClose?.(); }}>
-      <section className="settings-page" role="dialog" aria-modal="true" aria-labelledby="settings-title" data-interaction-debug="settings-page">
-        <header className="settings-heading settings-subpage-header">
-          {view !== 'main' && <button type="button" className="icon-button soft settings-back" aria-label={t('back')} title={t('back')} onClick={() => setView('main')}><ChevronLeft size={20} /></button>}
-          <h2 id="settings-title">{view === 'country' ? t('countryRegion') : t('settingsTitle')}</h2>
-          <button type="button" className="icon-button soft" aria-label={t('close')} title={t('close')} onClick={onClose}><X size={19} /></button>
-        </header>
-        <div className="account-menu account-menu-page" ref={refObject}>{children}</div>
-      </section>
-    </div>
-  ) : <div className="account-menu glass" ref={refObject} role="menu" style={style} data-interaction-debug="account-menu">{children}</div>;
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    if (!page) return undefined;
-    const release = lockBodyScroll();
-    const escape = (event) => { if (event.key === 'Escape') closeRef.current?.(); };
-    document.addEventListener('keydown', escape);
-    return () => { release(); document.removeEventListener('keydown', escape); };
-  }, [page]);
-
-  if (view === 'country') {
-    return frame(
-      <>
-        {!page && <button type="button" className="account-back-row" onClick={() => setView('main')}>
-          <ChevronRight size={15} />
-          {t('countryRegion')}
-        </button>}
-        <div className="account-menu-section account-country-section">
-          <CountryPicker value={countryCode} locale={appLanguage} onChange={onCountryChange} t={t} />
-        </div>
-      </>
-    );
-  }
-
-  return frame(
-    <>
-      {/* Your picture and name open your profile page; account details are a row below. */}
-      <div className="account-menu-profile">
-        {profilePath(username) ? <Link href={profilePath(username)} className="account-menu-avatar-link" aria-label={t('viewProfile')}><Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} large /></Link> : <Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} large />}
-        <div>
-          <strong>{username || t('profile')}</strong>
-          <span>{email}</span>
-          {profilePath(username) ? <Link href={profilePath(username)}>{t('viewProfile')}</Link> : <button type="button" onClick={onEditProfile}>{t('editYourProfile')}</button>}
-        </div>
-      </div>
-      <div className="account-menu-section">
-        <span className="menu-section-label">{t('menuSettings')}</span>
-        <button type="button" className="account-menu-row" onClick={onEditProfile} role="menuitem">
-          <span><UserRound size={16} /> {t('accountSettings')}</span>
-          <ChevronRight size={15} />
-        </button>
-        {/* Appearance is a three-way switch and Language a dropdown, right in the row. */}
-        <div className="account-menu-row account-setting-row">
-          <span><Palette size={16} /> {t('appearance')}</span>
-          <div className="theme-switch" role="radiogroup" aria-label={t('appearance')}>
-            {themeOptions.map(([value, Icon]) => (
-              <button key={value} type="button" role="radio" aria-checked={(themePreference || 'system') === value} className={(themePreference || 'system') === value ? 'selected' : ''} onClick={() => onThemeChange(value)} aria-label={t(value)} title={t(value)}>
-                <Icon size={16} />
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="account-menu-row account-setting-row">
-          <span><Globe2 size={16} /> {t('language')}</span>
-          <Dropdown className="account-setting-dropdown" menuSize="view" value={appLanguage} options={appLanguages.map(([value, label]) => ({ value, label }))} onChange={onLanguageChange} label={t('language')} dismissGuard={dismissGuard} />
-        </div>
-        <button type="button" className="account-menu-row" onClick={() => setView('country')} role="menuitem">
-          <span><Globe2 size={16} /> {t('countryRegion')}</span>
-          <small>{currentCountry}</small>
-          <ChevronRight size={15} />
-        </button>
-        <button type="button" className="account-menu-row" onClick={onExport} role="menuitem">
-          <span><Download size={16} /> {t('exportLibrary')}</span>
-        </button>
-      </div>
-      {/* Testers and the owner only: the round Tester tools button on or off; the owner also gets
-          the admin page. */}
-      {onOpenTesterTools && (
-        <div className="account-menu-section">
-          <span className="menu-section-label">{t('menuAdmin')}</span>
-          {onToggleTesterButton && (
-            <div className="account-menu-row account-setting-row">
-              <span><FlaskConical size={16} /> {t('testerButtonSetting')}</span>
-              <button type="button" role="switch" aria-checked={testerButtonShown} aria-label={t('testerButtonSetting')} className={testerButtonShown ? 'setting-switch on' : 'setting-switch'} onClick={onToggleTesterButton}><span /></button>
-            </div>
-          )}
-          {isFeedbackAdmin && (
-            <a className="account-menu-row" role="menuitem" href="/admin/feedback">
-              <span><Shield size={16} /> {t('adminPage')}</span>
-              <ArrowUpRight size={15} aria-hidden="true" className="menu-row-opens" />
-            </a>
-          )}
-        </div>
-      )}
-      <FeedbackMenu onOpenFeedback={onOpenFeedback} t={t} />
-      {/* Always within reach, however long the library is. */}
-      <div className="account-menu-section"><span className="menu-section-label">{t('legalMenuLabel')}</span>
-        <a className="account-menu-row" role="menuitem" href="/terms" target="_blank" rel="noopener"><span><FileText size={16} /> {t('termsOfService')}</span></a>
-        <a className="account-menu-row" role="menuitem" href="/privacy" target="_blank" rel="noopener"><span><LockKeyhole size={16} /> {t('privacyPolicy')}</span></a>
-      </div>
-      <div className="account-menu-section danger-section">
-        <span className="menu-section-label">{t('menuAccount')}</span>
-        <button type="button" className="account-menu-row danger" onClick={onSignOut} role="menuitem">
-          <span><LogOut size={16} /> {t('signOut')}</span>
-        </button>
-      </div>
-    </>
-  );
-}
-
-export function BookModal({
-  readOnly = false,
-  onShare,
-  onToggleRead,
-  onDelete,
-  onAddToLibrary,
-  notesStore,
-  mode,
-  communityEntity,
-  communityMode = 'live',
-  locale,
-  viewerProfile,
-  onEditMode,
-  onCancelEdit,
-  onBack,
-  draft,
-  setDraft,
-  setBookLookup,
-  searchLanguage,
-  countryCode,
-  onSearchLanguageChange,
-  setSuggestionsOpen,
-  suggestions,
-  coverCandidates,
-  lookupLoading,
-  onLookupIdentifier,
-  onSelectSuggestion,
-  dismissGuard,
-  onOutsideDismiss,
-  onClose,
-  onSubmit,
-  t,
-}) {
-  const [coverUploadError, setCoverUploadError] = useState('');
-  const [saving, setSaving] = useState(false);
-  const savingRef = useRef(false);
-  // Title and author are required: after a save attempt, empty ones show a themed message.
-  const [triedSave, setTriedSave] = useState(false);
-  const titleMissing = triedSave && !draft.title?.trim();
-  const authorMissing = triedSave && !draft.author?.trim();
-  const [scannerOpen, setScannerOpen] = useState(false);
-  const [identifierLookupLoading, setIdentifierLookupLoading] = useState(false);
-  const [identifierMessage, setIdentifierMessage] = useState('');
-  const identifierLookupAbortRef = useRef(null);
-  const lastScannedIdentifierRef = useRef('');
-  const orderedCoverCandidates = useMemo(() => coverPickerCandidates(coverCandidates), [coverCandidates]);
-  const searchLanguageDropdownOptions = searchLanguageOptions.map(([value, label, shortLabel]) => ({
-    value,
-    label: value === 'all' ? t('allEditions') : localizeBookLanguageLabel(value, t) || label,
-    shortLabel: value === 'all' ? t('allShort') : shortLabel,
-  }));
-  const bookLanguageDropdownOptions = bookLanguageOptions.map(([value]) => ({
-    value,
-    label: value ? localizeBookLanguageLabel(value, t) : t('languageUnknown'),
-  }));
-  const mediaTypeDropdownOptions = bookMediaTypeOptions.map(([value, labelKey]) => ({
-    value,
-    label: t(labelKey),
-  }));
-  useEffect(() => {
-    suggestions.slice(0, 5).forEach((book) => preloadCoverUrl(book.displayCover || book.cover_url));
-  }, [suggestions]);
-  useEffect(() => { recordDismissDebug('book-mount'); return () => { recordDismissDebug('book-cleanup'); identifierLookupAbortRef.current?.abort(); }; }, []);
-  const coverPreviewBook = {
-    ...draft,
-    cover_url: draft.coverPreviewUrl || (draft.removeCover ? '' : (draft.cover_display_url || draft.cover_url)),
-  };
-
-  function dismissOnce(event) {
-    recordDismissDebug('book-dismiss-request', { mode, inFlight:dismissGuard.isDismissing(), bookSelected:Boolean(draft.id) });
-    dismissGuard.request(event, onClose);
-  }
-
-  function handleBackdropInteraction(event) {
-    if (event.target !== event.currentTarget) return;
-    const dismiss = (clickEvent) => {
-      onOutsideDismiss?.();
-      dismissOnce(clickEvent || event);
-    };
-    if (event.type === 'pointerdown') dismissGuard?.mark(event, dismiss);
-    event.stopPropagation();
-    if (event.type === 'click') {
-      event.preventDefault();
-      dismiss();
-    }
-  }
-
-  function clearBackdropInteraction(event) {
-    dismissGuard?.clear();
-    event.stopPropagation();
-  }
-
-  async function selectCoverFile(file) {
-    setCoverUploadError('');
-    if (!file) return;
-    if (!file.type?.startsWith('image/')) {
-      setCoverUploadError(t('chooseImageFile'));
-      return;
-    }
-    try {
-      const previewUrl = await createLocalImagePreview(file);
-      revokeLocalObjectUrl(draft.coverPreviewUrl);
-      setDraft((currentDraft) => ({
-        ...currentDraft,
-        coverFile: file,
-        coverPreviewUrl: previewUrl,
-        cover_url: '',
-        cover_path: '',
-        cover_display_url: '',
-        removeCover: false,
-      }));
-    } catch {
-      setCoverUploadError(t('chooseImageFile'));
-      setDraft((currentDraft) => ({
-        ...currentDraft,
-        coverFile: file,
-        coverPreviewUrl: '',
-        cover_url: '',
-        cover_path: '',
-        cover_display_url: '',
-        removeCover: false,
-      }));
-    }
-  }
-
-  async function submitIdentifier(detected) {
-    if (!isExactIdentifier(detected) || !isBookLookupReady(detected)) {
-      setIdentifierMessage(t('invalidIdentifier'));
-      return;
-    }
-
-    identifierLookupAbortRef.current?.abort();
-    const controller = new AbortController();
-    identifierLookupAbortRef.current = controller;
-    setIdentifierLookupLoading(true);
-    setIdentifierMessage(t(detected.lookup === 'isbn' ? 'lookingUpEdition' : 'lookingUpIdentifier'));
-    try {
-      const result = await onLookupIdentifier(detected, controller.signal);
-      setIdentifierMessage(result.found
-        ? ''
-        : t(detected.lookup === 'isbn' ? 'isbnMetadataNotFound' : 'barcodeMetadataNotFound'));
-    } catch (error) {
-      if (error.name !== 'AbortError') setIdentifierMessage(error.message || t('bookSearchFailed'));
-    } finally {
-      if (!controller.signal.aborted) setIdentifierLookupLoading(false);
-    }
-  }
-
-  async function handleScannedIdentifier(detected) {
-    const scanKey = `${detected.type}:${detected.value}`;
-    if (lastScannedIdentifierRef.current === scanKey) return;
-    lastScannedIdentifierRef.current = scanKey;
-    setScannerOpen(false);
-    setBookLookup(detected.value);
-    setSuggestionsOpen(false);
-    setDraft((current) => ({
-      ...current,
-      isbn: detected.lookup === 'isbn' ? detected.value : current.isbn,
-      barcode: detected.lookup === 'isbn' ? current.barcode : detected.value,
-      media_type: detected.lookup === 'comic' ? 'comic' : current.media_type,
-    }));
-    await submitIdentifier(detected);
-  }
-
-  const hasVisibleCover = Boolean(coverPreviewBook.cover_url || draft.cover_path) && !draft.removeCover;
-  // Find Cover: the button is busy while the search runs, then says what it found. A book
-  // without a cover takes the first one found; the others stay below to choose from.
-  // waiting → loading → done → picked | found | none. A cached search never shows loading,
-  // so "waiting" settles on its own.
-  const [coverSearch, setCoverSearch] = useState('');
-  useEffect(() => {
-    if (coverSearch === 'waiting' && lookupLoading) setCoverSearch('loading');
-    else if (coverSearch === 'loading' && !lookupLoading) setCoverSearch('done');
-  }, [coverSearch, lookupLoading]);
-  useEffect(() => {
-    if (coverSearch !== 'waiting') return undefined;
-    const timer = window.setTimeout(() => setCoverSearch((value) => (value === 'waiting' ? 'done' : value)), 700);
-    return () => window.clearTimeout(timer);
-  }, [coverSearch]);
-  useEffect(() => {
-    if (coverSearch !== 'done') return;
-    const first = orderedCoverCandidates[0];
-    const firstUrl = first?.displayCover || first?.cover_url;
-    if (!firstUrl) { setCoverSearch('none'); return; }
-    if (hasVisibleCover) { setCoverSearch('found'); return; }
-    preloadCoverUrl(firstUrl);
-    setDraft({ ...draft, cover_url: firstUrl, cover_path: '', cover_display_url: '', coverFile: null, coverPreviewUrl: '', removeCover: false });
-    setCoverSearch('picked');
-  }, [coverSearch, orderedCoverCandidates, hasVisibleCover, draft, setDraft]);
-  const coverSearching = coverSearch === 'waiting' || coverSearch === 'loading' || coverSearch === 'done';
-  function findCover() {
-    if (coverSearching) return;
-    const query = (draft.isbn || draft.title || '').trim();
-    if (!isBookLookupReady(detectIdentifier(query))) { setCoverSearch('needTitle'); return; }
-    setCoverSearch('waiting');
-    setBookLookup(query);
-    setSuggestionsOpen(true);
-  }
-  const coverSearchMessage = { picked: t('coverFoundApplied'), found: t('coverFoundPick'), none: t('coverNotFound'), needTitle: t('coverNeedsTitle') }[coverSearch] || '';
-
-  // Other covers: under the cover on phones, a left-to-right row under the details on wider screens.
-  const coverPicker = (place) => orderedCoverCandidates.length > 0 && (
-                <div className={`cover-picker picker-${place}`}>
-                  <span>{t('otherCovers')}</span>
-                  <div className="cover-strip" aria-label={t('chooseAnotherCover')}>
-                    {orderedCoverCandidates
-                      .map((book) => {
-                        const coverUrl = book.displayCover || book.cover_url;
-                        return (
-                          <button
-                            type="button"
-                            key={`${book.id}-cover`}
-                            className={draft.cover_url === coverUrl ? 'selected' : ''}
-                            onClick={() => {
-                              preloadCoverUrl(coverUrl);
-                              revokeLocalObjectUrl(draft.coverPreviewUrl);
-                              setDraft({ ...draft, cover_url: coverUrl, cover_path: '', cover_display_url: '', coverFile: null, coverPreviewUrl: '', removeCover: false });
-                            }}
-                            title={t('useCoverFrom', { title: book.displayTitle || book.title })}
-                          >
-                            <Cover book={{ ...book, cover_url: coverUrl }} />
-                          </button>
-                        );
-                      })}
-                  </div>
-                </div>
-  );
-  const externalRating = mode === 'view' ? <ExternalRating isbn={draft.isbn} t={t} /> : null;
-  // Title and author live in the header; the body shows the cover, facts and one row of actions.
-  const detailValues = [[t('publisher'), draft.publisher], [t('language'), draft.language ? localizeBookLanguageLabel(draft.language, t) : ''], [t('year'), draft.publication_year],
-    [t('series'), draft.series ? [draft.series, draft.issue_number && `#${draft.issue_number}`].filter(Boolean).join(' ') : ''], ['ISBN', draft.isbn]].filter(([, value]) => value);
-  const detailMetadata = <div className="book-detail-metadata">
-        <div className="book-detail-cover"><Cover book={coverPreviewBook} large priority full /></div>
-        <Badges detail book={{ ...draft, tags: draft.tags.map(name => ({ id: name, name })) }} t={t} />
-        <dl className="detail-values">{detailValues.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-        <div className="detail-actions" data-tour="detail-actions">{onAddToLibrary && <button type="button" className="soft-button detail-edit detail-add" onClick={onAddToLibrary}><BookPlus size={16} /> {t('addToLibrary')}</button>}{!readOnly && <button type="button" className="soft-button detail-edit" onClick={onEditMode}><Pencil size={16} /> {t('edit')}</button>}{onShare && <button type="button" className="soft-button detail-share" onClick={onShare}><Share2 size={16} /> {t('socialShare')}</button>}{onToggleRead && <button type="button" className="soft-button detail-read" aria-pressed={Boolean(draft.is_read)} onClick={onToggleRead}>{draft.is_read ? <Circle size={16} /> : <CheckCircle2 size={16} />} {draft.is_read ? t('markUnread') : t('markRead')}</button>}{onDelete && <button type="button" className="soft-button detail-delete danger" onClick={onDelete}><Trash2 size={16} /> {t('delete')}</button>}</div>
-      </div>;
-
-  if (mode === 'view') return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={draft.title}
-    onPointerDown={handleBackdropInteraction} onPointerUp={event => { if (event.target === event.currentTarget) event.stopPropagation(); }} onPointerCancel={clearBackdropInteraction} onClick={handleBackdropInteraction}>
-    <section className="book-modal glass book-detail" onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
-      <div className="modal-header detail-featured-header"><SlidingTitle title={draft.title} author={draft.author} /><button type="button" className="icon-button soft" onClick={dismissOnce} aria-label={t('close')}><X size={18} /></button></div>
-      <div className="modal-layout book-experience-layout">{readOnly ? <><div className="book-details-column">{detailMetadata}{externalRating}</div>{onAddToLibrary ? <aside className="preview-recommendation-note detail-about"><h3>{t('aboutThisBook')}</h3><p>{draft.description || t('noDescription')}</p></aside> : <aside className="preview-recommendation-note"><h3>{t('socialSuggestionTitle')}</h3><p>{t('socialSuggestionBody')}</p><p>{t('socialSuggestionFooter')}</p></aside>}</> : <BookCommunity metadata={detailMetadata} ratingExtra={externalRating} notes={notesStore && draft.id ? <BookNotes key={draft.id} bookId={draft.id} store={notesStore} t={t} /> : null} t={t} communityMode={communityMode} entity={communityEntity} viewerProfile={viewerProfile} renderAvatar={profile => <Avatar username={profile.username} avatarId={profile.avatarId} src={profile.avatarUrl} />} />}</div>
-    </section>
-  </div>;
-
-  return (
-    <div
-      className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      data-interaction-debug={mode === 'edit' ? 'edit-backdrop' : 'add-backdrop'}
-      onPointerDown={handleBackdropInteraction}
-      onPointerUp={(event) => {
-        if (event.target === event.currentTarget) event.stopPropagation();
-      }}
-      onPointerCancel={clearBackdropInteraction}
-      onClick={handleBackdropInteraction}
-    >
-      <form
-        className="book-modal glass book-editor"
-        data-interaction-debug={mode === 'edit' ? 'edit-dialog' : 'add-dialog'}
-        onClick={(event) => event.stopPropagation()}
-        onSubmit={async event => {
-          event.preventDefault();
-          if (savingRef.current) return;
-          setTriedSave(true);
-          if (!draft.title?.trim() || !draft.author?.trim()) return;
-          savingRef.current = true; setSaving(true);
-          try { await onSubmit(event); } finally { savingRef.current = false; setSaving(false); }
-        }}
-        onPointerDown={(event) => event.stopPropagation()}
-      >
-        <div className="modal-header editor-header">
-          {onBack && <button type="button" className="icon-button soft editor-back" onClick={onBack} aria-label={t('back')} title={t('back')}><ChevronLeft size={18} /></button>}
-          <h2>{mode === 'add' ? t('addBook') : t('editBook')}</h2>
-          <button type="button" className="icon-button soft" onClick={dismissOnce} title={t('close')}>
-            <X size={18} />
-          </button>
-        </div>
-
-        <div className="modal-layout book-experience-layout metadata-only-layout">
-          <div className="edit-panel">
-            <div className="selected-book-editor">
-              {/* The cover, its buttons, and Find Cover's result right under them. */}
-              <div className="editor-cover-column">
-              <div className="editable-cover" data-tour="add-cover">
-                <Cover book={coverPreviewBook} large priority full />
-                <div className="cover-overlay-actions">
-                  <button type="button" className="cover-overlay-button" title={t('findCover')} aria-label={t('findCover')} aria-busy={coverSearching} disabled={coverSearching} onClick={findCover}><WandSparkles size={16} /><span className="cover-action-label"><BusyLabel busy={coverSearching} label={t('findCover')} busyLabel={t('coverSearching')} /></span></button>
-                  <label className="cover-overlay-button" title={t('uploadCover')} aria-label={t('uploadCover')}>
-                    <Upload size={16} />
-                    <span className="cover-action-label">{t('uploadCover')}</span>
-                    <input type="file" accept="image/*" onChange={(event) => selectCoverFile(event.target.files?.[0])} />
-                  </label>
-                  {mode === 'edit' && hasVisibleCover && (
-                    <button
-                      type="button"
-                      className="cover-overlay-button danger"
-                      onClick={() => {
-                        revokeLocalObjectUrl(draft.coverPreviewUrl);
-                        setDraft({ ...draft, cover_url: '', cover_path: '', cover_display_url: '', coverFile: null, coverPreviewUrl: '', removeCover: true });
-                      }}
-                      title={t('removeCover')}
-                      aria-label={t('removeCover')}
-                    >
-                      <Trash2 size={16} />
-                      <span className="cover-action-label">{t('removeCover')}</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-              {coverSearchMessage && <p className={coverSearch === 'none' || coverSearch === 'needTitle' ? 'cover-search-message warning' : 'cover-search-message'} role="status">{coverSearchMessage}</p>}
-              {coverPicker('phone')}
-              </div>
-              <div className="selected-book-fields" data-tour="add-fields">
-                <BookFieldSearch field="title" label={t('title')} listLabel={t('fieldSuggestionsLabel', { label: t('title') })} value={draft.title} locale={locale} language={searchLanguage} country={countryCode}
-                  placeholder={t('titleSearchPlaceholder')} searchingText={t('fieldSearching')} noMatchesText={t('fieldNoMatches')} unavailableText={t('fieldSearchUnavailable')}
-                  requiredText={t('fieldRequired')} error={titleMissing ? t('titleRequiredError') : ''}
-                  inputAction={onSearchLanguageChange && (
-                    <Dropdown
-                      className="search-language-control"
-                      value={searchLanguage}
-                      options={searchLanguageDropdownOptions}
-                      onChange={onSearchLanguageChange}
-                      label={t('bookSearchLanguage')}
-                      dismissGuard={dismissGuard}
-                      compact
-                    />
-                  )}
-                  onChange={title => { setSuggestionsOpen(false); setDraft(current => ({ ...current, title })); }} onSelect={onSelectSuggestion} />
-                <BookFieldSearch field="author" label={t('author')} listLabel={t('fieldSuggestionsLabel', { label: t('author') })} value={draft.author} locale={locale} language={searchLanguage} country={countryCode}
-                  placeholder={t('authorSearchPlaceholder')} searchingText={t('fieldSearching')} noMatchesText={t('fieldNoMatches')} unavailableText={t('fieldSearchUnavailable')}
-                  requiredText={t('fieldRequired')} error={authorMissing ? t('authorRequiredError') : ''}
-                  onChange={author => setDraft(current => ({ ...current, author }))} onSelect={onSelectSuggestion} />
-
-            <div className="metadata-grid">
-              <div className="editor-field field-half">
-                {t('publisher')}
-                <input aria-label={t('publisher')} placeholder={t('publisherPlaceholder')} value={draft.publisher || ''} onChange={(event) => setDraft({ ...draft, publisher: event.target.value })} />
-              </div>
-              <div className="editor-field field-half">
-                {t('isbn')}
-                <div className="isbn-control"><input aria-label={t('isbn')} placeholder={t('isbnPlaceholder')} value={draft.isbn || ''} onChange={(event) => setDraft({ ...draft, isbn: event.target.value })} inputMode="numeric" /><div className="isbn-actions"><button type="button" className="icon-button soft" aria-label={t('scanBarcode')} onClick={() => { lastScannedIdentifierRef.current = ''; setScannerOpen(!scannerOpen); }}><Camera size={18} /></button></div></div>
-              </div>
-              <div className="editor-field field-third">
-                {t('language')}
-                <Dropdown
-                  value={draft.language || ''}
-                  options={bookLanguageDropdownOptions}
-                  onChange={(nextValue) => setDraft({ ...draft, language: nextValue })}
-                  label={t('language')}
-                  dismissGuard={dismissGuard}
-                />
-              </div>
-              {/* Language, media type and year share one row on wider screens. */}
-              <div className="editor-field field-third">
-                {t('mediaType')}
-                <Dropdown
-                  value={draft.media_type || 'book'}
-                  options={mediaTypeDropdownOptions}
-                  onChange={(nextValue) => setDraft({ ...draft, media_type: nextValue })}
-                  label={t('mediaType')}
-                  dismissGuard={dismissGuard}
-                />
-              </div>
-              <div className="editor-field field-third">{t('year')}<input aria-label={t('year')} placeholder={t('yearPlaceholder')} inputMode="numeric" value={draft.publication_year || ''} onChange={event => setDraft({ ...draft, publication_year: event.target.value })} /></div>
-              {/* Series and issue only matter for comics and manga; they ease in when chosen. */}
-              {['comic', 'graphic_novel', 'manga'].includes(draft.media_type) && <><div className="editor-field field-half editor-reveal">{t('series')}<input aria-label={t('series')} placeholder={t('seriesPlaceholder')} value={draft.series || ''} onChange={event => setDraft({ ...draft, series: event.target.value })} /></div><div className="editor-field field-half editor-reveal">{t('issueNumber')}<input aria-label={t('issueNumber')} placeholder={t('issuePlaceholder')} value={draft.issue_number || ''} onChange={event => setDraft({ ...draft, issue_number: event.target.value })} /></div></>}
-            </div>
-
-              </div>
-              {coverPicker('wide')}
-            </div>
-
-            {identifierMessage && <p role="status">{identifierMessage}</p>}
-            {scannerOpen && <BarcodeScanner onDetected={handleScannedIdentifier} onClose={() => setScannerOpen(false)} t={t} />}
-
-            {coverUploadError && <p className="profile-error">{coverUploadError}</p>}
-
-            {/* "Your copy": where the book is and whether it's read, as two labelled questions. */}
-            <section className="editor-status-section" aria-labelledby="editor-status-title">
-              <h3 id="editor-status-title">{t('statusSectionTitle')}</h3>
-              <fieldset className="shelf-status-field editor-status-group"><legend>{t('statusWhereLabel')}</legend><div className="status-row">
-              <StatusChoice draft={draft} setDraft={setDraft} value="owned" icon={<Library size={17} />} label={t('owned')} />
-              <StatusChoice draft={draft} setDraft={setDraft} value="borrowed" icon={<BookOpen size={17} />} label={t('borrowed')} />
-              <StatusChoice draft={draft} setDraft={setDraft} value="lent" icon={<UserRound size={17} />} label={t('lent')} />
-              <StatusChoice draft={draft} setDraft={setDraft} value="suggested" icon={<Sparkles size={17} />} label={t('socialSuggested')} />
-            </div><small className="editor-status-hint">{t({ owned: 'statusHintOwned', borrowed: 'statusHintBorrowed', lent: 'statusHintLent', suggested: 'statusHintSuggested' }[draft.status] || 'statusHintOwned')}</small>
-            {draft.status === 'lent' && (
-              <input
-                className="full-input"
-                value={draft.lent_to}
-                onChange={(event) => setDraft({ ...draft, lent_to: event.target.value })}
-                placeholder={t('lentToQuestionOne')}
-              />
-            )}</fieldset>
-
-            <fieldset className="editor-status-group"><legend>{t('statusReadingLabel')}</legend>
-            <div className="read-row">
-              <button
-                type="button"
-                className={!draft.is_read ? 'selected unread-choice' : 'unread-choice'}
-                onClick={() => setDraft({ ...draft, is_read: false })}
-              >
-                <Circle size={16} />
-                {t('unread')}
-              </button>
-              <button
-                type="button"
-                className={draft.is_read ? 'selected read-choice' : 'read-choice'}
-                onClick={() => setDraft({ ...draft, is_read: true })}
-              >
-                <CheckCircle2 size={16} />
-                {t('read')}
-              </button>
-            </div></fieldset>
-            </section>
-
-            <div className="editor-field">
-              <span className="label-with-icon">
-                <Tag size={14} /> {t('tags')}
-              </span>
-              <TagEditor
-                tags={draft.tags}
-                inputValue={draft.tagInput}
-                onChange={(nextTags, nextInput = draft.tagInput) =>
-                  setDraft({ ...draft, tags: nextTags, tagInput: nextInput })
-                }
-                t={t}
-              />
-            </div>
-
-            <div className="editor-actions"><button type="button" className="soft-button" onClick={mode === 'edit' ? onCancelEdit : dismissOnce} disabled={saving}>{t('cancel')}</button><button type="submit" className="primary-button" disabled={saving}>
-              <BusyLabel busy={saving} busyLabel={t('saving')}><Check size={18} /> {mode === 'add' ? t('saveBook') : t('saveChanges')}</BusyLabel>
-            </button></div>
-          </div>
-        </div>
-      </form>
-    </div>
-  );
-}
-
-function MarqueeBookTitle({ title }) {
-  const frameRef = useRef(null);
-  const textRef = useRef(null);
-  useLayoutEffect(() => {
-    const frame = frameRef.current;
-    const text = textRef.current;
-    if (!frame || !text) return undefined;
-    let visible = false, pendingFrame = 0, measuredWidth = 0;
-    const measure = () => {
-      pendingFrame = 0;
-      if (!visible || !frame.isConnected || !frame.clientWidth || measuredWidth === frame.clientWidth) return;
-      measuredWidth = frame.clientWidth;
-      const computed = getComputedStyle(text);
-      const probe = document.createElement('span');
-      probe.textContent = title;
-      Object.assign(probe.style, { position:'fixed', visibility:'hidden', pointerEvents:'none', left:'-10000px', top:'0', width:`${frame.clientWidth}px`, height:'auto', whiteSpace:'normal', display:'block', font:computed.font, lineHeight:computed.lineHeight });
-      document.body.append(probe);
-      const lineHeight = Number.parseFloat(computed.lineHeight) || 18;
-      const exceedsTwoLines = probe.getBoundingClientRect().height > lineHeight * 2 + 1;
-      Object.assign(probe.style, { width:'max-content', whiteSpace:'nowrap' });
-      const overflow = Math.ceil(probe.getBoundingClientRect().width - frame.clientWidth);
-      probe.remove();
-      frame.classList.toggle('is-overflowing', exceedsTwoLines && overflow > 2);
-      frame.style.setProperty('--title-travel', `${Math.max(0, overflow)}px`);
-      frame.style.setProperty('--title-duration', `${Math.max(7, overflow / 40 + 3)}s`);
-    };
-    const schedule = () => {
-      if (!visible || pendingFrame) return;
-      pendingFrame = requestAnimationFrame(measure);
-    };
-    const stopVisibility = observeTitleVisibility(frame, next => {
-      visible = next;
-      frame.classList.toggle('is-title-visible', next);
-      if (next) schedule();
-    });
-    const observer = new ResizeObserver(schedule);
-    observer.observe(frame);
-    return () => { observer.disconnect(); stopVisibility(); cancelAnimationFrame(pendingFrame); };
-  }, [title]);
-  return <h2 ref={frameRef} className="cover-title-marquee"><span ref={textRef}>{title}</span></h2>;
-}
-
-// One-line "Title – Author" header. When it doesn't fit, it slides slowly to the end and back,
-// pausing at both ends (CSS keyframes in book-experience.css); reduced motion shows an ellipsis.
-function SlidingTitle({ title, author }) {
-  const frameRef = useRef(null);
-  const textRef = useRef(null);
-  useEffect(() => {
-    const frame = frameRef.current, text = textRef.current;
-    if (!frame || !text || typeof ResizeObserver === 'undefined') return undefined;
-    const measure = () => {
-      // scrollWidth includes the span's 22px end padding (see .sliding-title in CSS): a title
-      // that only reaches into the padding still fits and doesn't slide.
-      const travel = Math.ceil(text.scrollWidth - frame.clientWidth);
-      frame.classList.toggle('is-sliding', travel > 22);
-      frame.style.setProperty('--slide-travel', `${Math.max(0, travel)}px`);
-      // About 28px per second each way, plus the pauses at both ends.
-      frame.style.setProperty('--slide-duration', `${(2 * Math.max(0, travel)) / 28 + 4}s`);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(frame);
-    return () => observer.disconnect();
-  }, [title, author]);
-  return <h2 ref={frameRef} className="sliding-title" title={author ? `${title} – ${author}` : title}>
-    <span ref={textRef}>{title}{author && <span className="sliding-title-author"> – {author}</span>}</span>
-  </h2>;
-}
-
-export function BookCard({
-  readOnly = false,
-  index = 0,
-  book,
-  viewMode,
-  menuOpen,
-  onToggleMenu,
-  onOpen,
-  onEdit,
-  onDelete,
-  onStatus,
-  onReadStatus,
-  onShare,
-  onFindCover,
-  selectionMode,
-  selected,
-  onSelect,
-  onEnterSelection,
-  t,
-}) {
-  const cardRef = useRef(null);
-  const pressTimer = useRef(null);
-  const pressStart = useRef(null);
-  const longPressRef = useRef(false);
-
-  // Press-and-hold on touch (and right-click or the context-menu key elsewhere) opens
-  // the quick menu; there is no visible menu button on the card.
-  function startPress(event) {
-    if (readOnly || event.pointerType === 'mouse') return;
-    longPressRef.current = false;
-    pressStart.current = { x: event.clientX, y: event.clientY };
-    window.clearTimeout(pressTimer.current);
-    pressTimer.current = window.setTimeout(() => {
-      longPressRef.current = true;
-      navigator.vibrate?.(12);
-      if (!menuOpen) onToggleMenu();
-    }, 480);
-  }
-
-  function movePress(event) {
-    const start = pressStart.current;
-    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) endPress();
-  }
-
-  function endPress() {
-    window.clearTimeout(pressTimer.current);
-    pressStart.current = null;
-  }
-
-  return (
-    <article
-      ref={cardRef}
-      className={`book-card glass ${viewMode} ${selected ? 'selected' : ''}${menuOpen ? ' menu-open' : ''}`}
-      data-book-id={readOnly || selectionMode ? undefined : book.id}
-      data-flip-id={book.id}
-      data-tour={index === 0 ? 'book-card' : undefined}
-      data-interaction-debug="book-card"
-      role="button"
-      tabIndex={selectionMode ? -1 : 0}
-      onClick={() => {
-        if (selectionMode) {
-          onSelect();
-          return;
-        }
-        if (longPressRef.current) return;
-        lightHaptic();
-        onOpen?.();
-      }}
-      onKeyDown={(event) => {
-        if (selectionMode || event.target !== event.currentTarget) return;
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          onOpen?.();
-        }
-      }}
-      onContextMenu={(event) => {
-        if (readOnly || selectionMode) return;
-        event.preventDefault();
-        endPress();
-        if (!menuOpen) onToggleMenu();
-      }}
-      onPointerDown={selectionMode ? undefined : startPress}
-      onPointerMove={movePress}
-      onPointerUp={endPress}
-      onPointerCancel={endPress}
-      onPointerLeave={endPress}
-    >
-      {selectionMode && (
-        <button
-          type="button"
-          className="select-book-button"
-          onClick={(event) => {
-            event.stopPropagation();
-            onSelect();
-          }}
-          title={selected ? t('cancel') : t('select')}
-        >
-          {selected ? <CheckSquare size={19} /> : <Square size={19} />}
-        </button>
-      )}
-      {!readOnly && menuOpen && <BookMenu
-        anchorRef={cardRef}
-        book={book}
-        open={menuOpen}
-        onToggle={onToggleMenu}
-        onDelete={onDelete}
-        onStatus={onStatus}
-        onReadStatus={onReadStatus}
-        onShare={onShare}
-        onEdit={onEdit}
-        onFindCover={onFindCover}
-        onSelect={onEnterSelection}
-        disabled={selectionMode}
-        t={t}
-      />}
-      {viewMode !== 'list' && (
-        <div className="book-cover-wrap">
-          <Cover book={book} large priority={index < 6} />
-        </div>
-      )}
-      <div className="book-info" data-interaction-debug="book-card-edit-trigger">
-        {viewMode === 'list' ? (
-          <>
-            <div className="list-title-line">
-              <h2>{book.title}</h2>
-              <span className="list-author">- {book.author}</span>
-            </div>
-            <Badges book={book} compact t={t} />
-          </>
-        ) : (
-          <>
-            {viewMode === 'cover' ? <MarqueeBookTitle title={book.title} /> : <h2>{book.title}</h2>}
-            <p>{book.author}</p>
-            <Badges book={book} t={t} />
-          </>
-        )}
-      </div>
-    </article>
-  );
-}
-
-// The quick menu for one book, anchored to its card (opened by press-and-hold or right-click).
-function BookMenu({ anchorRef, book, open, onToggle, onDelete, onStatus, onReadStatus, onShare, onEdit, onSelect, t }) {
-  const popup = useRef(null);
-  useFloatingMenu(open, anchorRef, popup);
-  function navigateMenu(event) {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      onToggle();
-      anchorRef.current?.focus();
-      return;
-    }
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const items = [...popup.current.querySelectorAll('button:not([disabled])')];
-    const current = items.indexOf(document.activeElement);
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (current + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-    items[next]?.focus();
-  }
-  function runMenuAction(event, action) {
-    event.preventDefault();
-    event.stopPropagation();
-    action();
-  }
-
-  return (
-    <>
-      {open && createPortal(
-        <div ref={popup} className="menu-popover" role="menu" onKeyDown={navigateMenu} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} aria-label={t("bookActions")} data-book-menu-id={book.id} data-interaction-debug="menu">
-          {/* On phones the menu is a bottom sheet, away from the card: name the book it acts on. */}
-          <div className="menu-popover-book" aria-hidden="true"><Cover book={book} /><span><strong>{book.title}</strong><small>{book.author}</small></span></div>
-          {onShare && <button role="menuitem" onClick={(event) => runMenuAction(event, onShare)} type="button"><Share2 size={15} /> {t('socialShare')}</button>}
-          <button role="menuitem" onClick={(event) => runMenuAction(event, () => onReadStatus(!book.is_read))} type="button">{book.is_read ? <Circle size={15} /> : <CheckCircle2 size={15} />}{book.is_read ? t('markUnread') : t('markRead')}</button>
-          {(book.status === 'suggested' || book.preview_suggested) && <button role="menuitem" onClick={(event) => runMenuAction(event, () => onStatus('owned'))} type="button"><Library size={15} /> {t('socialMarkOwned')}</button>}
-          <button role="menuitem" onClick={(event) => runMenuAction(event, onEdit)} type="button"><Pencil size={15} /> {t('edit')}</button>
-          <button role="menuitem" onClick={(event) => runMenuAction(event, onSelect)} type="button"><CheckSquare size={15} /> {t('select')}</button>
-          {onDelete && <button role="menuitem" onClick={(event) => runMenuAction(event, onDelete)} className="danger menu-delete" type="button"><Trash2 size={15} /> {t('delete')}</button>}
-        </div>, document.body
-      )}
-    </>
-  );
-}
-
-const mediaTypeLabelKeys = { comic: 'mediaComic', graphic_novel: 'mediaGraphicNovel', manga: 'mediaManga' };
-
-function Badges({ book, compact = false, detail = false, readOnly = false, t }) {
-  const visibleTags = (Array.isArray(book.tags) ? book.tags : []).map(tag => typeof tag === 'string' ? { name: tag } : tag).filter((tag) => tag?.name && !isMetadataTag(tag.name));
-  const shownTags = compact ? [] : visibleTags.slice(0, 3);
-  const extraTagCount = compact ? 0 : visibleTags.length - shownTags.length;
-  const readLabel = <>{book.is_read ? <CheckCircle2 size={11} /> : <Circle size={11} />}{book.is_read ? t('read').toUpperCase() : t('unread').toUpperCase()}</>;
-  const mediaLabelKey = mediaTypeLabelKeys[book.media_type];
-  return (
-    <div className="badges">
-      {/* A label only: tapping it used to switch Read/Unread, which was too easy to hit by
-          accident on phones. Read/Unread lives in the hold menu and Book Detail. */}
-      <span className={book.is_read ? 'badge read' : 'badge unread'}>{readLabel}</span>
-      {readOnly ? null : <>
-      {mediaLabelKey && <span className="badge media">{t(mediaLabelKey).toUpperCase()}</span>}
-      {(book.preview_suggested || book.status === 'suggested') && <span className="badge suggested">{t('socialSuggested')}</span>}
-      {book.status === 'borrowed' && (
-        <span className="badge borrowed">
-          <BookOpen size={11} /> {t('borrowed').toUpperCase()}
-        </span>
-      )}
-      {book.status === 'lent' && (
-        <span className="badge lent">
-          <UserRound size={11} /> {detail ? t('lent').toUpperCase() : t('lentTo').toUpperCase()} {!detail && book.lent_to}
-        </span>
-      )}
-      {shownTags.map((tag) => (
-        <span className="badge tag" key={tag.id}>
-          {tag.name}
-        </span>
-      ))}
-      {extraTagCount > 0 && <span className="badge tag">+{extraTagCount}</span>}
-      </>}
-    </div>
-  );
-}
-
-// Private notes for one of the reader's own books, loaded only when the book is opened and
-// saved shortly after typing stops (an empty note deletes its row). Capped at 2,000 characters.
-const notesLimit = 2000;
-function BookNotes({ bookId, store, t }) {
-  const [body, setBody] = useState(''), [state, setState] = useState('loading');
-  const saved = useRef(''), timer = useRef(null), latest = useRef('');
-  useEffect(() => {
-    let active = true;
-    store.load(bookId).then((text) => { if (!active) return; saved.current = text; latest.current = text; setBody(text); setState('idle'); })
-      .catch(() => { if (active) setState('error'); });
-    return () => { active = false; };
-  }, [bookId, store]);
-  const save = useCallback(async () => {
-    window.clearTimeout(timer.current);
-    const text = latest.current.trim();
-    if (text === saved.current.trim()) return;
-    setState('saving');
-    try { await store.save(bookId, text); saved.current = text; setState('saved'); }
-    catch { setState('error'); }
-  }, [bookId, store]);
-  useEffect(() => () => { window.clearTimeout(timer.current); void save(); }, [save]);
-  return <section className="book-notes" aria-label={t('personalNotes')}>
-    <div className="book-notes-head"><h3>{t('personalNotes')}</h3><small aria-live="polite">{state === 'saving' ? t('notesSaving') : state === 'saved' ? t('notesSaved') : state === 'error' ? t('notesError') : t('notesPrivate')}</small></div>
-    <textarea value={body} maxLength={notesLimit} disabled={state === 'loading'} placeholder={t('notesPlaceholder')}
-      onChange={(event) => { setBody(event.target.value); latest.current = event.target.value; window.clearTimeout(timer.current); timer.current = window.setTimeout(save, 900); }}
-      onBlur={save} />
-  </section>;
-}
-
-// Google Books' public rating for the edition (by ISBN), shown beside the community rating.
-function ExternalRating({ isbn, t }) {
-  const [rating, setRating] = useState(null);
-  useEffect(() => {
-    setRating(null);
-    if (!isbn) return undefined;
-    const controller = new AbortController();
-    fetch(`/api/book-rating?isbn=${encodeURIComponent(isbn)}`, { signal: controller.signal })
-      .then((response) => response.ok ? response.json() : null)
-      .then((data) => { if (data?.count > 0) setRating(data); })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [isbn]);
-  if (!rating) return null;
-  return <p className="external-rating"><Star size={14} /> <strong>{rating.average.toFixed(1)}</strong> {t('googleRating', { count: rating.count.toLocaleString() })}</p>;
-}
-
-function TagEditor({ tags, inputValue, onChange, t = (key) => key }) {
-  const inputRef = useRef(null);
-
-  function addTag(value) {
-    const clean = value.trim();
-    if (!clean) return;
-    const exists = tags.some((tag) => normalizeSearchText(tag) === normalizeSearchText(clean));
-    if (exists) {
-      onChange(tags, '');
-      return;
-    }
-    onChange([...tags, clean], '');
-  }
-
-  function removeTag(tagToRemove) {
-    onChange(tags.filter((tag) => tag !== tagToRemove), inputValue);
-  }
-
-  function handleInput(event) {
-    const value = event.target.value;
-    if (value.includes(',')) {
-      const parts = value.split(',');
-      const completed = parts.slice(0, -1);
-      const nextTags = [...tags];
-      completed.forEach((part) => {
-        const clean = part.trim();
-        if (clean && !nextTags.some((tag) => normalizeSearchText(tag) === normalizeSearchText(clean))) {
-          nextTags.push(clean);
-        }
-      });
-      onChange(nextTags, parts.at(-1));
-      return;
-    }
-    onChange(tags, value);
-  }
-
-  function handleKeyDown(event) {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      addTag(inputValue);
-    }
-    if (event.key === 'Backspace' && !inputValue && tags.length > 0) {
-      onChange(tags.slice(0, -1), '');
-    }
-  }
-
-  return (
-    <div className="tag-editor" onClick={() => inputRef.current?.focus()}>
-      {tags.map((tag) => (
-        <span className="tag-chip" key={tag}>
-          {tag}
-          <button type="button" onClick={() => removeTag(tag)} title={t('removeTagTitle', { tag })}>
-            <X size={13} />
-          </button>
-        </span>
-      ))}
-      <input
-        ref={inputRef}
-        aria-label={t('tags')}
-        value={inputValue}
-        onChange={handleInput}
-        onKeyDown={handleKeyDown}
-        onBlur={() => addTag(inputValue)}
-        placeholder={tags.length ? t('addTag') : t('tagPlaceholder')}
-      />
-    </div>
-  );
-}
-
-function StatusChoice({ draft, setDraft, value, icon, label }) {
-  return (
-    <button
-      type="button"
-      className={draft.status === value ? 'selected' : ''}
-      aria-pressed={draft.status === value}
-      onClick={() => setDraft({ ...draft, status: value, lent_to: value === 'lent' ? draft.lent_to : '' })}
-    >
-      {icon}
-      {label}
-    </button>
-  );
-}
-
-function EmailChangePanel({ currentEmail, onBack, onSubmit, t }) {
-  const [newEmail, setNewEmail] = useState('');
-  const [confirming, setConfirming] = useState(false);
-  const [saving, setSaving] = useState(false);
-
-  async function submit(event) {
-    event.preventDefault();
-    if (!confirming) {
-      setConfirming(true);
-      return;
-    }
-    setSaving(true);
-    const saved = await onSubmit(newEmail);
-    setSaving(false);
-    if (!saved) setConfirming(false);
-  }
-
-  return (
-    <form className="profile-edit-section email-change-dialog" onSubmit={submit}>
-        <p className="confirm-message">{t('emailChangeExplanation')}</p>
-        <label className="auth-field" htmlFor="current-email">
-          {t('currentEmail')}
-          <input id="current-email" value={currentEmail} disabled readOnly />
-        </label>
-        <label className="auth-field" htmlFor="new-email">
-          {t('newEmail')}
-          <input
-            id="new-email"
-            value={newEmail}
-            onChange={(event) => {
-              setNewEmail(event.target.value);
-              setConfirming(false);
-            }}
-            type="email"
-            autoComplete="email"
-            placeholder="name@example.com"
-            required
-          />
-        </label>
-        {confirming && <p className="profile-sync-note">{t('emailChangeConfirmation')}</p>}
-        <div className="confirm-actions profile-child-actions">
-          <button type="button" className="ghost-button" onClick={onBack}>
-            <ChevronLeft size={16} /> {t('back')}
-          </button>
-          <button type="submit" className="primary-button" disabled={saving || !newEmail.trim()}>
-            <BusyLabel busy={saving} label={confirming ? t('confirmEmailChange') : t('continue')} busyLabel={t('saving')} />
-          </button>
-        </div>
-      </form>
-  );
-}
-
-function LendingDialog({ request, onClose, onConfirm, t }) {
-  const [lentTo, setLentTo] = useState(request.defaultName || '');
-  const inputRef = useRef(null);
-  const count = request.books.length;
-
-  useEffect(() => {
-    inputRef.current?.focus();
-    function closeOnEscape(event) {
-      if (event.key === 'Escape') onClose();
-    }
-    document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [onClose]);
-
-  function submit(event) {
-    event.preventDefault();
-    if (!lentTo.trim()) return;
-    onConfirm(lentTo);
-  }
-
-  return (
-    <div className="confirm-backdrop lending-backdrop" onPointerDown={onClose}>
-      <form className="confirm-dialog lending-dialog glass" onPointerDown={(event) => event.stopPropagation()} onSubmit={submit}>
-        <h3>{count === 1 ? t('lentToQuestionOne') : t('lentToQuestionMany')}</h3>
-        <label className="auth-field" htmlFor="lent-to-name">
-          {t('name')}
-          <input
-            ref={inputRef}
-            id="lent-to-name"
-            value={lentTo}
-            onChange={(event) => setLentTo(event.target.value)}
-            placeholder={t('personName')}
-          />
-        </label>
-        <div className="confirm-actions">
-          <button type="submit" className="primary-button" disabled={!lentTo.trim()}>
-            {t('markLent')}
-          </button>
-          <button type="button" className="ghost-button" onClick={onClose}>
-            {t('cancel')}
-          </button>
-        </div>
-      </form>
-    </div>
-  );
-}
-
-
 // Books per page in the library: fewer on phones (memory and scrolling), more on computers.
 // Long libraries show this many books at a time (then "Show more"), the same on every screen,
 // so the footer stays within reach.
@@ -5881,16 +4326,21 @@ function bookPageSize() {
 // are saved in the account (profiles.seen_tours, so every device knows) and in the browser.
 // Bump the key's version to show every menu tour again to everyone (v2: v3.1.1).
 const contextTourKey = 'liquid-bookshelf:context-tours-v2';
+
 // The signed-in account's seen tours, or null while unknown or when the column is missing
 // (an older database): then the browser copy alone decides, as before.
 let accountTours = null;
+
 let accountToursUser = '';
+
 function localContextTours() {
   try { return new Set(JSON.parse(localStorage.getItem(contextTourKey) || '[]')); } catch { return new Set(); }
 }
+
 function seenContextTours() {
   return new Set([...localContextTours(), ...(accountTours || [])]);
 }
+
 async function loadAccountTours(userId) {
   accountTours = null;
   accountToursUser = userId;
@@ -5899,18 +4349,22 @@ async function loadAccountTours(userId) {
     if (!error && accountToursUser === userId) accountTours = new Set(Array.isArray(data?.seen_tours) ? data.seen_tours : []);
   } catch { /* Offline or older database: the browser copy decides. */ }
 }
+
 function saveAccountTours() {
   if (!accountTours || !accountToursUser) return;
   supabase.from('profiles').update({ seen_tours: [...accountTours] }).eq('user_id', accountToursUser).then(() => {}, () => {});
 }
+
 function markContextTourSeen(kind) {
   try { localStorage.setItem(contextTourKey, JSON.stringify([...localContextTours().add(kind)])); } catch { /* Storage may be unavailable. */ }
   if (accountTours && !accountTours.has(kind)) { accountTours.add(kind); saveAccountTours(); }
 }
+
 function resetContextTours() {
   try { localStorage.removeItem(contextTourKey); } catch { /* Storage may be unavailable. */ }
   if (accountTours) { accountTours.clear(); saveAccountTours(); }
 }
+
 function contextTourSteps(kind, mobile, t) {
   const step = (target, key, fallbackTarget) => ({ target, fallbackTarget, title: t(`${key}Title`), body: t(key) });
   switch (kind) {
@@ -5924,1062 +4378,5 @@ function contextTourSteps(kind, mobile, t) {
   }
 }
 
-// The first-run tour, or (with customSteps) a short tour of one menu the first time it opens.
-function OnboardingTour({ step, setStep, onSkip, onFinish, onTargetChange, mobileTargets = false, hasBooks = false, socialEnabled = false, customSteps = null, t }) {
-  const [targetRect, setTargetRect] = useState(null);
-  const [cardStyle, setCardStyle] = useState({});
-  const [placementReady, setPlacementReady] = useState(false);
-  const measurementRequestRef = useRef(0);
-  const tourCardRef = useRef(null);
-  const steps = useMemo(
-    () => {
-      if (customSteps) return customSteps;
-      const welcome = { target: null, title: t('tourWelcomeTitle'), body: t('tourWelcome') };
-      const search = { target: 'search', title: t('tourSearchTitle'), body: t('tourSearch') };
-      const library = [
-        ...(hasBooks ? [{ target: 'discovery', title: t('tourDiscoveryTitle'), body: t('tourDiscovery') }] : []),
-        hasBooks
-          ? { target: 'book-card', fallbackTarget: 'controls', title: t('tourBookCardTitle'), body: t('tourBookCard') }
-          : { target: 'empty-library', title: t('tourEmptyLibraryTitle'), body: t('tourEmptyLibrary') },
-      ];
-      // Computers, in the order the eye meets them: search, Add book, Inbox, your picture, then
-      // the chip row once (sort, Read/Unread, ownership and view together), the feed and the books.
-      if (!mobileTargets) return [
-        welcome,
-        search,
-        { target: 'add-book', title: t('tourAddBookTitle'), body: t('tourAddBook') },
-        ...(socialEnabled ? [{ target: 'social-inbox', title: t('tourInboxTitle'), body: t('tourInbox') }] : []),
-        { target: 'profile', title: t('tourProfileTitle'), body: t('tourYou') },
-        { target: 'filters-menu', title: t('tourChipsTitle'), body: t('tourChips') },
-        ...library,
-      ];
-      // Phones: search and the filter sheet at the top, then the bottom bar left to right
-      // (Friends, Add Book, Inbox, You), the feed and the books.
-      return [
-        welcome,
-        search,
-        { target: 'arrange-menu', fallbackTarget: 'arrange', title: t('tourChipsTitle'), body: t('tourChips') },
-        ...(socialEnabled ? [{ target: 'tab-friends', title: t('tourFriendsTitle'), body: t('tourFriends') }] : []),
-        { target: 'tab-add', title: t('tourAddBookTitle'), body: t('tourAddBook') },
-        ...(socialEnabled ? [{ target: 'tab-inbox', title: t('tourInboxTitle'), body: t('tourInbox') }] : []),
-        { target: 'tab-profile', title: t('tourProfileTitle'), body: t('tourYou') },
-        ...library,
-        ...(socialEnabled ? [{ target: hasBooks ? 'book-card' : 'tab-friends', title: t('tourShareTitle'), body: t('tourShare') }] : []),
-      ];
-    },
-    [customSteps, hasBooks, socialEnabled, mobileTargets, t],
-  );
-  const current = steps[step] || steps[0];
-  const targetName = current.target;
-  const isLast = step >= steps.length - 1;
-  useEffect(() => { onTargetChange?.(current.target); }, [current.target, onTargetChange]);
-
-  useLayoutEffect(() => {
-    const requestId = measurementRequestRef.current + 1;
-    measurementRequestRef.current = requestId;
-    let frameId = 0;
-
-    const isCurrentRequest = () => measurementRequestRef.current === requestId;
-    // The first of target and fallback that is on the page with a size (a wrapper can be
-    // display: contents, or hidden at this screen size).
-    // The first of target and fallback that is on the page with a size. Phone and computer
-    // layouts both exist in the page (one hidden), so every match is checked, not just the first.
-    const findTarget = (attempt = 8) => [targetName, attempt >= 4 && current.fallbackTarget].filter(Boolean)
-      .flatMap((name) => [...document.querySelectorAll(`[data-tour="${name}"]`)])
-      .find((element) => { const rect = element.getBoundingClientRect(); return rect.width && rect.height; }) || null;
-
-    function applyPlacement(target) {
-      if (!isCurrentRequest()) return;
-      const rect = target.getBoundingClientRect();
-      if (!rect.width || !rect.height) return false;
-
-      // Small controls get a snug ring that follows their shape (round buttons get a round ring).
-      const targetPadding = rect.height <= 64 ? 4 : 8;
-      const radius = parseFloat(getComputedStyle(target).borderTopLeftRadius) || 0;
-      const spotlight = {
-        top: Math.max(4, rect.top - targetPadding),
-        left: Math.max(4, rect.left - targetPadding),
-        width: Math.min(window.innerWidth - 8, rect.width + targetPadding * 2),
-        height: rect.height + targetPadding * 2,
-        radius: radius >= Math.min(rect.width, rect.height) / 2 - 1 ? (Math.min(rect.width, rect.height) + targetPadding * 2) / 2 : radius ? radius + targetPadding : null,
-      };
-      const cardWidth = Math.min(390, window.innerWidth - 24);
-      if (tourCardRef.current) tourCardRef.current.style.width = `${cardWidth}px`;
-      const estimatedCardHeight = Math.min(tourCardRef.current?.offsetHeight || 230, window.innerHeight - 24);
-      // Bottom of the screen by default; when that would cover the highlighted control, sit
-      // above it, else below it, so the card never hides what it is describing.
-      const bottomTop = Math.max(12, window.innerHeight - estimatedCardHeight - 12);
-      const spotBottom = spotlight.top + spotlight.height;
-      const wide = window.innerWidth >= 760;
-      const below = spotBottom + 16;
-      const above = spotlight.top - estimatedCardHeight - 16;
-      // Wide screens: horizontally centred, right under the highlighted control (or above it
-      // when there's no room), so it is close to every target yet never jumps side to side;
-      // the toolbar steps all share one spot. Phones: the bottom of the screen.
-      const top = wide
-        ? (below + estimatedCardHeight <= window.innerHeight - 12 ? below : above >= 12 ? above : bottomTop)
-        : spotBottom + 12 <= bottomTop ? bottomTop
-          : above + 4 >= 12 ? above + 4
-            : Math.min(bottomTop, spotBottom + 12);
-      const left = (window.innerWidth - cardWidth) / 2;
-
-      // Wide screens: a target too tall to clear (a whole panel) gets the card right beside it,
-      // level with its middle, on whichever side has more room.
-      const overlapsVertically = top < spotBottom && top + estimatedCardHeight > spotlight.top;
-      const roomLeft = spotlight.left - 16, roomRight = window.innerWidth - (spotlight.left + spotlight.width) - 16;
-      const besideLeft = roomLeft >= roomRight ? spotlight.left - 16 - cardWidth : spotlight.left + spotlight.width + 16;
-      const fitsBeside = Math.max(roomLeft, roomRight) >= cardWidth + 12;
-      const besideTop = Math.min(Math.max(12, spotlight.top + spotlight.height / 2 - estimatedCardHeight / 2), window.innerHeight - estimatedCardHeight - 12);
-      const sideLeft = spotlight.left + spotlight.width / 2 > window.innerWidth / 2 ? 12 : window.innerWidth - cardWidth - 12;
-      const beside = overlapsVertically && wide;
-      const finalLeft = beside ? (fitsBeside ? besideLeft : sideLeft) : left;
-      const finalTop = beside && fitsBeside ? besideTop : top;
-
-      setTargetRect(spotlight);
-      setCardStyle({ top: finalTop, left: finalLeft, width: cardWidth, transform: 'none' });
-      setPlacementReady(true);
-      return true;
-    }
-
-    // Nothing to highlight: the card still shows, centred, so the tour can't get stuck.
-    function placeCentered() {
-      if (!isCurrentRequest()) return;
-      setTargetRect(null);
-      setCardStyle({ top: '50%', left: '50%', width: Math.min(390, window.innerWidth - 24), transform: 'translate(-50%, -50%)' });
-      setPlacementReady(true);
-    }
-
-    function measureTarget(shouldScroll, attempt = 0) {
-      if (!isCurrentRequest()) return;
-      const target = findTarget(attempt);
-      if (!target) {
-        if (attempt < 8) {
-          frameId = window.requestAnimationFrame(() => measureTarget(shouldScroll, attempt + 1));
-        } else placeCentered();
-        return;
-      }
-
-      if (shouldScroll) {
-        // Centre, not start: at the top the pinned toolbar would cover the target.
-        // A target taller than most of the screen (the editor's fields) is shown from its top.
-        const tall = target.getBoundingClientRect().height > window.innerHeight * 0.6;
-        target.scrollIntoView({ block: tall ? 'start' : 'center', inline: 'nearest', behavior: 'auto' });
-      }
-      frameId = window.requestAnimationFrame(() => {
-        if (!isCurrentRequest() || !applyPlacement(target)) {
-          if (attempt < 8 && isCurrentRequest()) measureTarget(false, attempt + 1);
-          else placeCentered();
-        }
-      });
-    }
-
-    setPlacementReady(false);
-    setTargetRect(null);
-    setCardStyle({});
-
-    if (!targetName) {
-      frameId = window.requestAnimationFrame(placeCentered);
-    } else {
-      frameId = window.requestAnimationFrame(() => measureTarget(true));
-    }
-
-    function remeasure() {
-      if (!isCurrentRequest()) return;
-      window.cancelAnimationFrame(frameId);
-      frameId = window.requestAnimationFrame(() => measureTarget(false));
-    }
-
-    window.addEventListener('resize', remeasure);
-    window.addEventListener('scroll', remeasure, true);
-    // iPhone Safari moves its address bar after the page scrolls the target into view, which
-    // shifts everything a little: measure again once that has settled.
-    window.visualViewport?.addEventListener('resize', remeasure);
-    window.visualViewport?.addEventListener('scroll', remeasure);
-    const settle = window.setTimeout(remeasure, 400);
-    return () => {
-      window.cancelAnimationFrame(frameId);
-      window.clearTimeout(settle);
-      window.removeEventListener('resize', remeasure);
-      window.removeEventListener('scroll', remeasure, true);
-      window.visualViewport?.removeEventListener('resize', remeasure);
-      window.visualViewport?.removeEventListener('scroll', remeasure);
-    };
-  }, [current.fallbackTarget, current.title, current.body, mobileTargets, step, targetName]);
-
-  useEffect(() => {
-    // The shared counted lock: a menu tour can end after its menu has already unlocked.
-    const releaseScroll = lockBodyScroll();
-    const appShell = document.querySelector('.app-shell');
-    const surfaces = appShell ? [...appShell.children].filter((child) => !child.classList.contains('tour-layer')) : [];
-    surfaces.forEach((surface) => {
-      surface.inert = true;
-      surface.setAttribute('aria-hidden', 'true');
-    });
-    return () => {
-      surfaces.forEach((surface) => {
-        surface.inert = false;
-        surface.removeAttribute('aria-hidden');
-      });
-      releaseScroll();
-    };
-  }, []);
-
-  useEffect(() => {
-    function closeOnEscape(event) {
-      if (event.key === 'Escape') { event.preventDefault(); onSkip(); return; }
-      if (event.key !== 'Tab') return;
-      const buttons = [...(tourCardRef.current?.querySelectorAll('button:not([disabled])') || [])];
-      const first = buttons[0], last = buttons.at(-1);
-      if (!first) return;
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    }
-    document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [onSkip]);
-
-  useEffect(() => {
-    if (placementReady) tourCardRef.current?.querySelector('.tour-next-button')?.focus({preventScroll:true});
-  }, [placementReady, step]);
-
-  return (
-    <div className="tour-layer" role="dialog" aria-modal="true" aria-label={t('onboardingTour')}>
-      {/* With a target, the spotlight's own shadow dims everything around it and the real
-          control shows through, sharp and exactly in place. (A copy drawn over a dimmed page
-          sat a few pixels off and looked doubled.) Without one, a plain dim. */}
-      {!targetRect && <div className="tour-dim" />}
-      {targetRect && (
-        <>
-          <div
-            className="tour-spotlight"
-            style={{
-              top: targetRect.top,
-              left: targetRect.left,
-              width: targetRect.width,
-              height: targetRect.height,
-              ...(targetRect.radius ? { borderRadius: targetRect.radius } : {}),
-            }}
-          />
-        </>
-      )}
-      {(
-        <section ref={tourCardRef} className="tour-card glass" style={{...cardStyle,visibility:placementReady?'visible':'hidden'}}>
-          <span>{t('onboardingStep', { current: step + 1, total: steps.length })}</span>
-          <div className="tour-copy"><h3>{current.title}</h3><p>{current.body}</p></div>
-          <div className="tour-actions">
-            <button type="button" className="ghost-button tour-skip-button" onClick={onSkip}>
-              {t('skipTour')}
-            </button>
-            <button type="button" className="ghost-button tour-back-button" onClick={() => setStep((currentStep) => Math.max(0, currentStep - 1))} disabled={step === 0}>
-              {t('back')}
-            </button>
-            <button type="button" className="primary-button tour-next-button" onClick={() => (isLast ? onFinish() : setStep((currentStep) => Math.min(steps.length - 1, currentStep + 1)))}>
-              {step === 0 && !customSteps ? t('startTour') : (isLast ? t('finish') : t('next'))}
-            </button>
-          </div>
-        </section>
-      )}
-    </div>
-  );
-}
-
-function ProfileModal({ fromSettings = false, email, profileImage, profileAvatarId, profileAvatarPath, username, appLanguage, identities, onConnectProvider, onDisconnectProvider, onSubmitEmailChange, onSubmitPasswordChange, onClose, onSave, t }) {
-  const [profileView, setProfileView] = useState('main');
-  const [draftUsername, setDraftUsername] = useState(username || '');
-  const [draftAppLanguage, setDraftAppLanguage] = useState(normalizeAppLanguage(appLanguage));
-  const [draftImage, setDraftImage] = useState(profileImage || '');
-  const [draftFile, setDraftFile] = useState(null);
-  const [draftAvatarPath, setDraftAvatarPath] = useState(profileAvatarPath || '');
-  const [draftAvatarId, setDraftAvatarId] = useState(profileAvatarId || defaultAvatarOptions[0].id);
-  const [savedProfile, setSavedProfile] = useState(() => ({
-    username: username || '',
-    profileImage: profileImage || '',
-    profileAvatarPath: profileAvatarPath || '',
-    profileAvatarId: profileAvatarPath ? '' : (profileAvatarId || defaultAvatarOptions[0].id),
-    appLanguage: normalizeAppLanguage(appLanguage),
-  }));
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [profileError, setProfileError] = useState('');
-  const [usernameAvailability, setUsernameAvailability] = useState('idle');
-  const [serverSaveState, setServerSaveState] = useState(profileAvatarPath ? 'saved' : 'idle');
-  const hasPendingCustomAvatar = Boolean(draftFile);
-  const mainDirty = draftUsername !== savedProfile.username;
-  const avatarDirty =
-    draftAvatarPath !== savedProfile.profileAvatarPath ||
-    draftAvatarId !== savedProfile.profileAvatarId ||
-    draftAppLanguage !== savedProfile.appLanguage ||
-    hasPendingCustomAvatar;
-  const dirty = mainDirty;
-
-  const usernameChanged = draftUsername.trim().toLowerCase() !== (savedProfile.username || '').trim().toLowerCase();
-  const usernameCanSave = !usernameChanged || usernameAvailability === 'available';
-
-  useEffect(() => {
-    const nextSaved = {
-      username: username || '',
-      profileImage: profileImage || '',
-      profileAvatarPath: profileAvatarPath || '',
-      profileAvatarId: profileAvatarPath ? '' : (profileAvatarId || defaultAvatarOptions[0].id),
-      appLanguage: normalizeAppLanguage(appLanguage),
-    };
-    setSavedProfile(nextSaved);
-    setDraftUsername(nextSaved.username);
-    setDraftImage(nextSaved.profileImage);
-    setDraftAvatarPath(nextSaved.profileAvatarPath);
-    setDraftAvatarId(nextSaved.profileAvatarId);
-    setDraftAppLanguage(nextSaved.appLanguage);
-    setDraftFile(null);
-    setProfileError('');
-    setUsernameAvailability('idle');
-    setServerSaveState(profileAvatarPath ? 'saved' : 'idle');
-  }, [appLanguage, profileAvatarId, profileAvatarPath, profileImage, username]);
-
-  useEffect(() => {
-    const nextUsername = draftUsername.trim();
-    const changed = nextUsername.toLowerCase() !== (savedProfile.username || '').trim().toLowerCase();
-    if (!changed) {
-      setUsernameAvailability('idle');
-      return undefined;
-    }
-    if (!nextUsername || !isValidUsernameValue(nextUsername)) {
-      setUsernameAvailability(nextUsername ? 'invalid' : 'idle');
-      return undefined;
-    }
-
-    setUsernameAvailability('checking');
-    const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
-      try {
-        const response = await fetch('/api/auth/username-availability', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ username: nextUsername }),
-          signal: controller.signal,
-        });
-        const result = await response.json();
-        setUsernameAvailability(result.available ? 'available' : (result.invalid ? 'invalid' : (result.unavailable || !response.ok ? 'unavailable' : 'taken')));
-      } catch (error) {
-        if (error?.name !== 'AbortError') setUsernameAvailability('unavailable');
-      }
-    }, 350);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [draftUsername, savedProfile.username]);
-
-  useEffect(() => {
-    function closeOnEscape(event) {
-      if (event.key === 'Escape') closeProfile();
-    }
-    document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [dirty, saving, draftUsername, draftAvatarPath, draftAvatarId, draftAppLanguage, draftFile, profileView]);
-
-  useEffect(() => {
-    return () => {
-      revokeLocalObjectUrl(draftImage);
-    };
-  }, [draftImage]);
-
-  function closeProfile() {
-    if (profileView !== 'main') {
-      resetChildDraft();
-      return;
-    }
-    if (!dirty) {
-      onClose();
-      return;
-    }
-    setConfirmDiscard(true);
-  }
-
-  function resetChildDraft() {
-    revokeLocalObjectUrl(draftImage);
-    setDraftImage(savedProfile.profileImage);
-    setDraftAvatarPath(savedProfile.profileAvatarPath);
-    setDraftAvatarId(savedProfile.profileAvatarId || defaultAvatarOptions[0].id);
-    setDraftFile(null);
-    setProfileError('');
-    setServerSaveState(savedProfile.profileAvatarPath ? 'saved' : 'idle');
-    setProfileView('main');
-  }
-
-  const [adjustingPicture, setAdjustingPicture] = useState(null);
-  async function useDraftProfileImage(file) {
-    setProfileError('');
-    setServerSaveState('idle');
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setProfileError(t('chooseImageFile'));
-      return;
-    }
-    try {
-      const previewUrl = await createLocalImagePreview(file);
-      revokeLocalObjectUrl(draftImage);
-      setDraftImage(previewUrl);
-      setDraftFile(file);
-      setDraftAvatarId('');
-      setDraftAvatarPath('');
-    } catch {
-      setProfileError(t('chooseImageFile'));
-    }
-  }
-
-  async function saveChanges() {
-    if ((!dirty && !avatarDirty) || saving || !usernameCanSave) return false;
-    setProfileError('');
-    setSaving(true);
-    setServerSaveState('saving');
-    const avatarMode = draftFile ? 'custom_upload' : (draftAvatarId ? 'builtin' : 'existing_custom');
-    const nextProfile = {
-      username: draftUsername.trim(),
-      profileFile: draftFile,
-      avatarMode,
-      profileAvatarPath: avatarMode === 'existing_custom' ? draftAvatarPath : '',
-      profileAvatarId: draftAvatarId,
-      appLanguage: draftAppLanguage,
-    };
-    const saved = await onSave(nextProfile);
-    setSaving(false);
-    if (saved) {
-      setSavedProfile(saved);
-      setDraftUsername(saved.username);
-      setDraftImage(saved.profileImage);
-      setDraftAvatarPath(saved.profileAvatarPath);
-      setDraftAvatarId(saved.profileAvatarPath ? '' : (saved.profileAvatarId || defaultAvatarOptions[0].id));
-      setDraftAppLanguage(normalizeAppLanguage(saved.appLanguage));
-      setDraftFile(null);
-      setServerSaveState(saved.profileAvatarPath ? 'saved' : 'idle');
-      return true;
-    } else {
-      revokeLocalObjectUrl(draftImage);
-      setDraftImage(savedProfile.profileImage);
-      setDraftAvatarPath(savedProfile.profileAvatarPath);
-      setDraftAvatarId(savedProfile.profileAvatarId || defaultAvatarOptions[0].id);
-      setDraftAppLanguage(savedProfile.appLanguage);
-      setDraftFile(null);
-      setServerSaveState('failed');
-      setProfileError(t('profilePictureSaveFailed'));
-      return false;
-    }
-  }
-
-  return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" onPointerDown={closeProfile}>
-      <section className="profile-modal glass" onPointerDown={(event) => event.stopPropagation()}>
-        {adjustingPicture && (
-          <ImageAdjuster
-            file={adjustingPicture}
-            shape="circle"
-            aspect={1}
-            outputWidth={512}
-            title={t('adjustPictureTitle')}
-            onCancel={() => setAdjustingPicture(null)}
-            onDone={(adjusted) => { setAdjustingPicture(null); useDraftProfileImage(adjusted); }}
-            t={t}
-          />
-        )}
-        {/* Back sits in the header, beside the title of the page you are on: from a sub-page back to
-            Account, and from Account back to Settings when it was opened there. */}
-        <div className="modal-header editor-header settings-subpage-header">
-          {(profileView !== 'main' || fromSettings) && <button type="button" className="icon-button soft settings-back" onClick={closeProfile} title={t('back')} aria-label={t('back')}><ChevronLeft size={20} /></button>}
-          <h2>{profileView === 'main' ? t('accountSettings') : profileView === 'avatar' ? t('editProfilePicture') : profileView === 'email' ? t('changeEmailAddress') : t('changePassword')}</h2>
-          {profileView === 'main' && !fromSettings && <button type="button" className="icon-button soft" onClick={closeProfile} title={t('close')} aria-label={t('close')}><X size={18} /></button>}
-        </div>
-        {profileView === 'main' && (
-          <>
-            {/* Who you are, then two grouped lists (profile, sign-in) like a phone's settings. */}
-            <div className="account-identity">
-              <button type="button" className="profile-avatar-button" onClick={() => setProfileView('avatar')} aria-label={t('editProfilePicture')}>
-                <Avatar email={email} src={draftImage} avatarId={draftAvatarId} username={draftUsername} large />
-                <span className="profile-avatar-camera"><Camera size={14} /></span>
-              </button>
-              <div className="account-identity-text">
-                <strong>{savedProfile.username || t('readerFallback')}</strong>
-                <span>{email || t('notSignedIn')}</span>
-              </div>
-              {profilePath(savedProfile.username) && <Link className="soft-button account-view-profile" href={profilePath(savedProfile.username)}><UserRound size={15} /> {t('viewProfile')}</Link>}
-            </div>
-            <section className="account-group" aria-labelledby="account-profile-title">
-              <h3 id="account-profile-title">{t('accountProfileSection')}</h3>
-              <div className="account-list">
-                <label className="account-row account-row-field" htmlFor="profile-username">
-                  <span className="account-row-label">{t('username')}</span>
-                  <UsernameInput id="profile-username" name="profile-username" value={draftUsername} onChange={setDraftUsername} status={usernameAvailability} invalid={usernameAvailability === 'taken' || usernameAvailability === 'invalid'} t={t} />
-                </label>
-                <button type="button" className="account-row" onClick={() => setProfileView('avatar')}>
-                  <span className="account-row-label">{t('accountPicture')}</span>
-                  <span className="account-row-value"><Avatar email={email} src={draftImage} avatarId={draftAvatarId} username={draftUsername} /></span>
-                  <ChevronRight size={16} aria-hidden="true" />
-                </button>
-              </div>
-              {['invalid', 'unavailable'].includes(usernameAvailability) && <p className="profile-inline-status taken">{t(usernameAvailability === 'invalid' ? 'usernameRules' : 'usernameAvailabilityUnavailable')}</p>}
-            </section>
-            <section className="account-group" aria-labelledby="account-signin-title">
-              <h3 id="account-signin-title">{t('accountSignInSection')}</h3>
-              <div className="account-list">
-                <button type="button" className="account-row" onClick={() => setProfileView('email')}>
-                  <span className="account-row-label"><Mail size={16} /> {t('email')}</span>
-                  <span className="account-row-value">{email}</span>
-                  <ChevronRight size={16} aria-hidden="true" />
-                </button>
-                <button type="button" className="account-row" onClick={() => setProfileView('password')}>
-                  <span className="account-row-label"><LockKeyhole size={16} /> {t('password')}</span>
-                  <span className="account-row-value">{t('changePassword')}</span>
-                  <ChevronRight size={16} aria-hidden="true" />
-                </button>
-                {['google'].map((provider) => {
-                  const connected = Boolean(identities?.find((item) => item.provider === provider));
-                  return (
-                    <div className="account-row" key={provider}>
-                      <span className="account-row-label"><img className="oauth-provider-mark google" src="/assets/google-icon.jpg" alt="" aria-hidden="true" /> Google</span>
-                      <span className={`account-row-value${connected ? ' connected' : ''}`}>{connected ? t('connected') : t('notConnected')}</span>
-                      {connected
-                        ? <button type="button" className="ghost-button account-row-action" onClick={() => onDisconnectProvider(provider)} disabled={(identities || []).length <= 1}>{t('disconnect')}</button>
-                        : <button type="button" className="soft-button account-row-action" onClick={() => onConnectProvider(provider)}>{t('connect')}</button>}
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-            {dirty && (
-              <div className="profile-save-row account-save-bar">
-                <button type="button" className="ghost-button" onClick={() => setDraftUsername(savedProfile.username)} disabled={saving}>{t('cancel')}</button>
-                <button type="button" className="primary-button" onClick={saveChanges} disabled={saving || !usernameCanSave}>
-                  <BusyLabel busy={saving} busyLabel={t('saving')}><Check size={17} /> {t('saveChanges')}</BusyLabel>
-                </button>
-              </div>
-            )}
-            <div className="profile-version" aria-label={`Liquid Bookshelf ${APP_DISPLAY_VERSION}`}>
-              Liquid Bookshelf {APP_DISPLAY_VERSION}
-            </div>
-          </>
-        )}
-        {profileView === 'email' && (
-          <EmailChangePanel currentEmail={email || ''} onBack={() => setProfileView('main')} onSubmit={onSubmitEmailChange} t={t} />
-        )}
-        {profileView === 'password' && (
-          <PasswordChangePanel
-            onBack={() => setProfileView('main')}
-            onSubmit={async (...args) => {
-              const result = await onSubmitPasswordChange(...args);
-              if (result?.ok) setProfileView('main');
-              return result;
-            }}
-            t={t}
-          />
-        )}
-        {profileView === 'avatar' && (
-          <div className="profile-edit-section">
-            <div className="profile-picture-preview"><Avatar email={email} src={draftImage} avatarId={draftAvatarId} username={draftUsername} large /></div>
-            <div className="avatar-picker" aria-label={t('defaultProfilePictures')}>
-            {defaultAvatarOptions.map((avatar) => (
-              <button
-                key={avatar.id}
-                type="button"
-                className={draftAvatarId === avatar.id && !draftImage ? 'selected' : ''}
-                onClick={() => {
-                  revokeLocalObjectUrl(draftImage);
-                  setDraftAvatarId(avatar.id);
-                  setDraftImage('');
-                  setDraftAvatarPath('');
-                  setDraftFile(null);
-                  setProfileError('');
-                  setServerSaveState('idle');
-                }}
-                title={t(avatarLabelKeys[avatar.id] || 'defaultProfilePictures')}
-              >
-                <Avatar email={email} username={draftUsername} avatarId={avatar.id} />
-              </button>
-            ))}
-            </div>
-            <label className="file-picker">
-            <Camera size={16} />
-            {t('changeProfilePicture')}
-            <input type="file" accept="image/*" onChange={(event) => { const picked = event.target.files?.[0]; event.target.value = ''; if (picked) setAdjustingPicture(picked); }} />
-            </label>
-            {hasPendingCustomAvatar && <p className="profile-sync-note">{t('customImageSelected')}</p>}
-            {serverSaveState === 'saving' && <p className="profile-server-state">{t('savingAvatarToServer')}</p>}
-            {profileError && <p className="profile-error">{profileError}</p>}
-            <div className="confirm-actions profile-child-actions">
-              <button type="button" className="ghost-button" onClick={resetChildDraft}><ChevronLeft size={16} /> {t('back')}</button>
-              <button type="button" className="primary-button" onClick={async () => { const saved = await saveChanges(); if (saved) setProfileView('main'); }} disabled={!avatarDirty || saving}>
-                <BusyLabel busy={saving} busyLabel={t('saving')}><Check size={17} /> {t('saveChanges')}</BusyLabel>
-              </button>
-            </div>
-          </div>
-        )}
-        {profileView === 'main' && profileError && <p className="profile-error">{profileError}</p>}
-        {profileView === 'main' && confirmDiscard && (
-          <div className="confirm-backdrop" onPointerDown={() => setConfirmDiscard(false)}>
-            <div className="confirm-dialog glass" onPointerDown={(event) => event.stopPropagation()}>
-              <h3>{t('discardChanges')}</h3>
-              <p className="confirm-message">{t('discardChangesMessage')}</p>
-              <div className="confirm-actions">
-                <button type="button" className="primary-button" onClick={async () => { const saved = await saveChanges(); if (saved) { setConfirmDiscard(false); onClose(); } }}>{t('save')}</button>
-                <button type="button" className="danger-button" onClick={onClose}>{t('discard')}</button>
-                <button type="button" className="ghost-button" onClick={() => setConfirmDiscard(false)}>{t('cancel')}</button>
-              </div>
-            </div>
-          </div>
-        )}
-      </section>
-    </div>
-  );
-}
-
-function SocialAvatar({person}) {
- const context=useContext(PrivateCoverCacheContext);
- const [image,setImage]=useState(null);
- useEffect(()=>{
-  let cancelled=false;
-  if(!person.avatarUrl||!context)return;
-  context.cache.resolveImage('social-images',person.avatarUrl,person.avatarVersion,()=>Promise.resolve(person.avatarUrl)).then(url=>{if(!cancelled)setImage({key:person.avatarUrl+person.avatarVersion,url});});
-  return()=>{cancelled=true;};
- },[context,person.avatarUrl,person.avatarVersion]);
- const src=image?.key===person.avatarUrl+person.avatarVersion?image.url:'';
- return <Avatar username={person.username} avatarId={person.avatarId} src={src} />;
-}
-function Avatar({ email, username, src, avatarId, large = false }) {
-  const [failedSrc,setFailedSrc]=useState('');
-  const initial = username?.[0]?.toUpperCase() || email?.[0]?.toUpperCase() || 'B';
-  const defaultAvatar = defaultAvatarOptions.find((avatar) => avatar.id === avatarId);
-  if (src && src!==failedSrc) {
-    return (
-      <span className={large ? 'avatar large' : 'avatar'}>
-        <img
-          src={src}
-          alt=""
-          onError={() => {
-            setFailedSrc(src);
-            console.warn('[Bookshelf profile] Avatar image failed to load', { hasSignedUrl: src.includes('/storage/v1/object/sign/') });
-          }}
-        />
-      </span>
-    );
-  }
-  if (defaultAvatar) {
-    return (
-      <span
-        className={large ? 'avatar large default-avatar' : 'avatar default-avatar'}
-        dangerouslySetInnerHTML={{ __html: buildDefaultAvatarSvg(defaultAvatar, large) }}
-      />
-    );
-  }
-  return (
-    <span className={large ? 'avatar large fallback' : 'avatar fallback'}>
-      {large ? <UserCircle size={42} /> : initial}
-    </span>
-  );
-}
-
-
-function pickRandomDefaultAvatarId() {
-  return defaultAvatarOptions[Math.floor(Math.random() * defaultAvatarOptions.length)].id;
-}
-
-function normalizeTheme(value) {
-  return ['light', 'dark', 'system'].includes(value) ? value : '';
-}
-
-function canUseObjectUrls() {
-  return typeof window !== 'undefined' && typeof window.URL?.createObjectURL === 'function';
-}
-
-
-function createLocalImagePreview(file) {
-  if (canUseObjectUrls()) return Promise.resolve(createLocalObjectUrl(file));
-
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(reader.error || new Error('Image preview failed.'));
-    reader.readAsDataURL(file);
-  });
-}
-
-function normalizeBookLanguage(value) {
-  const normalized = String(value || '').toLowerCase();
-  if (['tr', 'tur', 'turkish', 'turkce', 'türkçe'].includes(normalized)) return 'tr';
-  if (['en', 'eng', 'english'].includes(normalized)) return 'en';
-  if (['de', 'deu', 'ger', 'german', 'deutsch'].includes(normalized)) return 'de';
-  if (normalized === 'other') return 'other';
-  return '';
-}
-
-function normalizeBookMediaType(value) {
-  const normalized = String(value || '').trim().toLowerCase().replaceAll('-', '_').replaceAll(' ', '_');
-  return ['book', 'comic', 'graphic_novel', 'manga'].includes(normalized) ? normalized : '';
-}
-
-function isBookLookupReady(detected) {
-  if (!detected?.value) return false;
-  if (detected.type === 'text') return detected.value.length >= 3;
-  if (detected.type === 'unknown_numeric') return detected.value.length >= 6;
-  return true;
-}
-
-function localizeBookLanguageLabel(value, t) {
-  if (value === 'tr') return t('languageTurkish');
-  if (value === 'en') return t('languageEnglish');
-  if (value === 'de') return t('languageGerman');
-  if (value === 'other') return t('languageOther');
-  return '';
-}
-
-function isBookDraftDirty(draft, baseline) {
-  return serializeBookDraft(draft) !== serializeBookDraft(baseline);
-}
-
-function serializeBookDraft(draft) {
-  return JSON.stringify({
-    id: draft.id || null,
-    title: draft.title || '',
-    author: draft.author || '',
-    cover_url: draft.cover_url || '',
-    cover_path: draft.cover_path || '',
-    hasCoverFile: Boolean(draft.coverFile),
-    removeCover: Boolean(draft.removeCover),
-    language: draft.language || '',
-    publisher: draft.publisher || '',
-    publication_year: draft.publication_year || '',
-    isbn: draft.isbn || '',
-    barcode: draft.barcode || '',
-    media_type: draft.media_type || '',
-    series: draft.series || '',
-    issue_number: draft.issue_number || '',
-    status: draft.status || 'owned',
-    is_read: Boolean(draft.is_read),
-    lent_to: draft.lent_to || '',
-    tags: [...(draft.tags || [])].sort(),
-    tagInput: draft.tagInput || '',
-    metadataTags: [...(draft.metadataTags || [])].sort(),
-  });
-}
-
-function isMissingColumnError(error, columnName) {
-  if (!error) return false;
-  const text = `${error.message || ''} ${error.details || ''} ${error.hint || ''}`.toLowerCase();
-  return text.includes(String(columnName || '').toLowerCase());
-}
-
-function isMissingBookMetadataColumnError(error) {
-  return ['language', 'publisher', 'publication_year', 'isbn'].some((column) => isMissingColumnError(error, column));
-}
-
-function isMissingBookIdentifierColumnError(error) {
-  return ['barcode', 'media_type', 'series', 'issue_number'].some((column) => isMissingColumnError(error, column));
-}
-
-function isMissingProfileExperienceColumnError(error) {
-  return ['onboarding_completed_at', 'last_seen_release'].some((column) => isMissingColumnError(error, column));
-}
-
-function formatSupabaseProfileSyncError(error, t) {
-  if (!error) return t('onboardingNeedsMigration');
-  const code = error.code ? `${error.code}: ` : '';
-  return `${t('onboardingNeedsMigration')} ${code}${error.message || ''}`.trim();
-}
-
-function isPostReleaseAccount(user) {
-  const createdAt = Date.parse(user?.created_at || '');
-  const cutoff = Date.parse(releaseProfileCutoff);
-  return Number.isFinite(createdAt) && Number.isFinite(cutoff) && createdAt >= cutoff;
-}
-
-function resolveThemePreference(preference, systemDark) {
-  return preference === 'system' ? (systemDark ? 'dark' : 'light') : preference;
-}
-
-const preloadedCoverUrls = new Set();
-
-function preloadCoverUrl(url = '') {
-  if (!url || preloadedCoverUrls.has(url) || typeof window === 'undefined') return;
-  preloadedCoverUrls.add(url);
-  const image = new window.Image();
-  image.decoding = 'async';
-  image.src = url;
-}
-
-// After a password-reset link: the reader is signed in for the recovery and picks a new password.
-// True when the session was opened by a password-reset link (its token's sign-in method is
-// "recovery"), so it may only be used to choose a new password.
-function isRecoverySession(session) {
-  try {
-    const part = String(session?.access_token || '').split('.')[1];
-    if (!part) return false;
-    const json = atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '='));
-    return (JSON.parse(json).amr || []).some((entry) => entry?.method === 'recovery');
-  } catch {
-    return false;
-  }
-}
-
-// The new-password page after a reset link: the sign-in page's own layout and card, with the
-// two password fields, Save and Back to sign in.
-function RecoveryPage({ onSubmit, onCancel, appLanguage, onLanguageChange, dismissGuard, t }) {
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  // Each box has its own eye.
-  const [newVisible, setNewVisible] = useState(false);
-  const [confirmVisible, setConfirmVisible] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  async function submit(event) {
-    event.preventDefault();
-    if (newPassword.length < 8 || newPassword !== confirmPassword) {
-      setError(newPassword.length < 8 ? t('passwordRules') : t('passwordsMustMatch'));
-      return;
-    }
-    setSaving(true);
-    const result = await onSubmit(newPassword);
-    setSaving(false);
-    if (!result?.ok) setError(result?.error || t('passwordChangeFailed'));
-  }
-  return (
-    <section className="auth-welcome">
-      <div className="auth-language-control auth-language-control-page">
-        <Dropdown value={appLanguage} options={appLanguages.map(([value, label]) => ({ value, label }))} onChange={onLanguageChange} label={t('language')} leadingIcon={<Globe2 size={15} />} dismissGuard={dismissGuard} compact />
-      </div>
-      <div className="auth-layout">
-        <div className="auth-copy">
-          <span className="auth-brand"><AppLogo />{t('appName')}</span>
-          <h1>{t('privateLibraryCopy')}</h1>
-          <p>{t('privateLibraryDescription')}</p>
-        </div>
-        <div className="glass auth-card">
-          <div className="auth-page-heading"><h1>{t('chooseNewPassword')}</h1></div>
-          <form onSubmit={submit} noValidate className="auth-stack">
-            <p className="auth-reset-hint">{t('newPasswordHint')}</p>
-            <label className="auth-field" htmlFor="recovery-password">
-              {t('newPassword')}
-              <PasswordField id="recovery-password" name="new-password" value={newPassword} onValueChange={(value) => { setNewPassword(value); setError(''); }} autoComplete="new-password" placeholder={t('newPassword')} visible={newVisible} onToggle={() => setNewVisible((current) => !current)} t={t} enterKeyHint="next" />
-            </label>
-            <label className="auth-field" htmlFor="recovery-confirm">
-              {t('confirmPassword')}
-              <PasswordField id="recovery-confirm" name="confirm-password" value={confirmPassword} onValueChange={(value) => { setConfirmPassword(value); setError(''); }} autoComplete="new-password" placeholder={t('confirmPassword')} visible={confirmVisible} onToggle={() => setConfirmVisible((current) => !current)} t={t} enterKeyHint="go" />
-            </label>
-            <p className="login-error" role="alert">{error}</p>
-            <button type="submit" className="primary-button" disabled={saving || !newPassword}><BusyLabel busy={saving} label={t('saveNewPassword')} busyLabel={t('saving')} /></button>
-            <button type="button" className="auth-footer-action auth-back-button" onClick={onCancel} disabled={saving}><ChevronLeft size={16} /> {t('backToSignIn')}</button>
-          </form>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function PasswordChangePanel({ onBack, onSubmit, t }) {
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [currentPasswordVisible, setCurrentPasswordVisible] = useState(false);
-  const [passwordVisible, setPasswordVisible] = useState(false);
-  const [confirmationVisible, setConfirmationVisible] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-
-  async function submit(event) {
-    event.preventDefault();
-    if (newPassword.length < 8 || newPassword !== confirmPassword) {
-      setError(newPassword.length < 8 ? t('passwordRules') : t('passwordsMustMatch'));
-      return;
-    }
-    setSaving(true);
-    const result = await onSubmit(currentPassword, newPassword);
-    setSaving(false);
-    if (!result || result.ok === false) setError(result?.error || t('passwordChangeFailed'));
-  }
-
-  return (
-    <form className="profile-edit-section email-change-dialog" onSubmit={submit}>
-        <label className="auth-field">
-          {t('currentPassword')}
-          <small className="field-helper">{t('currentPasswordHint')}</small>
-          <PasswordField value={currentPassword} onValueChange={setCurrentPassword} autoComplete="current-password" visible={currentPasswordVisible} onToggle={() => setCurrentPasswordVisible((current) => !current)} t={t} />
-        </label>
-        <label className="auth-field">
-          {t('newPassword')}
-          <PasswordField value={newPassword} onValueChange={setNewPassword} autoComplete="new-password" visible={passwordVisible} onToggle={() => setPasswordVisible((current) => !current)} t={t} />
-        </label>
-        <label className="auth-field">
-          {t('confirmPassword')}
-          <PasswordField value={confirmPassword} onValueChange={setConfirmPassword} autoComplete="new-password" visible={confirmationVisible} onToggle={() => setConfirmationVisible((current) => !current)} t={t} />
-        </label>
-        {error && <p className="profile-error">{error}</p>}
-        <div className="confirm-actions profile-child-actions">
-          <button type="button" className="ghost-button" onClick={onBack}>
-            <ChevronLeft size={16} /> {t('back')}
-          </button>
-          <button type="submit" className="primary-button" disabled={saving || !currentPassword}>
-            <BusyLabel busy={saving} label={t('changePassword')} busyLabel={t('saving')} />
-          </button>
-        </div>
-      </form>
-  );
-}
-
-// Cards, spines and menus get the cached small copy; `full` is for covers shown big
-// (Book Detail, the editor, the feed's open book). See lib/ui/cover-thumbnail.js.
-// Small covers also unload once they are far off screen and load again on the way back,
-// so decoded-image memory follows what is near the viewport, not the library's size
-// (iPhone Safari kills the page at about 2 GB; see the JetsamEvent of 2026-11-04).
-const coverUnloadMargin = '1500px 0px';
-
-export function Cover({ book, large = false, priority = false, full = false }) {
-  const [failedUrl, setFailedUrl] = useState('');
-  const context=useContext(PrivateCoverCacheContext);
-  const element=useRef(null);
-  const [localImage,setLocalImage]=useState(null);
-  const [near,setNear]=useState(Boolean(priority || full));
-  useEffect(()=>{
-    if(full) return undefined;
-    const node=element.current;
-    if(!node || typeof IntersectionObserver==='undefined'){setNear(true);return undefined;}
-    const observer=new IntersectionObserver(entries=>setNear(entries[entries.length-1].isIntersecting),{rootMargin:coverUnloadMargin});
-    observer.observe(node);
-    return()=>observer.disconnect();
-  },[full]);
-  const version=coverVersion(book);
-  const image=bookImageIdentity(book);
-  const imageBucket=image?.bucket,path=image?.path;
-  const privateImage=Boolean(context && !book.preview_suggested && image && (book.cover_path || book.id));
-  const imageKey=`${imageBucket}:${path}:${version}:${full ? 'full' : 'thumb'}`;
-  const coverUrl = privateImage ? (localImage?.key===imageKey?localImage.url:'') : book.cover_display_url || book.cover_url || '';
-  // Resolves when the cover comes near; coming back is instant (the cache keeps its URL).
-  useEffect(()=>{
-    if(!privateImage || !near) return undefined;
-    let cancelled=false;
-    context.cache.resolveImage(imageBucket,path,version,()=>imageBucket==='book-covers'?context.resolveCover(path):Promise.resolve(path),{thumbnail:!full})
-      .then(url=>{if(!cancelled)setLocalImage({key:imageKey,url});});
-    return()=>{cancelled=true;};
-  },[privateImage,near,context,imageBucket,path,version,imageKey,full]);
-
-  useEffect(() => {
-    setFailedUrl('');
-  }, [coverUrl]);
-
-  // One element in both states, so the observer keeps watching the same node.
-  const showImage = Boolean(coverUrl) && failedUrl !== coverUrl && (full || near);
-  // A book with no cover at all (or a broken one) gets a cloth cover with its title, at full size;
-  // a private cover that is still loading keeps the plain placeholder so nothing flashes.
-  const titled = full && !showImage && Boolean(book.title) && (coverUrl ? failedUrl === coverUrl : !image);
-  return (
-    <span ref={element} className={`book-cover${large ? ' large' : ''}${titled ? ' titled' : showImage ? '' : ' placeholder'}`}
-      {...(titled ? { style: { '--cloth': clothColor(book.title) }, role: 'img', 'aria-label': `${book.title} cover` } : {})}>
-      {titled ? <span className="titled-cover-text"><strong>{book.title}</strong>{book.author && <small>{book.author}</small>}</span> : showImage ? <img
-          src={coverUrl}
-          alt={`${book.title || 'Book'} cover`}
-          loading={priority ? 'eager' : 'lazy'}
-          decoding="async"
-          fetchPriority={priority ? 'high' : 'auto'}
-          onError={() => setFailedUrl(coverUrl)}
-        /> : <BookOpen size={large ? 34 : 22} />}
-    </span>
-  );
-}
-
-function isMetadataTag(name = '') {
-  return name.toLowerCase().startsWith('meta:');
-}
-
-function inferMetadataFromTags(metadataTags = []) {
-  const knownLanguages = new Set(['Turkish', 'English']);
-  const year = metadataTags.find((tag) => /^\d{4}$/.test(tag)) || '';
-  const language = metadataTags.find((tag) => knownLanguages.has(tag)) || '';
-  const isbn = metadataTags.find((tag) => /^(97[89][-\dXx ]{10,}|[\dXx -]{10,17})$/.test(tag)) || '';
-  const categoryPattern = /^(Fiction|Novel|Literature|Classic|Fantasy|Science Fiction|Dystopian|Romance|Mystery|Thriller|History|Biography|Poetry|Drama|Horror|Young Adult|Children|Comics|Graphic Novel|Turkish Literature)$/i;
-  const publisher = metadataTags.find((tag) => tag !== year && tag !== language && tag !== isbn && !categoryPattern.test(tag)) || '';
-  return { language, publisher, year, isbn };
-}
-
 // Library search, tags and lookup keys share one folding (see lib/search-fold.js).
 const normalizeSearchText = foldSearchText;
-
-function coverPickerCandidates(candidates = []) {
-  const keyed = new Map();
-  candidates.forEach((candidate) => {
-    const coverUrl = candidate.displayCover || candidate.cover_url || '';
-    const key = coverCandidateKey(coverUrl, candidate);
-    if (!coverUrl || keyed.has(key)) return;
-    keyed.set(key, { ...candidate, cover_url: coverUrl, displayCover: coverUrl });
-  });
-
-  return [...keyed.values()];
-}
-
-function sanitizeFilenamePart(value = '') {
-  return String(value)
-    .normalize('NFKD')
-    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/^\.+|\.+$/g, '')
-    .slice(0, 80);
-}
-
-function formatExportTimestamp(date) {
-  const pad = (value) => String(value).padStart(2, '0');
-  return [
-    date.getFullYear(),
-    pad(date.getMonth() + 1),
-    pad(date.getDate()),
-  ].join('-') + `-${pad(date.getHours())}-${pad(date.getMinutes())}`;
-}
-
-function normalizeTagList(value) {
-  const list = Array.isArray(value) ? value : String(value || '').split(',');
-  const seen = new Set();
-  return list
-    .map((tag) => tag.trim())
-    .filter((tag) => {
-      if (!tag) return false;
-      const key = normalizeSearchText(tag);
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-}
-
-// Phones: sort, Read / Unread, ownership, kind and view as chips in a sheet from the bottom.
-// Groups combine (Read and Lent at once); tapping a chosen chip turns it off, except Sort and View
-// which always have one choice. The page updates as you tap; Show books closes the sheet.
-function FilterSheet({ groups, count, canReset, onReset, onClose, t }) {
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    const release = lockBodyScroll();
-    const escape = (event) => { if (event.key === 'Escape') closeRef.current(); };
-    document.addEventListener('keydown', escape);
-    return () => { release(); document.removeEventListener('keydown', escape); };
-  }, []);
-  return (
-    <div className="filter-sheet-backdrop" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <section id="library-arrange-menu" className="filter-sheet" role="dialog" aria-modal="true" aria-labelledby="filter-sheet-title" data-tour="arrange-menu">
-        <header className="filter-sheet-header">
-          <h2 id="filter-sheet-title">{t('filtersTitle')}</h2>
-          {canReset && <button type="button" className="filter-sheet-reset" onClick={onReset}>{t('filtersReset')}</button>}
-          <button type="button" className="icon-button soft" aria-label={t('close')} title={t('close')} onClick={onClose}><X size={19} /></button>
-        </header>
-        <div className="filter-sheet-body">
-          {groups.map((group) => (
-            <div key={group.id} className="filter-sheet-group" role="group" aria-labelledby={`filter-sheet-${group.id}`}>
-              <h3 id={`filter-sheet-${group.id}`}>{group.label}</h3>
-              <div className="filter-sheet-chips">
-                {group.options.map((option) => (
-                  <button key={option.value} type="button" className={option.active ? 'filter-chip active' : 'filter-chip'} aria-pressed={option.active} onClick={() => group.onChoose(option.value)}>
-                    {option.icon}{option.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-        <footer className="filter-sheet-footer">
-          <button type="button" className="primary-button" onClick={onClose}>{t(count === 1 ? 'filtersShowOne' : 'filtersShow', { count })}</button>
-        </footer>
-      </section>
-    </div>
-  );
-}

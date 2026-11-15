@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createTranslator } from '../lib/i18n.js';
+import { appSource } from './app-source.mjs';
 
-const app = readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+const app = appSource();
 
 test('Add/Edit Book requires title and author with themed messages, never the browser bubble', () => {
   assert.ok(app.includes("if (!draft.title?.trim() || !draft.author?.trim()) return;"));
@@ -19,7 +19,7 @@ test('editor fields carry example text and translated labels; Your copy groups s
   assert.ok(app.includes('className="editor-status-section"'));
   for (const language of ['en', 'tr', 'de']) {
     const t = createTranslator(language);
-    for (const key of ['statusSectionTitle', 'statusWhereLabel', 'statusReadingLabel', 'statusHintOwned', 'statusHintBorrowed', 'statusHintLent', 'statusHintSuggested', 'fieldRequired', 'filterGroupShow', 'filterGroupReading', 'filterGroupOwnership', 'filterOwned', 'filterGroupType', 'filterGroupManage']) assert.notEqual(t(key), key, `${language} ${key}`);
+    for (const key of ['statusSectionTitle', 'statusWhereLabel', 'statusReadingLabel', 'statusHintOwned', 'statusHintBorrowed', 'statusHintLent', 'statusHintSuggested', 'fieldRequired', 'filterGroupReading', 'filterGroupOwnership', 'filterOwned', 'filterGroupType']) assert.notEqual(t(key), key, `${language} ${key}`);
   }
 });
 

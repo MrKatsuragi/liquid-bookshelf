@@ -5,6 +5,7 @@ import { canonicalBook, validRating, ratingSummary, safePublicProfile, previewDe
 import { authorSuggestions, titleSuggestions } from '../lib/book-search/field-adapters.js';
 import { buildDnbCql } from '../lib/book-search/providers/dnb.js';
 import { readCommunityBody, sameCommunityOrigin } from '../lib/community/request.js';
+import { appSource } from './app-source.mjs';
 test('community origin check supports the browser host and rejects cross-origin requests', () => {
   assert.ok(sameCommunityOrigin(new Request('http://0.0.0.0:3010/api/community', { headers: { host: 'localhost:3010', origin: 'http://localhost:3010' } })));
   assert.equal(sameCommunityOrigin(new Request('https://preview.example/api/community', { headers: { origin: 'https://evil.example' } })), false);
@@ -58,7 +59,7 @@ test('synthetic social content cannot appear on Production host or deployment', 
   assert.equal(previewDemoAllowed({ nodeEnv: 'production', hostname: 'localhost' }), false);
 });
 test('only detail/editor load community; identity is pinned across private edits; APIs derive session user', () => {
-  const app = readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+  const app = appSource();
   const card = app.slice(app.indexOf('function BookCard('), app.indexOf('function BookMenu('));
   assert.doesNotMatch(card, /BookCommunity|api\/community/);
   assert.match(app, /setModal\('view'\)/); assert.match(app, /onCancelEdit=/);

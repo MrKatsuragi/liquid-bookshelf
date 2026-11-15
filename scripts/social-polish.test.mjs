@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { socialLastActivity } from '../lib/social/backend.js';
 import { createTranslator } from '../lib/i18n.js';
+import { has } from './source-text.mjs';
+import { appSource } from './app-source.mjs';
 
 const social = readFileSync(new URL('../components/preview-social.js', import.meta.url), 'utf8');
-const app = readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+const app = appSource();
 const css = readFileSync(new URL('../app/social-preview.css', import.meta.url), 'utf8');
 
 test('last activity is the newest friendship or book share with each friend', () => {
@@ -18,8 +20,8 @@ test('last activity is the newest friendship or book share with each friend', ()
 });
 
 test('Friends can be ordered by last activity or A–Z', () => {
-  assert.ok(social.includes("[friendOrder,setFriendOrder]=useState('recent')"));
-  assert.ok(social.includes("friendOrder==='recent'?(state.lastActivity?.[b.id]||'').localeCompare(state.lastActivity?.[a.id]||'')||byName(a,b):byName(a,b)"));
+  assert.ok(has(social, "[friendOrder,setFriendOrder]=useState('recent')"));
+  assert.ok(has(social, "friendOrder==='recent'?(state.lastActivity?.[b.id]||'').localeCompare(state.lastActivity?.[a.id]||'')||byName(a,b):byName(a,b)"));
   for (const language of ['en', 'tr', 'de']) {
     const t = createTranslator(language);
     for (const key of ['socialSortFriends', 'socialSortRecent', 'socialSortName', 'previous']) assert.notEqual(t(key), key, `${language} ${key}`);
@@ -27,26 +29,26 @@ test('Friends can be ordered by last activity or A–Z', () => {
 });
 
 test('Ignore has an icon like Accept, and Inbox actions use the Book Detail button style', () => {
-  assert.ok(social.includes("<button className=\"soft-button social-ignore\" disabled={Boolean(pending)} onClick={()=>run(`ignore-request:${id}`,{type:'ignore-request',id})}>{busyLabel(`ignore-request:${id}`,<X size={16}/>,"));
-  assert.ok(social.includes("social-ignore\" disabled={Boolean(pending)} onClick={()=>run(`ignore:${item.id}`,{type:'ignore',id:item.id})}>"));
-  assert.ok(!social.includes("className=\"danger-button\" onClick={()=>act({type:'ignore"));
+  assert.ok(has(social, "<button className=\"soft-button social-ignore\" disabled={Boolean(pending)} onClick={()=>run(`ignore-request:${id}`,{type:'ignore-request',id})}>{busyLabel(`ignore-request:${id}`,<X size={16}/>,"));
+  assert.ok(has(social, "social-ignore\" disabled={Boolean(pending)} onClick={()=>run(`ignore:${item.id}`,{type:'ignore',id:item.id})}>"));
+  assert.ok(!has(social, "className=\"danger-button\" onClick={()=>act({type:'ignore"));
   assert.ok(css.includes('.detail-actions .detail-delete, .social-row-actions .social-ignore {'));
   assert.ok(css.includes('.detail-actions .detail-read, .social-row-actions .social-accept {'));
 });
 
 test('waiting requests and books show a red badge, the hub Inbox card included', () => {
   assert.ok(css.includes('background:#c4554a; color:#fff;'));
-  assert.ok(social.includes("<Bell/><strong>{t('socialInbox')}{social.count>0&&<span className=\"social-count\">{socialBadgeText(social.count)}</span>}</strong>"));
+  assert.ok(has(social, "<Bell/><strong>{t('socialInbox')}{social.count>0&&<span className=\"social-count\">{socialBadgeText(social.count)}</span>}</strong>"));
   // The toolbar Inbox is a bell only, with the count in its corner (9+ past nine).
-  assert.ok(social.includes("<Bell size={19}/>{count>0&&<span className=\"social-count\" aria-hidden=\"true\">{socialBadgeText(count)}</span>}"));
-  assert.ok(social.includes("export function socialBadgeText(count){return count>9?'9+':String(count)}"));
+  assert.ok(has(social, "<Bell size={19}/>{count>0&&<span className=\"social-count\" aria-hidden=\"true\">{socialBadgeText(count)}</span>}"));
+  assert.ok(has(social, "export function socialBadgeText(count){return count>9?'9+':String(count)}"));
 });
 
 test('Share: circles open earlier or filled-in steps; Previous steps back, the header back leaves Share', () => {
-  assert.ok(social.includes("stageReachable=stage=>stage==='book'||(selectedBooks.length>0&&(stage==='friend'||Boolean(selectedFriend)))"));
-  assert.ok(social.includes('disabled={current||!stageReachable(stage)} onClick={()=>setShareStage(stage)}'));
-  assert.ok(social.includes("{shareStageIndex>0&&<button type=\"button\" className=\"soft-button social-previous\""));
-  assert.ok(social.includes('nested=state.panelStack.length>0;'));
+  assert.ok(has(social, "stageReachable=stage=>stage==='book'||(selectedBooks.length>0&&(stage==='friend'||Boolean(selectedFriend)))"));
+  assert.ok(has(social, 'disabled={current||!stageReachable(stage)} onClick={()=>setShareStage(stage)}'));
+  assert.ok(has(social, "{shareStageIndex>0&&<button type=\"button\" className=\"soft-button social-previous\""));
+  assert.ok(has(social, 'nested=state.panelStack.length>0;'));
 });
 
 test('other covers sit in the cover column, and a book without a cover gets a titled cloth cover', () => {

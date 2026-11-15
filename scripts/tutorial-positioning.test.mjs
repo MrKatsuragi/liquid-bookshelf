@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { appSource } from './app-source.mjs';
 
-const source = await readFile(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+const source = appSource();
 const tutorial = source.slice(source.indexOf('function OnboardingTour'), source.indexOf('function ProfileModal'));
 
 assert.match(source, /useLayoutEffect/);
@@ -19,7 +19,7 @@ console.log('Tutorial positioning regression checks passed.');
 test('menu tours: once per menu, every step has a target that exists and copy in all languages', async () => {
   const { readFileSync } = await import('node:fs');
   const { createTranslator } = await import('../lib/i18n.js');
-  const app = readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+  const app = appSource();
   const community = readFileSync(new URL('../components/book-community.js', import.meta.url), 'utf8');
   assert.ok(app.includes("const contextTourKey = 'liquid-bookshelf:context-tours-v2';"));
   for (const target of ['bulk-bar', 'bulk-more', 'detail-actions', 'add-cover', 'add-fields']) assert.ok(app.includes(`data-tour="${target}"`), target);
@@ -34,8 +34,7 @@ test('menu tours: once per menu, every step has a target that exists and copy in
 });
 
 test('a tour step with nothing measurable still shows its card, centred', async () => {
-  const { readFileSync } = await import('node:fs');
-  const app = readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+  const app = appSource();
   const tour = app.slice(app.indexOf('function OnboardingTour('));
   assert.ok(tour.includes('} else placeCentered();'));
   assert.ok(tour.includes('return rect.width && rect.height;') && tour.includes('.flatMap((name) => [...document.querySelectorAll('));
@@ -44,9 +43,8 @@ test('a tour step with nothing measurable still shows its card, centred', async 
 });
 
 test('highlights show the real control (no offset copy) and Reset clears every menu tour', async () => {
-  const { readFileSync } = await import('node:fs');
   const { createTranslator } = await import('../lib/i18n.js');
-  const app = readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+  const app = appSource();
   const tour = app.slice(app.indexOf('function OnboardingTour('), app.indexOf('function ProfileModal'));
   assert.ok(!tour.includes('tour-target-clone'));
   assert.ok(tour.includes('{!targetRect && <div className="tour-dim" />}'));

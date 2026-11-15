@@ -22,6 +22,8 @@ export default [
     },
     rules: {
       'no-undef': 'error',
+      // Plain ESLint cannot see <Component /> usage, so capitalized names are skipped.
+      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z]', argsIgnorePattern: '^[A-Z]', args: 'after-used', ignoreRestSiblings: true, caughtErrors: 'none' }],
     },
   },
 ];

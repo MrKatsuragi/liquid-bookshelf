@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { SEED_BOOKS, isSampleBook, pickSampleBooks } from '../lib/tester/sample.js';
+import { has } from './source-text.mjs';
+import { appSource } from './app-source.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -24,7 +26,7 @@ test('owner gets tester tools in safe mode; test friends never do', async () => 
   assert.match(server, /if \(safe\) rows = rows\.filter\(isSampleBook\);/);
   assert.match(server, /if \(!safe\) \{\s*must\(await admin\.from\('tags'\)\.delete\(\)/, 'safe reset keeps tags, settings and Terms');
   assert.match(server, /library_visible: true[\s\S]*addSampleBooks\(admin, friendId, TEST_FRIEND_BOOKS/, 'test friend libraries are open and filled');
-  const app = await read('components/bookshelf-app.js');
+  const app = appSource();
   assert.ok(app.includes('app_metadata?.tester === true || isFeedbackAdmin ? () => {'));
 });
 
@@ -43,7 +45,7 @@ test('the owner page uses the whole window', async () => {
 });
 
 test('the tour shows the filters (chips on computers, the sheet on phones) and keeps the desktop card centred', async () => {
-  const app = await read('components/bookshelf-app.js');
+  const app = appSource();
   assert.ok(!app.includes('FILTERS_TOUR_STEP') && app.includes("{ target: 'filters-menu', title: t('tourChipsTitle'), body: t('tourChips') },"));
   assert.ok((await read('components/desktop-shell.js')).includes('data-tour="filters-menu"'));
   assert.ok(app.includes('const left = (window.innerWidth - cardWidth) / 2;'), 'never pinned to the right edge');
@@ -60,8 +62,8 @@ test('checklist celebrates with a centred tick before leaving', async () => {
 
 test('only nested social views have a back button (Friends and Inbox are pages); X always closes', async () => {
   const social = await read('components/preview-social.js');
-  assert.ok(social.includes('{nested&&<button type="button" className="icon-button soft social-heading-back"'));
-  assert.ok(social.includes("aria-label={t('socialClose')} onClick={closePanel}><X size={19}/>"));
+  assert.ok(has(social, '{nested&&<button type="button" className="icon-button soft social-heading-back"'));
+  assert.ok(has(social, "aria-label={t('socialClose')} onClick={closePanel}><X size={19}/>"));
 });
 
 test('owner detail window uses the app flat header', async () => {
@@ -73,13 +75,13 @@ test('owner detail window uses the app flat header', async () => {
 });
 
 test('tour card sits beside a tall target', async () => {
-  const app = await read('components/bookshelf-app.js');
+  const app = appSource();
   assert.match(app, /const finalTop = beside && fitsBeside \? besideTop : top;/);
 });
 
 test('startup: Supabase preconnect, cached profile, country loaded in parallel', async () => {
   const layout = await read('app/layout.js');
-  const app = await read('components/bookshelf-app.js');
+  const app = appSource();
   assert.ok(layout.includes('<link rel="preconnect" href={supabaseOrigin} crossOrigin="anonymous" />'));
   assert.match(app, /const snapshot = !keepCurrentProfileVisible && !pendingAuthLanguageRef\.current \? readProfileSnapshot\(userId\) : null;/);
   assert.match(app, /return value\?\.onboarding_completed_at \? value : null;/, 'never for accounts still in onboarding');

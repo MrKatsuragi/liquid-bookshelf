@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { capMap, clientIp, createRateLimiter } from '../lib/server/rate-limit.js';
+import { appSource } from './app-source.mjs';
 
 test('rate limiter blocks past the limit and opens again after the window', () => {
   let time = 0;
@@ -46,7 +47,7 @@ test('username login is throttled per IP and per username', async () => {
   assert.match(source, /perIp\.hit\(ip\)/);
   assert.match(source, /perUsername\.blocked\(username\)/);
   assert.match(source, /status: 429/);
-  const app = await readFile(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+  const app = appSource();
   assert.ok(app.includes("error.status === 429 ? t('loginTooMany')"), 'login shows a too-many-tries message');
 });
 

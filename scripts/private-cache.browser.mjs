@@ -13,7 +13,7 @@ await writeFile(page,`'use client';
 import {useEffect,useState} from 'react';
 import {createPrivateLibraryCache,changedBookIds,mergeLibraryManifest} from '@/lib/cache/private-library';
 import {lockDailyBook} from '@/lib/daily-book';
-import {Cover,PrivateCoverCacheContext} from '@/components/bookshelf-app';
+import {Cover,PrivateCoverCacheContext} from '@/components/book-cover';
 import LibraryHighlights from '@/components/library-highlights';
 import BookCommunity from '@/components/book-community';
 import {createTranslator} from '@/lib/i18n';

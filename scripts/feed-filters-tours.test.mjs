@@ -4,8 +4,10 @@ import { readFileSync } from 'node:fs';
 import { eligibleDailyBooks, lockDailyBook } from '../lib/daily-book.js';
 import { discoveryModules } from '../lib/discovery-modules.js';
 import { createTranslator } from '../lib/i18n.js';
+import { has } from './source-text.mjs';
+import { appSource } from './app-source.mjs';
 
-const app = readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+const app = appSource();
 const social = readFileSync(new URL('../components/preview-social.js', import.meta.url), 'utf8');
 const book = (id, extra = {}) => ({ id, title: `Book ${id}`, author: 'Author', is_read: false, status: 'owned', ...extra });
 
@@ -47,7 +49,7 @@ test('phones: the tour opens the filter sheet, then walks the bottom bar left to
 test('Friends and Inbox tours have three steps each, every target on the page', () => {
   assert.ok(app.includes("case 'friends': return [step('friends-search', 'contextTourFriends'), step('friends-visibility', 'contextTourFriendsVisibility', 'friends-list'), step('friends-actions', 'contextTourFriendsActions', 'friends-list')];"));
   assert.ok(app.includes("case 'inbox': return [step('inbox-requests', 'contextTourInbox', 'inbox-feed'), step('inbox-feed', 'contextTourInboxBooks'), step('inbox-actions', 'contextTourInboxAdd', 'inbox-feed')];"));
-  for (const target of ['friends-search', 'friends-list', 'friends-visibility', 'friends-actions', 'inbox-requests', 'inbox-feed', 'inbox-actions']) assert.ok(social.includes(`data-tour="${target}"`), target);
+  for (const target of ['friends-search', 'friends-list', 'friends-visibility', 'friends-actions', 'inbox-requests', 'inbox-feed', 'inbox-actions']) assert.ok(has(social, `data-tour="${target}"`), target);
   for (const language of ['en', 'tr', 'de']) {
     const t = createTranslator(language);
     for (const key of ['contextTourFriendsVisibility', 'contextTourFriendsActions', 'contextTourInboxBooks', 'contextTourInboxAdd', 'tourHub']) assert.notEqual(t(key), key, `${language} ${key}`);
@@ -55,17 +57,17 @@ test('Friends and Inbox tours have three steps each, every target on the page', 
 });
 
 test('Share keeps every step; a chosen friend or book is preselected, never skipped', () => {
-  assert.ok(social.includes("shareStages=['book','friend','message'],shareStageIndex"));
-  assert.ok(social.includes("setSelectedFriend(panel.friendId||'');setShareMessage('');setShareStage(booksLocked?'friend':'book')"));
+  assert.ok(has(social, "const shareStages=['book','friend','message'];const shareStageIndex"));
+  assert.ok(has(social, "setSelectedFriend(panel.friendId||'');setShareMessage('');setShareStage(booksLocked?'friend':'book')"));
 });
 
 test('an empty Friends list or Inbox shows an example row (not pressable) while its tour runs', () => {
   assert.ok(app.includes("tourExample={['friends', 'inbox'].includes(contextTour) ? contextTour : null}"));
-  assert.ok(social.includes("friendsExample?<div className=\"social-tour-example\" inert>{friendRow(exampleReader)}</div>:friends.map(friendRow)"));
-  assert.ok(social.includes("shownRequests=tourExample==='inbox'&&!state.requests.length?[EXAMPLE_READER]:state.requests"));
-  assert.ok(social.includes("inert={item.example||undefined}") && social.includes("inert={id===EXAMPLE_READER||undefined}"));
+  assert.ok(has(social, "friendsExample?<div className=\"social-tour-example\" inert>{friendRow(exampleReader)}</div>:friends.map(friendRow)"));
+  assert.ok(has(social, "shownRequests=tourExample==='inbox'&&!state.requests.length?[EXAMPLE_READER]:state.requests"));
+  assert.ok(has(social, "inert={item.example||undefined}") && has(social, "inert={id===EXAMPLE_READER||undefined}"));
   // Real lists win: the example only fills an empty one.
-  assert.ok(social.includes("inboxExample=tourExample==='inbox'&&!state.inbox.length"));
+  assert.ok(has(social, "inboxExample=tourExample==='inbox'&&!state.inbox.length"));
   for (const language of ['en', 'tr', 'de']) {
     const t = createTranslator(language);
     for (const key of ['tourExampleReader', 'tourExampleNote']) assert.notEqual(t(key), key, `${language} ${key}`);

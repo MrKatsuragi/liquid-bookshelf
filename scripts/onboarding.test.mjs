@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { onboardingDone, TOUR_REVISION_AT } from '../lib/onboarding.js';
 import { APP_VERSION, CURRENT_RELEASE_ID } from '../lib/release.js';
+import { appSource } from './app-source.mjs';
 
 test('the welcome tour shows again to accounts that finished it before the current revision', () => {
   assert.equal(onboardingDone(''), false);
@@ -13,7 +14,7 @@ test('the welcome tour shows again to accounts that finished it before the curre
 });
 
 test('the app reads the tour state through the revision check, and 4.0 shows its own splash', () => {
-  const app = readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+  const app = appSource();
   assert.ok(app.includes('setOnboardingCompleted(onboardingDone(profile.onboarding_completed_at));'));
   assert.ok(app.includes('setOnboardingCompleted(onboardingDone(data?.onboarding_completed_at));'));
   assert.ok(!app.includes('setOnboardingCompleted(Boolean('));
@@ -22,7 +23,7 @@ test('the app reads the tour state through the revision check, and 4.0 shows its
 });
 
 test('menu tours are saved in the account (with the browser copy) and the welcome tour time never predates its revision', () => {
-  const app = readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+  const app = appSource();
   const migration = readFileSync(new URL('../supabase/migrations/20261105043000_profile_seen_tours.sql', import.meta.url), 'utf8');
   assert.match(migration, /add column if not exists seen_tours text\[\] not null default '\{\}'/);
   assert.ok(app.includes(".select('seen_tours').eq('user_id', userId).maybeSingle()"));

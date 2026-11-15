@@ -1,3 +1,4 @@
+import { privateJson } from '@/lib/server/private-json';
 import { socialSession } from '@/lib/server/social-session';
 import { socialAssetAdmin } from '@/lib/server/social-assets';
 import { optimizeImportedCover } from '@/lib/server/optimize-cover';
@@ -5,7 +6,7 @@ import { validSocialStoragePath } from '@/lib/social/image';
 import { isProfileUuid } from '@/lib/profile/view';
 
 export const runtime = 'nodejs';
-const fail = (error, status) => Response.json({ error }, { status, headers: { 'Cache-Control': 'private, no-store' } });
+const fail = (error, status) => privateJson({ error }, status);
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp'];
 
 // A profile picture or a cover kept in private storage. profile_asset checks the viewer;

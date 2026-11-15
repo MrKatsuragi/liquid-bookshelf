@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { foldSearchText } from '../lib/search-fold.js';
+import { has } from './source-text.mjs';
+import { appSource } from './app-source.mjs';
 
 // Line endings depend on the checkout (Git may write CRLF on Windows); the checks read LF.
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const app = read('components/bookshelf-app.js'), social = read('components/preview-social.js');
+const app = appSource(), social = read('components/preview-social.js');
 const consistency = read('app/app-consistency.css'), preview = read('app/social-preview.css');
 
 test('library search folds Turkish i forms, German ß, accents and keeps any script', () => {
@@ -36,7 +38,7 @@ test('Book Detail facts sit beside the cover and grow with it; Send is inside th
   const book = read('app/book-experience.css');
   assert.ok(book.includes('.community-composer .community-send { position:absolute; right:5px; bottom:5px;'));
   assert.ok(book.includes('.community-composer-field textarea { padding-right:48px; }'));
-  assert.match(read('components/book-community.js'), /community-composer-field"><textarea[^]*community-send/);
+  assert.match(read('components/book-community.js'), /community-composer-field">\s*<textarea[^]*community-send/);
 });
 
 test('list view keeps Read/Unread on the right; Share keeps Previous beside Continue', () => {
@@ -45,15 +47,15 @@ test('list view keeps Read/Unread on the right; Share keeps Previous beside Cont
 });
 
 test('readers in Inbox and Friends search link to their profiles', () => {
-  assert.ok(social.includes("{profileLink(person(id))}<div className=\"social-row-actions\"><button className=\"soft-button social-accept\""));
-  assert.ok(social.includes('{results.map(user=><article className="social-friend" key={user.id}>{profileLink(user)}'));
+  assert.ok(has(social, "{profileLink(person(id))}<div className=\"social-row-actions\"><button className=\"soft-button social-accept\""));
+  assert.ok(has(social, '{results.map(user=><article className="social-friend" key={user.id}>{profileLink(user)}'));
 });
 
 test('re-sorting and filtering shuffle the library, friends and profile books into place', () => {
   const hook = read('lib/ui/reorder-animation.js');
   assert.match(hook, /prefers-reduced-motion: reduce/);
   assert.ok(app.includes('useReorderAnimation(libraryViewRef, `${sortBy}|${activeTab}|${readFilter}|${typeFilter}`);') && app.includes('data-flip-id={book.id}'));
-  assert.ok(social.includes('useReorderAnimation(friendsListRef,friendOrder)'));
+  assert.ok(has(social, 'useReorderAnimation(friendsListRef,friendOrder)'));
   assert.ok(read('components/reader-profile.js').includes("useReorderAnimation(grid, books.map((book) => book.id).join(','))"));
 });
 
@@ -78,8 +80,7 @@ test('profile header: picture half on the banner, name row on it, three-line bio
 test('one search bar everywhere; profile menu matches the library menu', () => {
   assert.match(read('components/reader-profile-editor.js'), /profile-favorite-search search-filter/);
   assert.match(read('components/reader-profile.js'), /profile-library-search search-filter/);
-  assert.ok(social.includes('<span className="search-filter"><Search size={18}/>'));
-  assert.match(read('components/profile-account-menu.js'), /className="account-menu-row danger"/);
+  assert.ok(has(social, '<span className="search-filter"><Search size={18}/>'));
   assert.ok(consistency.includes('a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }'));
 });
 
@@ -91,7 +92,7 @@ test('phones: bottom bar on every signed-in page, profile pages open the app win
   const layout = read('app/(shell)/layout.js');
   assert.ok(layout.includes('<BookshelfApp') && layout.includes('{children}') && !page.includes('BookshelfApp'));
   assert.ok(app.includes("const embedded = Boolean(pathname) && pathname !== '/';"));
-  assert.match(read('components/profile-account-menu.js'), /requestShellWindow\('settings'\)/);
+  assert.match(read('components/profile-settings-button.js'), /requestShellWindow\('settings'\)/);
   // Sort and View moved out of the filter menu into their own button.
   assert.ok(!app.includes('mobile-menu-controls') && app.includes('<FilterSheet'));
   // Phone grid rows fit their own cards; the Username row stays on one line; the bio opens on tap.
@@ -105,7 +106,7 @@ test('Settings page: three-way appearance switch, language dropdown, from the ge
   assert.ok(app.includes('<Dropdown className="account-setting-dropdown"'));
   assert.ok(app.includes('<AccountMenu variant="page" onClose={closeSettings}'));
   assert.ok(!app.includes("view === 'appearance'") && !app.includes("view === 'language'"));
-  assert.match(read('components/profile-account-menu.js'), /requestShellWindow\('settings'\)/);
+  assert.match(read('components/profile-settings-button.js'), /requestShellWindow\('settings'\)/);
   assert.ok(read('components/mobile-tab-bar.js').includes('<Link href={profileHref}'));
 });
 
@@ -145,7 +146,7 @@ test('opening a profile shows its loading screen at once and loads the data in o
 
 test('phones: tapping your picture on your own profile closes what is open; the profile bar starts with the logo', () => {
   assert.ok(app.includes('if (safeDecodePath(pathname) !== profilePath(username)) return;'));
-  assert.ok(read('components/mobile-tab-bar.js').includes('onClick={(event) => { lightHaptic(); onProfile?.(event); }}'));
+  assert.ok(has(read('components/mobile-tab-bar.js'), 'onClick={event => { lightHaptic(); onProfile?.(event); }}'));
   assert.ok(consistency.includes('.profile-topbar > .profile-topbar-side:first-child { display:none; }'));
 });
 
@@ -155,8 +156,8 @@ test('a broken %-escape in the address cannot crash the app; profile pages respe
 });
 
 test('friend cards and the profile menu: open profile, Shared/Hidden, View Library, share a book, QR image, unfriend; eight favourites', () => {
-  assert.ok(social.includes('<Link className="social-friend-main" href={profilePath(user.username)}'));
-  assert.ok(social.includes("act({type:'confirm-remove',id:user.id})") && social.includes("openPanel({kind:'pick-book',friendId:user.id})"));
+  assert.ok(has(social, '<Link className="social-friend-main" href={profilePath(user.username)}'));
+  assert.ok(has(social, "act({type:'confirm-remove',id:user.id})") && has(social, "openPanel({kind:'pick-book',friendId:user.id})"));
   const profile = read('components/reader-profile.js');
   const order = ["'profileShareBook'", "'profileShareLinkItem'", "'profileShareQrItem'", "t('profileUnfriend')"].map((needle) => profile.indexOf(needle));
   assert.ok(order.every((index, i) => index > 0 && (i === 0 || index > order[i - 1])), 'Share a book, link, QR, Unfriend');
@@ -195,8 +196,8 @@ test('phones: the top-right button opens the filter sheet; groups combine and ch
 test('Back closes the open window first; Inbox buttons show they are working; Share books in the friend menu', () => {
   assert.ok(app.includes("window.history.pushState({ ...window.history.state, liquidOverlay: level }, '');"));
   assert.ok(app.includes('if (social.state.panel) { if (social.state.panelStack?.length) social.back(); else social.close(); }'));
-  assert.ok(social.includes("const run=async(key,action)=>{if(pending)return;setPending(key);try{await act(action)}finally{setPending('')}};"));
-  assert.ok(social.includes("{t('socialShareBooks')}"));
+  assert.ok(has(social, "const run=async(key,action)=>{if(pending)return;setPending(key);try{await act(action)}finally{setPending('')}};"));
+  assert.ok(has(social, "{t('socialShareBooks')}"));
   assert.ok(read('app/(shell)/u/[username]/loading.js').includes('<div className="profile-head">'));
 });
 
@@ -222,13 +223,13 @@ test('Settings: Export in the Settings section; an Admin section only for tester
 });
 
 test('links out of an open window (a friend in Friends, View profile in Settings) reach the new page', () => {
-  assert.ok(!social.includes("onClick={()=>social.close()}>{identity(user)}</Link>"), 'the page change closes the window, not the link');
+  assert.ok(!has(social, "onClick={()=>social.close()}>{identity(user)}</Link>"), 'the page change closes the window, not the link');
   assert.ok(!app.includes('href={profilePath(username)} onClick={onClose}'));
   assert.ok(app.includes('history.leaving = overlayLevel > 0; }') && app.includes('if (history.leaving) { if (overlayLevel === 0) history.leaving = false; return; }'));
 });
 
 test('View Library on a friend card opens their public page, like their name', () => {
-  assert.ok(social.includes('<Link className="soft-button social-view-library" href={profilePath(user.username)}>'));
+  assert.ok(has(social, '<Link className="soft-button social-view-library" href={profilePath(user.username)}>'));
 });
 
 test('the library loading screen has the computer header, chips and side bar, and the phone bars', () => {

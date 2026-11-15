@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import {
   detectIdentifier,
@@ -10,6 +9,7 @@ import {
 import { activeProviders } from '../lib/book-search/provider-registry.js';
 import { buildBookSearchRequest } from '../lib/book-search/request.js';
 import { executeProviderLookup } from '../lib/book-search/search-service.js';
+import { appSource } from './app-source.mjs';
 
 test('universal input detects text and normalized ISBN forms', () => {
   assert.deepEqual(pick(detectIdentifier('Batman 125')), { type: 'text', value: 'Batman 125', lookup: 'text' });
@@ -70,7 +70,7 @@ test('Google Books is the lowest-priority normal provider', () => {
 });
 
 test('Add Book embeds search in metadata fields and retains ISBN scanning', async () => {
-  const source = await readFile(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+  const source = appSource();
   assert.equal(source.includes('book-discovery-modes'), false);
   assert.equal(source.includes('isbn-lookup-panel'), false);
   assert.equal(source.includes('onManualEntry='), false);
@@ -82,7 +82,7 @@ test('Add Book embeds search in metadata fields and retains ISBN scanning', asyn
 });
 
 test('Add Book metadata fields appear in order with translated labels', async () => {
-  const source = await readFile(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+  const source = appSource();
   const gridStart = source.indexOf('<div className="metadata-grid">');
   const gridEnd = source.indexOf('{coverUploadError', gridStart);
   const metadataGrid = source.slice(gridStart, gridEnd);
@@ -100,7 +100,7 @@ test('Add Book metadata fields appear in order with translated labels', async ()
 });
 
 test('scanner results populate the universal input, start lookup, and ignore duplicate callbacks', async () => {
-  const source = await readFile(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+  const source = appSource();
   const handlerStart = source.indexOf('async function handleScannedIdentifier(detected)');
   const handlerEnd = source.indexOf('\n  const hasVisibleCover', handlerStart);
   const handler = source.slice(handlerStart, handlerEnd);

@@ -1,8 +1,8 @@
+import { privateJson as json } from '@/lib/server/private-json';
 import { socialSession } from '@/lib/server/social-session';
 import { isProfileHandle, profileLibraryQuery, profileNextOffset } from '@/lib/profile/view';
 
 export const runtime = 'nodejs';
-const json = (value, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'private, no-store' } });
 
 // A page of a profile's library with its filters. The RPC decides who may see it.
 export async function GET(request) {

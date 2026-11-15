@@ -7,8 +7,9 @@ import {
   normalizeUsername,
   resolveSupabaseServerSecret,
 } from '../lib/server/username-auth.js';
+import { appSource as readAppSource } from './app-source.mjs';
 
-const appSource = await readFile(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+const appSource = readAppSource();
 const routeSource = await readFile(new URL('../app/api/auth/username-login/route.js', import.meta.url), 'utf8');
 
 test('same-account resume and token events do not request hydration', () => {

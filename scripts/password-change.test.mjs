@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import { appSource } from './app-source.mjs';
 
-const source = fs.readFileSync(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+const source = appSource();
 
 assert.match(source, /function PasswordField\(\{[^}]*onValueChange[^}]*\}\)/);
 assert.match(source, /onChange=\{\(event\) => onValueChange\?\.\(event\.target\.value\)\}/);

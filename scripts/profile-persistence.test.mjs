@@ -7,8 +7,9 @@ import {
   normalizeReleaseId,
   PROFILE_COUNTRY_SELECT,
 } from '../lib/profile-persistence.js';
+import { appSource } from './app-source.mjs';
 
-const source = await readFile(new URL('../components/bookshelf-app.js', import.meta.url), 'utf8');
+const source = appSource();
 const fieldSearchSource = await readFile(new URL('../components/book-field-search.js', import.meta.url), 'utf8');
 
 function functionBody(name) {

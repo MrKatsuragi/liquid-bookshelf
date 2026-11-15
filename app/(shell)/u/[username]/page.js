@@ -7,7 +7,7 @@ import { isProfileHandle, profileImageUrl, profileLanguage, profileLibraryQuery,
 import { buildDefaultAvatarSvg, defaultAvatarOptions } from '@/lib/ui/default-avatars';
 import { AddFriendButton, PickFavoritesPrompt, ProfileBio, ProfileFriendshipWatcher, ProfileCover, ProfileFavorites, ProfileLibrary, ProfileShareMenu } from '@/components/reader-profile';
 import { PROFILE_EDIT_EVENT, ProfileEditor } from '@/components/reader-profile-editor';
-import { PROFILE_LANGUAGE_COOKIE, ProfileSettingsButton } from '@/components/profile-account-menu';
+import { PROFILE_LANGUAGE_COOKIE, ProfileSettingsButton } from '@/components/profile-settings-button';
 import { countryAppLanguage } from '@/lib/book-search/country';
 
 
