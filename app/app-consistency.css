@@ -906,7 +906,8 @@
 
 /* Shared by the profile window and the profile page editor. */
 .profile-view-link { display:inline-flex; align-items:center; gap:6px; min-height:36px; margin-top:6px; padding:0 14px; border-radius:10px; font-size:13px; font-weight:700; text-decoration:none; }
-.profile-page-settings { display:grid; gap:18px; }
+/* minmax(0,1fr): the banner and favourite slots fit the window instead of widening the column to their own size. */
+.profile-page-settings { display:grid; grid-template-columns:minmax(0, 1fr); gap:18px; }
 .profile-bio-field { display:grid; gap:8px; font-weight:650; }
 .profile-bio-field > span { display:flex; justify-content:space-between; }
 .profile-bio-field small, .profile-favorites-field > small { color:#60737b; font-size:.8rem; font-weight:500; }

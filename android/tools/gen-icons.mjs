@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const NAMES = `House Users Bell Plus Search SlidersHorizontal X Sparkles BookCheck Flame ChevronLeft ChevronRight ChevronDown Circle
 CheckCircle2 Pencil Share2 Trash2 Star StarHalf Send Settings MoreHorizontal Eye EyeOff BookOpen WandSparkles Upload
 Camera Library UserRound Tag Check Rows3 Grid2X2 ImageIcon ArrowLeft ArrowRight ListChecks UserPlus UserMinus QrCode
-LogOut Globe2 Bug Lightbulb Palette BookPlus Inbox Download Sun Moon Monitor ArrowDownAZ FileText Shield Mail LockKeyhole ImagePlus`.split(/\s+/);
+LogOut Globe2 Bug Lightbulb Palette BookPlus Inbox Download Sun Moon Monitor ArrowDownAZ FileText Shield Mail LockKeyhole ImagePlus Share`.split(/\s+/);
 const FILLED = ['Star']; // also emitted as <Name>Filled
 
 const dist = 'node_modules/lucide-react/dist/esm/';

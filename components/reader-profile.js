@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDownAZ, Check, MoreHorizontal, QrCode, Search, Send, Share2, UserMinus, UserPlus, X } from 'lucide-react';
+import { ArrowDownAZ, Check, QrCode, Search, Send, Share, Share2, UserMinus, UserPlus, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { FRIENDSHIP_CHANGED_EVENT, requestShellWindow } from '@/components/mobile-tab-bar';
 import { createTranslator } from '@/lib/i18n';
@@ -154,7 +154,7 @@ export function ProfileShareMenu({ path, isPublic, self, language, userId = '', 
   }
   return (
     <div className="profile-share" ref={root}>
-      <button type="button" className="icon-button soft profile-more-button" aria-label={t('profileShareMenu')} aria-expanded={open} onClick={() => setOpen((value) => !value)}><MoreHorizontal size={18} /></button>
+      <button type="button" className="icon-button soft profile-more-button" aria-label={t('profileShareMenu')} title={t('profileShareMenu')} aria-expanded={open} onClick={() => setOpen((value) => !value)}><Share size={18} /></button>
       {open && (
         <div className="profile-share-menu glass" role="menu">
           {friend && <button type="button" role="menuitem" onClick={() => openInApp('pick-book', { friendId: userId })}><Send size={16} />{t('profileShareBook')}</button>}
@@ -245,9 +245,11 @@ export function AddFriendButton({ userId, language }) {
 }
 
 // Empty favourites on your own page: a nudge that opens the editor.
-export function PickFavoritesPrompt({ language, eventName }) {
+// Opens Settings → Profile & Account over the page, or the library's copy of it when the app isn't around.
+export function PickFavoritesPrompt({ language }) {
   const t = useMemo(() => createTranslator(language), [language]);
-  return <p className="profile-empty">{t('profileFavoritesNudge')} <button type="button" className="profile-inline-link" onClick={() => window.dispatchEvent(new Event(eventName))}>{t('profilePickFavorites')}</button></p>;
+  const openEditor = () => { if (!requestShellWindow('profile')) window.location.href = '/?open=profile'; };
+  return <p className="profile-empty">{t('profileFavoritesNudge')} <button type="button" className="profile-inline-link" onClick={openEditor}>{t('profilePickFavorites')}</button></p>;
 }
 
 // The bio shows three lines ending in "…"; tapping it opens the rest (and tapping again closes

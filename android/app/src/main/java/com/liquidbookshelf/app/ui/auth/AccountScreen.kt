@@ -65,6 +65,13 @@ import com.liquidbookshelf.app.ui.Toasts
 import com.liquidbookshelf.app.ui.palette
 import com.liquidbookshelf.app.ui.t
 import com.liquidbookshelf.app.ui.tr
+import com.liquidbookshelf.app.ui.feed.ProfileDetails
+import com.liquidbookshelf.app.ui.feed.ProfileDetailsFields
+import com.liquidbookshelf.app.ui.feed.ReaderProfile
+import com.liquidbookshelf.app.ui.feed.fetchReaderProfile
+import com.liquidbookshelf.app.ui.feed.profileEdits
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
 import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -125,8 +132,15 @@ fun AccountScreen() {
     var busy by remember { mutableStateOf(false) }
     val status = usernameStatus(username, saved, takenName)
     val dirty = username.trim() != saved
+    // Your own profile page as the profile page shows it; reloaded after each save and on Cancel.
+    val edits by profileEdits.collectAsState()
+    var detailsReset by remember { mutableIntStateOf(0) }
+    val ownProfile by produceState<ReaderProfile?>(null, saved, edits) {
+        value = if (saved.isBlank()) null else runCatching { fetchReaderProfile(saved) }.getOrNull()?.takeIf { it.access == "self" }
+    }
+    val details = remember(ownProfile, detailsReset) { ownProfile?.let { ProfileDetails(it) } }
 
-    SettingsPage(t("accountSettings")) {
+    SettingsPage(t("profileAndAccount")) {
         SettingsBody {
             // .account-identity: 64 dp picture (tap to change it), name and email.
             Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -167,21 +181,27 @@ fun AccountScreen() {
                     NameStatus.Idle, NameStatus.Checking -> null
                 }
                 note?.let { (text, color) -> Text(text, color = color, fontSize = 13.sp) }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GhostButton(t("cancel"), { username = saved }, Modifier.weight(1f))
-                    PrimaryButton(t("saveChanges"), {
-                        val name = username.trim()
-                        busy = true
-                        scope.launch {
-                            try {
-                                Session.patchProfile(buildJsonObject { put("username", name) })
-                                Toasts.show(tr("profileSaved"), ToastKind.Success)
-                            } catch (e: CancellationException) { throw e } catch (e: Exception) {
-                                if (isUsernameTaken(e)) { takenName = name; Toasts.show(tr("usernameTaken"), ToastKind.Error) } else Toasts.error(e)
-                            } finally { busy = false }
-                        }
-                    }, Modifier.weight(1f), enabled = status == NameStatus.Available, busy = busy, icon = Lucide.Check)
-                }
+            }
+
+            // The profile page fields (banner, bio, favourites, who can see it), saved with the username below.
+            details?.let { ProfileDetailsFields(it, busy) }
+
+            if (dirty || details?.dirty == true) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GhostButton(t("cancel"), { username = saved; detailsReset++ }, Modifier.weight(1f))
+                PrimaryButton(t("saveChanges"), {
+                    val name = username.trim()
+                    busy = true
+                    scope.launch {
+                        try {
+                            // Username first: the profile details are looked up by it.
+                            if (dirty) Session.patchProfile(buildJsonObject { put("username", name) })
+                            if (details?.dirty == true && !details.save()) return@launch
+                            Toasts.show(tr("profileSaved"), ToastKind.Success)
+                        } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                            if (isUsernameTaken(e)) { takenName = name; Toasts.show(tr("usernameTaken"), ToastKind.Error) } else Toasts.error(e)
+                        } finally { busy = false }
+                    }
+                }, Modifier.weight(1f), enabled = !dirty || status == NameStatus.Available, busy = busy, icon = Lucide.Check)
             }
 
             SectionTitle(t("accountSignInSection"))

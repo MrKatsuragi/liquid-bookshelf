@@ -138,11 +138,11 @@ fun ProfileScreen(username: String) {
                 loading -> ProfileSkeleton()
                 failed -> EmptyState(tr("errorGeneric"), action = { SoftButton(t("profileTryAgain"), { reload++ }) })
                 p == null -> EmptyState(t("profileNotFound"), t("profileNotFoundBody"))
-                else -> ProfileBody(p, own, relation, lib, onEdit = { Nav.go(Screen.ProfileEdit(p)) }, onAddFriend = {
+                else -> ProfileBody(p, own, relation, lib, onEdit = { Nav.go(Screen.Account) }, onAddFriend = {
                     scope.launch { addFriend(p.userId) { relation = "sent" } }
                 }, onMore = { scope.launch { lib.load(p.username, true) } }, trailing = {
                     if (canShare) Box {
-                        GlassIconButton(Lucide.MoreHorizontal, t("profileShareMenu"), { menu = true }, size = 36.dp)
+                        GlassIconButton(Lucide.Share, t("profileShareMenu"), { menu = true }, size = 36.dp)
                         LbMenu(menu, { menu = false }) {
                             val name = p.username
                             if (relation == "friend") LbMenuItem(t("profileShareBook"), Lucide.Send, palette.text) {
@@ -213,7 +213,7 @@ private fun ProfileBody(
                         Text(p.username, Modifier.weight(1f), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         when {
-                            own -> CompactButton(t("profileEdit"), onEdit)
+                            own -> Unit
                             relation == "friend" -> RelationChip(t("profileFriendChip"))
                             relation == "sent" -> RelationChip(t("profileRequestSent"))
                             relation == "received" -> RelationChip(t("profileRequestReceived"))

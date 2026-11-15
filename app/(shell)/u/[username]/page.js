@@ -6,7 +6,6 @@ import { createTranslator } from '@/lib/i18n';
 import { isProfileHandle, profileImageUrl, profileLanguage, profileLibraryQuery, profileNextOffset, profilePath } from '@/lib/profile/view';
 import { buildDefaultAvatarSvg, defaultAvatarOptions } from '@/lib/ui/default-avatars';
 import { AddFriendButton, PickFavoritesPrompt, ProfileBio, ProfileFriendshipWatcher, ProfileCover, ProfileFavorites, ProfileLibrary, ProfileShareMenu } from '@/components/reader-profile';
-import { PROFILE_EDIT_EVENT, ProfileEditor } from '@/components/reader-profile-editor';
 import { PROFILE_LANGUAGE_COOKIE, ProfileSettingsButton } from '@/components/profile-settings-button';
 import { countryAppLanguage } from '@/lib/book-search/country';
 
@@ -116,7 +115,6 @@ export default async function ReaderProfilePage({ params }) {
         {/* The name and its actions sit on the banner; the bio, date and counts sit under it. */}
         <div className="profile-name-row">
           <h1>{profile.username}</h1>
-          {self && <ProfileEditor profile={profile} language={language} />}
           {!self && relationChip && <span className="profile-chip">{t(relationChip)}</span>}
           {!self && profile.signedIn && profile.relation === 'none' && <AddFriendButton userId={profile.userId} language={language} />}
           {path && (self || full) && <ProfileShareMenu path={path} isPublic={profile.public} self={self} language={language} userId={profile.userId} username={profile.username} friend={profile.relation === 'friend'} canAddFriend={!self && profile.relation === 'none'} signedIn={Boolean(profile.signedIn)} />}
@@ -139,7 +137,7 @@ export default async function ReaderProfilePage({ params }) {
           <h2 className="profile-rule">{t('profileFavoriteBooks')}</h2>
           {profile.favorites?.length > 0
             ? <ProfileFavorites books={profile.favorites} owner={profile.userId} />
-            : <PickFavoritesPrompt language={language} eventName={PROFILE_EDIT_EVENT} />}
+            : <PickFavoritesPrompt language={language} />}
         </section>
       )}
 

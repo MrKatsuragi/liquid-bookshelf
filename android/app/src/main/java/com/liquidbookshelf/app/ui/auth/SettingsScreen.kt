@@ -183,7 +183,7 @@ fun SettingsScreen() {
             }
             PanelDivider()
             SectionTitle(t("settingsTitle"))
-            SettingsRow(t("accountSettings"), Lucide.UserRound, onClick = { Nav.go(Screen.Account) }) { Chevron() }
+            SettingsRow(t("profileAndAccount"), Lucide.UserRound, onClick = { Nav.go(Screen.Account) }) { Chevron() }
             SettingsRow(t("appearance"), Lucide.Palette) {
                 ThemeSegment(theme) { choice ->
                     scope.launch {

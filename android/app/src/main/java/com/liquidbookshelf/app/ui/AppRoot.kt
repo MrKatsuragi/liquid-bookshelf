@@ -68,9 +68,7 @@ import com.liquidbookshelf.app.ui.auth.AccountSetupScreen
 import com.liquidbookshelf.app.ui.auth.AuthScreen
 import com.liquidbookshelf.app.ui.auth.SettingsScreen
 import com.liquidbookshelf.app.ui.feed.FeedbackScreen
-import com.liquidbookshelf.app.ui.feed.ProfileEditor
 import com.liquidbookshelf.app.ui.feed.ProfileScreen
-import com.liquidbookshelf.app.ui.feed.ReaderProfile
 import com.liquidbookshelf.app.ui.library.BookDetailScreen
 import com.liquidbookshelf.app.ui.library.EditBookScreen
 import com.liquidbookshelf.app.ui.library.ExternalBookScreen
@@ -97,8 +95,6 @@ sealed interface Screen {
     data object AccountPassword : Screen
     /** `kind` is "terms" or "privacy"; shown inside the app. */
     data class Legal(val kind: String) : Screen
-    /** The own profile's editor: banner, bio, favourites, who can see it. */
-    data class ProfileEdit(val profile: ReaderProfile) : Screen
     data class Profile(val username: String) : Screen
     data class BookDetail(val bookId: String) : Screen
     /** Read-only page for a book that is not in the library yet (Hot Topic, friend's book) with "Add to library". */
@@ -225,7 +221,6 @@ private fun MainShell() {
                         Screen.AccountEmail -> AccountEmailScreen()
                         Screen.AccountPassword -> AccountPasswordScreen()
                         is Screen.Legal -> LegalScreen(shown.kind)
-                        is Screen.ProfileEdit -> ProfileEditor(shown.profile)
                         is Screen.Profile -> ProfileScreen(shown.username)
                         is Screen.BookDetail -> BookDetailScreen(shown.bookId)
                         is Screen.ExternalBook -> ExternalBookScreen(shown.draft)

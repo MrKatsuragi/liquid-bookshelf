@@ -3148,6 +3148,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       const kind = event.detail?.kind;
       if (kind === 'profile') { setProfileFromSettings(false); setModal('profile'); }
       else if (kind === 'settings') openSettings();
+      else if (kind === 'profile') { setProfileFromSettings(false); setModal('profile'); }
       else if (kind === 'add') openAddBook();
       else if (['friends', 'inbox'].includes(kind) && social.active) social.open({ kind });
       // From a friend's profile: share one of your books with them, or end the friendship.

@@ -156,7 +156,7 @@ export function AccountMenu({
       <div className="account-menu-section">
         <span className="menu-section-label">{t('menuSettings')}</span>
         <button type="button" className="account-menu-row" onClick={onEditProfile} role="menuitem">
-          <span><UserRound size={16} /> {t('accountSettings')}</span>
+          <span><UserRound size={16} /> {t('profileAndAccount')}</span>
           <ChevronRight size={15} />
         </button>
         {/* Appearance is a three-way switch and Language a dropdown, right in the row. */}

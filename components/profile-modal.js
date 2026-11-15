@@ -1,6 +1,7 @@
 'use client';
-// The Edit Profile window: picture, username, email and password.
-import { useEffect, useState } from 'react';
+// Settings → Profile & Account: picture, username, the profile page (banner, bio, favourites, who can see it),
+// then email and password. One Save button saves everything that changed.
+import { useEffect, useMemo, useState } from 'react';
 import { revokeLocalObjectUrl } from '@/lib/ui/local-object-urls';
 import Link from 'next/link';
 import {
@@ -22,6 +23,8 @@ import { profilePath } from '@/lib/profile/view';
 import { createLocalImagePreview, isValidUsernameValue } from '@/lib/library-helpers';
 import { Avatar } from '@/components/book-cover';
 import { EmailChangePanel, PasswordChangePanel, UsernameInput } from '@/components/account-forms';
+import { useProfileDetailsEditor } from '@/components/reader-profile-editor';
+import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 
 const avatarLabelKeys = {
   'male-1': 'avatarMale1', 'male-2': 'avatarMale2', 'male-3': 'avatarMale3', 'male-4': 'avatarMale4',
@@ -55,7 +58,9 @@ export function ProfileModal({ fromSettings = false, email, profileImage, profil
     draftAvatarId !== savedProfile.profileAvatarId ||
     draftAppLanguage !== savedProfile.appLanguage ||
     hasPendingCustomAvatar;
-  const dirty = mainDirty;
+  const supabase = useMemo(() => createSupabaseBrowserClient(), []);
+  const details = useProfileDetailsEditor({ username: savedProfile.username, supabase, t });
+  const dirty = mainDirty || details.dirty;
 
   const usernameChanged = draftUsername.trim().toLowerCase() !== (savedProfile.username || '').trim().toLowerCase();
   const usernameCanSave = !usernameChanged || usernameAvailability === 'available';
@@ -172,8 +177,19 @@ export function ProfileModal({ fromSettings = false, email, profileImage, profil
     }
   }
 
+  // Username first (the profile details are looked up by it), then the profile page fields.
+  async function saveAll() {
+    if (saving) return false;
+    if (mainDirty && !(await saveChanges())) return false;
+    if (!details.dirty) return true;
+    setSaving(true);
+    const saved = await details.save();
+    setSaving(false);
+    return saved;
+  }
+
   async function saveChanges() {
-    if ((!dirty && !avatarDirty) || saving || !usernameCanSave) return false;
+    if ((!mainDirty && !avatarDirty) || saving || !usernameCanSave) return false;
     setProfileError('');
     setSaving(true);
     setServerSaveState('saving');
@@ -230,7 +246,7 @@ export function ProfileModal({ fromSettings = false, email, profileImage, profil
             Account, and from Account back to Settings when it was opened there. */}
         <div className="modal-header editor-header settings-subpage-header">
           {(profileView !== 'main' || fromSettings) && <button type="button" className="icon-button soft settings-back" onClick={closeProfile} title={t('back')} aria-label={t('back')}><ChevronLeft size={20} /></button>}
-          <h2>{profileView === 'main' ? t('accountSettings') : profileView === 'avatar' ? t('editProfilePicture') : profileView === 'email' ? t('changeEmailAddress') : t('changePassword')}</h2>
+          <h2>{profileView === 'main' ? t('profileAndAccount') : profileView === 'avatar' ? t('editProfilePicture') : profileView === 'email' ? t('changeEmailAddress') : t('changePassword')}</h2>
           {profileView === 'main' && !fromSettings && <button type="button" className="icon-button soft" onClick={closeProfile} title={t('close')} aria-label={t('close')}><X size={18} /></button>}
         </div>
         {profileView === 'main' && (
@@ -262,6 +278,7 @@ export function ProfileModal({ fromSettings = false, email, profileImage, profil
               </div>
               {['invalid', 'unavailable'].includes(usernameAvailability) && <p className="profile-inline-status taken">{t(usernameAvailability === 'invalid' ? 'usernameRules' : 'usernameAvailabilityUnavailable')}</p>}
             </section>
+            {details.fields}
             <section className="account-group" aria-labelledby="account-signin-title">
               <h3 id="account-signin-title">{t('accountSignInSection')}</h3>
               <div className="account-list">
@@ -291,8 +308,8 @@ export function ProfileModal({ fromSettings = false, email, profileImage, profil
             </section>
             {dirty && (
               <div className="profile-save-row account-save-bar">
-                <button type="button" className="ghost-button" onClick={() => setDraftUsername(savedProfile.username)} disabled={saving}>{t('cancel')}</button>
-                <button type="button" className="primary-button" onClick={saveChanges} disabled={saving || !usernameCanSave}>
+                <button type="button" className="ghost-button" onClick={() => { setDraftUsername(savedProfile.username); details.reset(); }} disabled={saving}>{t('cancel')}</button>
+                <button type="button" className="primary-button" onClick={saveAll} disabled={saving || (mainDirty && !usernameCanSave)}>
                   <BusyLabel busy={saving} busyLabel={t('saving')}><Check size={17} /> {t('saveChanges')}</BusyLabel>
                 </button>
               </div>
@@ -363,7 +380,7 @@ export function ProfileModal({ fromSettings = false, email, profileImage, profil
               <h3>{t('discardChanges')}</h3>
               <p className="confirm-message">{t('discardChangesMessage')}</p>
               <div className="confirm-actions">
-                <button type="button" className="primary-button" onClick={async () => { const saved = await saveChanges(); if (saved) { setConfirmDiscard(false); onClose(); } }}>{t('save')}</button>
+                <button type="button" className="primary-button" onClick={async () => { const saved = await saveAll(); if (saved) { setConfirmDiscard(false); onClose(); } }}>{t('save')}</button>
                 <button type="button" className="danger-button" onClick={onClose}>{t('discard')}</button>
                 <button type="button" className="ghost-button" onClick={() => setConfirmDiscard(false)}>{t('cancel')}</button>
               </div>
