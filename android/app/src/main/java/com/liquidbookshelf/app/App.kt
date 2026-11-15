@@ -1,3 +1,4 @@
+// Application start-up: loads translations, the library cache and the session, and sets up the image loader.
 package com.liquidbookshelf.app
 
 import android.app.Application
@@ -22,7 +23,7 @@ class App : Application() {
         val siteHost = Config.SITE.removePrefix("https://")
         val client = OkHttpClient.Builder().addInterceptor { chain ->
             val request = chain.request()
-            val cookie = if (request.url.host == siteHost) SiteApi.authCookie() else null
+            val cookie = if (request.url.isHttps && request.url.host == siteHost) SiteApi.authCookie() else null
             chain.proceed(if (cookie == null) request else request.newBuilder().header("Cookie", cookie).header("Origin", Config.SITE).build())
         }.build()
         SingletonImageLoader.setSafe { context ->

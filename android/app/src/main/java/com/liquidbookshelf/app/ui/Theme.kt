@@ -1,3 +1,4 @@
+// Colours, the glass and room surfaces, the Material theme, and the translation lookup (t / tr).
 package com.liquidbookshelf.app.ui
 
 import android.content.Context

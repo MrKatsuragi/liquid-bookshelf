@@ -1,3 +1,4 @@
+// Signed-out pages: Sign In, Create Account and Forgot password.
 package com.liquidbookshelf.app.ui.auth
 
 import com.liquidbookshelf.app.ui.Lucide
@@ -140,8 +141,7 @@ private fun SignUpForm(initial: String, go: (String, String) -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var sent by rememberSaveable { mutableStateOf(false) }
     var takenName by remember { mutableStateOf<String?>(null) }
-    val checked = usernameStatus(username)
-    val status = if (takenName != null && takenName.equals(username.trim(), ignoreCase = true)) NameStatus.Taken else checked
+    val status = usernameStatus(username, knownTaken = takenName)
     val scope = rememberCoroutineScope()
 
     fun submit() {

@@ -1,28 +1,23 @@
+// Friends tab: find readers by username, the friend list with library sharing, sent requests.
 package com.liquidbookshelf.app.ui.social
 
 import com.liquidbookshelf.app.ui.pressScale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.LocalIndication
-import com.liquidbookshelf.app.ui.roomCard
 import com.liquidbookshelf.app.ui.Lucide
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import com.liquidbookshelf.app.ui.GlassIconButton
-import com.liquidbookshelf.app.ui.glass
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -51,39 +46,20 @@ import androidx.compose.ui.unit.sp
 import com.liquidbookshelf.app.data.Session
 import com.liquidbookshelf.app.ui.Badge
 import com.liquidbookshelf.app.ui.ConfirmDialog
-import com.liquidbookshelf.app.ui.LbTextField
 import com.liquidbookshelf.app.ui.Nav
 import com.liquidbookshelf.app.ui.PrimaryButton
 import com.liquidbookshelf.app.ui.Screen
 import com.liquidbookshelf.app.ui.ScreenScaffold
 import com.liquidbookshelf.app.ui.SoftButton
 import com.liquidbookshelf.app.ui.Toasts
+import com.liquidbookshelf.app.ui.guarded
+import com.liquidbookshelf.app.ui.LbMenu
+import com.liquidbookshelf.app.ui.LbMenuItem
 import com.liquidbookshelf.app.ui.palette
 import com.liquidbookshelf.app.ui.t
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-
-/** The website's dark popup menu (.social-friend-menu): bar fill, 1 dp edge, radius 14. */
-@Composable
-fun LbMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
-    DropdownMenu(
-        expanded, onDismiss, shape = RoundedCornerShape(14.dp), containerColor = palette.bar, tonalElevation = 0.dp, shadowElevation = 6.dp,
-        border = BorderStroke(1.dp, palette.barBorder), content = content,
-    )
-
-/** One menu row as in .social-friend-menu: 44 dp tall, 12 dp side padding, 16 dp icon, bold 14 sp label. */
-@Composable
-fun LbMenuItem(label: String, icon: ImageVector, tone: Color, onClick: () -> Unit) =
-    DropdownMenuItem(
-        { Text(label, color = tone, fontSize = 14.sp, fontWeight = FontWeight.Bold) }, onClick, Modifier.height(44.dp),
-        leadingIcon = { Icon(icon, null, Modifier.size(16.dp), tint = tone) }, contentPadding = PaddingValues(horizontal = 12.dp),
-    )
-
-/** Glass card used for every person row on the friends page. */
-@Composable
-private fun PersonCard(content: @Composable () -> Unit) =
-    Column(Modifier.fillMaxWidth().roomCard(RoundedCornerShape(16.dp)).padding(12.dp)) { content() }
 
 @Composable
 private fun Segment(label: String, selected: Boolean, onClick: () -> Unit) {

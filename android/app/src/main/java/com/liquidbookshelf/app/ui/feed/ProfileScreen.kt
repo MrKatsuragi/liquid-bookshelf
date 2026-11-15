@@ -1,3 +1,4 @@
+// A reader's profile page (the own You tab or someone else's): banner, stats, favourites, library, share menu.
 package com.liquidbookshelf.app.ui.feed
 
 import com.liquidbookshelf.app.ui.Lucide
@@ -28,7 +29,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,8 +75,8 @@ import com.liquidbookshelf.app.ui.ToastKind
 import com.liquidbookshelf.app.ui.Toasts
 import com.liquidbookshelf.app.ui.glass
 import com.liquidbookshelf.app.ui.palette
-import com.liquidbookshelf.app.ui.social.LbMenu
-import com.liquidbookshelf.app.ui.social.LbMenuItem
+import com.liquidbookshelf.app.ui.LbMenu
+import com.liquidbookshelf.app.ui.LbMenuItem
 import com.liquidbookshelf.app.ui.t
 import com.liquidbookshelf.app.ui.tr
 import kotlinx.coroutines.delay
@@ -115,7 +115,7 @@ fun ProfileScreen(username: String) {
     val p = profile
     val own = p?.access == "self" || (p == null && isTab)
     val showLibrary = p != null && p.access != "limited" && p.libraryVisible
-    LaunchedEffect(p?.userId, lib.query, showLibrary, reload) { if (showLibrary) lib.load(p!!.username, false) }
+    LaunchedEffect(p?.userId, lib.query, showLibrary, reload) { if (showLibrary) lib.load(p.username, false) }
     LaunchedEffect(lib.search) {
         if (lib.search.trim() != lib.query.search) { delay(300); lib.query = lib.query.copy(search = lib.search.trim()) }
     }
@@ -141,7 +141,7 @@ fun ProfileScreen(username: String) {
                 p == null -> EmptyState(t("profileNotFound"), t("profileNotFoundBody"))
                 else -> ProfileBody(p, own, relation, lib, onEdit = { editing = true }, onAddFriend = {
                     scope.launch { addFriend(p.userId) { relation = "sent" } }
-                }, onMore = { scope.launch { lib.load(p.username, true) } }, onChange = { }, trailing = {
+                }, onMore = { scope.launch { lib.load(p.username, true) } }, trailing = {
                     if (canShare) Box {
                         GlassIconButton(Lucide.MoreHorizontal, t("profileShareMenu"), { menu = true }, size = 36.dp)
                         LbMenu(menu, { menu = false }) {
@@ -152,7 +152,7 @@ fun ProfileScreen(username: String) {
                             LbMenuItem(t("profileShareLinkItem"), Lucide.Share2, palette.text) { menu = false; shareProfileLink(context, name) }
                             LbMenuItem(t("profileCopyLink"), Lucide.Share2, palette.text) { menu = false; copyProfileLink(context, name) }
                             LbMenuItem(t("profileShareQrItem"), Lucide.QrCode, palette.text) { menu = false; qr = true }
-                            if (!own && relation == "none" && p.signedIn()) LbMenuItem(t("profileAddFriend"), Lucide.UserPlus, palette.text) {
+                            if (!own && relation == "none" && Session.userId != null) LbMenuItem(t("profileAddFriend"), Lucide.UserPlus, palette.text) {
                                 menu = false; scope.launch { addFriend(p.userId) { relation = "sent" } }
                             }
                             if (relation == "friend") LbMenuItem(t("profileUnfriend"), Lucide.UserMinus, palette.danger) { menu = false; unfriend = true }
@@ -178,8 +178,6 @@ fun ProfileScreen(username: String) {
     )
 }
 
-private fun ReaderProfile.signedIn() = Session.userId != null
-
 private suspend fun addFriend(targetId: String, onDone: () -> Unit) {
     try {
         SiteApi.post("/api/social", buildJsonObject { put("action", "request"); put("targetId", targetId) })
@@ -190,7 +188,7 @@ private suspend fun addFriend(targetId: String, onDone: () -> Unit) {
 @Composable
 private fun ProfileBody(
     p: ReaderProfile, own: Boolean, relation: String, lib: ProfileLibraryState,
-    onEdit: () -> Unit, onAddFriend: () -> Unit, onMore: () -> Unit, onChange: () -> Unit, trailing: @Composable () -> Unit,
+    onEdit: () -> Unit, onAddFriend: () -> Unit, onMore: () -> Unit, trailing: @Composable () -> Unit,
 ) {
     val mine by Session.profile.collectAsState()
     val avatarUrl by produceState<String?>(null, p.userId, p.avatarRevision, mine?.avatarPath) {
@@ -260,7 +258,7 @@ private fun ProfileBody(
             }
             favoriteRows(p.userId, own, p.favorites)
             item { Heading(t("profileLibrary"), p.stats?.books) }
-            if (p.libraryVisible) libraryItems(p.userId, p.username, own, lib, onChange, onMore)
+            if (p.libraryVisible) libraryItems(p.userId, p.username, own, lib, onMore)
             else item { EmptyState(t("profileLibraryPrivate", "name" to p.username)) }
         }
         item { Box(Modifier.height(24.dp + LocalBottomBarSpace.current)) }

@@ -1,3 +1,4 @@
+// What the Add / Edit Book form holds and how it saves, plus shrinking a cover photo before upload.
 package com.liquidbookshelf.app.ui.library
 
 import android.content.Context
@@ -17,6 +18,7 @@ import com.liquidbookshelf.app.data.Session
 import com.liquidbookshelf.app.data.SiteApi
 import com.liquidbookshelf.app.data.Tag
 import com.liquidbookshelf.app.data.obj
+import com.liquidbookshelf.app.data.string
 import com.liquidbookshelf.app.data.supabase
 import com.liquidbookshelf.app.ui.ToastKind
 import com.liquidbookshelf.app.ui.Toasts
@@ -25,8 +27,6 @@ import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.ByteArrayOutputStream
@@ -182,7 +182,7 @@ class EditorState(val original: Book?, prefill: BookDraft?) {
         if (coverUri == null && !removeCover && importUrl.isNotEmpty() && (original == null || importUrl != original.coverUrl.orEmpty())) {
             try {
                 val answer = SiteApi.post("/api/book-cover/import", buildJsonObject { put("bookId", saved.id); put("externalCoverUrl", importUrl) }).obj
-                val path = (answer["coverPath"] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
+                val path = answer.string("coverPath")
                 if (path.isNullOrBlank()) warning = tr("coverBackupSkipped") else saved = saved.copy(coverPath = path)
             } catch (e: Exception) { warning = tr("coverBackupSkipped") }
         }

@@ -1,3 +1,4 @@
+// Sign-in state, the reader's profile row, user metadata, and the language and theme of the app.
 package com.liquidbookshelf.app.data
 
 import android.content.Context
@@ -46,7 +47,9 @@ object Session {
     val email: String get() = (auth.value as? AuthState.SignedIn)?.email.orEmpty()
     val username: String get() = profile.value?.username.orEmpty()
     fun meta(key: String): String? = metadata.value[key]?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }
-    val legalAccepted: Boolean get() = meta("legal_version") == LEGAL_VERSION
+    /** True when this user metadata records the current Terms version (pass the collected state so screens recompose). */
+    fun legalAccepted(metadata: JsonObject): Boolean =
+        metadata["legal_version"]?.let { runCatching { it.jsonPrimitive.content }.getOrNull() } == LEGAL_VERSION
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences("liquid-bookshelf", Context.MODE_PRIVATE)

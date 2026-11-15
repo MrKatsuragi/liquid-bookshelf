@@ -1,3 +1,4 @@
+// Shared building blocks: buttons, chips, badges, text field, page frame, menus, dialogs, toasts, covers, avatars.
 package com.liquidbookshelf.app.ui
 
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -37,7 +38,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -50,10 +50,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -88,6 +88,7 @@ import com.liquidbookshelf.app.data.Book
 import com.liquidbookshelf.app.data.Library
 import com.liquidbookshelf.app.data.Session
 import com.liquidbookshelf.app.data.SiteApi
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -267,7 +268,7 @@ fun ScreenScaffold(
             actions()
             if (panel) GlassIconButton(Lucide.X, t("close"), onBack ?: { Nav.go(Screen.Home) })
         }
-        Box(Modifier.fillMaxWidth().height(.8.dp).background(palette.text.copy(alpha = .12f)))
+        PanelDivider()
         Column(Modifier.fillMaxSize().padding(bottom = LocalBottomBarSpace.current), content = content)
     }
 }
@@ -281,13 +282,9 @@ fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
     )
 }
 
+/** The faint full-width line under panel headers and between sections. */
 @Composable
-fun LoadingBox(modifier: Modifier = Modifier, text: String? = null) {
-    Column(modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        CircularProgressIndicator(color = palette.accent)
-        if (text != null) Text(text, color = palette.muted, modifier = Modifier.padding(top = 12.dp))
-    }
-}
+fun PanelDivider(modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().height(.8.dp).background(palette.text.copy(alpha = .12f)))
 
 // ---------- Skeleton loading ----------
 
@@ -334,6 +331,24 @@ fun ConfirmDialog(
     )
 }
 
+// ---------- Menus ----------
+
+/** The website's dark popup menu (.social-friend-menu): bar fill, 1 dp edge, radius 14. */
+@Composable
+fun LbMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
+    DropdownMenu(
+        expanded, onDismiss, shape = RoundedCornerShape(14.dp), containerColor = palette.bar, tonalElevation = 0.dp, shadowElevation = 6.dp,
+        border = BorderStroke(1.dp, palette.barBorder), content = content,
+    )
+
+/** One menu row as in .social-friend-menu: 44 dp tall, 12 dp side padding, 16 dp icon, bold 14 sp label. */
+@Composable
+fun LbMenuItem(label: String, icon: ImageVector, tone: Color, onClick: () -> Unit) =
+    DropdownMenuItem(
+        { Text(label, color = tone, fontSize = 14.sp, fontWeight = FontWeight.Bold) }, onClick, Modifier.height(44.dp),
+        leadingIcon = { Icon(icon, null, Modifier.size(16.dp), tint = tone) }, contentPadding = PaddingValues(horizontal = 12.dp),
+    )
+
 // ---------- Toasts ----------
 
 enum class ToastKind { Info, Success, Error }
@@ -362,6 +377,9 @@ fun ToastHost(modifier: Modifier = Modifier) {
         )
     }
 }
+
+/** Runs `block`; on failure shows the error toast and returns false. Cancellation (leaving the screen) passes through silently. */
+suspend fun guarded(block: suspend () -> Unit): Boolean = try { block(); true } catch (e: CancellationException) { throw e } catch (e: Exception) { Toasts.error(e); false }
 
 /** Plain-language message for any failure; raw backend text is never shown (same rules as the website). */
 fun friendlyError(error: Throwable): String {

@@ -1,3 +1,4 @@
+// Top of the UI: which page shows (sign-in, setup or app), the navigation stack, swipeable tabs and the tab bar.
 package com.liquidbookshelf.app.ui
 
 import androidx.activity.compose.BackHandler
@@ -148,7 +149,7 @@ fun AppRoot() {
                         action = { PrimaryButton(t("profileTryAgain"), { Session.scope.launch { Session.loadProfile() } }) },
                     )
                     profile == null -> HomeSkeleton()
-                    profile?.username.isNullOrBlank() || metadata["legal_version"]?.toString()?.trim('"') != com.liquidbookshelf.app.data.LEGAL_VERSION -> AccountSetupScreen()
+                    profile?.username.isNullOrBlank() || !Session.legalAccepted(metadata) -> AccountSetupScreen()
                     else -> MainShell()
                 }
             }

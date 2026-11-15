@@ -13,9 +13,10 @@ android/
   app/src/main/java/com/liquidbookshelf/app/
     App.kt, MainActivity.kt
     data/Backend.kt            Supabase client (`supabase`), `json`, Config
-    data/SiteApi.kt            calls to https://www.liquidbookshelf.com/api/* with the session cookie + Origin header
+    data/SiteApi.kt            calls to https://www.liquidbookshelf.com/api/* with the session cookie + Origin header;
+                               JsonObject.string/int/double/bool read single values out of an answer
     data/Session.kt            auth state, profile row, user metadata, language, theme
-    data/Library.kt            the reader's books (StateFlow), sync, cache, read/delete, signed URLs
+    data/Library.kt            the reader's books (StateFlow), sync, cache, read/delete, signed URLs; fetchAllPages
     data/Models.kt             Book, Tag, BookDraft, Profile
     ui/Theme.kt                palette (light/dark), t()/tr() translations
     ui/Components.kt           buttons, chips, badges, text field, ScreenScaffold, dialogs, toasts, covers, avatars
@@ -27,7 +28,7 @@ android/
 
 1. **Read the core first**: every file in `data/` and `ui/Theme.kt`, `ui/Components.kt`, `ui/AppRoot.kt`. Use what is
    there (`palette`, `t()`, `PrimaryButton`, `SoftButton`, `GhostButton`, `DangerButton`, `LbChip`, `Badge`, `ReadBadge`,
-   `LbTextField`, `ScreenScaffold`, `Panel`, `LoadingBox`, `EmptyState`, `ConfirmDialog`, `Toasts`, `friendlyError`,
+   `LbTextField`, `ScreenScaffold`, `Panel`, `PanelDivider`, `LbMenu`/`LbMenuItem`, `EmptyState`, `ConfirmDialog`, `Toasts`, `guarded`, `friendlyError`,
    `CoverImage`, `BookCover`, `Avatar`, `OwnAvatar`, `Nav`, `Screen`, `LocalBottomBarSpace`). Do not duplicate them and do
    not change their signatures. If the core lacks something every area needs, say so in your report instead of editing core files.
 2. **Backend calls**: plain Supabase tables/RPC/storage through `supabase` (supabase-kt 3.9: `supabase.from("t").select { filter { eq("col", v) } }.decodeList<T>()`,
@@ -56,7 +57,7 @@ android/
 7. **Not in the Android app** (leave out): welcome/menu tours, getting-started checklist, What's New splash, tester and admin
    tools, Google sign-in, desktop layouts.
 8. **Gotchas**: compileSdk is 37, minSdk 26: do not call `removeFirst()`/`removeLast()` on lists (use `removeAt`), no APIs
-   above 26 without a version check. `androidx.compose.material:material-icons-extended` is available. Images: Coil 3
+   above 26 without a version check. Images: Coil 3
    (`coil3.compose.AsyncImage`). No new dependencies unless truly needed; if you add one, put it in `app/build.gradle.kts` and say so.
 9. **Compile check** (the app cannot be run here; there is no device): from Git Bash run
    `bash android/build.sh :app:compileReleaseKotlin 2>&1 | grep -E "^e: |BUILD"` (from the repo root).

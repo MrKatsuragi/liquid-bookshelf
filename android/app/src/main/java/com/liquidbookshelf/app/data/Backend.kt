@@ -1,7 +1,7 @@
+// The shared Supabase client, the project's public settings and the JSON parser used everywhere.
 package com.liquidbookshelf.app.data
 
 import io.github.jan.supabase.auth.Auth
-import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.serializer.KotlinXSerializer
@@ -26,5 +26,3 @@ val supabase by lazy {
         install(Storage)
     }
 }
-
-val currentUserId: String? get() = supabase.auth.currentUserOrNull()?.id

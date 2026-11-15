@@ -1,3 +1,4 @@
+// The shelf card at the top of Home: Today's Pick, Read Again and Hot Topics.
 package com.liquidbookshelf.app.ui.feed
 
 import com.liquidbookshelf.app.ui.Lucide
@@ -14,7 +15,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.liquidbookshelf.app.ui.pressScale
 import kotlinx.coroutines.delay
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -35,10 +35,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import com.liquidbookshelf.app.ui.GlassIconButton
 import com.liquidbookshelf.app.ui.SkeletonBox
 import com.liquidbookshelf.app.ui.SkeletonLine
-import com.liquidbookshelf.app.ui.glass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -71,6 +69,7 @@ import com.liquidbookshelf.app.data.LoadState
 import com.liquidbookshelf.app.data.Library
 import com.liquidbookshelf.app.data.Session
 import com.liquidbookshelf.app.data.SiteApi
+import com.liquidbookshelf.app.data.string
 import com.liquidbookshelf.app.ui.BookCover
 import com.liquidbookshelf.app.ui.CoverImage
 import com.liquidbookshelf.app.ui.Display
@@ -83,8 +82,6 @@ import com.liquidbookshelf.app.ui.tr
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.time.LocalDate
 
@@ -131,17 +128,16 @@ private suspend fun loadHot(date: String): List<FeedCard> {
     if (HotCache.date == date) return HotCache.cards
     return try {
         val list = (SiteApi.get("/api/hot-topics") as? JsonObject)?.get("books") as? JsonArray ?: return emptyList()
-        fun JsonObject.s(k: String) = (get(k) as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it !is kotlinx.serialization.json.JsonNull }?.content.orEmpty()
         val cards = list.mapNotNull { el ->
             val o = el as? JsonObject ?: return@mapNotNull null
-            if (o["external"]?.jsonPrimitive?.booleanOrNull != true || o.s("title").isBlank()) return@mapNotNull null
-            val cover = o.s("cover_url").ifBlank { null }
+            if (o["external"]?.jsonPrimitive?.booleanOrNull != true || o.string("title").isBlank()) return@mapNotNull null
+            val cover = o.string("cover_url").ifBlank { null }
             FeedCard(
-                "hot", hotLanguage = o.s("hotLanguage"), title = o.s("title"), author = o.s("author"), coverUrl = cover,
+                "hot", hotLanguage = o.string("hotLanguage"), title = o.string("title"), author = o.string("author"), coverUrl = cover,
                 draft = BookDraft(
-                    title = o.s("title"), author = o.s("author"), coverUrl = cover, language = o.s("language").ifBlank { null },
-                    publisher = o.s("publisher").ifBlank { null }, publicationYear = o.s("publication_year").ifBlank { null },
-                    isbn = o.s("isbn").ifBlank { null }, description = o.s("description").ifBlank { null },
+                    title = o.string("title"), author = o.string("author"), coverUrl = cover, language = o.string("language").ifBlank { null },
+                    publisher = o.string("publisher").ifBlank { null }, publicationYear = o.string("publication_year").ifBlank { null },
+                    isbn = o.string("isbn").ifBlank { null }, description = o.string("description").ifBlank { null },
                 ),
             )
         }

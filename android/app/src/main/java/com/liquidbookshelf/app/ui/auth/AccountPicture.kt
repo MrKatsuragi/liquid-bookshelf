@@ -1,3 +1,4 @@
+// Profile picture block of the Account page: built-in avatars or an uploaded photo.
 package com.liquidbookshelf.app.ui.auth
 
 import android.content.Context

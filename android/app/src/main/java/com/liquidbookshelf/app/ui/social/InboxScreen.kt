@@ -1,9 +1,9 @@
+// Inbox tab: incoming friend requests and book recommendations from friends.
 package com.liquidbookshelf.app.ui.social
 
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxHeight
-import com.liquidbookshelf.app.ui.roomCard
 import com.liquidbookshelf.app.ui.Lucide
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -40,15 +40,13 @@ import com.liquidbookshelf.app.data.Session
 import com.liquidbookshelf.app.data.SiteApi
 import com.liquidbookshelf.app.ui.CoverImage
 import com.liquidbookshelf.app.ui.Display
-import com.liquidbookshelf.app.ui.EmptyState
 import com.liquidbookshelf.app.ui.GhostButton
-import androidx.compose.foundation.shape.RoundedCornerShape
-import com.liquidbookshelf.app.ui.glass
 import com.liquidbookshelf.app.ui.PrimaryButton
 import com.liquidbookshelf.app.ui.ScreenScaffold
 import com.liquidbookshelf.app.ui.SoftButton
 import com.liquidbookshelf.app.ui.ToastKind
 import com.liquidbookshelf.app.ui.Toasts
+import com.liquidbookshelf.app.ui.guarded
 import com.liquidbookshelf.app.ui.palette
 import com.liquidbookshelf.app.ui.t
 import com.liquidbookshelf.app.ui.tr
@@ -113,7 +111,7 @@ fun InboxScreen() {
                     item { SectionTitle(t("socialIncoming"), count = incoming.size) }
                     items(incoming, key = { "r" + it.id }) { rel ->
                         val person = dash.identity(rel.requesterId)
-                        Column(Modifier.fillMaxWidth().roomCard(RoundedCornerShape(16.dp)).padding(12.dp)) {
+                        PersonCard {
                             Row(Modifier.fillMaxWidth().clickable { openProfile(person) }, verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 PersonAvatar(person, 36.dp)
@@ -155,7 +153,7 @@ private fun RecommendationCard(
     var choosing by remember { mutableStateOf(false) }
     val picked = remember { mutableStateListOf<Int>() }
     fun toggle(position: Int) { if (position in picked) picked.remove(position) else picked.add(position) }
-    Column(Modifier.fillMaxWidth().roomCard(RoundedCornerShape(16.dp)).padding(12.dp)) {
+    PersonCard {
         Row(Modifier.fillMaxWidth().clickable { openProfile(sender) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PersonAvatar(sender, 36.dp)
             Column {

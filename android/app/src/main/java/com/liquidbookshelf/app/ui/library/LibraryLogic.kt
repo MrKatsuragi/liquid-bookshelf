@@ -1,3 +1,4 @@
+// Home's filter, sort, search and selection state and rules, plus the book badges used on several pages.
 package com.liquidbookshelf.app.ui.library
 
 import androidx.compose.ui.layout.IntrinsicMeasurable
@@ -13,9 +14,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import com.liquidbookshelf.app.ui.Lucide
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -121,6 +119,8 @@ object LibraryUi {
     val filtersActive: Boolean get() = read != "all" || own != "all" || type != "all"
     fun resetFilters() { read = "all"; own = "all"; type = "all" }
     fun endSelection() { selecting = false; selected.clear() }
+    /** The selected ids whose books are on screen right now (filters can hide selected books). */
+    fun selectedIn(visible: List<Book>): List<String> = selected.filter { id -> visible.any { it.id == id } }
     fun toggle(id: String) {
         if (id in selected) selected.remove(id) else selected.add(id)
         if (selected.isEmpty()) selecting = false
@@ -188,7 +188,6 @@ fun languageLabel(code: String?): String = when (code) {
 // ---------- Shared pieces ----------
 
 /** Badges exactly as contract 3.3. `compact` = list rows (no tags); `detail` shows LENT instead of the name. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BookBadges(book: Book, modifier: Modifier = Modifier, compact: Boolean = false, detail: Boolean = false) {
     val colors = palette

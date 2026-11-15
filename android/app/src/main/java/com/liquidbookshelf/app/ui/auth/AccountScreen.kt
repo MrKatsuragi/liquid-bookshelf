@@ -1,3 +1,4 @@
+// Account page: username, profile picture, email and password.
 package com.liquidbookshelf.app.ui.auth
 
 import com.liquidbookshelf.app.ui.Lucide
@@ -59,8 +60,7 @@ fun AccountScreen() {
     var takenName by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf<String?>(null) }
-    val checked = usernameStatus(username, saved)
-    val status = if (takenName != null && takenName.equals(username.trim(), ignoreCase = true)) NameStatus.Taken else checked
+    val status = usernameStatus(username, saved, takenName)
     val dirty = username.trim() != saved
 
     ScreenScaffold(t("accountSettings"), panel = true) {

@@ -1,3 +1,4 @@
+// Small pieces shared by the social pages: avatar, person card, headings, search field, skeleton.
 package com.liquidbookshelf.app.ui.social
 
 import com.liquidbookshelf.app.ui.Lucide
@@ -46,6 +47,11 @@ import com.liquidbookshelf.app.ui.t
 @Composable
 fun PersonAvatar(person: Identity, size: Dp = 40.dp, modifier: Modifier = Modifier) =
     Avatar(person.username, modifier, size, person.avatarUrl?.let { SiteApi.url(it) }, person.avatarId.ifBlank { null })
+
+/** The card around one person (friend, request, recommendation) on the Friends and Inbox pages. */
+@Composable
+fun PersonCard(content: @Composable () -> Unit) =
+    Column(Modifier.fillMaxWidth().roomCard(RoundedCornerShape(16.dp)).padding(12.dp)) { content() }
 
 /** Section heading; the count sits at the far right, as on the website. */
 @Composable

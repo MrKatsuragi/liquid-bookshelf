@@ -1,3 +1,4 @@
+// The app's only Activity: draws the Compose UI edge to edge.
 package com.liquidbookshelf.app
 
 import android.os.Bundle

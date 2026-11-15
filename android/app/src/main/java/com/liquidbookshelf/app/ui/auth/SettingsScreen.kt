@@ -1,3 +1,4 @@
+// Settings page: account, theme, language, country, export, feedback, legal links and sign out.
 package com.liquidbookshelf.app.ui.auth
 
 import com.liquidbookshelf.app.ui.Lucide
@@ -56,17 +57,18 @@ import com.liquidbookshelf.app.ui.ConfirmDialog
 import com.liquidbookshelf.app.ui.LbTextField
 import com.liquidbookshelf.app.ui.Nav
 import com.liquidbookshelf.app.ui.OwnAvatar
+import com.liquidbookshelf.app.ui.PanelDivider
 import com.liquidbookshelf.app.ui.Screen
 import com.liquidbookshelf.app.ui.ScreenScaffold
 import com.liquidbookshelf.app.ui.ToastKind
 import com.liquidbookshelf.app.ui.Toasts
 import com.liquidbookshelf.app.ui.library.exportLibrary
+import com.liquidbookshelf.app.ui.guarded
 import com.liquidbookshelf.app.ui.palette
 import com.liquidbookshelf.app.ui.t
 import com.liquidbookshelf.app.ui.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -79,9 +81,6 @@ private fun countryAppLanguage(code: String) = when (code) { "TR" -> "tr"; "DE",
 
 private fun countryName(code: String, language: String): String =
     Locale.Builder().setRegion(code).build().getDisplayCountry(Locale.forLanguageTag(language)).ifBlank { code }
-
-@Composable
-private fun Hairline() = Box(Modifier.fillMaxWidth().height(.8.dp).background(palette.text.copy(alpha = .12f)))
 
 @Composable
 private fun SectionTitle(text: String) {
@@ -124,7 +123,7 @@ private fun ThemeSegment(theme: String, onPick: (String) -> Unit) {
 @Composable
 private fun LanguageDropdown(selected: String, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val options = listOf("en" to "English", "tr" to "Türkçe", "de" to "Deutsch")
+    val options = APP_LANGUAGES
     Box {
         Row(
             Modifier.height(40.dp).clip(RoundedCornerShape(10.dp)).background(palette.text.copy(alpha = .08f)).clickable { open = true }.padding(horizontal = 12.dp),
@@ -183,7 +182,7 @@ fun SettingsScreen() {
                     )
                 }
             }
-            Hairline()
+            PanelDivider()
             SectionTitle(t("settingsTitle"))
             SettingsRow(t("accountSettings"), Lucide.UserRound, onClick = { Nav.go(Screen.Account) }) { Chevron() }
             SettingsRow(t("appearance"), Lucide.Palette) {
@@ -198,12 +197,12 @@ fun SettingsScreen() {
             SettingsRow(t("language"), Lucide.Globe2) {
                 LanguageDropdown(language) { code ->
                     scope.launch {
-                        try {
+                        guarded {
                             Session.patchProfile(buildJsonObject {
                                 put("app_language", code)
                                 if (profile?.languageInitializedAt == null) put("language_initialized_at", nowIso())
                             })
-                        } catch (e: CancellationException) { throw e } catch (e: Exception) { Toasts.error(e) }
+                        }
                     }
                 }
             }
@@ -215,15 +214,15 @@ fun SettingsScreen() {
                 Chevron()
             }
             SettingsRow(t("exportLibrary"), Lucide.Download, onClick = { exportLibrary(context) })
-            Hairline()
+            PanelDivider()
             SectionTitle(t("feedbackMenuLabel"))
             SettingsRow(t("feedbackMenuBug"), Lucide.Bug, onClick = { Nav.go(Screen.Feedback("bugs")) }) { Chevron() }
             SettingsRow(t("feedbackMenuIdea"), Lucide.Lightbulb, onClick = { Nav.go(Screen.Feedback("ideas")) }) { Chevron() }
-            Hairline()
+            PanelDivider()
             SectionTitle(t("legalMenuLabel"))
             SettingsRow(t("termsOfService"), Lucide.FileText, onClick = { openUrl(context, Config.SITE + "/terms") }) { Chevron() }
             SettingsRow(t("privacyPolicy"), Lucide.Shield, onClick = { openUrl(context, Config.SITE + "/privacy") }) { Chevron() }
-            Hairline()
+            PanelDivider()
             SettingsRow(t("signOut"), Lucide.LogOut, danger = true, onClick = { confirmOut = true })
         }
     }
@@ -239,7 +238,7 @@ fun SettingsScreen() {
         t("confirmSignOut"), confirmLabel = t("yesSignOut"), danger = true, onDismiss = { confirmOut = false },
         onConfirm = {
             scope.launch {
-                try { Session.signOut(); Nav.reset() } catch (e: CancellationException) { throw e } catch (e: Exception) { Toasts.error(e) }
+                guarded { Session.signOut(); Nav.reset() }
             }
         },
     )
@@ -264,7 +263,7 @@ private fun CountryPicker(current: String?, language: String, onDismiss: () -> U
         if (q.isEmpty()) all else all.filter { it.first.lowercase() == q || it.second.lowercase().contains(q) }
     }
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).background(palette.panel, androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).background(palette.panel, RoundedCornerShape(20.dp)).padding(16.dp)) {
             Text(t("countryRegion"), color = palette.text, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             LbTextField(query, { query = it }, t("countrySearchPlaceholder"), Modifier.padding(vertical = 10.dp))
             LazyColumn(Modifier.weight(1f, fill = false)) {

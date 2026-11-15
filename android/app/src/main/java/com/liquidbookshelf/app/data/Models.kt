@@ -1,3 +1,4 @@
+// Data rows shared by the whole app: Book, Tag, BookDraft and Profile.
 package com.liquidbookshelf.app.data
 
 import kotlinx.serialization.SerialName

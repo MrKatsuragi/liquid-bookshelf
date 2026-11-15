@@ -1,3 +1,4 @@
+// Read-only grid of a friend's shared library.
 package com.liquidbookshelf.app.ui.social
 
 import com.liquidbookshelf.app.ui.roomCard
@@ -39,7 +40,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import com.liquidbookshelf.app.ui.SkeletonBox
 import com.liquidbookshelf.app.ui.SkeletonLine
-import com.liquidbookshelf.app.ui.glass
 import com.liquidbookshelf.app.ui.Nav
 import com.liquidbookshelf.app.ui.ReadBadge
 import com.liquidbookshelf.app.ui.Screen

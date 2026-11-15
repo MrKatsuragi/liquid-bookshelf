@@ -1,5 +1,7 @@
+// Reader profile data and the Supabase calls that load a profile and pages of its library.
 package com.liquidbookshelf.app.ui.feed
 
+import com.liquidbookshelf.app.data.SiteApi
 import com.liquidbookshelf.app.data.json
 import com.liquidbookshelf.app.data.supabase
 import io.github.jan.supabase.postgrest.postgrest
@@ -73,5 +75,5 @@ private val hex32 = Regex("^[a-f0-9]{32}$")
 fun profileImageUrl(owner: String, kind: String, revision: String?, book: String? = null): String? {
     if (revision == null || !hex32.matches(revision)) return null
     val extra = if (book != null) "&book=$book" else ""
-    return com.liquidbookshelf.app.data.SiteApi.url("/api/profile/image?owner=$owner&kind=$kind$extra&v=$revision")
+    return SiteApi.url("/api/profile/image?owner=$owner&kind=$kind$extra&v=$revision")
 }

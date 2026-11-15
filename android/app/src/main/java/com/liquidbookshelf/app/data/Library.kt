@@ -1,3 +1,4 @@
+// The reader's own books: sync with Supabase, the on-device copy, mark read, delete, and signed file links.
 package com.liquidbookshelf.app.data
 
 import android.content.Context
@@ -22,6 +23,18 @@ import java.io.File
 import kotlin.time.Duration.Companion.hours
 
 enum class LoadState { Idle, Loading, Ready, Error }
+
+/** Reads a whole table in pages of 500 rows (PostgREST caps one answer); `page(from, to)` fetches one inclusive range. */
+suspend fun <T> fetchAllPages(page: suspend (from: Long, to: Long) -> List<T>): List<T> {
+    val all = ArrayList<T>()
+    var offset = 0L
+    while (true) {
+        val rows = page(offset, offset + 499)
+        all += rows
+        if (rows.size < 500) return all
+        offset += 500
+    }
+}
 
 /**
  * The signed-in reader's books, kept in memory and mirrored to a file so the shelf opens instantly
@@ -59,7 +72,7 @@ object Library {
         signedUrls.clear()
     }
 
-    suspend fun refresh() = refreshLock.withLock {
+    suspend fun refresh(): Unit = refreshLock.withLock {
         val uid = Session.userId ?: return
         if (books.value.isEmpty()) {
             state.value = LoadState.Loading
@@ -69,12 +82,12 @@ object Library {
             if (!cached.isNullOrEmpty() && Session.userId == uid) books.value = cached
         }
         try {
-            val manifest = paged { from, to ->
+            val manifest = fetchAllPages { from, to ->
                 supabase.from("books").select(Columns.raw("id,updated_at,cover_path,cover_url,book_tags(tag_id)")) {
                     filter { eq("user_id", uid) }; order("id", Order.ASCENDING); range(from, to)
                 }.decodeList<ManifestRow>()
             }.distinctBy { it.id }
-            val allTags = paged { from, to ->
+            val allTags = fetchAllPages { from, to ->
                 supabase.from("tags").select {
                     filter { eq("user_id", uid) }; order("name", Order.ASCENDING); order("id", Order.ASCENDING); range(from, to)
                 }.decodeList<Tag>()
@@ -105,17 +118,6 @@ object Library {
             if (Session.userId != uid) return
             showingCache.value = books.value.isNotEmpty()
             state.value = if (books.value.isNotEmpty()) LoadState.Ready else LoadState.Error
-        }
-    }
-
-    private suspend fun <T> paged(page: suspend (Long, Long) -> List<T>): List<T> {
-        val all = ArrayList<T>()
-        var offset = 0L
-        while (true) {
-            val rows = page(offset, offset + 499)
-            all += rows
-            if (rows.size < 500) return all
-            offset += 500
         }
     }
 

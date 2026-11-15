@@ -1,3 +1,4 @@
+// Calls to the website's own /api routes with a browser-style session cookie, plus small JSON readers.
 package com.liquidbookshelf.app.data
 
 import android.util.Base64
@@ -19,6 +20,10 @@ import io.ktor.http.contentType
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -109,3 +114,9 @@ object SiteApi {
 }
 
 val JsonElement.obj: JsonObject get() = jsonObject
+
+// Single values out of a website answer: a missing key, JSON null or a wrong type gives "" (string) or null.
+fun JsonObject.string(key: String): String = (this[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content.orEmpty()
+fun JsonObject.double(key: String): Double? = (this[key] as? JsonPrimitive)?.doubleOrNull
+fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
+fun JsonObject.bool(key: String): Boolean? = (this[key] as? JsonPrimitive)?.booleanOrNull

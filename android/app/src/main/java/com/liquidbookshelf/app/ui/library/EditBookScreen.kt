@@ -1,3 +1,4 @@
+// Add / Edit Book form: cover, as-you-type search, barcode scan, fields, status and tags.
 package com.liquidbookshelf.app.ui.library
 
 import com.liquidbookshelf.app.ui.Lucide

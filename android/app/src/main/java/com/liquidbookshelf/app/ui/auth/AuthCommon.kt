@@ -1,3 +1,4 @@
+// Pieces shared by the sign-in and account pages: username checks, Terms checkbox, language chips, links.
 package com.liquidbookshelf.app.ui.auth
 
 import com.liquidbookshelf.app.ui.Lucide
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.liquidbookshelf.app.BuildConfig
 import com.liquidbookshelf.app.data.Config
 import com.liquidbookshelf.app.data.SiteApi
 import com.liquidbookshelf.app.ui.LbChip
@@ -50,7 +52,9 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 const val SITE_CONFIRM = Config.SITE + "/auth/confirm"
-const val APP_VERSION_LABEL = "Liquid Bookshelf v4.0.3"
+val APP_VERSION_LABEL = "Liquid Bookshelf v" + BuildConfig.VERSION_NAME
+/** The app languages, each written in its own language. */
+val APP_LANGUAGES = listOf("en" to "English", "tr" to "Türkçe", "de" to "Deutsch")
 val EMAIL_RE = Regex("^\\S+@\\S+\\.\\S+$")
 private val USERNAME_RE = Regex("^[\\p{L}\\p{N}_.-]+$")
 
@@ -75,9 +79,12 @@ suspend fun checkUsername(name: String): NameStatus = try {
     }
 } catch (e: CancellationException) { throw e } catch (e: Exception) { NameStatus.Unavailable }
 
-/** Live status of a username box: 350 ms debounce, no request unless the format is valid. `unchangedFrom` = the saved name. */
+/**
+ * Live status of a username box: 350 ms debounce, no request unless the format is valid. `unchangedFrom` = the saved name;
+ * `knownTaken` = a name the server just refused on save, shown as taken without asking again.
+ */
 @Composable
-fun usernameStatus(value: String, unchangedFrom: String? = null): NameStatus {
+fun usernameStatus(value: String, unchangedFrom: String? = null, knownTaken: String? = null): NameStatus {
     val name = value.trim()
     var status by remember { mutableStateOf(NameStatus.Idle) }
     LaunchedEffect(name, unchangedFrom) {
@@ -87,7 +94,7 @@ fun usernameStatus(value: String, unchangedFrom: String? = null): NameStatus {
         delay(350)
         status = checkUsername(name)
     }
-    return status
+    return if (knownTaken != null && knownTaken.equals(name, ignoreCase = true)) NameStatus.Taken else status
 }
 
 @Composable
@@ -144,6 +151,6 @@ fun LinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier)
 @Composable
 fun LanguageChips(selected: String, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("en" to "English", "tr" to "Türkçe", "de" to "Deutsch").forEach { (code, label) -> LbChip(label, selected == code, { onPick(code) }) }
+        APP_LANGUAGES.forEach { (code, label) -> LbChip(label, selected == code, { onPick(code) }) }
     }
 }

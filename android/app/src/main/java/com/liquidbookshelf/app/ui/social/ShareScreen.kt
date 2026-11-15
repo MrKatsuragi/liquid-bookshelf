@@ -1,8 +1,8 @@
+// Share books with a friend in three steps: books, friend, note and send.
 package com.liquidbookshelf.app.ui.social
 
 import com.liquidbookshelf.app.ui.roomCard
 import com.liquidbookshelf.app.ui.Lucide
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,7 +32,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,13 +45,13 @@ import com.liquidbookshelf.app.ui.GhostButton
 import com.liquidbookshelf.app.ui.LbChip
 import com.liquidbookshelf.app.ui.LbTextField
 import androidx.compose.material3.Icon
-import com.liquidbookshelf.app.ui.glass
 import com.liquidbookshelf.app.ui.Nav
 import com.liquidbookshelf.app.ui.PrimaryButton
 import com.liquidbookshelf.app.ui.ScreenScaffold
 import com.liquidbookshelf.app.ui.SoftButton
 import com.liquidbookshelf.app.ui.ToastKind
 import com.liquidbookshelf.app.ui.Toasts
+import com.liquidbookshelf.app.ui.guarded
 import com.liquidbookshelf.app.ui.palette
 import com.liquidbookshelf.app.ui.t
 import com.liquidbookshelf.app.ui.tr

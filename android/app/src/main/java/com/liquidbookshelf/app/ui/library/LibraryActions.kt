@@ -1,3 +1,4 @@
+// Small book updates used from several pages: mark as owned, lend.
 package com.liquidbookshelf.app.ui.library
 
 import com.liquidbookshelf.app.data.Book

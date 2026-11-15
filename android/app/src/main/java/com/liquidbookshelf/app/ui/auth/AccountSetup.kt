@@ -1,3 +1,4 @@
+// After sign-in: pick a username and/or accept the current Terms before the app opens.
 package com.liquidbookshelf.app.ui.auth
 
 import androidx.compose.foundation.layout.Arrangement
@@ -32,8 +33,8 @@ import com.liquidbookshelf.app.ui.Display
 import com.liquidbookshelf.app.ui.GhostButton
 import com.liquidbookshelf.app.ui.PrimaryButton
 import com.liquidbookshelf.app.ui.ScreenScaffold
-import com.liquidbookshelf.app.ui.ToastKind
 import com.liquidbookshelf.app.ui.Toasts
+import com.liquidbookshelf.app.ui.guarded
 import com.liquidbookshelf.app.ui.palette
 import com.liquidbookshelf.app.ui.t
 import com.liquidbookshelf.app.ui.tr
@@ -52,15 +53,14 @@ fun isUsernameTaken(e: Throwable): Boolean =
 fun AccountSetupScreen() {
     val profile by Session.profile.collectAsState()
     val metadata by Session.metadata.collectAsState()
-    val legalPending = (metadata["legal_version"]?.toString()?.trim('"') ?: "") != LEGAL_VERSION
+    val legalPending = !Session.legalAccepted(metadata)
     val usernamePending = profile != null && profile?.username.isNullOrBlank()
     var username by rememberSaveable { mutableStateOf("") }
     var agreed by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var takenName by remember { mutableStateOf<String?>(null) }
-    val checked = usernameStatus(username)
-    val status = if (takenName != null && takenName.equals(username.trim(), ignoreCase = true)) NameStatus.Taken else checked
+    val status = usernameStatus(username, knownTaken = takenName)
     val scope = rememberCoroutineScope()
 
     fun save() {
@@ -109,7 +109,7 @@ fun AccountSetupScreen() {
             }
             error?.let { Text(it, color = palette.dangerAccent) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GhostButton(t("signOut"), { scope.launch { try { Session.signOut() } catch (e: Exception) { Toasts.error(e) } } }, Modifier.weight(1f))
+                GhostButton(t("signOut"), { scope.launch { guarded { Session.signOut() } } }, Modifier.weight(1f))
                 PrimaryButton(t(if (usernamePending) "continue" else "legalAccept"), ::save, Modifier.weight(1f), busy = busy)
             }
         }

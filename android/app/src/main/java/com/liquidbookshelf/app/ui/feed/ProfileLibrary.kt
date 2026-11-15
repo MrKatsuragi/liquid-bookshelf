@@ -1,7 +1,8 @@
+// The library part of a profile page: read filter, sort, search and the paged 3-column grid.
 package com.liquidbookshelf.app.ui.feed
 
 import com.liquidbookshelf.app.ui.Lucide
-import com.liquidbookshelf.app.ui.social.LbMenu
+import com.liquidbookshelf.app.ui.LbMenu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,7 +28,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -48,15 +48,12 @@ import com.liquidbookshelf.app.data.BookDraft
 import com.liquidbookshelf.app.data.Library
 import com.liquidbookshelf.app.ui.CoverImage
 import com.liquidbookshelf.app.ui.EmptyState
-import com.liquidbookshelf.app.ui.LbChip
-import com.liquidbookshelf.app.ui.LbTextField
 import com.liquidbookshelf.app.ui.Nav
 import com.liquidbookshelf.app.ui.ReadBadge
 import com.liquidbookshelf.app.ui.Screen
 import com.liquidbookshelf.app.ui.SkeletonBox
 import com.liquidbookshelf.app.ui.SkeletonLine
 import com.liquidbookshelf.app.ui.SoftButton
-import com.liquidbookshelf.app.ui.glass
 import com.liquidbookshelf.app.ui.palette
 import com.liquidbookshelf.app.ui.t
 
@@ -140,9 +137,9 @@ fun LazyListScope.favoriteRows(owner: String, own: Boolean, favorites: List<Prof
     }
 }
 
-/** Filter bar and the 3-column grid of the library. `onMore` and `onChange` are called from the screen's scope. */
+/** Filter bar and the 3-column grid of the library. Changing a filter reloads through the screen's LaunchedEffect on `query`; `onMore` loads the next page. */
 fun LazyListScope.libraryItems(
-    owner: String, name: String, own: Boolean, state: ProfileLibraryState, onChange: () -> Unit, onMore: () -> Unit,
+    owner: String, name: String, own: Boolean, state: ProfileLibraryState, onMore: () -> Unit,
 ) {
     item {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -153,7 +150,7 @@ fun LazyListScope.libraryItems(
                         Box(
                             Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(9.dp))
                                 .background(if (on) palette.accent else Color.Transparent)
-                                .clickable { state.query = state.query.copy(read = v); onChange() }.padding(horizontal = 12.dp),
+                                .clickable { state.query = state.query.copy(read = v) }.padding(horizontal = 12.dp),
                             contentAlignment = Alignment.Center,
                         ) { Text(label, color = if (on) palette.panel else palette.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                     }
@@ -174,7 +171,7 @@ fun LazyListScope.libraryItems(
                         sorts.forEach { (v, key) ->
                             DropdownMenuItem(
                                 { Text(t(key), color = if (state.query.sort == v) palette.accent else palette.text, fontSize = 14.sp, fontWeight = FontWeight.Bold) },
-                                { open = false; state.query = state.query.copy(sort = v); onChange() }, Modifier.height(44.dp),
+                                { open = false; state.query = state.query.copy(sort = v) }, Modifier.height(44.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp),
                             )
                         }

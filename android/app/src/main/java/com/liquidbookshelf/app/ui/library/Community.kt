@@ -1,3 +1,4 @@
+// Community star ratings and public comments under a book.
 package com.liquidbookshelf.app.ui.library
 
 import com.liquidbookshelf.app.ui.Lucide
@@ -6,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -37,13 +37,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liquidbookshelf.app.data.Book
 import com.liquidbookshelf.app.data.SiteApi
+import com.liquidbookshelf.app.data.bool
+import com.liquidbookshelf.app.data.double
+import com.liquidbookshelf.app.data.int
 import com.liquidbookshelf.app.data.obj
+import com.liquidbookshelf.app.data.string
 import com.liquidbookshelf.app.ui.Avatar
 import com.liquidbookshelf.app.ui.ConfirmDialog
-import com.liquidbookshelf.app.ui.GlassIconButton
 import com.liquidbookshelf.app.ui.Panel
+import com.liquidbookshelf.app.ui.PanelDivider
 import com.liquidbookshelf.app.ui.SkeletonLine
-import com.liquidbookshelf.app.ui.LbTextField
 import com.liquidbookshelf.app.ui.ToastKind
 import com.liquidbookshelf.app.ui.Toasts
 import com.liquidbookshelf.app.ui.palette
@@ -51,13 +54,8 @@ import com.liquidbookshelf.app.ui.t
 import com.liquidbookshelf.app.ui.tr
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import java.net.URLEncoder
@@ -100,20 +98,18 @@ private fun communityEntity(book: Book): JsonObject? {
 
 private class Comment(val id: String, val body: String, val createdAt: String, val own: Boolean, val username: String, val avatarId: String, val avatarUrl: String)
 
-private fun JsonObject.text(key: String): String = (this[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content.orEmpty()
-
 private fun parseComment(o: JsonObject, forceOwn: Boolean = false): Comment {
     val profile = o["profile"] as? JsonObject
     return Comment(
-        o.text("id"), o.text("body"), o.text("created_at"), forceOwn || (o["isOwn"] as? JsonPrimitive)?.booleanOrNull == true,
-        profile?.text("username").orEmpty().ifEmpty { tr("readerFallback") }, profile?.text("avatarId").orEmpty(), profile?.text("avatarUrl").orEmpty(),
+        o.string("id"), o.string("body"), o.string("created_at"), forceOwn || o.bool("isOwn") == true,
+        profile?.string("username").orEmpty().ifEmpty { tr("readerFallback") }, profile?.string("avatarId").orEmpty(), profile?.string("avatarUrl").orEmpty(),
     )
 }
 
 private fun halfStars(value: Double) = String.format("%.1f", value)
 
 private class CommunityModel(val entity: JsonObject) {
-    val key = entity["canonical_key"]!!.let { (it as JsonPrimitive).content }
+    val key = entity.string("canonical_key")
     var loading by mutableStateOf(true)
     var failed by mutableStateOf(false)
     var available by mutableStateOf(true)
@@ -125,11 +121,11 @@ private class CommunityModel(val entity: JsonObject) {
     suspend fun load() {
         try {
             val answer = SiteApi.get("/api/community", mapOf("key" to key)).obj
-            available = (answer["available"] as? JsonPrimitive)?.booleanOrNull != false
-            myRating = (answer["myRating"] as? JsonPrimitive)?.doubleOrNull
+            available = answer.bool("available") != false
+            myRating = answer.double("myRating")
             val summary = answer["summary"] as? JsonObject
-            count = (summary?.get("count") as? JsonPrimitive)?.intOrNull ?: 0
-            average = (summary?.get("average") as? JsonPrimitive)?.doubleOrNull
+            count = summary?.int("count") ?: 0
+            average = summary?.double("average")
             comments.clear()
             (answer["comments"] as? JsonArray)?.forEach { (it as? JsonObject)?.let { c -> comments.add(parseComment(c)) } }
             failed = false
@@ -147,7 +143,7 @@ private class CommunityModel(val entity: JsonObject) {
         try {
             val answer = SiteApi.post("/api/community", buildJsonObject { put("action", "rating"); put("entity", entity); put("rating", rating) }).obj
             (answer["summary"] as? JsonObject)?.let { s ->
-                count = (s["count"] as? JsonPrimitive)?.intOrNull ?: count; average = (s["average"] as? JsonPrimitive)?.doubleOrNull
+                count = s.int("count") ?: count; average = s.double("average")
             }
         } catch (e: Exception) {
             myRating = previous; count = oldCount; average = oldAverage
@@ -239,7 +235,7 @@ fun CommunitySection(book: Book, footer: (@Composable () -> Unit)? = null) {
         Panel {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(t("communityCommentsTitle").uppercase(), color = palette.roomMuted, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.65.sp)
-                Box(Modifier.weight(1f).height(.8.dp).background(palette.text.copy(alpha = .12f)))
+                PanelDivider(Modifier.weight(1f))
             }
             Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(t("communityCommentsPublic"), color = palette.roomMuted, fontSize = 13.sp)
@@ -265,7 +261,7 @@ fun CommunitySection(book: Book, footer: (@Composable () -> Unit)? = null) {
                 Text("${draft.length}/1000", color = palette.roomMuted, fontSize = 12.sp)
             }
             if (footer != null) {
-                Box(Modifier.padding(vertical = 14.dp).fillMaxWidth().height(.8.dp).background(palette.text.copy(alpha = .12f)))
+                PanelDivider(Modifier.padding(vertical = 14.dp))
                 footer()
             }
         }

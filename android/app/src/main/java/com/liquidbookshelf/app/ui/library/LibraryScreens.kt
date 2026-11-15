@@ -1,3 +1,4 @@
+// The Home tab: search bar, shelf feed, book cards in three views, quick menu, filters and bulk selection.
 package com.liquidbookshelf.app.ui.library
 
 import com.liquidbookshelf.app.ui.Lucide
@@ -62,7 +63,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
@@ -95,6 +95,7 @@ import com.liquidbookshelf.app.ui.Toasts
 import com.liquidbookshelf.app.ui.feed.FeedSkeleton
 import com.liquidbookshelf.app.ui.feed.HomeFeed
 import com.liquidbookshelf.app.ui.glass
+import com.liquidbookshelf.app.ui.guarded
 import com.liquidbookshelf.app.ui.palette
 import com.liquidbookshelf.app.ui.t
 import com.liquidbookshelf.app.ui.tr
@@ -127,7 +128,7 @@ fun LibraryScreen() {
     var lendIds by remember { mutableStateOf<List<String>?>(null) }
     BackHandler(enabled = ui.selecting) { ui.endSelection() }
 
-    fun run(block: suspend () -> Unit) = scope.launch { try { block() } catch (e: Exception) { Toasts.error(e) } }
+    fun run(block: suspend () -> Unit) = scope.launch { guarded(block) }
 
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val barSpace = statusBar + 8.dp + 62.dp + 12.dp
@@ -211,11 +212,11 @@ fun LibraryScreen() {
         if (ui.selecting) BulkBar(
             Modifier.align(Alignment.BottomCenter).padding(bottom = LocalBottomBarSpace.current),
             visible, onRead = { read ->
-                run { val ids = ui.selected.filter { id -> visible.any { it.id == id } }; Library.setRead(ids, read)
+                run { val ids = ui.selectedIn(visible); Library.setRead(ids, read)
                     Toasts.show(tr(if (read) "selectedBooksMarkedRead" else "selectedBooksMarkedUnread"), ToastKind.Success) }
             },
-            onLend = { lendIds = ui.selected.filter { id -> visible.any { it.id == id } } },
-            onDelete = { deleteIds = ui.selected.filter { id -> visible.any { it.id == id } } },
+            onLend = { lendIds = ui.selectedIn(visible) },
+            onDelete = { deleteIds = ui.selectedIn(visible) },
         )
     }
 
@@ -308,7 +309,6 @@ private fun BookCard(book: Book, mode: String, selecting: Boolean, selected: Boo
     }
 }
 
-/** Skeleton of the Home page in the reader's chosen view, shown while the library loads for the first time. */
 /** The Home skeleton as a whole page, for the moment before the session and profile are known. */
 @Composable
 fun HomeSkeleton() {
@@ -319,6 +319,7 @@ fun HomeSkeleton() {
     }
 }
 
+/** Skeleton of the Home page in the reader's chosen view, shown while the library loads for the first time. */
 @Composable
 private fun LibrarySkeleton(padding: PaddingValues, mode: String) {
     Column(Modifier.fillMaxSize().padding(padding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -374,7 +375,7 @@ private fun QuickMenu(book: Book, onDismiss: () -> Unit, onDelete: () -> Unit, r
 @Composable
 private fun BulkBar(modifier: Modifier, visible: List<Book>, onRead: (Boolean) -> Unit, onLend: () -> Unit, onDelete: () -> Unit) {
     val ui = LibraryUi
-    val count = ui.selected.count { id -> visible.any { it.id == id } }
+    val count = ui.selectedIn(visible).size
     Column(
         modifier.fillMaxWidth().padding(horizontal = 12.dp).glass(RoundedCornerShape(20.dp), palette.bar).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -387,7 +388,7 @@ private fun BulkBar(modifier: Modifier, visible: List<Book>, onRead: (Boolean) -
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftButton(t("markRead"), { onRead(true) }, enabled = count > 0)
             SoftButton(t("markUnread"), { onRead(false) }, enabled = count > 0)
-            SoftButton(t("socialShare"), { Nav.go(Screen.Share(ui.selected.filter { id -> visible.any { it.id == id } })) }, enabled = count > 0, icon = Lucide.Share2)
+            SoftButton(t("socialShare"), { Nav.go(Screen.Share(ui.selectedIn(visible))) }, enabled = count > 0, icon = Lucide.Share2)
             SoftButton(t("markLent"), onLend, enabled = count > 0)
             DangerButton(t("delete"), onDelete, enabled = count > 0, icon = Lucide.Trash2)
         }

@@ -1,5 +1,7 @@
+// Bug report and idea form, sent to the website's /api/feedback.
 package com.liquidbookshelf.app.ui.feed
 
+import androidx.compose.ui.text.font.FontWeight
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -154,7 +156,7 @@ fun FeedbackScreen(kind: String) {
                     singleLine = false, minLines = 2, error = longError(expected))
                 LbTextField(steps, { steps = it }, t("feedbackSteps") + " (" + t("feedbackOptional") + ")",
                     placeholder = t("feedbackStepsPlaceholder"), singleLine = false, minLines = 2, error = longError(steps))
-                Text(t("feedbackScreenshot") + " (" + t("feedbackOptional") + ")", color = palette.text, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Text(t("feedbackScreenshot") + " (" + t("feedbackOptional") + ")", color = palette.text, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SoftButton(t("feedbackAttach"), {
                         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -165,7 +167,7 @@ fun FeedbackScreen(kind: String) {
                 shotError?.let { Text(it, color = palette.dangerAccent, fontSize = 13.sp) }
                 if (shotUri != null && shotError == null) Text("1 ✓", color = palette.success, fontSize = 13.sp)
             } else {
-                Text(t("feedbackCategory") + " (" + t("feedbackOptional") + ")", color = palette.text, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Text(t("feedbackCategory") + " (" + t("feedbackOptional") + ")", color = palette.text, fontWeight = FontWeight.Bold)
                 Column {
                     SoftButton(if (category.isBlank()) t("feedbackChooseCategory") else t("feedbackCategory$category"), { menu = true },
                         modifier = Modifier.fillMaxWidth())

@@ -1,3 +1,4 @@
+// ISBN and barcode detection, reading book-search results, and the search requests to the website.
 package com.liquidbookshelf.app.ui.library
 
 import com.liquidbookshelf.app.data.BookDraft

@@ -1,11 +1,12 @@
+// Friends and Inbox data from /api/social, kept in shared state, and the actions on them.
 package com.liquidbookshelf.app.ui.social
 
 import com.liquidbookshelf.app.data.ApiError
 import com.liquidbookshelf.app.data.Session
 import com.liquidbookshelf.app.data.SiteApi
+import com.liquidbookshelf.app.data.bool
 import com.liquidbookshelf.app.data.json
 import com.liquidbookshelf.app.ui.SocialBadge
-import com.liquidbookshelf.app.ui.Toasts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.async
@@ -17,9 +18,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
@@ -66,9 +65,6 @@ import java.time.Instant
 @Serializable data class LibraryPage(val books: List<LibraryBook> = emptyList(), val next: Cursor? = null)
 
 data class AcceptResult(val added: Int, val alreadyProcessed: Boolean)
-
-/** Runs `block`; on failure raises a toast and returns false (cancellation passes through). */
-suspend fun guarded(block: suspend () -> Unit): Boolean = try { block(); true } catch (e: CancellationException) { throw e } catch (e: Exception) { Toasts.error(e); false }
 
 /** Friends and Inbox state shared by every social screen, plus the repository over SiteApi. */
 object Social {
@@ -178,7 +174,7 @@ object Social {
         }.objectOrEmpty()
         removeRecommendation(id)
         val added = ((result["added"] as? JsonArray)?.size ?: 0) + ((result["recovered"] as? JsonArray)?.size ?: 0)
-        return AcceptResult(added, (result["alreadyProcessed"] as? JsonPrimitive)?.booleanOrNull == true)
+        return AcceptResult(added, result.bool("alreadyProcessed") == true)
     }
 
     private fun removeRecommendation(id: String) {

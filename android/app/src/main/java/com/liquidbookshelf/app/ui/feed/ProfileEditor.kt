@@ -1,3 +1,4 @@
+// Edit form of the own profile: banner, bio, favourite books and visibility.
 package com.liquidbookshelf.app.ui.feed
 
 import android.content.Context
@@ -42,7 +43,6 @@ import com.liquidbookshelf.app.ui.LbChip
 import com.liquidbookshelf.app.ui.LbTextField
 import com.liquidbookshelf.app.ui.PrimaryButton
 import com.liquidbookshelf.app.ui.SoftButton
-import com.liquidbookshelf.app.ui.Toasts
 import com.liquidbookshelf.app.ui.palette
 import com.liquidbookshelf.app.ui.t
 import com.liquidbookshelf.app.ui.tr

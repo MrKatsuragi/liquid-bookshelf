@@ -1,3 +1,4 @@
+// Export Library: writes all books to an .xlsx spreadsheet in Downloads.
 package com.liquidbookshelf.app.ui.library
 
 import android.content.ContentValues
@@ -7,6 +8,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import com.liquidbookshelf.app.data.Session
 import com.liquidbookshelf.app.data.Tag
+import com.liquidbookshelf.app.data.fetchAllPages
 import com.liquidbookshelf.app.data.supabase
 import com.liquidbookshelf.app.ui.ToastKind
 import com.liquidbookshelf.app.ui.Toasts
@@ -109,17 +111,10 @@ private fun fileName(): String {
     return "${name.ifEmpty { "LiquidBookshelf" }}-liquidBookshelf-${SimpleDateFormat("yyyy-MM-dd-HH-mm", Locale.US).format(Date())}.xlsx"
 }
 
-private suspend fun fetchAll(): List<ExportRow> {
-    val all = ArrayList<ExportRow>()
-    var offset = 0L
-    while (true) {
-        val page = supabase.from("books").select(Columns.raw("*, book_tags(tags(*))")) {
-            order("created_at", Order.DESCENDING); order("id", Order.ASCENDING); range(offset, offset + 499)
-        }.decodeList<ExportRow>()
-        all += page
-        if (page.size < 500) return all
-        offset += 500
-    }
+private suspend fun fetchAll(): List<ExportRow> = fetchAllPages { from, to ->
+    supabase.from("books").select(Columns.raw("*, book_tags(tags(*))")) {
+        order("created_at", Order.DESCENDING); order("id", Order.ASCENDING); range(from, to)
+    }.decodeList<ExportRow>()
 }
 
 /** Settings -> "Export Library": writes the library to a spreadsheet in Downloads and tells the reader. */

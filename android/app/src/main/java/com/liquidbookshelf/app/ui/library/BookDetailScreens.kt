@@ -1,5 +1,7 @@
+// Book page for an own book (actions, rating, community, notes) and for a book not in the library yet.
 package com.liquidbookshelf.app.ui.library
 
+import androidx.compose.ui.unit.Dp
 import com.liquidbookshelf.app.ui.pressScale
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.LocalIndication
@@ -61,19 +63,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.liquidbookshelf.app.data.Book
 import com.liquidbookshelf.app.data.BookDraft
 import com.liquidbookshelf.app.data.Library
 import com.liquidbookshelf.app.data.Session
 import com.liquidbookshelf.app.data.SiteApi
+import com.liquidbookshelf.app.data.double
+import com.liquidbookshelf.app.data.int
 import com.liquidbookshelf.app.data.obj
 import com.liquidbookshelf.app.data.supabase
 import com.liquidbookshelf.app.ui.BookCover
 import com.liquidbookshelf.app.ui.ConfirmDialog
 import com.liquidbookshelf.app.ui.CoverImage
 import com.liquidbookshelf.app.ui.EmptyState
-import com.liquidbookshelf.app.ui.LbTextField
 import com.liquidbookshelf.app.ui.Panel
+import com.liquidbookshelf.app.ui.PanelDivider
 import com.liquidbookshelf.app.ui.Nav
 import com.liquidbookshelf.app.ui.PrimaryButton
 import com.liquidbookshelf.app.ui.GlassIconButton
@@ -83,6 +86,7 @@ import com.liquidbookshelf.app.ui.SoftButton
 import com.liquidbookshelf.app.ui.ToastKind
 import com.liquidbookshelf.app.ui.Toasts
 import com.liquidbookshelf.app.ui.palette
+import com.liquidbookshelf.app.ui.guarded
 import com.liquidbookshelf.app.ui.t
 import com.liquidbookshelf.app.ui.tr
 import io.github.jan.supabase.postgrest.from
@@ -90,10 +94,7 @@ import io.github.jan.supabase.postgrest.query.Columns
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
 @Composable
@@ -148,7 +149,7 @@ private fun DetailFrame(title: String, author: String, content: @Composable Colu
             SlidingTitle(line, Modifier.weight(1f).padding(start = 7.dp, end = 8.dp))
             GlassIconButton(Lucide.X, t("close"), { Nav.back() })
         }
-        Box(Modifier.fillMaxWidth().height(.8.dp).background(palette.text.copy(alpha = .12f)))
+        PanelDivider()
         Column(Modifier.fillMaxSize().padding(bottom = LocalBottomBarSpace.current), content = content)
     }
 }
@@ -175,7 +176,7 @@ fun BookDetailScreen(bookId: String) {
     val book = books.firstOrNull { it.id == bookId }
     val scope = rememberCoroutineScope()
     var confirmDelete by remember { mutableStateOf(false) }
-    fun run(block: suspend () -> Unit) = scope.launch { try { block() } catch (e: Exception) { Toasts.error(e) } }
+    fun run(block: suspend () -> Unit) = scope.launch { guarded(block) }
 
     DetailFrame(book?.title ?: t("openBook"), book?.author.orEmpty()) {
         if (book == null) { EmptyState(t("noBooksMatch")); return@DetailFrame }
@@ -288,7 +289,7 @@ private fun BookNotes(bookId: String) {
 @Composable
 internal fun OutlinedArea(
     value: String, onValueChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, enabled: Boolean = true,
-    minHeight: androidx.compose.ui.unit.Dp = 0.dp, trailing: (@Composable () -> Unit)? = null,
+    minHeight: Dp = 0.dp, trailing: (@Composable () -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(12.dp)
     BasicTextField(
@@ -314,8 +315,8 @@ private fun GoogleRating(isbn: String?) {
     val result by produceState<Pair<Double, Int>?>(null, isbn) {
         value = try {
             val answer = SiteApi.get("/api/book-rating", mapOf("isbn" to isbn)).obj
-            val average = (answer["average"] as? JsonPrimitive)?.doubleOrNull
-            val count = (answer["count"] as? JsonPrimitive)?.intOrNull ?: 0
+            val average = answer.double("average")
+            val count = answer.int("count") ?: 0
             if (average != null && count > 0) average to count else null
         } catch (e: Exception) { null }
     }
