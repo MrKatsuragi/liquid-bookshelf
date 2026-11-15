@@ -1,6 +1,7 @@
 // Sign-in state, the reader's profile row, user metadata, and the language and theme of the app.
 package com.liquidbookshelf.app.data
 
+import kotlinx.coroutines.CancellationException
 import android.content.Context
 import android.content.SharedPreferences
 import io.github.jan.supabase.auth.auth
@@ -89,16 +90,29 @@ object Session {
         supabase.auth.signInWith(Email) { this.email = email; this.password = password }
     }
 
-    /** Usernames are resolved by the website (it needs the server key); it answers with a normal session. */
+    /** The website accepted the password, but its session could not be used here (an app problem, not a wrong password). */
+    class UsernameSessionError(cause: Throwable) : Exception("Username sign-in session could not be used", cause)
+
+    /**
+     * Usernames are resolved by the website (it needs the server key); it answers with a normal session.
+     * A wrong password is an ApiError 401 from the website; anything that fails after that is UsernameSessionError.
+     */
     suspend fun signInWithUsername(username: String, password: String) {
         val answer = SiteApi.post("/api/auth/username-login", buildJsonObject {
             put("username", username); put("password", password)
         })
-        // Drop `expires_at` (a number here, a timestamp in the Kotlin client) and the oversized user object.
-        val raw = answer.jsonObject.getValue("session").jsonObject
-        val session = json.decodeFromJsonElement(UserSession.serializer(), JsonObject(raw - "expires_at" - "user"))
-        supabase.auth.importSession(session)
-        supabase.auth.retrieveUserForCurrentSession(updateSession = true)
+        try {
+            val raw = answer.jsonObject.getValue("session").jsonObject
+            // The whole session, user included; if the user object doesn't fit the Kotlin model, fetch it separately.
+            val session = runCatching { json.decodeFromJsonElement(UserSession.serializer(), raw) }
+                .getOrElse { json.decodeFromJsonElement(UserSession.serializer(), JsonObject(raw - "user")) }
+            supabase.auth.importSession(session)
+            if (session.user == null) supabase.auth.retrieveUserForCurrentSession(updateSession = true)
+        } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            // Class name only: the message of a parsing error can contain the tokens.
+            android.util.Log.w("Session", "username session import failed: ${e::class.java.simpleName}")
+            throw UsernameSessionError(e)
+        }
     }
 
     suspend fun signOut() {

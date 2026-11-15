@@ -56,6 +56,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 private fun loginKey(e: Throwable): String = when (e) {
+    is Session.UsernameSessionError -> "loginUnavailable"
     is ApiError -> when (e.status) { 401 -> "loginWrong"; 429 -> "loginTooMany"; else -> "loginUnavailable" }
     is RestException -> when { e.statusCode == 429 -> "loginTooMany"; e.statusCode >= 500 -> "loginUnavailable"; else -> "loginWrong" }
     else -> "loginUnavailable"

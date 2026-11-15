@@ -10,6 +10,8 @@ export JAVA_HOME="$(cygpath -w "$(echo "$T"/jdk/jdk-*)")"
 # Java's local pipes break when the temp path contains a space (the Windows user name), so point them elsewhere.
 mkdir -p /c/Users/Public/lb-gradle-tmp
 export JAVA_TOOL_OPTIONS='-Djdk.net.unixdomain.tmpdir=C:\Users\Public\lb-gradle-tmp'
+# Something on this PC keeps marking new build folders read-only, and Gradle then can't clear them ("Unable to delete").
+[ -d app/build ] && powershell.exe -NoProfile -Command "Get-ChildItem -Recurse -Force -Directory app/build | Where-Object { \$_.Attributes -band [IO.FileAttributes]::ReadOnly } | ForEach-Object { \$_.Attributes = \$_.Attributes -band (-bnot [IO.FileAttributes]::ReadOnly) }" || true
 if [ -f gradlew ]; then ./gradlew "${@:-assembleRelease}"; else "$T"/gradle-*/bin/gradle "${@:-assembleRelease}"; fi
 
 if [ $# -eq 0 ]; then
