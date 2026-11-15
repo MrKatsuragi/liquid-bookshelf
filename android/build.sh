@@ -15,8 +15,15 @@ if [ -f gradlew ]; then ./gradlew "${@:-assembleRelease}"; else "$T"/gradle-*/bi
 if [ $# -eq 0 ]; then
   out="$HOME/Documents/liquid-bookshelf-apk"
   mkdir -p "$out"
-  n=2
-  while [ -e "$out/liquid-bookshelf-v$n.apk" ]; do n=$((n + 1)); done
-  cp app/build/outputs/apk/release/app-release.apk "$out/liquid-bookshelf-v$n.apk"
-  echo "Copied to $out/liquid-bookshelf-v$n.apk"
+  # APK_VERSION=v3.1 bash android/build.sh picks the name; otherwise the next free whole number.
+  if [ -n "${APK_VERSION:-}" ]; then
+    name="$APK_VERSION"
+    if [ -e "$out/liquid-bookshelf-$name.apk" ]; then echo "liquid-bookshelf-$name.apk already exists; pick another APK_VERSION." >&2; exit 1; fi
+  else
+    n=2
+    while [ -e "$out/liquid-bookshelf-v$n.apk" ]; do n=$((n + 1)); done
+    name="v$n"
+  fi
+  cp app/build/outputs/apk/release/app-release.apk "$out/liquid-bookshelf-$name.apk"
+  echo "Copied to $out/liquid-bookshelf-$name.apk"
 fi

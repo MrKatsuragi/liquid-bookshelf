@@ -2,6 +2,25 @@
 package com.liquidbookshelf.app.ui.auth
 
 import com.liquidbookshelf.app.ui.Lucide
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import com.liquidbookshelf.app.R
+import com.liquidbookshelf.app.data.supabase
+import com.liquidbookshelf.app.ui.ToastKind
+import com.liquidbookshelf.app.ui.Toasts
+import com.liquidbookshelf.app.ui.tr
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.providers.Google
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -135,6 +154,36 @@ fun LegalAgreeRow(checked: Boolean, onChange: (Boolean) -> Unit, error: String? 
         if (error != null) Text(error, color = palette.dangerAccent, fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp))
     }
     reading?.let { LegalDialog(it) { reading = null } }
+}
+
+/** "Continue with Google" and an "or" line, above the username and password fields (website: OAuthButtons). */
+@Composable
+fun GoogleSignIn() {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(shape).background(palette.softBg).border(1.dp, palette.softBorder, shape)
+            .clickable(enabled = !busy) {
+                busy = true
+                scope.launch {
+                    // Opens Google in the browser; the app signs in when it comes back (MainActivity.onNewIntent).
+                    try { supabase.auth.signInWith(Google) }
+                    catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { Toasts.show(tr("oauthCouldNotStart"), ToastKind.Error) }
+                    finally { busy = false }
+                }
+            },
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(painterResource(R.drawable.google_icon), null, Modifier.size(18.dp).clip(CircleShape))
+        Text(t("continueWithGoogle"), color = palette.softText, fontWeight = FontWeight.Bold)
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.weight(1f).height(1.dp).background(palette.hairline))
+        Text(t("or"), color = palette.muted, fontSize = 13.sp)
+        Box(Modifier.weight(1f).height(1.dp).background(palette.hairline))
+    }
 }
 
 @Composable

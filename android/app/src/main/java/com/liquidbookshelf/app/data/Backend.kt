@@ -21,7 +21,11 @@ val json = Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputVa
 val supabase by lazy {
     createSupabaseClient(Config.SUPABASE_URL, Config.SUPABASE_KEY) {
         defaultSerializer = KotlinXSerializer(json)
-        install(Auth)
+        install(Auth) {
+            // Google sign-in comes back to the app through liquidbookshelf://login (see AndroidManifest.xml).
+            scheme = "liquidbookshelf"
+            host = "login"
+        }
         install(Postgrest)
         install(Storage)
     }

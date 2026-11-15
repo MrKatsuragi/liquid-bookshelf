@@ -112,6 +112,7 @@ private fun SignInForm(initial: String, go: (String, String) -> Unit) {
 
     Text(t("welcomeBack"), color = palette.text, fontFamily = Display, fontSize = 26.sp, fontWeight = FontWeight.Bold)
     Text(t("privateLibraryDescription"), color = palette.muted, textAlign = TextAlign.Center)
+    GoogleSignIn()
     LbTextField(
         identifier, { identifier = it }, t("usernameOrEmail"), Modifier.fillMaxWidth(),
         keyboardType = KeyboardType.Email, imeAction = ImeAction.Next,
@@ -199,6 +200,7 @@ private fun SignUpForm(initial: String, go: (String, String) -> Unit) {
         return
     }
     Text(t("createLibrary"), color = palette.text, fontFamily = Display, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+    GoogleSignIn()
     UsernameField(username, { username = it }, status, Modifier.fillMaxWidth(), imeAction = ImeAction.Next)
     LbTextField(
         email, { email = it }, t("email"), Modifier.fillMaxWidth(), keyboardType = KeyboardType.Email, imeAction = ImeAction.Next,
