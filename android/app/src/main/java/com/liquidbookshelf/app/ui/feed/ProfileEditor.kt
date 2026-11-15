@@ -161,14 +161,12 @@ class ProfileDetails(val profile: ReaderProfile) {
     }
 }
 
-/** The fields, laid out like the website: banner, bio, eight favourite slots with a search, who can see it. */
+/** The banner: a 3:1 preview (dashed while empty) with Add/Change and Remove. Shown first in Profile & Account. */
 @Composable
-fun ProfileDetailsFields(details: ProfileDetails, busy: Boolean) {
+fun ProfileBannerField(details: ProfileDetails, busy: Boolean) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val books by Library.books.collectAsState()
     val mine by Session.profile.collectAsState()
-    var query by remember { mutableStateOf("") }
     val savedBannerPath = mine?.bannerPath.orEmpty()
     val savedBannerUrl by produceState<String?>(null, savedBannerPath) {
         value = savedBannerPath.takeIf { it.isNotBlank() }?.let { Library.signedUrl("avatars", it) }
@@ -183,7 +181,7 @@ fun ProfileDetailsFields(details: ProfileDetails, busy: Boolean) {
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column {
         // Banner: a 3:1 preview (dashed while empty), then Add/Change and Remove.
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             FieldLabel(t("profileBanner"))
@@ -208,6 +206,15 @@ fun ProfileDetailsFields(details: ProfileDetails, busy: Boolean) {
             }
         }
 
+    }
+}
+
+/** The rest, under picture and username: bio, eight favourite slots with a search, who can see it. */
+@Composable
+fun ProfileDetailsFields(details: ProfileDetails, busy: Boolean) {
+    val books by Library.books.collectAsState()
+    var query by remember { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         LbTextField(details.bio, { if (it.length <= BIO_LIMIT) details.bio = it }, t("profileBio"), placeholder = t("profileBioPlaceholder"), singleLine = false, minLines = 3)
 
         // Favourites: eight numbered slots in rows of four; a filled slot shows the cover with a remove button.

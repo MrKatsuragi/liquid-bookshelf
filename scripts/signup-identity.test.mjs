@@ -46,3 +46,8 @@ test('accounts without a username (Google sign-ups) choose one before anything e
     for (const key of ['usernameSetupTitle', 'usernameSetupBody']) assert.notEqual(t(key), key, `${language} ${key}`);
   }
 });
+
+test('Create Account: Enter moves to the next empty box instead of submitting a half-filled form', () => {
+  assert.ok(app.includes('<form onSubmit={signUp} onKeyDown={enterToNextField}'));
+  assert.match(app, /function enterToNextField\(event\) \{[\s\S]*?\.find\(\(field\) => !field\.value\);[\s\S]*?next\.focus\(\);/);
+});

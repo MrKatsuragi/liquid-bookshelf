@@ -28,7 +28,7 @@ async function bannerBlob(file) {
 
 /**
  * Loads your own profile page details and keeps the edits until they are saved.
- * Returns { ready, dirty, save, reset, fields }: `fields` is the form to show, `save()` resolves to true or false.
+ * Returns { ready, dirty, save, reset, bannerField, fields }: the banner and the other fields to show, `save()` resolves to true or false.
  */
 export function useProfileDetailsEditor({ username, supabase, t }) {
   const router = useRouter();
@@ -120,7 +120,8 @@ export function useProfileDetailsEditor({ username, supabase, t }) {
     setAdjustingBanner(file);
   }
 
-  const fields = profile && (
+  // The banner sits at the top of Profile & Account on its own; the rest comes after picture and username.
+  const bannerField = profile && (
     <div className="profile-edit-section profile-page-settings">
       <div className="profile-banner-field">
         <span className="profile-field-label">{t('profileBanner')}</span>
@@ -142,6 +143,11 @@ export function useProfileDetailsEditor({ username, supabase, t }) {
           {currentBanner && <button type="button" className="soft-button detail-delete" onClick={() => setBanner({ file: null, preview: '', removed: true })}><Trash2 size={16} />{t('profileBannerRemove')}</button>}
         </div>
       </div>
+    </div>
+  );
+
+  const fields = profile && (
+    <div className="profile-edit-section profile-page-settings">
       <label className="profile-bio-field">
         <span>{t('profileBio')} <small>{bio.length}/280</small></span>
         <textarea rows="3" maxLength="280" value={bio} placeholder={t('profileBioPlaceholder')} onChange={(event) => setBio(event.target.value)} />
@@ -169,5 +175,5 @@ export function useProfileDetailsEditor({ username, supabase, t }) {
     </div>
   );
 
-  return { ready: Boolean(profile), dirty, save, reset: () => applyProfile(profile), fields };
+  return { ready: Boolean(profile), dirty, save, reset: () => applyProfile(profile), bannerField, fields };
 }

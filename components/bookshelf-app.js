@@ -1334,6 +1334,15 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     });
   }
 
+  // Create Account: Enter moves to the next empty box, like Sign In, and only submits once all are filled
+  // (it used to submit straight away and mark every remaining box red).
+  function enterToNextField(event) {
+    if (event.key !== 'Enter' || event.target.tagName !== 'INPUT' || event.target.type === 'checkbox') return;
+    const fields = [...event.currentTarget.querySelectorAll('input:not([type=checkbox]):not([type=hidden])')];
+    const next = fields.slice(fields.indexOf(event.target) + 1).find((field) => !field.value);
+    if (next) { event.preventDefault(); next.focus(); }
+  }
+
   async function signIn(event) {
     event.preventDefault();
     if (!supabase || !authReady || signInPendingRef.current) return;
@@ -3655,7 +3664,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                 <div className="oauth-divider"><span>{t('or')}</span></div>
                 {/* One form, all four fields at once. The username note sits on the label row,
                     so it never pushes the next field down. */}
-                <form onSubmit={signUp} noValidate className="auth-stack">
+                <form onSubmit={signUp} onKeyDown={enterToNextField} noValidate className="auth-stack">
                   <label className={`auth-field${signupInvalid.username ? ' invalid' : ''}`} htmlFor="signup-username">
                     {t('username')}
                     <UsernameInput id="signup-username" name="signup_username" value={username} onChange={setUsername} status={usernameAvailability} invalid={signupInvalid.username} t={t} />

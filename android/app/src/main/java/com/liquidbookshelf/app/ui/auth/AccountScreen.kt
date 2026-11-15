@@ -22,8 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -38,11 +36,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,12 +54,15 @@ import com.liquidbookshelf.app.ui.PanelDivider
 import com.liquidbookshelf.app.ui.PrimaryButton
 import com.liquidbookshelf.app.ui.Screen
 import com.liquidbookshelf.app.ui.ScreenScaffold
-import com.liquidbookshelf.app.ui.SoftButton
 import com.liquidbookshelf.app.ui.ToastKind
 import com.liquidbookshelf.app.ui.Toasts
 import com.liquidbookshelf.app.ui.palette
 import com.liquidbookshelf.app.ui.t
 import com.liquidbookshelf.app.ui.tr
+import com.liquidbookshelf.app.ui.feed.ProfileBannerField
+import com.liquidbookshelf.app.ui.GlassIconButton
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import com.liquidbookshelf.app.ui.feed.ProfileDetails
 import com.liquidbookshelf.app.ui.feed.ProfileDetailsFields
 import com.liquidbookshelf.app.ui.feed.ReaderProfile
@@ -138,6 +136,7 @@ fun AccountScreen() {
     var busy by remember { mutableStateOf(false) }
     val status = usernameStatus(username, saved, takenName)
     val dirty = username.trim() != saved
+    var editingName by remember { mutableStateOf(false) }
     // Your own profile page as the profile page shows it; reloaded after each save and on Cancel.
     val edits by profileEdits.collectAsState()
     var detailsReset by remember { mutableIntStateOf(0) }
@@ -148,7 +147,8 @@ fun AccountScreen() {
 
     SettingsPage(t("profileAndAccount")) {
         SettingsBody {
-            // .account-identity: 64 dp picture (tap to change it), name and email.
+            // Banner, then picture and username (the pencil edits the name), then bio, favourites, who can see it, sign-in.
+            details?.let { ProfileBannerField(it, busy) }
             Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.clickable { Nav.go(Screen.AccountPicture) }) {
                     OwnAvatar(size = 64.dp)
@@ -158,25 +158,14 @@ fun AccountScreen() {
                         contentAlignment = Alignment.Center,
                     ) { Icon(Lucide.Camera, t("changeProfilePicture"), Modifier.size(13.dp), tint = Color.White) }
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(saved.ifBlank { t("readerFallback") }, color = palette.text, fontWeight = FontWeight.Bold, fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(Session.email, color = palette.text.copy(alpha = .72f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (editingName || dirty) {
+                    val focus = remember { FocusRequester() }
+                    LaunchedEffect(Unit) { focus.requestFocus() }
+                    LbTextField(username, { username = it }, "", Modifier.weight(1f).focusRequester(focus), placeholder = t("username"), autoCorrect = false)
+                } else {
+                    Text(saved.ifBlank { t("readerFallback") }, Modifier.weight(1f), color = palette.text, fontWeight = FontWeight.Bold, fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    GlassIconButton(Lucide.Pencil, t("username"), { editingName = true })
                 }
-            }
-            if (saved.isNotBlank()) SoftButton(t("viewProfile"), { Nav.go(Screen.Profile(saved)) }, Modifier.fillMaxWidth(), icon = Lucide.UserRound)
-            PanelDivider(Modifier.padding(top = 4.dp))
-
-            SectionTitle(t("accountProfileSection"))
-            AccountList {
-                AccountRow(t("username")) {
-                    BasicTextField(
-                        username, { username = it }, Modifier.fillMaxWidth(), singleLine = true,
-                        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None),
-                        textStyle = TextStyle(color = palette.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End),
-                        cursorBrush = SolidColor(palette.accent),
-                    )
-                }
-                AccountRow(t("accountPicture"), divider = true, onClick = { Nav.go(Screen.AccountPicture) }) { OwnAvatar(size = 32.dp) }
             }
             if (dirty) {
                 val note = when (status) {
@@ -188,12 +177,10 @@ fun AccountScreen() {
                 }
                 note?.let { (text, color) -> Text(text, color = color, fontSize = 13.sp) }
             }
-
-            // The profile page fields (banner, bio, favourites, who can see it), saved with the username below.
             details?.let { ProfileDetailsFields(it, busy) }
 
             if (dirty || details?.dirty == true) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GhostButton(t("cancel"), { username = saved; detailsReset++ }, Modifier.weight(1f))
+                GhostButton(t("cancel"), { username = saved; editingName = false; detailsReset++ }, Modifier.weight(1f))
                 PrimaryButton(t("saveChanges"), {
                     val name = username.trim()
                     busy = true
@@ -202,6 +189,7 @@ fun AccountScreen() {
                             // Username first: the profile details are looked up by it.
                             if (dirty) Session.patchProfile(buildJsonObject { put("username", name) })
                             if (details?.dirty == true && !details.save()) return@launch
+                            editingName = false
                             Toasts.show(tr("profileSaved"), ToastKind.Success)
                         } catch (e: CancellationException) { throw e } catch (e: Exception) {
                             if (isUsernameTaken(e)) { takenName = name; Toasts.show(tr("usernameTaken"), ToastKind.Error) } else Toasts.error(e)
