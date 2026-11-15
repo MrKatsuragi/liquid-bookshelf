@@ -10,7 +10,6 @@ import {
   ChevronRight,
   LockKeyhole,
   Mail,
-  Pencil,
   X,
 } from 'lucide-react';
 import { ImageAdjuster } from '@/components/image-adjuster';
@@ -45,7 +44,6 @@ export function ProfileModal({ fromSettings = false, email, profileImage, profil
     appLanguage: normalizeAppLanguage(appLanguage),
   }));
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [editingName, setEditingName] = useState(false);
   const [saving, setSaving] = useState(false);
   const [profileError, setProfileError] = useState('');
   const [usernameAvailability, setUsernameAvailability] = useState('idle');
@@ -180,7 +178,6 @@ export function ProfileModal({ fromSettings = false, email, profileImage, profil
   async function saveAll() {
     if (saving) return false;
     if (mainDirty && !(await saveChanges())) return false;
-    setEditingName(false);
     if (!details.dirty) return true;
     setSaving(true);
     const saved = await details.save();
@@ -251,19 +248,17 @@ export function ProfileModal({ fromSettings = false, email, profileImage, profil
         </div>
         {profileView === 'main' && (
           <>
-            {/* Banner, then picture and username (the pencil edits the name), then bio, favourites, who can see it, sign-in. */}
+            {/* Banner, then picture and the username box, then bio, favourites, who can see it, sign-in. */}
             {details.bannerField}
             <div className="account-identity">
               <button type="button" className="profile-avatar-button" onClick={() => setProfileView('avatar')} aria-label={t('editProfilePicture')}>
                 <Avatar email={email} src={draftImage} avatarId={draftAvatarId} username={draftUsername} large />
                 <span className="profile-avatar-camera"><Camera size={14} /></span>
               </button>
-              <div className="account-identity-text">
-                {editingName || mainDirty
-                  ? <UsernameInput id="profile-username" name="profile-username" value={draftUsername} onChange={setDraftUsername} status={usernameAvailability} invalid={usernameAvailability === 'taken' || usernameAvailability === 'invalid'} autoFocus t={t} />
-                  : <strong>{savedProfile.username || t('readerFallback')}</strong>}
-              </div>
-              {!(editingName || mainDirty) && <button type="button" className="icon-button soft account-name-edit" onClick={() => setEditingName(true)} aria-label={t('username')} title={t('username')}><Pencil size={17} /></button>}
+              <label className="account-identity-text" htmlFor="profile-username">
+                <span className="account-identity-label">{t('username')}</span>
+                <UsernameInput id="profile-username" name="profile-username" value={draftUsername} onChange={setDraftUsername} status={usernameAvailability} invalid={usernameAvailability === 'taken' || usernameAvailability === 'invalid'} t={t} />
+              </label>
             </div>
             {['invalid', 'unavailable'].includes(usernameAvailability) && <p className="profile-inline-status taken">{t(usernameAvailability === 'invalid' ? 'usernameRules' : 'usernameAvailabilityUnavailable')}</p>}
             {details.fields}
@@ -296,7 +291,7 @@ export function ProfileModal({ fromSettings = false, email, profileImage, profil
             </section>
             {dirty && (
               <div className="profile-save-row account-save-bar">
-                <button type="button" className="ghost-button" onClick={() => { setDraftUsername(savedProfile.username); setEditingName(false); details.reset(); }} disabled={saving}>{t('cancel')}</button>
+                <button type="button" className="ghost-button" onClick={() => { setDraftUsername(savedProfile.username); details.reset(); }} disabled={saving}>{t('cancel')}</button>
                 <button type="button" className="primary-button" onClick={saveAll} disabled={saving || (mainDirty && !usernameCanSave)}>
                   <BusyLabel busy={saving} busyLabel={t('saving')}><Check size={17} /> {t('saveChanges')}</BusyLabel>
                 </button>

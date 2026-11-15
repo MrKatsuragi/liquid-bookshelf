@@ -896,11 +896,13 @@
 /* Edit profile on the profile page: banner, bio, favourites, who can see it. */
 .profile-editor { width:min(560px, 100%); }
 .profile-banner-field { display:grid; gap:8px; }
-.profile-banner-preview { display:grid; place-items:center; aspect-ratio:3 / 1; padding:12px; border:1.5px dashed color-mix(in srgb, currentColor 22%, transparent); border-radius:14px; background:center / cover no-repeat; text-align:center; }
-.profile-banner-preview[style] { border-style:solid; }
+.profile-banner-preview { position:relative; display:grid; place-items:center; overflow:hidden; padding:12px 12px 56px; border:1.5px dashed color-mix(in srgb, currentColor 22%, transparent); border-radius:14px; background:center / cover no-repeat; text-align:center; }
+.profile-banner-preview.has-image { border-style:solid; }
+.profile-banner-preview.has-image::after { content:''; position:absolute; inset:0; background:linear-gradient(to bottom, transparent 38%, rgb(0 0 0 / .28) 62%, rgb(0 0 0 / .66)); pointer-events:none; }
 .profile-banner-preview small { opacity:.7; font-size:.8rem; }
-.profile-banner-actions { display:flex; flex-wrap:wrap; gap:8px; }
-.profile-banner-actions > :is(label, button) { position:relative; display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:0 14px; border-radius:10px; font-size:13px; font-weight:700; cursor:pointer; }
+.profile-banner-actions { position:absolute; z-index:1; right:10px; bottom:10px; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
+.profile-banner-actions > :is(label, button) { position:relative; display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:0 12px; border:1px solid rgb(255 255 255 / .2); border-radius:10px; background:rgb(16 22 26 / .74); color:#fff; font-size:13px; font-weight:700; cursor:pointer; }
+.profile-banner-actions > :is(label, button):hover { background:rgb(16 22 26 / .9); }
 .profile-banner-actions input { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
 .profile-account-link { justify-self:start; color:inherit; font-size:.85rem; font-weight:700; opacity:.8; }
 
@@ -925,6 +927,13 @@
 .profile-favorite-slots .profile-favorite-remove { position:absolute; z-index:1; top:4px; right:4px; display:grid; place-items:center; width:28px; min-width:0; height:28px; min-height:0; padding:0; border:0; border-radius:50%; background:rgb(16 22 26 / .86); color:#fff; box-shadow:0 2px 8px rgb(0 0 0 / .35); }
 .profile-favorite-slots .profile-favorite-remove:hover { background:rgb(16 22 26 / .96); }
 
+.profile-favorite-add { display:grid; place-items:center; width:100%; height:100%; min-height:0; padding:0; border:0; border-radius:8px; background:none; color:inherit; cursor:pointer; }
+.profile-favorite-add:hover { background:color-mix(in srgb, currentColor 8%, transparent); }
+.favorite-picker { display:grid; gap:12px; width:min(440px, calc(100vw - 32px)); }
+.favorite-picker-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.favorite-picker-head h3 { margin:0; }
+.favorite-picker .profile-favorite-results { max-height:min(52vh, 420px); overflow-y:auto; }
+.favorite-picker-empty { margin:0; opacity:.7; }
 .profile-favorite-results { display:grid; gap:4px; margin:0; padding:0; list-style:none; }
 .profile-favorite-results button { display:flex; align-items:center; gap:10px; width:100%; min-height:52px; padding:4px 8px; border:0; border-radius:10px; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }
 .profile-favorite-results button:hover { background:color-mix(in srgb, currentColor 8%, transparent); }
@@ -953,11 +962,11 @@
 /* Picture, username (or its edit box) and the pencil, under the banner. */
 .account-identity { display:grid; grid-template-columns:auto minmax(0, 1fr) auto; gap:14px; align-items:center; padding:14px 0 4px; }
 .account-identity .profile-avatar-button { position:relative; padding:0; border:0; border-radius:50%; background:none; cursor:pointer; }
-.account-identity .avatar.large { width:64px; height:64px; margin:0; }
+.account-identity .avatar.large { width:88px; height:88px; margin:0; }
 .account-identity .avatar.large :is(svg, img) { width:100%; height:100%; }
 .account-identity .profile-avatar-camera { position:absolute; right:-2px; bottom:-2px; display:grid; place-items:center; width:24px; height:24px; border:2px solid var(--app-panel-surface); border-radius:50%; background:#527b74; color:#fff; }
 .account-identity-text { display:grid; gap:2px; min-width:0; }
-.account-identity-text strong { overflow:hidden; font-size:1.15rem; font-weight:700; text-overflow:ellipsis; white-space:nowrap; }
+.account-identity-label { opacity:.75; font-size:.8rem; font-weight:700; }
 .account-group { display:grid; gap:8px; margin-top:18px; }
 .account-group h3 { margin:0 4px; opacity:.6; font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
 .account-list { overflow:hidden; border:1px solid color-mix(in srgb, currentColor 12%, transparent); border-radius:14px; }
@@ -980,7 +989,9 @@ button.account-row:hover { background:color-mix(in srgb, currentColor 5%, transp
 .profile-modal .account-row-field input { width:100%; height:38px; padding:0; border:0; background:transparent; color:inherit; font:inherit; font-weight:600; text-align:right; box-shadow:none; outline:none; }
 .account-row-field .username-status-icon { right:0; }
 .profile-modal .account-row-field .username-field:has(.username-status-icon) input { padding-right:30px; }
-.account-save-bar { position:sticky; z-index:2; bottom:calc(-1 * var(--app-panel-padding)); gap:8px; margin:16px calc(-1 * var(--app-panel-padding)) 0; padding:12px var(--app-panel-padding); border-top:1px solid color-mix(in srgb, currentColor 10%, transparent); background:var(--app-panel-surface); }
+.account-save-bar { position:sticky; z-index:2; bottom:calc(-1 * var(--app-panel-padding)); gap:8px; margin:16px calc(-1 * var(--app-panel-padding)) 0; padding:12px var(--app-panel-padding); border-top:1px solid color-mix(in srgb, currentColor 10%, transparent); background:var(--app-panel-surface); animation:account-save-bar-in .28s cubic-bezier(.2, .8, .2, 1); }
+@keyframes account-save-bar-in { from { transform:translateY(100%); opacity:0; } to { transform:none; opacity:1; } }
+@media (prefers-reduced-motion: reduce) { .account-save-bar { animation:none; } }
 .profile-modal .profile-version { margin-top:18px; padding-top:10px; }
 
 /* One type system: every heading uses the app font at 700, and every button in a top bar

@@ -78,7 +78,8 @@ test('profile header: picture half on the banner, name row on it, three-line bio
 });
 
 test('one search bar everywhere; profile menu matches the library menu', () => {
-  assert.match(read('components/reader-profile-editor.js'), /profile-favorite-search search-filter/);
+  // The favourites picker (a pop-up from an empty slot) uses the same search bar.
+  assert.match(read('components/reader-profile-editor.js'), /<span className="search-filter"><Search size=\{18\} \/><input autoFocus/);
   assert.match(read('components/reader-profile.js'), /profile-library-search search-filter/);
   assert.ok(has(social, '<span className="search-filter"><Search size={18}/>'));
   assert.ok(consistency.includes('a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }'));

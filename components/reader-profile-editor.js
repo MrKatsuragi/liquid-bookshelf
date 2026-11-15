@@ -2,8 +2,9 @@
 // The profile-page part of Settings → Profile & Account: banner, bio, favourite books and who can see the profile.
 // The Account window shows these fields under username and picture and saves them with one Save button.
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { Globe2, ImagePlus, Search, Trash2, Users, X } from 'lucide-react';
+import { Globe2, ImagePlus, Plus, Search, Trash2, Users, X } from 'lucide-react';
 import { profileImageUrl } from '@/lib/profile/view';
 import { ImageAdjuster } from '@/components/image-adjuster';
 import { ProfileCover } from '@/components/reader-profile';
@@ -26,6 +27,26 @@ async function bannerBlob(file) {
   return blob;
 }
 
+// The public banner (.profile-banner) fills the page width and is clamp(150px, 26vw, 280px) tall, so its shape
+// depends on the screen. The preview copies that shape, so it crops the photo the way visitors see it here.
+function publicBannerRatio() {
+  const width = window.innerWidth;
+  const sidePadding = Math.min(40, Math.max(16, width * 0.03));
+  const height = Math.min(280, Math.max(150, width * 0.26));
+  return (width - 2 * sidePadding) / height;
+}
+
+function usePublicBannerRatio() {
+  const [ratio, setRatio] = useState(3);
+  useEffect(() => {
+    const update = () => setRatio(publicBannerRatio());
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+  return ratio;
+}
+
 /**
  * Loads your own profile page details and keeps the edits until they are saved.
  * Returns { ready, dirty, save, reset, bannerField, fields }: the banner and the other fields to show, `save()` resolves to true or false.
@@ -39,7 +60,10 @@ export function useProfileDetailsEditor({ username, supabase, t }) {
   const [banner, setBanner] = useState({ file: null, preview: '', removed: false });
   const [adjustingBanner, setAdjustingBanner] = useState(null);
   const [query, setQuery] = useState('');
+  const [picking, setPicking] = useState(false);
+  const bannerRatio = usePublicBannerRatio();
   const [results, setResults] = useState([]);
+  const [searchedFor, setSearchedFor] = useState('');
   const [error, setError] = useState('');
 
   const applyProfile = useCallback((next) => {
@@ -74,7 +98,7 @@ export function useProfileDetailsEditor({ username, supabase, t }) {
       const params = new URLSearchParams({ u: profile.username, q: term.slice(0, 80), sort: 'title' });
       const response = await fetch(`/api/profile/books?${params}`, { credentials: 'same-origin', cache: 'no-store' }).catch(() => null);
       const data = response?.ok ? await response.json().catch(() => null) : null;
-      if (!cancelled) setResults((data?.books || []).slice(0, 6));
+      if (!cancelled) { setResults((data?.books || []).slice(0, 6)); setSearchedFor(term); }
     }, 250);
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [query, profile?.username]);
@@ -125,9 +149,13 @@ export function useProfileDetailsEditor({ username, supabase, t }) {
     <div className="profile-edit-section profile-page-settings">
       <div className="profile-banner-field">
         <span className="profile-field-label">{t('profileBanner')}</span>
-        <div className="profile-banner-preview" style={currentBanner ? { backgroundImage: `url("${currentBanner}")` } : undefined}>{!currentBanner && <small>{t('profileBannerEmpty')}</small>}</div>
-        <div className="profile-banner-actions">
-          <label className="soft-button"><ImagePlus size={16} />{t(currentBanner ? 'profileBannerChange' : 'profileBannerAdd')}<input type="file" accept="image/*" onChange={(event) => { pickBanner(event.target.files?.[0]); event.target.value = ''; }} /></label>
+        {/* Change and Remove sit inside the photo, over the same dark fade the public banner has. */}
+        <div className={`profile-banner-preview${currentBanner ? ' has-image' : ''}`} style={{ aspectRatio: String(bannerRatio), ...(currentBanner ? { backgroundImage: `url("${currentBanner}")` } : {}) }}>
+          {!currentBanner && <small>{t('profileBannerEmpty')}</small>}
+          <div className="profile-banner-actions">
+            <label><ImagePlus size={16} />{t(currentBanner ? 'profileBannerChange' : 'profileBannerAdd')}<input type="file" accept="image/*" onChange={(event) => { pickBanner(event.target.files?.[0]); event.target.value = ''; }} /></label>
+            {currentBanner && <button type="button" onClick={() => setBanner({ file: null, preview: '', removed: true })}><Trash2 size={16} />{t('profileBannerRemove')}</button>}
+          </div>
           {adjustingBanner && (
             <ImageAdjuster
               file={adjustingBanner}
@@ -140,7 +168,6 @@ export function useProfileDetailsEditor({ username, supabase, t }) {
               t={t}
             />
           )}
-          {currentBanner && <button type="button" className="soft-button detail-delete" onClick={() => setBanner({ file: null, preview: '', removed: true })}><Trash2 size={16} />{t('profileBannerRemove')}</button>}
         </div>
       </div>
     </div>
@@ -158,13 +185,10 @@ export function useProfileDetailsEditor({ username, supabase, t }) {
         <ol className="profile-favorite-slots">
           {Array.from({ length: FAVORITES_LIMIT }, (_, index) => index).map((index) => {
             const book = favorites[index];
-            return <li key={book?.id || `empty-${index}`} className={book ? '' : 'empty'}>{book ? <><ProfileCover book={book} owner={profile.userId} /><button type="button" className="icon-button profile-favorite-remove" aria-label={t('profileRemoveFavorite', { title: book.title })} onClick={() => setFavorites((current) => current.filter((item) => item.id !== book.id))}><X size={14} /></button></> : <span>{index + 1}</span>}</li>;
+            return <li key={book?.id || `empty-${index}`} className={book ? '' : 'empty'}>{book ? <><ProfileCover book={book} owner={profile.userId} /><button type="button" className="icon-button profile-favorite-remove" aria-label={t('profileRemoveFavorite', { title: book.title })} onClick={() => setFavorites((current) => current.filter((item) => item.id !== book.id))}><X size={14} /></button></> : <button type="button" className="profile-favorite-add" onClick={() => { setQuery(''); setPicking(true); }} aria-label={t('profileAddFavorite')} title={t('profileAddFavorite')}><Plus size={20} /></button>}</li>;
           })}
         </ol>
-        {favorites.length < FAVORITES_LIMIT ? <>
-          <span className="profile-favorite-search search-filter"><Search size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('profileFavoritesSearch')} aria-label={t('profileFavoritesSearch')} /></span>
-          {results.length > 0 && <ul className="profile-favorite-results">{results.filter((book) => !favorites.some((item) => item.id === book.id)).map((book) => <li key={book.id}><button type="button" onClick={() => { setFavorites((current) => [...current, book].slice(0, FAVORITES_LIMIT)); setQuery(''); }}><ProfileCover book={book} owner={profile.userId} /><span><strong>{book.title}</strong><small>{book.author}</small></span></button></li>)}</ul>}
-        </> : <small>{t('profileFavoritesFull')}</small>}
+        {favorites.length >= FAVORITES_LIMIT && <small>{t('profileFavoritesFull')}</small>}
       </div>
       <fieldset className="profile-visibility">
         <legend>{t('profileVisibility')}</legend>
@@ -172,6 +196,26 @@ export function useProfileDetailsEditor({ username, supabase, t }) {
         <label className={isPublic ? 'selected' : ''}><input type="radio" name="profile-visibility" checked={isPublic} onChange={() => setIsPublic(true)} /><Globe2 size={18} /><span><strong>{t('profilePublic')}</strong><small>{t('profilePublicHint')}</small></span></label>
       </fieldset>
       {error && <p className="profile-error" role="alert">{error}</p>}
+      {picking && createPortal(
+        <div className="confirm-backdrop favorite-picker-backdrop" onPointerDown={(event) => { if (event.target === event.currentTarget) setPicking(false); }}>
+          {/* Escape closes only this pop-up, not the Account window behind it. */}
+          <div className="confirm-dialog glass favorite-picker" role="dialog" aria-modal="true" aria-label={t('profileAddFavorite')}
+            onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); event.nativeEvent.stopImmediatePropagation(); setPicking(false); } }}>
+            <div className="favorite-picker-head">
+              <h3>{t('profileAddFavorite')}</h3>
+              <button type="button" className="icon-button soft" onClick={() => setPicking(false)} aria-label={t('close')} title={t('close')}><X size={18} /></button>
+            </div>
+            <span className="search-filter"><Search size={18} /><input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('profileFavoritesSearch')} aria-label={t('profileFavoritesSearch')} /></span>
+            {query.trim() && (() => {
+              const choices = results.filter((book) => !favorites.some((item) => item.id === book.id));
+              return choices.length
+                ? <ul className="profile-favorite-results">{choices.map((book) => <li key={book.id}><button type="button" onClick={() => { setFavorites((current) => [...current, book].slice(0, FAVORITES_LIMIT)); setPicking(false); setQuery(''); }}><ProfileCover book={book} owner={profile.userId} /><span><strong>{book.title}</strong><small>{book.author}</small></span></button></li>)}</ul>
+                : searchedFor === query.trim() && <p className="favorite-picker-empty">{t('profileNoMatches')}</p>;
+            })()}
+          </div>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 

@@ -60,9 +60,12 @@ import com.liquidbookshelf.app.ui.palette
 import com.liquidbookshelf.app.ui.t
 import com.liquidbookshelf.app.ui.tr
 import com.liquidbookshelf.app.ui.feed.ProfileBannerField
-import com.liquidbookshelf.app.ui.GlassIconButton
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import com.liquidbookshelf.app.ui.feed.ProfileDetails
 import com.liquidbookshelf.app.ui.feed.ProfileDetailsFields
 import com.liquidbookshelf.app.ui.feed.ReaderProfile
@@ -136,7 +139,6 @@ fun AccountScreen() {
     var busy by remember { mutableStateOf(false) }
     val status = usernameStatus(username, saved, takenName)
     val dirty = username.trim() != saved
-    var editingName by remember { mutableStateOf(false) }
     // Your own profile page as the profile page shows it; reloaded after each save and on Cancel.
     val edits by profileEdits.collectAsState()
     var detailsReset by remember { mutableIntStateOf(0) }
@@ -151,20 +153,17 @@ fun AccountScreen() {
             details?.let { ProfileBannerField(it, busy) }
             Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.clickable { Nav.go(Screen.AccountPicture) }) {
-                    OwnAvatar(size = 64.dp)
+                    OwnAvatar(size = 88.dp)
                     Box(
-                        Modifier.align(Alignment.BottomEnd).offset(x = 2.dp, y = 2.dp).size(24.dp).clip(CircleShape)
+                        Modifier.align(Alignment.BottomEnd).offset(x = 2.dp, y = 2.dp).size(28.dp).clip(CircleShape)
                             .background(Color(0xFF527B74)).border(1.6.dp, palette.panel, CircleShape),
                         contentAlignment = Alignment.Center,
-                    ) { Icon(Lucide.Camera, t("changeProfilePicture"), Modifier.size(13.dp), tint = Color.White) }
+                    ) { Icon(Lucide.Camera, t("changeProfilePicture"), Modifier.size(15.dp), tint = Color.White) }
                 }
-                if (editingName || dirty) {
-                    val focus = remember { FocusRequester() }
-                    LaunchedEffect(Unit) { focus.requestFocus() }
-                    LbTextField(username, { username = it }, "", Modifier.weight(1f).focusRequester(focus), placeholder = t("username"), autoCorrect = false)
-                } else {
-                    Text(saved.ifBlank { t("readerFallback") }, Modifier.weight(1f), color = palette.text, fontWeight = FontWeight.Bold, fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    GlassIconButton(Lucide.Pencil, t("username"), { editingName = true })
+                // Always editable: no pencil to tap first.
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(t("username"), color = palette.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    LbTextField(username, { username = it }, "", Modifier.fillMaxWidth(), placeholder = t("username"), autoCorrect = false)
                 }
             }
             if (dirty) {
@@ -179,8 +178,13 @@ fun AccountScreen() {
             }
             details?.let { ProfileDetailsFields(it, busy) }
 
-            if (dirty || details?.dirty == true) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GhostButton(t("cancel"), { username = saved; editingName = false; detailsReset++ }, Modifier.weight(1f))
+            // The bar slides in when something changed and slides away after Save / Cancel.
+            AnimatedVisibility(
+                visible = dirty || details?.dirty == true,
+                enter = slideInVertically { it } + fadeIn(tween(280)),
+                exit = slideOutVertically { it } + fadeOut(tween(200)),
+            ) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GhostButton(t("cancel"), { username = saved; detailsReset++ }, Modifier.weight(1f))
                 PrimaryButton(t("saveChanges"), {
                     val name = username.trim()
                     busy = true
@@ -189,14 +193,13 @@ fun AccountScreen() {
                             // Username first: the profile details are looked up by it.
                             if (dirty) Session.patchProfile(buildJsonObject { put("username", name) })
                             if (details?.dirty == true && !details.save()) return@launch
-                            editingName = false
                             Toasts.show(tr("profileSaved"), ToastKind.Success)
                         } catch (e: CancellationException) { throw e } catch (e: Exception) {
                             if (isUsernameTaken(e)) { takenName = name; Toasts.show(tr("usernameTaken"), ToastKind.Error) } else Toasts.error(e)
                         } finally { busy = false }
                     }
                 }, Modifier.weight(1f), enabled = !dirty || status == NameStatus.Available, busy = busy, icon = Lucide.Check)
-            }
+            } }
 
             SectionTitle(t("accountSignInSection"))
             AccountList {

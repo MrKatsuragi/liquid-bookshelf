@@ -20,6 +20,16 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.window.Dialog
+import com.liquidbookshelf.app.ui.GlassIconButton
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,16 +63,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.liquidbookshelf.app.data.Book
 import com.liquidbookshelf.app.data.Library
 import com.liquidbookshelf.app.data.Session
 import com.liquidbookshelf.app.data.supabase
 import com.liquidbookshelf.app.ui.BookCover
 import com.liquidbookshelf.app.ui.CoverImage
-import com.liquidbookshelf.app.ui.GhostButton
 import com.liquidbookshelf.app.ui.LbTextField
 import com.liquidbookshelf.app.ui.Lucide
 import com.liquidbookshelf.app.ui.library.fold
-import com.liquidbookshelf.app.ui.SoftButton
 import com.liquidbookshelf.app.ui.palette
 import com.liquidbookshelf.app.ui.t
 import com.liquidbookshelf.app.ui.tr
@@ -181,31 +190,45 @@ fun ProfileBannerField(details: ProfileDetails, busy: Boolean) {
         }
     }
 
-    Column {
-        // Banner: a 3:1 preview (dashed while empty), then Add/Change and Remove.
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            FieldLabel(t("profileBanner"))
-            val bannerShape = RoundedCornerShape(14.dp)
-            Box(
-                Modifier.fillMaxWidth().aspectRatio(3f).clip(bannerShape)
-                    .then(if (hasBanner) Modifier else Modifier.dashedOutline(palette.text.copy(alpha = .22f), 14.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                when {
-                    newBanner != null -> Image(newBanner, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    hasBanner && savedBannerUrl != null -> AsyncImage(savedBannerUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    hasBanner -> Box(Modifier.fillMaxSize().background(palette.text.copy(alpha = .05f)))
-                    else -> Text(t("profileBannerEmpty"), Modifier.padding(12.dp), color = palette.muted, fontSize = 14.sp, textAlign = TextAlign.Center)
-                }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FieldLabel(t("profileBanner"))
+        // Same look as the public profile banner: 150 dp, 20 dp corners, dark fade at the bottom so the buttons read on any photo.
+        val bannerShape = RoundedCornerShape(20.dp)
+        Box(
+            Modifier.fillMaxWidth().height(150.dp).clip(bannerShape)
+                .then(
+                    if (hasBanner) Modifier.background(Brush.linearGradient(listOf(Color(0xFF2F5550), Color(0xFF1F3A40), Color(0xFF3B3530))))
+                    else Modifier.dashedOutline(palette.text.copy(alpha = .22f), 20.dp)
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            when {
+                newBanner != null -> Image(newBanner, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                hasBanner && savedBannerUrl != null -> AsyncImage(savedBannerUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                // Bottom padding keeps the empty text clear of the buttons.
+                !hasBanner -> Text(t("profileBannerEmpty"), Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 52.dp), color = palette.muted, fontSize = 14.sp, textAlign = TextAlign.Center)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SoftButton(t(if (hasBanner) "profileBannerChange" else "profileBannerAdd"), {
+            if (hasBanner) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))))
+            Row(Modifier.align(Alignment.BottomEnd).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BannerPill(t(if (hasBanner) "profileBannerChange" else "profileBannerAdd"), Lucide.ImagePlus, !busy) {
                     picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }, enabled = !busy, icon = Lucide.ImagePlus)
-                if (hasBanner) GhostButton(t("profileBannerRemove"), { details.bannerBytes = null; details.bannerRemoved = true }, enabled = !busy, icon = Lucide.Trash2)
+                }
+                if (hasBanner) BannerPill(t("profileBannerRemove"), Lucide.Trash2, !busy) { details.bannerBytes = null; details.bannerRemoved = true }
             }
         }
+    }
+}
 
+/** Small dark pill that stays readable on any banner photo. */
+@Composable
+private fun BannerPill(text: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.height(34.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .55f))
+            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(icon, null, Modifier.size(16.dp), tint = Color.White)
+        Text(text, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -213,7 +236,7 @@ fun ProfileBannerField(details: ProfileDetails, busy: Boolean) {
 @Composable
 fun ProfileDetailsFields(details: ProfileDetails, busy: Boolean) {
     val books by Library.books.collectAsState()
-    var query by remember { mutableStateOf("") }
+    var picking by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         LbTextField(details.bio, { if (it.length <= BIO_LIMIT) details.bio = it }, t("profileBio"), placeholder = t("profileBioPlaceholder"), singleLine = false, minLines = 3)
 
@@ -227,10 +250,12 @@ fun ProfileDetailsFields(details: ProfileDetails, busy: Boolean) {
                     row.forEach { slot ->
                         val id = details.favs.getOrNull(slot)
                         Box(Modifier.weight(1f).aspectRatio(2f / 3f)) {
+                            // An empty slot is a button: tap it to pick a favourite.
                             if (id == null) Box(
-                                Modifier.fillMaxSize().dashedOutline(palette.text.copy(alpha = .13f), 8.dp),
+                                Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).clickable(enabled = !busy) { picking = true }
+                                    .dashedOutline(palette.text.copy(alpha = .13f), 8.dp),
                                 contentAlignment = Alignment.Center,
-                            ) { Text("${slot + 1}", color = palette.text.copy(alpha = .45f), fontWeight = FontWeight.Bold) }
+                            ) { Icon(Lucide.Plus, t("profileAddFavorite"), Modifier.size(22.dp), tint = palette.text.copy(alpha = .55f)) }
                             else {
                                 val own = byId[id]
                                 val fav = details.profile.favorites.firstOrNull { it.id == id }
@@ -248,27 +273,8 @@ fun ProfileDetailsFields(details: ProfileDetails, busy: Boolean) {
                     }
                 }
             }
-            if (details.favs.size < FAVORITES_LIMIT) {
-                LbTextField(query, { query = it }, "", placeholder = t("profileFavoritesSearch"),
-                    trailing = { Icon(Lucide.Search, null, Modifier.padding(end = 12.dp).size(18.dp), tint = palette.muted) })
-                // fold(): case, accents and Turkish I/İ/ı/i match the same way as the library search.
-                val term = fold(query)
-                if (term.isNotEmpty()) books.asSequence()
-                    .filter { it.status != "suggested" && it.id !in details.favs && term in fold(it.title + " " + it.author) }
-                    .take(6).forEach { book ->
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { details.favs.add(book.id); query = "" }.padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            BookCover(book, Modifier.size(32.dp, 48.dp), corner = 4.dp)
-                            Column(Modifier.weight(1f)) {
-                                Text(book.title, color = palette.text, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (book.author.isNotBlank()) Text(book.author, color = palette.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
-            }
         }
+        if (picking) FavoritePickerDialog(books, details.favs, { picking = false }) { details.favs.add(it) }
 
         // Who can see it: two choice cards, the chosen one tinted.
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -294,6 +300,46 @@ private fun VisibilityCard(icon: ImageVector, title: String, hint: String, selec
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, color = palette.text, fontSize = 13.sp, fontWeight = FontWeight.Black)
             Text(hint, color = palette.text.copy(alpha = .78f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/** Pop-up to search your own library and add one favourite. Reopening starts with an empty search. */
+@Composable
+private fun FavoritePickerDialog(books: List<Book>, favs: List<String>, onClose: () -> Unit, onPick: (String) -> Unit) {
+    var query by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    Dialog(onDismissRequest = onClose) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(palette.panel).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(t("profileFavorites"), Modifier.weight(1f), color = palette.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                GlassIconButton(Lucide.X, t("close"), onClose)
+            }
+            LbTextField(query, { query = it }, "", Modifier.focusRequester(focus), placeholder = t("profileFavoritesSearch"),
+                trailing = { Icon(Lucide.Search, null, Modifier.padding(end = 12.dp).size(18.dp), tint = palette.muted) })
+            // fold(): case, accents and Turkish I/İ/ı/i match the same way as the library search.
+            val term = fold(query)
+            val matches = if (term.isEmpty()) emptyList() else books
+                .filter { it.status != "suggested" && it.id !in favs && term in fold(it.title + " " + it.author) }.take(20)
+            if (term.isNotEmpty() && matches.isEmpty()) Text(t("profileNoMatches"), color = palette.muted, fontSize = 14.sp)
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                matches.forEach { book ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onPick(book.id); onClose() }.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        BookCover(book, Modifier.size(32.dp, 48.dp), corner = 4.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(book.title, color = palette.text, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (book.author.isNotBlank()) Text(book.author, color = palette.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
         }
     }
 }
