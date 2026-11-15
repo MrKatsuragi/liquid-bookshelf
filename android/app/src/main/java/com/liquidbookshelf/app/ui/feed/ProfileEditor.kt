@@ -231,7 +231,7 @@ fun ProfileDetailsFields(details: ProfileDetails, busy: Boolean) {
                                 else CoverImage(fav?.coverUrl, fav?.title.orEmpty(), fav?.author.orEmpty(), Modifier.fillMaxSize())
                                 Box(
                                     Modifier.align(Alignment.TopEnd).padding(4.dp).size(28.dp).clip(CircleShape)
-                                        .background(Color.Black.copy(alpha = .45f)).clickable(enabled = !busy) { details.favs.remove(id) },
+                                        .background(Color(0xDB10161A)).clickable(enabled = !busy) { details.favs.remove(id) },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(Lucide.X, t("profileRemoveFavorite", "title" to (own?.title ?: fav?.title.orEmpty())), Modifier.size(16.dp), tint = Color.White)

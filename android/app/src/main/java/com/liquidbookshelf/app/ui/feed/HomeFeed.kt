@@ -307,20 +307,28 @@ private fun Spine(seed: String) {
     }
 }
 
-/** Placeholder with the feed's shape, shown while the library is loading. */
+/** Placeholder with the feed card's exact layout (same paddings, shelf, text block and ◀ 1/5 ▶ row), shown while loading. */
 @Composable
 fun FeedSkeleton() {
     val shape = RoundedCornerShape(20.dp)
     Row(
-        Modifier.fillMaxWidth().clip(shape).background(palette.panel).border(.8.dp, palette.feedBorder, shape).padding(horizontal = 12.dp, vertical = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.fillMaxWidth().clip(shape).background(palette.panel).border(.8.dp, palette.feedBorder, shape).padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            SkeletonBox(Modifier.size(CoverWidth, ShelfHeight), RoundedCornerShape(3.dp))
-            repeat(3) { SkeletonBox(Modifier.size(SpineWidth, ShelfHeight), RoundedCornerShape(3.dp)) }
+        Column(Modifier.padding(top = 6.dp, bottom = 3.dp)) {
+            Row(Modifier.height(ShelfHeight), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                SkeletonBox(Modifier.size(CoverWidth, ShelfHeight), RoundedCornerShape(3.dp))
+                repeat(4) { SkeletonBox(Modifier.size(SpineWidth, ShelfHeight), RoundedCornerShape(3.dp)) }
+            }
+            SkeletonBox(Modifier.padding(top = 3.dp).width(CoverWidth + (SpineWidth + 3.dp) * 4).height(4.dp), RoundedCornerShape(2.dp))
         }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SkeletonLine(110.dp); SkeletonLine(150.dp, 18.dp); SkeletonLine(90.dp)
+        Column(Modifier.weight(1f).heightIn(min = ShelfHeight + 16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SkeletonLine(130.dp, 16.dp); SkeletonLine(140.dp, 22.dp); SkeletonLine(90.dp, 14.dp)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SkeletonBox(Modifier.size(44.dp, 36.dp)); SkeletonLine(30.dp, 12.dp); SkeletonBox(Modifier.size(44.dp, 36.dp))
+            }
         }
     }
 }

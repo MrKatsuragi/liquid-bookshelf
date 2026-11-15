@@ -152,7 +152,7 @@ export function useProfileDetailsEditor({ username, supabase, t }) {
         <ol className="profile-favorite-slots">
           {Array.from({ length: FAVORITES_LIMIT }, (_, index) => index).map((index) => {
             const book = favorites[index];
-            return <li key={book?.id || `empty-${index}`} className={book ? '' : 'empty'}>{book ? <><ProfileCover book={book} owner={profile.userId} /><button type="button" className="icon-button soft profile-favorite-remove" aria-label={t('profileRemoveFavorite', { title: book.title })} onClick={() => setFavorites((current) => current.filter((item) => item.id !== book.id))}><X size={14} /></button></> : <span>{index + 1}</span>}</li>;
+            return <li key={book?.id || `empty-${index}`} className={book ? '' : 'empty'}>{book ? <><ProfileCover book={book} owner={profile.userId} /><button type="button" className="icon-button profile-favorite-remove" aria-label={t('profileRemoveFavorite', { title: book.title })} onClick={() => setFavorites((current) => current.filter((item) => item.id !== book.id))}><X size={14} /></button></> : <span>{index + 1}</span>}</li>;
           })}
         </ol>
         {favorites.length < FAVORITES_LIMIT ? <>

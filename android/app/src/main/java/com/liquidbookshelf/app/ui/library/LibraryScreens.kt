@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -309,23 +310,41 @@ private fun BookCard(book: Book, mode: String, selecting: Boolean, selected: Boo
     }
 }
 
-/** The Home skeleton as a whole page, for the moment before the session and profile are known. */
+/**
+ * The Home skeleton as a whole page, for the moment before the session and profile are known: the real top bar's
+ * frame (logo, search box, filter button), the library placeholder, and the bottom tab bar's outline.
+ */
 @Composable
 fun HomeSkeleton() {
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp
-    Column(Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = top)) {
-        SkeletonBox(Modifier.fillMaxWidth().height(62.dp), RoundedCornerShape(8.dp))
-        LibrarySkeleton(PaddingValues(top = 10.dp), LibraryUi.viewMode)
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = top)) {
+            val shape = RoundedCornerShape(8.dp)
+            Row(
+                Modifier.fillMaxWidth().height(62.dp).clip(shape).background(palette.bar).border(.8.dp, palette.barBorder, shape).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                SkeletonBox(Modifier.size(44.dp), RoundedCornerShape(12.dp))
+                SkeletonBox(Modifier.weight(1f).height(44.dp))
+                SkeletonBox(Modifier.size(44.dp))
+            }
+            LibrarySkeleton(PaddingValues(top = 12.dp), LibraryUi.viewMode)
+        }
+        Box(
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
+                .widthIn(max = 520.dp).fillMaxWidth().height(64.dp).clip(CircleShape).background(palette.bar).border(.8.dp, palette.barBorder, CircleShape),
+        )
     }
 }
 
 /** Skeleton of the Home page in the reader's chosen view, shown while the library loads for the first time. */
 @Composable
 private fun LibrarySkeleton(padding: PaddingValues, mode: String) {
-    Column(Modifier.fillMaxSize().padding(padding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        FeedSkeleton()
+    // Same spacing as the real list: feed with 8/6 dp around it, then rows and cards 8 dp apart.
+    Column(Modifier.fillMaxSize().padding(padding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.padding(top = 8.dp, bottom = 6.dp)) { FeedSkeleton() }
         repeat(if (mode == "cover") 2 else 4) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 repeat(if (mode == "list") 1 else 2) {
                     val card = Modifier.weight(1f).glass(RoundedCornerShape(14.dp)).padding(8.dp)
                     when (mode) {
@@ -333,9 +352,15 @@ private fun LibrarySkeleton(padding: PaddingValues, mode: String) {
                         "cover" -> Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             SkeletonBox(Modifier.fillMaxWidth().height(230.dp)); SkeletonLine(110.dp, 14.dp); SkeletonLine(80.dp)
                         }
-                        else -> Row(card, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            SkeletonBox(Modifier.size(42.dp, 63.dp))
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { SkeletonLine(84.dp, 14.dp); SkeletonLine(64.dp); SkeletonLine(58.dp, 18.dp) }
+                        // Grid card: 42x63 cover, then two title lines, the author and one badge (a typical real card).
+                        else -> Row(card, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            SkeletonBox(Modifier.size(42.dp, 63.dp), RoundedCornerShape(5.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                SkeletonBox(Modifier.fillMaxWidth(.92f).height(15.dp), RoundedCornerShape(6.dp))
+                                SkeletonBox(Modifier.fillMaxWidth(.6f).height(15.dp), RoundedCornerShape(6.dp))
+                                SkeletonBox(Modifier.fillMaxWidth(.7f).height(13.dp), RoundedCornerShape(6.dp))
+                                SkeletonBox(Modifier.padding(top = 2.dp).size(74.dp, 22.dp), RoundedCornerShape(7.dp))
+                            }
                         }
                     }
                 }
