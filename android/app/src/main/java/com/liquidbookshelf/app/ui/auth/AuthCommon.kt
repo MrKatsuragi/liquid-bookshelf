@@ -122,7 +122,7 @@ fun UsernameField(
     }
     Column(modifier) {
         LbTextField(
-            value, onChange, label, error = error, enabled = enabled, imeAction = imeAction, onImeAction = onImeAction,
+            value, onChange, label, error = error, enabled = enabled, imeAction = imeAction, onImeAction = onImeAction, autoCorrect = false,
             trailing = when (status) {
                 NameStatus.Checking -> { { CircularProgressIndicator(Modifier.size(18.dp), color = palette.accent, strokeWidth = 2.dp) } }
                 NameStatus.Available -> { { Icon(Lucide.Check, t("usernameAvailable"), tint = palette.success) } }

@@ -73,6 +73,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -198,6 +199,8 @@ fun LbTextField(
     password: Boolean = false, keyboardType: KeyboardType = KeyboardType.Text, imeAction: ImeAction = ImeAction.Default,
     onImeAction: (() -> Unit)? = null, enabled: Boolean = true, readOnly: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
+    // Off for usernames, emails and passwords: the keyboard must never "fix" them (0xiYGeN became Oxygen).
+    autoCorrect: Boolean = !password && keyboardType != KeyboardType.Email && keyboardType != KeyboardType.Password,
 ) {
     val colors = palette
     var visible by remember { mutableStateOf(false) }
@@ -216,7 +219,10 @@ fun LbTextField(
             enabled = enabled, readOnly = readOnly, singleLine = singleLine, minLines = minLines,
             textStyle = TextStyle(color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold), cursorBrush = SolidColor(colors.accent),
             visualTransformation = if (password && !visible) PasswordVisualTransformation() else VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboardType, imeAction = imeAction),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = if (password) KeyboardType.Password else keyboardType, imeAction = imeAction, autoCorrectEnabled = autoCorrect,
+                capitalization = if (autoCorrect) KeyboardOptions.Default.capitalization else KeyboardCapitalization.None,
+            ),
             keyboardActions = KeyboardActions(onAny = { onImeAction?.invoke() }),
             decorationBox = { field ->
                 val edge = when { error != null -> colors.dangerAccent; focused -> colors.accent; else -> Color.Transparent }
