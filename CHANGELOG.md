@@ -4,6 +4,17 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
+## v4.0.4 — About Page
+
+### Added
+
+- A public About page (`/about`) that anyone can read without signing in:
+  what Liquid Bookshelf does, why an account keeps your library safe on every
+  device, how Google sign-in is used, and how to reach support.
+- The sign-in page links to About, the Terms of Service and the Privacy Policy.
+
+---
+
 ## v4.0.3 — Whole-Photo Positioning
 
 ### Changed

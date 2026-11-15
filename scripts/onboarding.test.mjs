@@ -18,7 +18,7 @@ test('the app reads the tour state through the revision check, and 4.0 shows its
   assert.ok(app.includes('setOnboardingCompleted(onboardingDone(profile.onboarding_completed_at));'));
   assert.ok(app.includes('setOnboardingCompleted(onboardingDone(data?.onboarding_completed_at));'));
   assert.ok(!app.includes('setOnboardingCompleted(Boolean('));
-  assert.equal(APP_VERSION, '4.0.3'); // a patch keeps the 4.0 splash
+  assert.equal(APP_VERSION, '4.0.4'); // a patch keeps the 4.0 splash
   assert.equal(CURRENT_RELEASE_ID, '4.0.0');
 });
 
