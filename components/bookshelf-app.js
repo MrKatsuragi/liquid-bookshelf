@@ -3735,7 +3735,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                 <form onSubmit={signIn} noValidate className="auth-stack" aria-busy={signInLoading || !authReady} data-auth-ready={authReady}>
                 <label className="auth-field" htmlFor="signin-identifier">
                   {t('usernameOrEmail')}
-                  <input id="signin-identifier" name="signin_identifier" autoComplete="username" autoCapitalize="none" spellCheck={false} enterKeyHint="next" value={email} onChange={(event) => setEmail(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !(signInPasswordRef.current?.value || password)) { event.preventDefault(); setLoginError(''); signInPasswordRef.current?.focus(); } }} placeholder={t('usernameOrEmail')} type="text" required />
+                  <input id="signin-identifier" name="signin_identifier" autoComplete="username" autoCapitalize="none" spellCheck={false} enterKeyHint="next" value={email} onChange={(event) => setEmail(event.target.value)} onKeyDown={(event) => { if (event.key !== 'Enter') return; event.preventDefault(); if (signInPasswordRef.current?.value || password) event.currentTarget.form?.requestSubmit(); else { setLoginError(''); signInPasswordRef.current?.focus(); } }} placeholder={t('usernameOrEmail')} type="text" required />
                 </label>
                 <label className="auth-field" htmlFor="signin-password">
                   {t('password')}
@@ -3752,6 +3752,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                     required
                     inputRef={signInPasswordRef}
                     enterKeyHint="go"
+                    onEnter={(event) => event.currentTarget.form?.requestSubmit()}
                   />
                 </label>
                 <button type="button" className="auth-footer-action auth-forgot-link" onClick={() => { setLoginError(''); setResetEmailState(''); setResetEmail(email.includes('@') ? email.trim() : ''); setAuthMode('forgot'); }}>{t('forgotPassword')}</button>

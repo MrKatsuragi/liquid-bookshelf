@@ -79,7 +79,8 @@ test('login uses one semantic form and actual autofilled form values', () => {
   assert.match(form, /button type="submit"/);
   assert.match(appSource, /new FormData\(event\.currentTarget\)/);
   assert.match(appSource, /signInPendingRef\.current/);
-  assert.match(form, /onKeyDown=.*event\.key === 'Enter'.*event\.preventDefault\(\).*signInPasswordRef\.current\?\.focus\(\)/);
+  // Enter: submits when a password is there, otherwise moves to the password box.
+  assert.match(form, /onKeyDown=.*event\.key !== 'Enter'.*event\.preventDefault\(\).*requestSubmit\(\).*signInPasswordRef\.current\?\.focus\(\)/);
   assert.match(form, /enterKeyHint="next"/);
   assert.match(form, /enterKeyHint="go"/);
 });

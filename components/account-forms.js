@@ -124,7 +124,7 @@ export function UsernameSetupPrompt({ supabase, userId, legalPending, onDone, on
   );
 }
 
-export function PasswordField({ id, name, autoComplete, value, onValueChange, placeholder, visible, onToggle, t, invalid = false, required = false, inputRef: providedInputRef, enterKeyHint }) {
+export function PasswordField({ id, name, autoComplete, value, onValueChange, placeholder, visible, onToggle, t, invalid = false, required = false, inputRef: providedInputRef, enterKeyHint, onEnter }) {
   const [capsLock, setCapsLock] = useState(false);
   const generatedId = useId();
   const warningId = `${id || generatedId}-caps-lock`;
@@ -165,7 +165,7 @@ export function PasswordField({ id, name, autoComplete, value, onValueChange, pl
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
-        onKeyDown={updateCapsLock}
+        onKeyDown={(event) => { updateCapsLock(event); if (event.key === 'Enter' && onEnter) { event.preventDefault(); onEnter(event); } }}
         onKeyUp={updateCapsLock}
         onBlur={() => setCapsLock(false)}
         aria-describedby={capsLock ? warningId : undefined}

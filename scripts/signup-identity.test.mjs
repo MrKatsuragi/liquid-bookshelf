@@ -51,3 +51,12 @@ test('Create Account: Enter moves to the next empty box instead of submitting a 
   assert.ok(app.includes('<form onSubmit={signUp} onKeyDown={enterToNextField}'));
   assert.match(app, /function enterToNextField\(event\) \{[\s\S]*?\.find\(\(field\) => !field\.value\);[\s\S]*?next\.focus\(\);/);
 });
+
+test('Sign In: Enter submits by itself, so autofill or password managers cannot swallow it', () => {
+  // Password box: Enter always submits the form.
+  assert.ok(app.includes("onEnter={(event) => event.currentTarget.form?.requestSubmit()}"));
+  // Username box: submits when a password is there (typed or autofilled), otherwise moves to the password box.
+  assert.ok(app.includes("if (signInPasswordRef.current?.value || password) event.currentTarget.form?.requestSubmit(); else { setLoginError(''); signInPasswordRef.current?.focus(); }"));
+  const field = readFileSync(new URL('../components/account-forms.js', import.meta.url), 'utf8');
+  assert.match(field, /if \(event\.key === 'Enter' && onEnter\) \{ event\.preventDefault\(\); onEnter\(event\); \}/);
+});
