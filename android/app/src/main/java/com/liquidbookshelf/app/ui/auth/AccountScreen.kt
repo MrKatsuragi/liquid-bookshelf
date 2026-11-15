@@ -1,5 +1,6 @@
 package com.liquidbookshelf.app.ui.auth
 
+import com.liquidbookshelf.app.ui.Lucide
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,8 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,7 +63,7 @@ fun AccountScreen() {
     val status = if (takenName != null && takenName.equals(username.trim(), ignoreCase = true)) NameStatus.Taken else checked
     val dirty = username.trim() != saved
 
-    ScreenScaffold(t("accountSettings")) {
+    ScreenScaffold(t("accountSettings"), panel = true) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
             Panel {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -117,7 +116,7 @@ private fun NavRow(title: String, value: String?, onClick: () -> Unit) {
         Text(title, color = palette.text, fontWeight = FontWeight.SemiBold)
         if (value != null) Text(value, Modifier.weight(1f), color = palette.muted, fontSize = 14.sp, maxLines = 1, textAlign = TextAlign.End)
         else Row(Modifier.weight(1f)) {}
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = palette.muted)
+        Icon(Lucide.ChevronRight, null, tint = palette.muted)
     }
 }
 

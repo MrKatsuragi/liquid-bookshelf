@@ -11,7 +11,22 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import android.app.Activity
@@ -37,6 +52,14 @@ data class Palette(
     val borrowedBg: Color, val borrowedFg: Color, val lentBg: Color, val lentFg: Color,
     val mediaBg: Color, val mediaFg: Color, val tagBg: Color, val tagFg: Color,
     val success: Color,
+    /** Page gradient (top-left to bottom-right) and the translucent glass surface, as on the website. */
+    val bgMid: Color, val bgEnd: Color, val glass: Color, val glassBorder: Color, val glassShine: Color, val skeleton: Color,
+    /** Measured on the live site: page glows, form field fill, Suggested badge, feed card edge. */
+    val glowA: Color, val glowB: Color, val field: Color, val sugBg: Color, val sugFg: Color, val sugBorder: Color, val feedBorder: Color,
+    /** Cards inside the teal panels (Friends, Inbox, book page), their edge, quiet text and the green 'Shared' word. */
+    val room: Color, val roomEdge: Color, val roomMuted: Color, val shared: Color,
+    /** The website's light blue link colour (.account-menu-profile links). */
+    val link: Color,
 )
 
 val LightPalette = Palette(
@@ -54,6 +77,12 @@ val LightPalette = Palette(
     borrowedBg = Color(0xFFFFF1C8), borrowedFg = Color(0xFF6B4D00), lentBg = Color(0xFFE2F8F1), lentFg = Color(0xFF0B6150),
     mediaBg = Color(0xFFEFE6D6), mediaFg = Color(0xFF6A4E2A), tagBg = Color(0xFFE8F0FF), tagFg = Color(0xFF244C82),
     success = Color(0xFF2F8A5C),
+    bgMid = Color(0xFFDAE4E1), bgEnd = Color(0xFFE2E4E6), glass = Color(0xB3F7FAF8), glassBorder = Color(0x1F132838),
+    glassShine = Color(0x80FFFFFF), skeleton = Color(0x14132838),
+    glowA = Color(0x73FFFFFF), glowB = Color(0x386FC4D2), field = Color(0x12132838), sugBg = Color(0xFFE9E2F0), sugFg = Color(0xFF674B7A),
+    sugBorder = Color(0xFFD6C7E0), feedBorder = Color(0x1F132838),
+    room = Color(0xFFF7FAF8), roomEdge = Color(0xFFD1DFD8), roomMuted = Color(0xFF657C77), shared = Color(0xFF2F7D5F),
+    link = Color(0xFF1F6F8A),
 )
 
 val DarkPalette = Palette(
@@ -71,12 +100,50 @@ val DarkPalette = Palette(
     borrowedBg = Color(0x33DBB256), borrowedFg = Color(0xFFF4D389), lentBg = Color(0x3350B99E), lentFg = Color(0xFF91EAD4),
     mediaBg = Color(0xFF4A4234), mediaFg = Color(0xFFECDCC0), tagBg = Color(0x337FA0CF), tagFg = Color(0xFFC1D7FF),
     success = Color(0xFF5FC08A),
+    bgMid = Color(0xFF20262B), bgEnd = Color(0xFF181D22), glass = Color(0xA8252C32), glassBorder = Color(0x24EBF6F8),
+    glassShine = Color(0x14FFFFFF), skeleton = Color(0x14FFFFFF),
+    glowA = Color(0x38718289), glowB = Color(0x33527780), field = Color(0x6B101418), sugBg = Color(0xFF42374E), sugFg = Color(0xFFE2D2EF),
+    sugBorder = Color(0xFF625071), feedBorder = Color(0x2E9DBDB0),
+    room = Color(0xFF2B4146), roomEdge = Color(0xFF425758), roomMuted = Color(0xFFB7CBC5), shared = Color(0xFF9FE0C4),
+    link = Color(0xFF8DD8EA),
 )
 
 val LocalPalette = staticCompositionLocalOf { DarkPalette }
 
 /** Current colours: `palette.text`, `palette.panel`, ... */
 val palette: Palette @Composable get() = LocalPalette.current
+
+/** The website's page background: a soft diagonal gradient. */
+val Palette.pageBrush: Brush get() = Brush.linearGradient(listOf(bg, bgMid, bgEnd))
+
+/**
+ * The website's glass surface: translucent fill with a faint top shine and a hairline edge.
+ * Use for cards and bars; `tint` swaps the fill (e.g. `palette.panel` for the teal panels).
+ */
+@Composable
+fun Modifier.glass(shape: Shape = RoundedCornerShape(14.dp), tint: Color? = null): Modifier {
+    val colors = palette
+    return clip(shape)
+        .background(tint ?: colors.glass)
+        // The 1 px light line along the top edge that the website draws as an inset shadow.
+        .drawBehind { drawLine(colors.glassShine, Offset(size.height.coerceAtMost(14.dp.toPx()), 1f), Offset(size.width - size.height.coerceAtMost(14.dp.toPx()), 1f), 1.dp.toPx()) }
+        .border(.8.dp, colors.glassBorder, shape)
+}
+
+/** Dips a control while it is pressed, like the website (buttons 0.96, cards 0.985). */
+@Composable
+fun Modifier.pressScale(source: InteractionSource, to: Float = .96f): Modifier {
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) to else 1f, tween(110), label = "press")
+    return graphicsLayer { scaleX = scale; scaleY = scale }
+}
+
+/** A card inside a teal panel page: the website's lighter teal surface with its soft edge. */
+@Composable
+fun Modifier.roomCard(shape: Shape = RoundedCornerShape(16.dp)): Modifier {
+    val colors = palette
+    return clip(shape).background(colors.room).border(.8.dp, colors.roomEdge, shape)
+}
 
 /** Serif used for book titles and big headings, like Georgia on the website. */
 val Display = FontFamily.Serif

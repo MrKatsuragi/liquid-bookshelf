@@ -1,18 +1,22 @@
 package com.liquidbookshelf.app.ui.library
 
+import com.liquidbookshelf.app.ui.Lucide
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material.icons.filled.StarHalf
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -36,7 +40,9 @@ import com.liquidbookshelf.app.data.SiteApi
 import com.liquidbookshelf.app.data.obj
 import com.liquidbookshelf.app.ui.Avatar
 import com.liquidbookshelf.app.ui.ConfirmDialog
-import com.liquidbookshelf.app.ui.PrimaryButton
+import com.liquidbookshelf.app.ui.GlassIconButton
+import com.liquidbookshelf.app.ui.Panel
+import com.liquidbookshelf.app.ui.SkeletonLine
 import com.liquidbookshelf.app.ui.LbTextField
 import com.liquidbookshelf.app.ui.ToastKind
 import com.liquidbookshelf.app.ui.Toasts
@@ -166,68 +172,102 @@ private class CommunityModel(val entity: JsonObject) {
 
 @Composable
 private fun Stars(value: Double, onPick: (Double) -> Unit) {
-    Row {
+    Row(horizontalArrangement = Arrangement.Center) {
         for (i in 1..5) {
-            val icon = when { value >= i -> Icons.Filled.Star; value >= i - 0.5 -> Icons.Filled.StarHalf; else -> Icons.Filled.StarBorder }
+            val (icon, tint) = when {
+                value >= i -> Lucide.StarFilled to palette.accent
+                value >= i - 0.5 -> Lucide.StarHalf to palette.accent
+                else -> Lucide.Star to palette.muted
+            }
             Box(
-                Modifier.size(44.dp).pointerInput(i) { detectTapGestures { offset -> onPick(if (offset.x < size.width / 2f) i - 0.5 else i.toDouble()) } },
+                Modifier.size(34.dp).pointerInput(i) { detectTapGestures { offset -> onPick(if (offset.x < size.width / 2f) i - 0.5 else i.toDouble()) } },
                 contentAlignment = Alignment.Center,
-            ) { Icon(icon, t("communityRateStars", "count" to i), Modifier.size(32.dp), tint = palette.accent) }
+            ) { Icon(icon, t("communityRateStars", "count" to i), Modifier.size(30.dp), tint = tint) }
         }
     }
 }
 
 @Composable
-fun CommunitySection(book: Book) {
+fun CommunitySection(book: Book, footer: (@Composable () -> Unit)? = null) {
     val entity = remember(book.id, book.isbn, book.title, book.author, book.publisher, book.language, book.publicationYear, book.mediaType, book.series, book.issueNumber) { communityEntity(book) }
     if (entity == null) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(t("communityUnavailableTitle"), color = palette.text, fontWeight = FontWeight.Bold)
-            Text(t("communityUnavailableBody"), color = palette.muted, fontSize = 14.sp)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Panel {
+                Text(t("communityUnavailableTitle"), color = palette.text, fontWeight = FontWeight.Bold)
+                Text(t("communityUnavailableBody"), color = palette.roomMuted, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+            }
+            footer?.let { Panel { it() } }
         }
         return
     }
     val model = remember(entity.toString()) { CommunityModel(entity) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(model) { model.load() }
-    if (model.loading || !model.available) return
-    if (model.failed) { Text(t("communityLoadFailed"), color = palette.muted); return }
+    if (model.loading) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Panel {
+                Text(t("communityRatingTitle"), color = palette.text, fontWeight = FontWeight.Bold)
+                Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { SkeletonLine(180.dp); SkeletonLine(120.dp) }
+            }
+            footer?.let { Panel { it() } }
+        }
+        return
+    }
+    if (!model.available) { footer?.let { Panel { it() } }; return }
+    if (model.failed) { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Panel { Text(t("communityLoadFailed"), color = palette.roomMuted) }; footer?.let { Panel { it() } } }; return }
     var draft by remember(model) { mutableStateOf("") }
     var sending by remember(model) { mutableStateOf(false) }
     var deleting by remember(model) { mutableStateOf<Comment?>(null) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(t("communityRatingTitle"), color = palette.text, fontWeight = FontWeight.Bold)
-        Text(
-            if (model.count > 0 && model.average != null) halfStars(model.average!!) + " ★ · " + t("communityRatingCount", "count" to model.count) else t("communityNoRatings"),
-            color = palette.muted, fontSize = 14.sp,
-        )
-        Stars(model.myRating ?: model.average ?: 0.0) { picked -> scope.launch { model.rate(picked) } }
-        model.myRating?.let { mine ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(t("communityYourRating", "rating" to halfStars(mine).removeSuffix(".0")), Modifier.weight(1f), color = palette.text, fontSize = 14.sp)
-                TextButton({ scope.launch { model.rate(0.0) } }) { Text(t("communityClearRating"), color = palette.accent) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Panel {
+            Text(t("communityRatingTitle"), color = palette.text, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (model.count > 0 && model.average != null) halfStars(model.average!!) + " · " + t("communityRatingCount", "count" to model.count) else t("communityNoRatings"),
+                    Modifier.weight(1f, fill = false), color = palette.roomMuted, fontSize = 14.sp, textAlign = TextAlign.End,
+                )
+                Stars(model.myRating ?: model.average ?: 0.0) { picked -> scope.launch { model.rate(picked) } }
             }
-        }
-        Text(t("communityCommentsTitle"), Modifier.padding(top = 8.dp), color = palette.text, fontWeight = FontWeight.Bold)
-        Text(t("communityCommentsPublic"), color = palette.muted, fontSize = 13.sp)
-        if (model.comments.isEmpty()) Text(t("communityStartConversation"), color = palette.muted, fontSize = 14.sp)
-        model.comments.forEach { c ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Avatar(c.username, size = 32.dp, url = c.avatarUrl.ifEmpty { null }, avatarId = c.avatarId)
-                Column(Modifier.weight(1f)) {
-                    Text(c.username + if (c.createdAt.length >= 10) " · " + c.createdAt.take(10) else "", color = palette.muted, fontSize = 12.sp)
-                    Text(c.body, color = palette.text, fontSize = 14.sp)
+            model.myRating?.let { mine ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(t("communityYourRating", "rating" to halfStars(mine).removeSuffix(".0")), Modifier.weight(1f), color = palette.text, fontSize = 14.sp)
+                    TextButton({ scope.launch { model.rate(0.0) } }) { Text(t("communityClearRating"), color = palette.accent) }
                 }
-                if (c.own) IconButton({ deleting = c }) { Icon(Icons.Filled.Delete, t("communityDeleteComment"), tint = palette.muted) }
             }
         }
-        LbTextField(draft, { if (it.length <= 1000) draft = it }, t("communityComposerAria"), Modifier.fillMaxWidth(), placeholder = t("communityComposerPlaceholder"), singleLine = false, minLines = 2)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("${draft.length}/1000", Modifier.weight(1f), color = palette.muted, fontSize = 12.sp)
-            PrimaryButton(t("communitySendComment"), {
-                scope.launch { sending = true; if (model.send(draft.trim())) draft = ""; sending = false }
-            }, enabled = draft.isNotBlank(), busy = sending)
+        Panel {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(t("communityCommentsTitle").uppercase(), color = palette.roomMuted, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.65.sp)
+                Box(Modifier.weight(1f).height(.8.dp).background(palette.text.copy(alpha = .12f)))
+            }
+            Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(t("communityCommentsPublic"), color = palette.roomMuted, fontSize = 13.sp)
+                if (model.comments.isEmpty()) Text(t("communityStartConversation"), Modifier.fillMaxWidth().padding(vertical = 20.dp), color = palette.roomMuted, fontSize = 13.sp, textAlign = TextAlign.Center)
+                model.comments.forEach { c ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Avatar(c.username, size = 32.dp, url = c.avatarUrl.ifEmpty { null }, avatarId = c.avatarId)
+                        Column(Modifier.weight(1f)) {
+                            Text(c.username + if (c.createdAt.length >= 10) " · " + c.createdAt.take(10) else "", color = palette.roomMuted, fontSize = 12.sp)
+                            Text(c.body, color = palette.text, fontSize = 14.sp)
+                        }
+                        if (c.own) IconButton({ deleting = c }) { Icon(Lucide.Trash2, t("communityDeleteComment"), tint = palette.muted) }
+                    }
+                }
+                val canSend = draft.isNotBlank() && !sending
+                OutlinedArea(draft, { if (it.length <= 1000) draft = it }, t("communityComposerPlaceholder"), Modifier.fillMaxWidth(), minHeight = 52.dp, trailing = {
+                    Box(
+                        Modifier.size(width = 56.dp, height = 38.dp).clip(RoundedCornerShape(10.dp)).background(palette.text.copy(alpha = .1f))
+                            .clickable(enabled = canSend) { scope.launch { sending = true; if (model.send(draft.trim())) draft = ""; sending = false } },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Lucide.Send, t("communitySendComment"), Modifier.size(18.dp), tint = if (canSend) palette.text else palette.muted.copy(alpha = .5f)) }
+                })
+                Text("${draft.length}/1000", color = palette.roomMuted, fontSize = 12.sp)
+            }
+            if (footer != null) {
+                Box(Modifier.padding(vertical = 14.dp).fillMaxWidth().height(.8.dp).background(palette.text.copy(alpha = .12f)))
+                footer()
+            }
         }
     }
     deleting?.let { c ->

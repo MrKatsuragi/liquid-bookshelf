@@ -1,5 +1,7 @@
 package com.liquidbookshelf.app.ui.social
 
+import com.liquidbookshelf.app.ui.roomCard
+import com.liquidbookshelf.app.ui.Lucide
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +45,8 @@ import com.liquidbookshelf.app.ui.EmptyState
 import com.liquidbookshelf.app.ui.GhostButton
 import com.liquidbookshelf.app.ui.LbChip
 import com.liquidbookshelf.app.ui.LbTextField
-import com.liquidbookshelf.app.ui.LoadingBox
+import androidx.compose.material3.Icon
+import com.liquidbookshelf.app.ui.glass
 import com.liquidbookshelf.app.ui.Nav
 import com.liquidbookshelf.app.ui.PrimaryButton
 import com.liquidbookshelf.app.ui.ScreenScaffold
@@ -100,7 +103,7 @@ fun ShareScreen(bookIds: List<String>, friendId: String?) {
         }
     }
 
-    ScreenScaffold(t("socialShareTitle")) {
+    ScreenScaffold(t("socialShareTitle"), panel = true) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(0 to "socialBooks", 1 to "socialChooseFriend", 2 to "socialSend").forEach { (index, key) ->
                 if (index == 1 && locked) return@forEach
@@ -110,14 +113,14 @@ fun ShareScreen(bookIds: List<String>, friendId: String?) {
         when {
             dash.unavailable -> SocialOff()
             step == 0 -> Column(Modifier.weight(1f)) {
-                LbTextField(filter, { filter = it }, t("search"), Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                LbTextField(filter, { filter = it }, t("search"), Modifier.fillMaxWidth().padding(horizontal = 16.dp), trailing = { Icon(Lucide.Search, null, tint = palette.muted) })
                 if (library.isEmpty()) EmptyState(t("profileEmptyLibrary"))
                 val shown = library.filter { filter.isBlank() || it.title.contains(filter, true) || it.author.contains(filter, true) }
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(shown, key = { it.id }) { book ->
                         val on = book.id in selected
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(palette.panel).clickable {
+                            Modifier.fillMaxWidth().roomCard(RoundedCornerShape(14.dp)).clickable {
                                 if (on) selected.remove(book.id)
                                 else if (selected.size >= MAX_BOOKS) Toasts.show("You can share up to $MAX_BOOKS books at once.")
                                 else selected.add(book.id)
@@ -135,12 +138,12 @@ fun ShareScreen(bookIds: List<String>, friendId: String?) {
                 }
             }
             step == 1 -> when {
-                !dash.loaded -> LoadingBox()
+                !dash.loaded -> SkeletonCards()
                 friends.isEmpty() -> EmptyState(t("socialFriends"), "Add a friend first, then you can share books with them.")
                 else -> LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(friends, key = { it.first.id }) { (_, person) ->
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(palette.panel).clickable { friend = person.id }.padding(8.dp),
+                            Modifier.fillMaxWidth().roomCard(RoundedCornerShape(14.dp)).clickable { friend = person.id }.padding(8.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             RadioButton(friend == person.id, null, colors = RadioButtonDefaults.colors(selectedColor = palette.primary, unselectedColor = palette.softBorder))
@@ -180,10 +183,10 @@ fun ShareScreen(bookIds: List<String>, friendId: String?) {
             )
             if (step < 2) PrimaryButton(
                 t("continue"), { step = if (step == 0 && locked) 2 else step + 1 },
-                enabled = if (step == 0) selected.isNotEmpty() else friend != null,
+                enabled = if (step == 0) selected.isNotEmpty() else friend != null, icon = Lucide.ArrowRight,
             ) else PrimaryButton(
                 t(if (selected.size == 1) "socialSendOne" else "socialSendCount", "count" to selected.size), { send() },
-                enabled = selected.isNotEmpty() && friend != null, busy = busy,
+                enabled = selected.isNotEmpty() && friend != null, busy = busy, icon = Lucide.Send,
             )
         }
     }

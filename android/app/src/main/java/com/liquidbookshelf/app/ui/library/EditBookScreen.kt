@@ -1,11 +1,28 @@
 package com.liquidbookshelf.app.ui.library
 
+import com.liquidbookshelf.app.ui.Lucide
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.liquidbookshelf.app.ui.pressScale
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,10 +35,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,7 +64,6 @@ import com.liquidbookshelf.app.data.SiteApi
 import com.liquidbookshelf.app.ui.ConfirmDialog
 import com.liquidbookshelf.app.ui.CoverImage
 import com.liquidbookshelf.app.ui.EmptyState
-import com.liquidbookshelf.app.ui.GhostButton
 import com.liquidbookshelf.app.ui.LbChip
 import com.liquidbookshelf.app.ui.LbTextField
 import com.liquidbookshelf.app.ui.Nav
@@ -72,7 +85,7 @@ fun EditBookScreen(bookId: String?, prefill: BookDraft?) {
     val scope = rememberCoroutineScope()
     val original = remember(bookId) { bookId?.let { Library.byId(it) } }
     if (bookId != null && original == null) {
-        ScreenScaffold(t("editBook")) { EmptyState(t("noBooksMatch")) }
+        ScreenScaffold(t("editBook"), panel = true) { EmptyState(t("noBooksMatch")) }
         return
     }
     val state = remember(bookId) { EditorState(original, prefill) }
@@ -174,77 +187,20 @@ fun EditBookScreen(bookId: String?, prefill: BookDraft?) {
         else -> null
     }
 
-    ScreenScaffold(t(if (adding) "addBook" else "editBook"), onBack = { back() }) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (adding) {
-                Text(t("bookSearchLanguage"), color = palette.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("all" to t("allEditions"), "tr" to t("languageTurkish"), "en" to t("languageEnglish"), "de" to t("languageGerman")).forEach { (id, label) ->
-                        LbChip(label, lang == id, { lang = id; Session.prefs.edit().putString("bookSearchLanguage", id).apply() })
-                    }
+    val fieldFill = palette.text.copy(alpha = .08f)
+    ScreenScaffold(t(if (adding) "addBook" else "editBook"), onBack = { back() }, panel = true) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().height(144.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (shownCover != null) CoverImage(shownCover, state.title.ifBlank { t("title") }, state.author, Modifier.width(96.dp), corner = 8.dp)
+                else Box(
+                    Modifier.size(96.dp, 144.dp).clip(RoundedCornerShape(8.dp)).background(Brush.linearGradient(listOf(palette.control, palette.bar))),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Lucide.BookOpen, null, Modifier.size(32.dp), tint = palette.muted) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CoverAction(t(if (findingCover) "coverSearching" else "findCover"), Lucide.WandSparkles) { if (!findingCover) findCover() }
+                    CoverAction(t("uploadCover"), Lucide.Upload) { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                    if (state.hasCover) CoverAction(t("removeCover"), Lucide.Trash2, palette.dangerAccent) { state.clearCover(); state.coverUrl = ""; state.removeCover = true }
                 }
-            }
-            LbTextField(
-                state.title, { state.title = it; if (adding) query = "title" to it }, t("title") + " · " + t("fieldRequired"),
-                placeholder = t("titleSearchPlaceholder"), error = if (state.showErrors && state.title.isBlank()) t("titleRequiredError") else null,
-            )
-            if (adding && query?.first == "title") SuggestionList(results, searchState, ::choose)
-            LbTextField(
-                state.author, { state.author = it; if (adding) query = "author" to it }, t("author") + " · " + t("fieldRequired"),
-                placeholder = t("authorSearchPlaceholder"), error = if (state.showErrors && state.author.isBlank()) t("authorRequiredError") else null,
-            )
-            if (adding && query?.first == "author") SuggestionList(results, searchState, ::choose)
-            LbTextField(state.publisher, { state.publisher = it }, t("publisher"), placeholder = t("publisherPlaceholder"))
-            LbTextField(
-                state.isbn, { state.isbn = it }, t("isbn"), placeholder = t("isbnPlaceholder"),
-                trailing = { IconButton({ scan() }) { Icon(Icons.Filled.QrCodeScanner, t("scanBarcode"), tint = palette.accent) } },
-            )
-            Text(t("language"), color = palette.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("" to t("languageUnknown"), "tr" to t("languageTurkish"), "en" to t("languageEnglish"), "de" to t("languageGerman"), "other" to t("languageOther"))
-                    .forEach { (id, label) -> LbChip(label, state.language == id, { state.language = id }) }
-            }
-            Text(t("mediaType"), color = palette.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("book" to "mediaBook", "comic" to "mediaComic", "graphic_novel" to "mediaGraphicNovel", "manga" to "mediaManga")
-                    .forEach { (id, key) -> LbChip(t(key), state.mediaType == id, { state.mediaType = id }) }
-            }
-            LbTextField(state.year, { if (it.length <= 4 && it.all(Char::isDigit)) state.year = it }, t("year"), placeholder = t("yearPlaceholder"), keyboardType = KeyboardType.Number)
-            if (state.mediaType != "book") {
-                LbTextField(state.series, { state.series = it.take(500) }, t("series"), placeholder = t("seriesPlaceholder"))
-                LbTextField(state.issue, { state.issue = it.take(64) }, t("issueNumber"), placeholder = t("issuePlaceholder"))
-            }
-
-            Text(t("tags"), color = palette.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            if (state.tags.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                state.tags.toList().forEach { tag -> LbChip("$tag  ×", false, { state.tags.remove(tag) }) }
-            }
-            LbTextField(
-                state.tagInput, { state.tagInput = it; if (it.contains(',')) state.commitTags() }, t("tags"), placeholder = t("tagPlaceholder"),
-                imeAction = ImeAction.Done, onImeAction = { state.commitTags() },
-                trailing = if (state.tagInput.isNotBlank()) ({ TextButton({ state.commitTags() }) { Text(t("addTag"), color = palette.accent) } }) else null,
-            )
-
-            Text(t("statusSectionTitle"), color = palette.text, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-            Text(t("statusWhereLabel"), color = palette.muted, fontSize = 13.sp)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("owned" to "owned", "borrowed" to "borrowed", "lent" to "lent", "suggested" to "socialSuggested").forEach { (id, key) ->
-                    LbChip(t(key), state.status == id, { state.status = id; if (id != "lent") state.lentTo = "" })
-                }
-            }
-            Text(t("statusHint" + state.status.replaceFirstChar { it.uppercase() }), color = palette.muted, fontSize = 13.sp)
-            if (state.status == "lent") LbTextField(state.lentTo, { state.lentTo = it }, t("lentTo"), placeholder = t("lentToQuestionOne"))
-            Text(t("statusReadingLabel"), color = palette.muted, fontSize = 13.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                LbChip(t("unread"), !state.isRead, { state.isRead = false })
-                LbChip(t("read"), state.isRead, { state.isRead = true })
-            }
-
-            CoverImage(shownCover, state.title.ifBlank { t("title") }, state.author, Modifier.width(120.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SoftButton(t(if (findingCover) "coverSearching" else "findCover"), { findCover() }, busy = findingCover)
-                SoftButton(t("uploadCover"), { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
-                if (state.hasCover) SoftButton(t("removeCover"), { state.clearCover(); state.coverUrl = ""; state.removeCover = true })
             }
             if (otherCovers.isNotEmpty()) {
                 Text(t("otherCovers"), color = palette.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -254,16 +210,107 @@ fun EditBookScreen(bookId: String?, prefill: BookDraft?) {
                     }
                 }
             }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
+                LbTextField(
+                    state.title, { state.title = it; if (adding) query = "title" to it }, t("title") + " · " + t("fieldRequired"), Modifier.weight(1f),
+                    placeholder = t("titleSearchPlaceholder"), error = if (state.showErrors && state.title.isBlank()) t("titleRequiredError") else null,
+                )
+                if (adding) PickBox(
+                    lang, listOf("all" to t("allEditions"), "tr" to t("languageTurkish"), "en" to t("languageEnglish"), "de" to t("languageGerman")),
+                    { lang = it; Session.prefs.edit().putString("bookSearchLanguage", it).apply() }, Modifier.width(96.dp),
+                )
+            }
+            if (adding && query?.first == "title") SuggestionList(results, searchState, ::choose)
+            LbTextField(
+                state.author, { state.author = it; if (adding) query = "author" to it }, t("author") + " · " + t("fieldRequired"),
+                placeholder = t("authorSearchPlaceholder"), error = if (state.showErrors && state.author.isBlank()) t("authorRequiredError") else null,
+            )
+            if (adding && query?.first == "author") SuggestionList(results, searchState, ::choose)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LbTextField(state.publisher, { state.publisher = it }, t("publisher"), Modifier.weight(1f), placeholder = t("publisherPlaceholder"))
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                    LbTextField(state.isbn, { state.isbn = it }, t("isbn"), Modifier.weight(1f), placeholder = t("isbnPlaceholder"))
+                    Box(
+                        Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(fieldFill).clickable { scan() },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Lucide.Camera, t("scanBarcode"), Modifier.size(20.dp), tint = palette.text) }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FieldLabel(t("language"))
+                    PickBox(
+                        state.language, listOf("" to t("languageUnknown"), "tr" to t("languageTurkish"), "en" to t("languageEnglish"), "de" to t("languageGerman"), "other" to t("languageOther")),
+                        { state.language = it }, Modifier.fillMaxWidth(),
+                    )
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FieldLabel(t("mediaType"))
+                    PickBox(
+                        state.mediaType, listOf("book" to t("mediaBook"), "comic" to t("mediaComic"), "graphic_novel" to t("mediaGraphicNovel"), "manga" to t("mediaManga")),
+                        { state.mediaType = it }, Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LbTextField(state.year, { if (it.length <= 4 && it.all(Char::isDigit)) state.year = it }, t("year"), Modifier.weight(1f), placeholder = t("yearPlaceholder"), keyboardType = KeyboardType.Number)
+                Spacer(Modifier.weight(1f))
+            }
+            if (state.mediaType != "book") {
+                LbTextField(state.series, { state.series = it.take(500) }, t("series"), placeholder = t("seriesPlaceholder"))
+                LbTextField(state.issue, { state.issue = it.take(64) }, t("issueNumber"), placeholder = t("issuePlaceholder"))
+            }
 
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GhostButton(t("cancel"), { if (adding) back() else Nav.back() })
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(palette.text.copy(alpha = .04f))
+                    .border(.8.dp, palette.text.copy(alpha = .12f), RoundedCornerShape(14.dp)).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(t("statusSectionTitle"), color = palette.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FieldLabel(t("statusWhereLabel"))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(Triple("owned", "owned", Lucide.Library), Triple("borrowed", "borrowed", Lucide.BookOpen), Triple("lent", "lent", Lucide.UserRound), Triple("suggested", "socialSuggested", Lucide.Sparkles))
+                            .forEach { (id, key, icon) ->
+                                StatusButton(t(key), icon, state.status == id) { state.status = id; if (id != "lent") state.lentTo = "" }
+                            }
+                    }
+                    Text(t("statusHint" + state.status.replaceFirstChar { it.uppercase() }), color = palette.text.copy(alpha = .62f), fontSize = 12.8.sp)
+                    if (state.status == "lent") LbTextField(state.lentTo, { state.lentTo = it }, t("lentTo"), placeholder = t("lentToQuestionOne"))
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FieldLabel(t("statusReadingLabel"))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StatusButton(t("unread"), Lucide.Circle, !state.isRead, palette.unreadBg, palette.unreadFg) { state.isRead = false }
+                        StatusButton(t("read"), Lucide.CheckCircle2, state.isRead, palette.readBg, palette.readFg) { state.isRead = true }
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Lucide.Tag, null, Modifier.size(16.dp), tint = palette.text)
+                    FieldLabel(t("tags"))
+                }
+                if (state.tags.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.tags.toList().forEach { tag -> LbChip("$tag  ×", false, { state.tags.remove(tag) }) }
+                }
+                LbTextField(
+                    state.tagInput, { state.tagInput = it; if (it.contains(',')) state.commitTags() }, "", placeholder = t("tagPlaceholder"),
+                    imeAction = ImeAction.Done, onImeAction = { state.commitTags() },
+                    trailing = if (state.tagInput.isNotBlank()) ({ TextButton({ state.commitTags() }) { Text(t("addTag"), color = palette.accent) } }) else null,
+                )
+            }
+
+            Row(Modifier.fillMaxWidth().padding(bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+                SoftButton(t("cancel"), { if (adding) back() else Nav.back() })
                 PrimaryButton(
                     t(if (adding) "saveBook" else "saveChanges"), {
                         scope.launch {
                             state.saving = true
                             try { if (state.save(context)) Nav.back() } catch (e: Exception) { Toasts.error(e) } finally { state.saving = false }
                         }
-                    }, Modifier.weight(1f), busy = state.saving,
+                    }, busy = state.saving, icon = Lucide.Check,
                 )
             }
         }
@@ -290,5 +337,61 @@ private fun SuggestionList(results: List<Candidate>, searchState: String, onPick
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FieldLabel(text: String) = Text(text, color = palette.text, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+
+@Composable
+private fun CoverAction(text: String, icon: ImageVector, color: Color = palette.text, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    val source = remember { MutableInteractionSource() }
+    Row(
+        Modifier.fillMaxWidth().height(44.dp).pressScale(source).clip(shape).background(palette.bar.copy(alpha = .92f))
+            .border(.8.dp, palette.glassBorder, shape).clickable(source, null, onClick = onClick).padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(18.dp), tint = color)
+        Text(text, color = color, fontSize = 14.7.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun PickBox(current: String, options: List<Pair<String, String>>, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Row(
+            Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(10.dp)).background(palette.text.copy(alpha = .08f))
+                .clickable { open = true }.padding(horizontal = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(options.firstOrNull { it.first == current }?.second.orEmpty(), Modifier.weight(1f), color = palette.text, fontSize = 13.6.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(Lucide.ChevronDown, null, Modifier.size(16.dp), tint = palette.text)
+        }
+        DropdownMenu(open, { open = false }, containerColor = palette.panel) {
+            options.forEach { (id, label) -> DropdownMenuItem({ Text(label, color = palette.text) }, { onPick(id); open = false }) }
+        }
+    }
+}
+
+@Composable
+private fun StatusButton(label: String, icon: ImageVector, selected: Boolean, selBg: Color? = null, selFg: Color? = null, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    val source = remember { MutableInteractionSource() }
+    val fg = if (selected && selFg != null) selFg else palette.text
+    val bg = when {
+        !selected -> palette.text.copy(alpha = .08f)
+        selBg != null -> selBg
+        else -> palette.text.copy(alpha = .14f)
+    }
+    Row(
+        Modifier.height(40.dp).pressScale(source).clip(shape).background(bg)
+            .then(if (selected && selBg == null) Modifier.border(.8.dp, palette.text.copy(alpha = .3f), shape) else Modifier)
+            .clickable(source, null, onClick = onClick).padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(16.dp), tint = fg)
+        Text(label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Black, maxLines = 1)
     }
 }

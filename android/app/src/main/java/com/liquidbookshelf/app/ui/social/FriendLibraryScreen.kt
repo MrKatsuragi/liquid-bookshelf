@@ -1,5 +1,7 @@
 package com.liquidbookshelf.app.ui.social
 
+import com.liquidbookshelf.app.ui.roomCard
+import com.liquidbookshelf.app.ui.Lucide
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,7 +34,12 @@ import com.liquidbookshelf.app.ui.CoverImage
 import com.liquidbookshelf.app.ui.Display
 import com.liquidbookshelf.app.ui.EmptyState
 import com.liquidbookshelf.app.ui.LbTextField
-import com.liquidbookshelf.app.ui.LoadingBox
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import com.liquidbookshelf.app.ui.SkeletonBox
+import com.liquidbookshelf.app.ui.SkeletonLine
+import com.liquidbookshelf.app.ui.glass
 import com.liquidbookshelf.app.ui.Nav
 import com.liquidbookshelf.app.ui.ReadBadge
 import com.liquidbookshelf.app.ui.Screen
@@ -73,9 +80,9 @@ fun FriendLibraryScreen(friendId: String, name: String) {
     }
     LaunchedEffect(friendId) { load(false) }
 
-    ScreenScaffold(t("socialLibraryTitle", "name" to name)) {
+    ScreenScaffold(t("socialLibraryTitle", "name" to name), panel = true) {
         when (state) {
-            LibraryState.Loading -> LoadingBox(text = t("socialOpeningShelf"))
+            LibraryState.Loading -> SkeletonGrid()
             LibraryState.Private -> EmptyState(t("socialPrivateShelf"))
             LibraryState.Off -> SocialOff()
             LibraryState.Failed -> SocialFailed { state = LibraryState.Loading; scope.launch { load(false) } }
@@ -88,19 +95,19 @@ fun FriendLibraryScreen(friendId: String, name: String) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(t("socialReadOnly", "count" to books.size), color = palette.muted, fontSize = 13.sp)
-                            LbTextField(filter, { filter = it }, t("search"), Modifier.fillMaxWidth())
+                            LbTextField(filter, { filter = it }, t("search"), Modifier.fillMaxWidth(), trailing = { Icon(Lucide.Search, null, tint = palette.muted) })
                         }
                     }
                     if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { EmptyState(t("profileEmptyLibrary")) }
                     items(shown, key = { it.id }) { book ->
                         Column(
-                            Modifier.clickable { Nav.go(Screen.ExternalBook(BookDraft(title = book.title, author = book.author, isRead = book.isRead))) },
+                            Modifier.roomCard(RoundedCornerShape(16.dp)).clickable { Nav.go(Screen.ExternalBook(BookDraft(title = book.title, author = book.author, isRead = book.isRead))) }.padding(8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             CoverImage(book.coverUrl?.let { SiteApi.url(it) }, book.title, book.author, Modifier.fillMaxWidth(),
                                 cacheKey = book.coverUrl?.let { "friend:$friendId:${book.id}:${book.coverVersion}" })
-                            Text(book.title, color = palette.text, fontFamily = Display, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                            Text(book.author, color = palette.muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(book.title, color = palette.text, fontFamily = Display, fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(book.author, color = palette.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             ReadBadge(book.isRead)
                         }
                     }
@@ -111,6 +118,19 @@ fun FriendLibraryScreen(friendId: String, name: String) {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SkeletonGrid() = LazyVerticalGrid(
+    GridCells.Fixed(2), Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(14.dp), userScrollEnabled = false,
+) {
+    items(6) {
+        Column(Modifier.fillMaxWidth().roomCard(RoundedCornerShape(16.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SkeletonBox(Modifier.fillMaxWidth().aspectRatio(2f / 3f))
+            SkeletonLine(110.dp); SkeletonLine(70.dp, 10.dp)
         }
     }
 }

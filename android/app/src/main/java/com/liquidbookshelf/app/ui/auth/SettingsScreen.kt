@@ -1,7 +1,26 @@
 package com.liquidbookshelf.app.ui.auth
 
+import com.liquidbookshelf.app.ui.Lucide
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
+import com.liquidbookshelf.app.ui.LocalBottomBarSpace
+import com.liquidbookshelf.app.ui.pressScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,9 +32,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,15 +53,11 @@ import com.liquidbookshelf.app.data.Config
 import com.liquidbookshelf.app.data.Session
 import com.liquidbookshelf.app.data.SiteApi
 import com.liquidbookshelf.app.ui.ConfirmDialog
-import com.liquidbookshelf.app.ui.DangerButton
-import com.liquidbookshelf.app.ui.LbChip
 import com.liquidbookshelf.app.ui.LbTextField
 import com.liquidbookshelf.app.ui.Nav
 import com.liquidbookshelf.app.ui.OwnAvatar
-import com.liquidbookshelf.app.ui.Panel
 import com.liquidbookshelf.app.ui.Screen
 import com.liquidbookshelf.app.ui.ScreenScaffold
-import com.liquidbookshelf.app.ui.SoftButton
 import com.liquidbookshelf.app.ui.ToastKind
 import com.liquidbookshelf.app.ui.Toasts
 import com.liquidbookshelf.app.ui.library.exportLibrary
@@ -69,23 +81,73 @@ private fun countryName(code: String, language: String): String =
     Locale.Builder().setRegion(code).build().getDisplayCountry(Locale.forLanguageTag(language)).ifBlank { code }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Text(text.uppercase(), color = palette.muted, fontSize = 12.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
-}
+private fun Hairline() = Box(Modifier.fillMaxWidth().height(.8.dp).background(palette.text.copy(alpha = .12f)))
 
 @Composable
-private fun SettingsRow(title: String, value: String? = null, danger: Boolean = false, onClick: () -> Unit) {
+private fun SectionTitle(text: String) {
+    Text(text.uppercase(), color = palette.muted, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, modifier = Modifier.padding(top = 14.dp, bottom = 2.dp))
+}
+
+/** Flat 56 dp row: icon, bold label, optional control at the right end. Tappable when [onClick] is set. */
+@Composable
+private fun SettingsRow(title: String, icon: ImageVector?, danger: Boolean = false, onClick: (() -> Unit)? = null, trailing: @Composable RowScope.() -> Unit = {}) {
+    val source = remember { MutableInteractionSource() }
+    val color = if (danger) palette.danger else palette.text
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(onClick = onClick).padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .then(if (onClick != null) Modifier.pressScale(source, .985f).clickable(source, LocalIndication.current, onClick = onClick) else Modifier),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text(title, Modifier.weight(1f), color = if (danger) palette.danger else palette.text, fontWeight = FontWeight.SemiBold)
-        if (value != null) Text(value, color = palette.muted, fontSize = 14.sp)
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = palette.muted)
+        if (icon != null) Icon(icon, null, Modifier.size(20.dp), tint = color)
+        Text(title, Modifier.weight(1f), color = color, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        trailing()
     }
 }
 
-/** Tab page: identity, account, appearance, language, country, export, feedback, legal, sign out. */
+@Composable
+private fun Chevron() = Icon(Lucide.ChevronRight, null, Modifier.size(20.dp), tint = palette.muted)
+
+/** Three icon buttons in one pill: light, dark, system. */
+@Composable
+private fun ThemeSegment(theme: String, onPick: (String) -> Unit) {
+    Row(Modifier.clip(RoundedCornerShape(999.dp)).border(.8.dp, palette.text.copy(alpha = .12f), RoundedCornerShape(999.dp)).padding(2.dp)) {
+        listOf("light" to Lucide.Sun, "dark" to Lucide.Moon, "system" to Lucide.Monitor).forEach { (choice, icon) ->
+            val on = theme == choice
+            Box(
+                Modifier.size(44.dp, 36.dp).clip(RoundedCornerShape(999.dp)).background(if (on) palette.primary else Color.Transparent).clickable { onPick(choice) },
+                contentAlignment = Alignment.Center,
+            ) { Icon(icon, t(choice), Modifier.size(18.dp), tint = if (on) palette.onPrimary else palette.muted) }
+        }
+    }
+}
+
+@Composable
+private fun LanguageDropdown(selected: String, onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val options = listOf("en" to "English", "tr" to "Türkçe", "de" to "Deutsch")
+    Box {
+        Row(
+            Modifier.height(40.dp).clip(RoundedCornerShape(10.dp)).background(palette.text.copy(alpha = .08f)).clickable { open = true }.padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(options.firstOrNull { it.first == selected }?.second ?: "English", color = palette.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Icon(Lucide.ChevronDown, null, Modifier.size(16.dp), tint = palette.text)
+        }
+        DropdownMenu(
+            open, { open = false }, shape = RoundedCornerShape(14.dp), containerColor = palette.bar, border = BorderStroke(1.dp, palette.barBorder),
+        ) {
+            options.forEach { (code, label) ->
+                DropdownMenuItem(
+                    text = { Text(label, color = palette.text, fontSize = 15.sp, fontWeight = FontWeight.Bold) },
+                    onClick = { open = false; onPick(code) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                )
+            }
+        }
+    }
+}
+
+/** Page: identity, account, appearance, language, country, export, feedback, legal, sign out. */
 @Composable
 fun SettingsScreen() {
     val context = LocalContext.current
@@ -108,35 +170,33 @@ fun SettingsScreen() {
         } catch (e: CancellationException) { throw e } catch (e: Exception) { /* detection is optional */ }
     }
 
-    ScreenScaffold(t("settingsTitle"), onBack = null) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(10.dp)) {
-            Panel {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OwnAvatar(size = 56.dp)
-                    Column(Modifier.weight(1f)) {
-                        Text(username.ifBlank { t("profile") }, color = palette.text, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        Text(Session.email, color = palette.muted, fontSize = 14.sp)
-                    }
+    ScreenScaffold(t("settingsTitle"), onBack = { Nav.back() }, panel = true) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp + LocalBottomBarSpace.current)) {
+            Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                OwnAvatar(size = 72.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(username.ifBlank { t("profile") }, color = palette.text, fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(Session.email, color = palette.muted, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (username.isNotBlank()) Text(
+                        t("viewProfile"), color = palette.link, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                        modifier = Modifier.clickable { Nav.go(Screen.Profile(username)) }.padding(vertical = 4.dp),
+                    )
                 }
-                if (username.isNotBlank()) SoftButton(t("viewProfile"), { Nav.go(Screen.Profile(username)) }, Modifier.fillMaxWidth().padding(top = 12.dp))
             }
+            Hairline()
             SectionTitle(t("settingsTitle"))
-            Panel {
-                SettingsRow(t("accountSettings")) { Nav.go(Screen.Account) }
-                Text(t("appearance"), color = palette.text, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-                Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("light", "dark", "system").forEach { choice ->
-                        LbChip(t(choice), theme == choice, {
-                            scope.launch {
-                                try { Session.saveTheme(choice) } catch (e: CancellationException) { throw e } catch (e: Exception) {
-                                    Toasts.show(tr("themeSaveFailed"), ToastKind.Error)
-                                }
-                            }
-                        })
+            SettingsRow(t("accountSettings"), Lucide.UserRound, onClick = { Nav.go(Screen.Account) }) { Chevron() }
+            SettingsRow(t("appearance"), Lucide.Palette) {
+                ThemeSegment(theme) { choice ->
+                    scope.launch {
+                        try { Session.saveTheme(choice) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                            Toasts.show(tr("themeSaveFailed"), ToastKind.Error)
+                        }
                     }
                 }
-                Text(t("language"), color = palette.text, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-                LanguageChips(language, { code ->
+            }
+            SettingsRow(t("language"), Lucide.Globe2) {
+                LanguageDropdown(language) { code ->
                     scope.launch {
                         try {
                             Session.patchProfile(buildJsonObject {
@@ -145,21 +205,26 @@ fun SettingsScreen() {
                             })
                         } catch (e: CancellationException) { throw e } catch (e: Exception) { Toasts.error(e) }
                     }
-                }, Modifier.padding(vertical = 8.dp))
-                SettingsRow(t("countryRegion"), profile?.countryCode?.takeIf { it.isNotBlank() }?.let { countryName(it, language) } ?: t("countryUnset")) { picker = true }
-                SettingsRow(t("exportLibrary")) { exportLibrary(context) }
+                }
             }
+            SettingsRow(t("countryRegion"), Lucide.Globe2, onClick = { picker = true }) {
+                Text(
+                    profile?.countryCode?.takeIf { it.isNotBlank() }?.let { countryName(it, language) } ?: t("countryUnset"),
+                    color = palette.muted, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp),
+                )
+                Chevron()
+            }
+            SettingsRow(t("exportLibrary"), Lucide.Download, onClick = { exportLibrary(context) })
+            Hairline()
             SectionTitle(t("feedbackMenuLabel"))
-            Panel {
-                SettingsRow(t("feedbackMenuBug")) { Nav.go(Screen.Feedback("bugs")) }
-                SettingsRow(t("feedbackMenuIdea")) { Nav.go(Screen.Feedback("ideas")) }
-            }
+            SettingsRow(t("feedbackMenuBug"), Lucide.Bug, onClick = { Nav.go(Screen.Feedback("bugs")) }) { Chevron() }
+            SettingsRow(t("feedbackMenuIdea"), Lucide.Lightbulb, onClick = { Nav.go(Screen.Feedback("ideas")) }) { Chevron() }
+            Hairline()
             SectionTitle(t("legalMenuLabel"))
-            Panel {
-                SettingsRow(t("termsOfService")) { openUrl(context, Config.SITE + "/terms") }
-                SettingsRow(t("privacyPolicy")) { openUrl(context, Config.SITE + "/privacy") }
-            }
-            DangerButton(t("signOut"), { confirmOut = true }, Modifier.fillMaxWidth().padding(top = 8.dp))
+            SettingsRow(t("termsOfService"), Lucide.FileText, onClick = { openUrl(context, Config.SITE + "/terms") }) { Chevron() }
+            SettingsRow(t("privacyPolicy"), Lucide.Shield, onClick = { openUrl(context, Config.SITE + "/privacy") }) { Chevron() }
+            Hairline()
+            SettingsRow(t("signOut"), Lucide.LogOut, danger = true, onClick = { confirmOut = true })
         }
     }
 
@@ -210,7 +275,7 @@ private fun CountryPicker(current: String?, language: String, onDismiss: () -> U
                     ) {
                         Text(name, Modifier.weight(1f), color = palette.text)
                         Text(code, color = palette.muted, fontSize = 12.sp)
-                        if (code == current) Icon(Icons.Filled.Check, null, tint = palette.success)
+                        if (code == current) Icon(Lucide.Check, null, tint = palette.success)
                     }
                 }
             }

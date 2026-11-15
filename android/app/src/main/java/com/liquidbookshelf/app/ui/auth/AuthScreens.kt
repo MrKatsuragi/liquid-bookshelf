@@ -1,5 +1,6 @@
 package com.liquidbookshelf.app.ui.auth
 
+import com.liquidbookshelf.app.ui.Lucide
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,8 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,7 +71,7 @@ fun AuthScreen() {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally,
         ) {
-            Icon(Icons.Filled.AutoStories, null, Modifier.size(48.dp), tint = palette.accent)
+            Icon(Lucide.BookOpen, null, Modifier.size(48.dp), tint = palette.accent)
             Text(t("privateLibraryCopy"), color = palette.text, fontFamily = Display, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             LanguageChips(language, { Session.applyLanguage(it, pickedBeforeSignIn = true) })
             fun go(next: String, value: String) { carry = value; mode = next }

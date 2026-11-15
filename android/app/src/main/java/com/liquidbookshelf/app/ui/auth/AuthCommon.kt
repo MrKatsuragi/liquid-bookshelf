@@ -1,5 +1,6 @@
 package com.liquidbookshelf.app.ui.auth
 
+import com.liquidbookshelf.app.ui.Lucide
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -10,9 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -108,8 +106,8 @@ fun UsernameField(
             value, onChange, label, error = error, enabled = enabled, imeAction = imeAction, onImeAction = onImeAction,
             trailing = when (status) {
                 NameStatus.Checking -> { { CircularProgressIndicator(Modifier.size(18.dp), color = palette.accent, strokeWidth = 2.dp) } }
-                NameStatus.Available -> { { Icon(Icons.Filled.Check, t("usernameAvailable"), tint = palette.success) } }
-                NameStatus.Taken, NameStatus.Invalid -> { { Icon(Icons.Filled.Close, null, tint = palette.dangerAccent) } }
+                NameStatus.Available -> { { Icon(Lucide.Check, t("usernameAvailable"), tint = palette.success) } }
+                NameStatus.Taken, NameStatus.Invalid -> { { Icon(Lucide.X, null, tint = palette.dangerAccent) } }
                 else -> null
             },
         )

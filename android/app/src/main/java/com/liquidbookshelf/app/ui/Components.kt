@@ -1,7 +1,26 @@
 package com.liquidbookshelf.app.ui
 
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.foundation.Image
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,10 +46,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -84,67 +99,94 @@ val LocalBottomBarSpace = compositionLocalOf { 0.dp }
 @Composable
 private fun BaseButton(
     text: String, onClick: () -> Unit, modifier: Modifier, enabled: Boolean, busy: Boolean,
-    container: Color, content: Color, border: Color? = null, radius: Dp = 10.dp,
+    container: Color, content: Color, border: Color? = null, radius: Dp = 10.dp, icon: ImageVector? = null,
+    weight: FontWeight = FontWeight.Bold,
 ) {
+    val source = remember { MutableInteractionSource() }
     Button(
-        onClick = onClick, modifier = modifier.heightIn(min = 46.dp), enabled = enabled && !busy,
+        onClick = onClick, modifier = modifier.pressScale(source).heightIn(min = 46.dp), enabled = enabled && !busy, interactionSource = source,
         shape = RoundedCornerShape(radius), border = border?.let { BorderStroke(1.dp, it) },
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = container, contentColor = content,
             disabledContainerColor = container.copy(alpha = container.alpha * .5f), disabledContentColor = content.copy(alpha = .55f),
         ),
     ) {
         if (busy) { CircularProgressIndicator(Modifier.size(16.dp), color = content, strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
-        Text(text, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        else if (icon != null) { Icon(icon, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)) }
+        Text(text, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 /** The main action of a screen (dark slab on light, pale slab on dark). */
 @Composable
-fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false) =
-    BaseButton(text, onClick, modifier, enabled, busy, palette.primary, palette.onPrimary, radius = 8.dp)
+fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false, icon: ImageVector? = null) =
+    BaseButton(text, onClick, modifier, enabled, busy, palette.primary, palette.onPrimary, radius = 8.dp, icon = icon, weight = FontWeight.Black)
 
 /** Secondary action with an outline. */
 @Composable
-fun SoftButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false) =
-    BaseButton(text, onClick, modifier, enabled, busy, palette.softBg, palette.softText, palette.softBorder)
+fun SoftButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false, icon: ImageVector? = null) =
+    BaseButton(text, onClick, modifier, enabled, busy, palette.softBg, palette.softText, palette.softBorder, icon = icon)
 
 /** Low-emphasis action (Cancel, Back). */
 @Composable
-fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
-    BaseButton(text, onClick, modifier, enabled, false, palette.ghost, palette.text)
+fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null) =
+    BaseButton(text, onClick, modifier, enabled, false, palette.ghost, palette.text, icon = icon)
 
 /** Destructive action in brick red (Delete, Sign Out, Discard). */
 @Composable
-fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false) =
-    BaseButton(text, onClick, modifier, enabled, busy, palette.dangerBg, palette.danger)
+fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false, icon: ImageVector? = null) =
+    BaseButton(text, onClick, modifier, enabled, busy, palette.dangerBg, palette.danger, palette.dangerAccent.copy(alpha = .35f), icon = icon)
+
+/** Square glass icon button (top-bar actions, close, previous/next), like the quiet slate controls on the website. */
+@Composable
+fun GlassIconButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, size: Dp = 44.dp) {
+    val colors = palette
+    val source = remember { MutableInteractionSource() }
+    Box(
+        modifier.pressScale(source).size(size).clip(RoundedCornerShape(12.dp)).background(colors.text.copy(alpha = .1f))
+            .clickable(source, LocalIndication.current, enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, label, Modifier.size(20.dp), tint = if (enabled) colors.text else colors.muted.copy(alpha = .5f)) }
+}
 
 /** Filter chip: filled when selected. */
 @Composable
-fun LbChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun LbChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
     val colors = palette
-    Box(
-        modifier.heightIn(min = 38.dp).clip(RoundedCornerShape(12.dp))
+    val content = if (selected) colors.onPrimary else colors.controlText
+    val source = remember { MutableInteractionSource() }
+    Row(
+        modifier.pressScale(source).heightIn(min = 38.dp).clip(RoundedCornerShape(12.dp))
             .background(if (selected) colors.primary else colors.control)
             .border(1.dp, if (selected) Color.Transparent else colors.controlBorder, RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
-        contentAlignment = Alignment.Center,
-    ) { Text(label, color = if (selected) colors.onPrimary else colors.controlText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+            .clickable(source, LocalIndication.current, onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) Icon(icon, null, Modifier.size(17.dp), tint = content)
+        Text(label, color = content, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    }
 }
 
 /** Small uppercase label such as READ, UNREAD, BORROWED. */
 @Composable
-fun Badge(text: String, background: Color, foreground: Color, modifier: Modifier = Modifier) {
-    Text(
-        text.uppercase(), modifier.clip(RoundedCornerShape(6.dp)).background(background).padding(horizontal = 7.dp, vertical = 4.dp),
-        color = foreground, fontSize = 11.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis,
-    )
+fun Badge(text: String, background: Color, foreground: Color, modifier: Modifier = Modifier, icon: ImageVector? = null, caps: Boolean = true, border: Color? = null) {
+    val shape = RoundedCornerShape(7.dp)
+    Row(
+        modifier.clip(shape).background(background).then(if (border != null) Modifier.border(.8.dp, border, shape) else Modifier)
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) Icon(icon, null, Modifier.size(10.dp), tint = foreground)
+        Text(if (caps) text.uppercase() else text, color = foreground, fontSize = 10.sp, lineHeight = 13.5.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 /** The Read (green) or Unread (magenta) badge. */
 @Composable
 fun ReadBadge(read: Boolean, modifier: Modifier = Modifier) =
-    if (read) Badge(t("read"), palette.readBg, palette.readFg, modifier) else Badge(t("unread"), palette.unreadBg, palette.unreadFg, modifier)
+    if (read) Badge(t("read"), palette.readBg, palette.readFg, modifier, Lucide.CheckCircle2)
+    else Badge(t("unread"), palette.unreadBg, palette.unreadFg, modifier, Lucide.Circle)
 
 // ---------- Text input ----------
 
@@ -156,29 +198,43 @@ fun LbTextField(
     onImeAction: (() -> Unit)? = null, enabled: Boolean = true, readOnly: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    val colors = palette
     var visible by remember { mutableStateOf(false) }
-    Column(modifier) {
-        OutlinedTextField(
-            value = value, onValueChange = onValueChange, modifier = Modifier.fillMaxWidth(),
-            label = { Text(label) }, placeholder = placeholder?.let { { Text(it) } },
-            singleLine = singleLine, minLines = minLines, enabled = enabled, readOnly = readOnly, isError = error != null,
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(8.dp)
+    // "Title · Required" shows as a bold label with a quiet tag, like the website.
+    val name = label.substringBefore(" · ")
+    val tag = label.substringAfter(" · ", "")
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (name.isNotBlank()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(name, color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (tag.isNotBlank()) Text(tag, color = colors.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        BasicTextField(
+            value, onValueChange, Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+            enabled = enabled, readOnly = readOnly, singleLine = singleLine, minLines = minLines,
+            textStyle = TextStyle(color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold), cursorBrush = SolidColor(colors.accent),
             visualTransformation = if (password && !visible) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboardType, imeAction = imeAction),
             keyboardActions = KeyboardActions(onAny = { onImeAction?.invoke() }),
-            trailingIcon = when {
-                password -> { { IconButton(onClick = { visible = !visible }) {
-                    Icon(if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, t(if (visible) "hidePassword" else "showPassword"))
-                } } }
-                else -> trailing
+            decorationBox = { field ->
+                val edge = when { error != null -> colors.dangerAccent; focused -> colors.accent; else -> Color.Transparent }
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(shape).background(colors.field).border(1.5.dp, edge, shape)
+                        .padding(start = 14.dp, end = if (password || trailing != null) 2.dp else 14.dp),
+                    verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
+                ) {
+                    Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
+                        if (value.isEmpty() && placeholder != null) Text(placeholder, color = colors.text.copy(alpha = .4f), fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = if (singleLine) 1 else 3, overflow = TextOverflow.Ellipsis)
+                        field()
+                    }
+                    if (password) IconButton(onClick = { visible = !visible }) {
+                        Icon(if (visible) Lucide.EyeOff else Lucide.Eye, t(if (visible) "hidePassword" else "showPassword"), Modifier.size(20.dp), tint = colors.muted)
+                    } else trailing?.invoke()
+                }
             },
-            shape = RoundedCornerShape(12.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = palette.accent, unfocusedBorderColor = palette.softBorder, cursorColor = palette.accent,
-                focusedLabelColor = palette.accent, unfocusedLabelColor = palette.muted,
-                focusedContainerColor = palette.control, unfocusedContainerColor = palette.control,
-            ),
         )
-        if (error != null) Text(error, color = palette.dangerAccent, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+        if (error != null) Text(error, color = palette.dangerAccent, fontSize = 13.sp, modifier = Modifier.padding(start = 2.dp))
     }
 }
 
@@ -193,22 +249,25 @@ fun ScreenScaffold(
     title: String,
     onBack: (() -> Unit)? = { Nav.back() },
     actions: @Composable RowScope.() -> Unit = {},
+    panel: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(palette.bg).statusBarsPadding().imePadding()) {
+    // `panel`: the website's teal window (Friends, Inbox, book page, forms) with the title left and a close X right.
+    Column(Modifier.fillMaxSize().then(if (panel) Modifier.background(palette.panel) else Modifier).statusBarsPadding().imePadding()) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp),
+            Modifier.fillMaxWidth().heightIn(min = if (panel) 64.dp else 56.dp).padding(horizontal = if (panel) 13.dp else 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("back"), tint = palette.text) }
-            else Spacer(Modifier.width(12.dp))
+            if (!panel && onBack != null) IconButton(onClick = onBack) { Icon(Lucide.ArrowLeft, t("back"), tint = palette.text) }
+            else Spacer(Modifier.width(if (panel) 3.dp else 12.dp))
             Text(
                 title, Modifier.weight(1f).padding(horizontal = 4.dp), color = palette.text,
-                fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontSize = if (panel) 18.4.sp else 20.sp, fontWeight = if (panel) FontWeight.Bold else FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             actions()
+            if (panel) GlassIconButton(Lucide.X, t("close"), onBack ?: { Nav.go(Screen.Home) })
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(palette.hairline))
+        Box(Modifier.fillMaxWidth().height(.8.dp).background(palette.text.copy(alpha = .12f)))
         Column(Modifier.fillMaxSize().padding(bottom = LocalBottomBarSpace.current), content = content)
     }
 }
@@ -217,8 +276,7 @@ fun ScreenScaffold(
 @Composable
 fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(palette.panel)
-            .border(1.dp, palette.hairline, RoundedCornerShape(20.dp)).padding(16.dp),
+        modifier.fillMaxWidth().roomCard(RoundedCornerShape(18.dp)).padding(16.dp),
         content = content,
     )
 }
@@ -230,6 +288,21 @@ fun LoadingBox(modifier: Modifier = Modifier, text: String? = null) {
         if (text != null) Text(text, color = palette.muted, modifier = Modifier.padding(top = 12.dp))
     }
 }
+
+// ---------- Skeleton loading ----------
+
+/** A pulsing placeholder block; build skeleton screens out of these instead of showing a spinner. */
+@Composable
+fun SkeletonBox(modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(8.dp)) {
+    val pulse by rememberInfiniteTransition(label = "skeleton").animateFloat(
+        .55f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "skeletonAlpha",
+    )
+    Box(modifier.graphicsLayer { alpha = pulse }.clip(shape).background(palette.skeleton))
+}
+
+/** Skeleton of one text line. */
+@Composable
+fun SkeletonLine(width: Dp, height: Dp = 12.dp, modifier: Modifier = Modifier) = SkeletonBox(modifier.size(width, height), RoundedCornerShape(6.dp))
 
 @Composable
 fun EmptyState(title: String, body: String? = null, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
@@ -326,9 +399,9 @@ fun clothColor(title: String): Color {
  * no image or it fails to load. `cacheKey` keeps a stable cache entry for links that change (signed URLs).
  */
 @Composable
-fun CoverImage(url: String?, title: String, author: String, modifier: Modifier = Modifier, cacheKey: String? = null) {
+fun CoverImage(url: String?, title: String, author: String, modifier: Modifier = Modifier, cacheKey: String? = null, corner: Dp = 6.dp) {
     var failed by remember(url) { mutableStateOf(false) }
-    Box(modifier.aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp)).background(clothColor(title))) {
+    Box(modifier.aspectRatio(2f / 3f).clip(RoundedCornerShape(corner)).background(clothColor(title))) {
         if (url.isNullOrBlank() || failed) {
             Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(title, color = Color(0xFFF3EBDD), fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 14.sp,
@@ -346,7 +419,7 @@ fun CoverImage(url: String?, title: String, author: String, modifier: Modifier =
 
 /** Cover of a book from the reader's own library: private upload first, then the external link. */
 @Composable
-fun BookCover(book: Book, modifier: Modifier = Modifier) {
+fun BookCover(book: Book, modifier: Modifier = Modifier, corner: Dp = 6.dp) {
     val source by produceState<Pair<String?, String?>>(null to null, book.id, book.coverPath, book.coverUrl) {
         val path = book.coverPath
         value = when {
@@ -356,28 +429,62 @@ fun BookCover(book: Book, modifier: Modifier = Modifier) {
             else -> null to null
         }
     }
-    CoverImage(source.first, book.title, book.author, modifier, source.second)
+    CoverImage(source.first, book.title, book.author, modifier, source.second, corner)
 }
 
-private val avatarColors = mapOf(
-    "male-1" to 0xFF527B74, "male-2" to 0xFF2F4560, "male-3" to 0xFF6E5228, "male-4" to 0xFF4D3D63,
-    "female-1" to 0xFF8F1F78, "female-2" to 0xFF6B3434, "female-3" to 0xFF2F5550, "female-4" to 0xFF4A5A32,
+private class AvatarLook(val bg: Long, val hair: Long, val shirt: Long, val skin: Long, val variant: String)
+
+// The website's built-in profile pictures (lib/ui/default-avatars.js), same shapes and colours.
+private val defaultAvatars = mapOf(
+    "male-1" to AvatarLook(0xFFDCEEFF, 0xFFD6A63A, 0xFF315A7C, 0xFFF1C9A7, "short"),
+    "male-2" to AvatarLook(0xFFEDF2F7, 0xFF1F2933, 0xFF52606D, 0xFFC88F65, "beard"),
+    "male-3" to AvatarLook(0xFFE8F4EC, 0xFF15191D, 0xFF2F6F5F, 0xFF5F3927, "curly"),
+    "male-4" to AvatarLook(0xFFF3EAFF, 0xFF513626, 0xFF634F8F, 0xFFD8A77D, "bald"),
+    "female-1" to AvatarLook(0xFFFFE8F0, 0xFFD8A53A, 0xFFB24770, 0xFFF0BF9A, "long"),
+    "female-2" to AvatarLook(0xFFFFF3D8, 0xFF5B351F, 0xFFB26B3F, 0xFFEDC4A5, "glasses"),
+    "female-3" to AvatarLook(0xFFE7F7FF, 0xFF18151D, 0xFF357A96, 0xFF6A402C, "afro"),
+    "female-4" to AvatarLook(0xFFEDF7EE, 0xFF2B3A2F, 0xFF668F5B, 0xFFB98261, "bob"),
 )
 
+private fun dot(cx: Int, cy: Int, r: Int) = "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0"
+
+private fun avatarVector(look: AvatarLook): ImageVector = ImageVector.Builder(defaultWidth = 88.dp, defaultHeight = 88.dp, viewportWidth = 88f, viewportHeight = 88f).apply {
+    fun fill(d: String, color: Long) { addPath(addPathNodes(d), fill = SolidColor(Color(color))) }
+    fun line(d: String, color: Long, alpha: Float = 1f) {
+        addPath(addPathNodes(d), stroke = SolidColor(Color(color)), strokeAlpha = alpha, strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round)
+    }
+    val hair = look.hair
+    fill(dot(44, 44, 44), look.bg)
+    when (look.variant) {
+        "curly" -> listOf(dot(29, 31, 8), dot(39, 23, 9), dot(51, 24, 9), dot(60, 34, 8), dot(27, 41, 6), dot(62, 43, 6)).forEach { fill(it, hair) }
+        "bald" -> line("M30 28c5-9 23-9 28 0", 0xFFB9835D, .55f)
+        "beard" -> { fill("M25 35c2-15 13-22 28-18 8 2 13 9 12 20-10-8-25-9-40-2z", hair); fill("M29 44c5 17 26 17 31 0 0 15-6 25-16 25S28 59 29 44z", hair) }
+        "long" -> { fill("M22 45c0-22 9-32 22-32s22 10 22 32c0 13-7 23-22 23S22 58 22 45z", hair); fill("M28 35c5-17 27-17 33 0-11-8-22-8-33 0z", hair) }
+        "afro" -> listOf(dot(25, 36, 9), dot(31, 25, 10), dot(44, 20, 11), dot(57, 25, 10), dot(63, 36, 9), dot(44, 35, 18)).forEach { fill(it, hair) }
+        "bob" -> { fill("M24 40c0-17 8-27 20-27s20 10 20 27c0 9-3 17-8 22-6-5-18-5-24 0-5-5-8-13-8-22z", hair); fill("M29 35c5-13 25-13 30 0-10-5-20-5-30 0z", hair) }
+        "glasses" -> { fill("M22 46c0-20 9-31 22-31s22 11 22 31c0 10-4 18-8 22-8-7-20-7-28 0-4-4-8-12-8-22z", hair); fill("M28 35c5-16 27-16 32 0-10-7-22-7-32 0z", hair) }
+        else -> fill("M25 36c1-15 12-23 27-20 9 2 15 9 14 22-11-9-27-9-41-2z", hair)
+    }
+    fill(dot(44, 37, 16), look.skin)
+    fill("M19 82c3-19 14-29 25-29s22 10 25 29H19z", look.shirt)
+    fill(dot(38, 39, 2), 0xFF1D2730); fill(dot(50, 39, 2), 0xFF1D2730)
+    if (look.variant == "glasses") { line(dot(37, 39, 6), 0xFF1D2730); line(dot(51, 39, 6), 0xFF1D2730); line("M43 39h2", 0xFF1D2730) }
+    line("M38 46c4 4 9 4 13 0", 0xFF7A4A32)
+}.build()
+
 /**
- * Round profile picture. Shows `url` when given; otherwise the reader's initial on the colour of their
- * built-in avatar (`avatarId`, e.g. "female-2").
- * shortcut: built-in avatars are an initial on a colour, not the website's drawn faces; port the SVG art if wanted.
+ * Round profile picture: the uploaded photo (`url`), else the reader's built-in drawn avatar (`avatarId`,
+ * e.g. "female-2"), else their initial.
  */
 @Composable
 fun Avatar(name: String, modifier: Modifier = Modifier, size: Dp = 40.dp, url: String? = null, avatarId: String? = null) {
     var failed by remember(url) { mutableStateOf(false) }
-    val background = Color(avatarColors[avatarId] ?: 0xFF244C82)
-    Box(modifier.size(size).clip(CircleShape).background(background), contentAlignment = Alignment.Center) {
-        if (!url.isNullOrBlank() && !failed) {
-            AsyncImage(url, name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, onError = { failed = true })
-        } else {
-            Text((name.trim().firstOrNull() ?: 'B').uppercase(), color = Color.White, fontWeight = FontWeight.Black, fontSize = (size.value * .42f).sp)
+    val look = defaultAvatars[avatarId]
+    Box(modifier.size(size).clip(CircleShape).background(Color(0x2E93B4BE)), contentAlignment = Alignment.Center) {
+        when {
+            !url.isNullOrBlank() && !failed -> AsyncImage(url, name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, onError = { failed = true })
+            look != null -> Image(rememberVectorPainter(remember(avatarId) { avatarVector(look) }), name, Modifier.fillMaxSize())
+            else -> Text((name.trim().firstOrNull() ?: 'B').uppercase(), color = palette.text, fontWeight = FontWeight.Black, fontSize = (size.value * .42f).sp)
         }
     }
 }

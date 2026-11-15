@@ -139,7 +139,7 @@ fun FeedbackScreen(kind: String) {
         }
     }
 
-    ScreenScaffold(t(if (bug) "feedbackBugTitle" else "feedbackIdeaTitle"), onBack = { leave() }) {
+    ScreenScaffold(t(if (bug) "feedbackBugTitle" else "feedbackIdeaTitle"), onBack = { leave() }, panel = true) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

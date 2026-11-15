@@ -41,6 +41,13 @@ android/
    from `palette` (never Material defaults, never purple). Read = green badge, Unread = magenta, destructive = brick red
    (`DangerButton`, `palette.dangerAccent`). Phone-first: 2-column grids, touch targets >= 44 dp, lists must leave
    `LocalBottomBarSpace.current` free at the bottom (ScreenScaffold already does for its content).
+4b. **Glass look (same as the website)**: the page gradient is painted once by AppRoot; do not paint `palette.bg` over it. Cards use
+   `Modifier.glass(shape, tint)` (teal panels: `Panel {}`), icon actions use `GlassIconButton`, buttons/chips/badges take `icon =`.
+   Bars are solid (`palette.bar`), as on the website's phone layout: no blur. Windows the website shows as teal panels (Friends, Inbox,
+   book page, Add/Edit, Share, Account, Feedback) use `ScreenScaffold(..., panel = true)`; cards inside them use `Modifier.roomCard()`.
+   Icons come only from `Lucide` (regenerate with `node android/tools/gen-icons.mjs`), never Material icons.
+   Whole-page and first-list loading shows skeletons (`SkeletonBox`, `SkeletonLine`), never a spinner; spinners only inside busy buttons.
+   Cards in a row must line up (`Row(Modifier.height(IntrinsicSize.Max))` + `fillMaxHeight()`).
 5. **Navigation**: `Nav.go(Screen.X)`, `Nav.back()`. The system back button already pops the stack; screens with unsaved
    input add their own `BackHandler` + discard dialog. State that must survive leaving and returning (filters, scroll) goes in
    `rememberSaveable` or a small `object`.

@@ -1,10 +1,13 @@
 package com.liquidbookshelf.app.ui.social
 
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxHeight
+import com.liquidbookshelf.app.ui.roomCard
+import com.liquidbookshelf.app.ui.Lucide
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,8 +42,8 @@ import com.liquidbookshelf.app.ui.CoverImage
 import com.liquidbookshelf.app.ui.Display
 import com.liquidbookshelf.app.ui.EmptyState
 import com.liquidbookshelf.app.ui.GhostButton
-import com.liquidbookshelf.app.ui.LoadingBox
-import com.liquidbookshelf.app.ui.Panel
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.liquidbookshelf.app.ui.glass
 import com.liquidbookshelf.app.ui.PrimaryButton
 import com.liquidbookshelf.app.ui.ScreenScaffold
 import com.liquidbookshelf.app.ui.SoftButton
@@ -93,34 +96,40 @@ fun InboxScreen() {
 
     val incoming = dash.friendships.filter { it.status == "pending" && it.recipientId == me }
 
-    ScreenScaffold(t("socialInbox"), onBack = null) {
+    ScreenScaffold(t("socialInboxTitle"), onBack = null, panel = true) {
         when {
             dash.unavailable && inbox.unavailable || (dash.unavailable && !inbox.loaded) -> SocialOff()
-            !dash.loaded || !inbox.loaded -> LoadingBox()
+            !dash.loaded || !inbox.loaded -> SkeletonCards()
             dash.failed && inbox.failed -> SocialFailed { scope.launch { launch { Social.loadDashboard() }; launch { Social.loadInbox() } } }
-            incoming.isEmpty() && inbox.items.isEmpty() -> EmptyState(t("socialCaughtUp"))
+            incoming.isEmpty() && inbox.items.isEmpty() -> Column(
+                Modifier.fillMaxWidth().fillMaxHeight(.62f), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
+            ) {
+                Icon(Lucide.Inbox, null, Modifier.size(36.dp), tint = palette.roomMuted)
+                Text(t("socialCaughtUp"), color = palette.roomMuted, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (incoming.isNotEmpty()) {
-                    item { SectionTitle(t("socialIncoming") + " (${incoming.size})") }
+                    item { SectionTitle(t("socialIncoming"), count = incoming.size) }
                     items(incoming, key = { "r" + it.id }) { rel ->
                         val person = dash.identity(rel.requesterId)
-                        Panel {
+                        Column(Modifier.fillMaxWidth().roomCard(RoundedCornerShape(16.dp)).padding(12.dp)) {
                             Row(Modifier.fillMaxWidth().clickable { openProfile(person) }, verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                PersonAvatar(person)
-                                Text(person.username, color = palette.text, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                PersonAvatar(person, 36.dp)
+                                Text(person.username, color = palette.text, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 PrimaryButton(t("socialAccept"), { act(rel.id) { Social.friendshipAction("accept", rel.id) } }, Modifier.weight(1f),
-                                    enabled = busyId == null, busy = busyId == rel.id)
+                                    enabled = busyId == null, busy = busyId == rel.id, icon = Lucide.Check)
                                 SoftButton(t("socialIgnore"), { act(rel.id) { Social.friendshipAction("ignore", rel.id) } }, Modifier.weight(1f),
-                                    enabled = busyId == null)
+                                    enabled = busyId == null, icon = Lucide.X)
                             }
                         }
                     }
                 }
                 if (inbox.items.isNotEmpty()) {
-                    item { SectionTitle(t("socialThoughtOfYou") + " (${inbox.total})") }
+                    item { SectionTitle(t("socialThoughtOfYou"), count = inbox.total) }
                     items(inbox.items, key = { it.id }) { rec ->
                         RecommendationCard(
                             rec, inbox.users[rec.senderId] ?: dash.users[rec.senderId] ?: Identity(rec.senderId), mine,
@@ -137,7 +146,6 @@ fun InboxScreen() {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RecommendationCard(
     rec: Recommendation, sender: Identity, mine: List<Book>, busy: Boolean, enabled: Boolean,
@@ -147,9 +155,9 @@ private fun RecommendationCard(
     var choosing by remember { mutableStateOf(false) }
     val picked = remember { mutableStateListOf<Int>() }
     fun toggle(position: Int) { if (position in picked) picked.remove(position) else picked.add(position) }
-    Panel {
+    Column(Modifier.fillMaxWidth().roomCard(RoundedCornerShape(16.dp)).padding(12.dp)) {
         Row(Modifier.fillMaxWidth().clickable { openProfile(sender) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PersonAvatar(sender)
+            PersonAvatar(sender, 36.dp)
             Column {
                 Text(sender.username, color = palette.text, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(if (items.size == 1) t("socialRecommendedOne") else t("socialRecommendedMany", "count" to items.size), color = palette.muted, fontSize = 13.sp)
@@ -163,7 +171,7 @@ private fun RecommendationCard(
                     item.position in picked, { toggle(item.position) }, enabled = !duplicate,
                     colors = CheckboxDefaults.colors(checkedColor = palette.primary, checkmarkColor = palette.onPrimary, uncheckedColor = palette.softBorder),
                 )
-                CoverImage(item.book.coverUrl?.let { SiteApi.url(it) }, item.book.title, item.book.author, Modifier.width(44.dp),
+                CoverImage(item.book.coverUrl?.let { SiteApi.url(it) }, item.book.title, item.book.author, Modifier.width(48.dp),
                     cacheKey = item.book.coverUrl?.let { "$it|${item.book.coverVersion}" })
                 Column(Modifier.weight(1f)) {
                     Text(item.book.title, color = palette.text, fontFamily = Display, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -172,16 +180,16 @@ private fun RecommendationCard(
                 }
             }
         }
-        FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (choosing) {
-                PrimaryButton(t("socialAddSelected", "count" to picked.size), { onAccept(picked.toList().sorted()) }, enabled = enabled && picked.isNotEmpty(), busy = busy)
-                GhostButton(t("cancel"), { choosing = false }, enabled = enabled)
+                PrimaryButton(t("socialAddSelected", "count" to picked.size), { onAccept(picked.toList().sorted()) }, Modifier.weight(1f), enabled = enabled && picked.isNotEmpty(), busy = busy, icon = Lucide.Check)
+                GhostButton(t("cancel"), { choosing = false }, Modifier.weight(1f), enabled = enabled, icon = Lucide.X)
             } else {
-                PrimaryButton(t("socialAddAll"), { onAccept(null) }, enabled = enabled, busy = busy)
+                PrimaryButton(t("socialAddAll"), { onAccept(null) }, Modifier.weight(1f), enabled = enabled, busy = busy, icon = Lucide.BookPlus)
                 if (items.size > 1) SoftButton(t("socialChooseBooks"), {
                     picked.clear(); picked.addAll(items.filter { !onShelf(it.book, mine) }.map { it.position }); choosing = true
-                }, enabled = enabled)
-                GhostButton(t("socialIgnore"), onIgnore, enabled = enabled)
+                }, Modifier.weight(1f), enabled = enabled, icon = Lucide.ListChecks)
+                GhostButton(t("socialIgnore"), onIgnore, Modifier.weight(1f), enabled = enabled, icon = Lucide.X)
             }
         }
     }
