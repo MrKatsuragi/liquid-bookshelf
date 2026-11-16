@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -93,7 +92,10 @@ val profileEdits = MutableStateFlow(0)
 private const val FAVORITES_LIMIT = 8
 private const val BIO_LIMIT = 280
 
-/** Decodes the picked photo (sampled), centre-crops it to 3:1 and returns a JPEG of at most 1800 px width. */
+/** Banner shape everywhere (website too): 2.5 wide for every 1 tall, so the photo is cropped the same on every screen. */
+const val BANNER_ASPECT = 2.5f
+
+/** Decodes the picked photo (sampled), centre-crops it to BANNER_ASPECT and returns a JPEG of at most 1800 px width. */
 private fun bannerJpeg(context: Context, uri: Uri): ByteArray? = runCatching {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
@@ -102,10 +104,10 @@ private fun bannerJpeg(context: Context, uri: Uri): ByteArray? = runCatching {
     val src = context.contentResolver.openInputStream(uri)?.use {
         BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
     } ?: return@runCatching null
-    val targetH = (src.width / 3).coerceAtMost(src.height)
-    val targetW = targetH * 3
+    val targetH = (src.width / BANNER_ASPECT).toInt().coerceAtMost(src.height)
+    val targetW = (targetH * BANNER_ASPECT).toInt()
     val cropped = Bitmap.createBitmap(src, (src.width - targetW) / 2, (src.height - targetH) / 2, targetW, targetH)
-    val scaled = if (cropped.width > 1800) Bitmap.createScaledBitmap(cropped, 1800, 600, true) else cropped
+    val scaled = if (cropped.width > 1800) Bitmap.createScaledBitmap(cropped, 1800, (1800 / BANNER_ASPECT).toInt(), true) else cropped
     ByteArrayOutputStream().also { scaled.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
 }.getOrNull()
 
@@ -192,10 +194,10 @@ fun ProfileBannerField(details: ProfileDetails, busy: Boolean) {
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FieldLabel(t("profileBanner"))
-        // Same look as the public profile banner: 150 dp, 20 dp corners, dark fade at the bottom so the buttons read on any photo.
+        // Same look as the public profile banner: fixed 2.5:1 shape, 20 dp corners, dark fade at the bottom so the buttons read on any photo.
         val bannerShape = RoundedCornerShape(20.dp)
         Box(
-            Modifier.fillMaxWidth().height(150.dp).clip(bannerShape)
+            Modifier.fillMaxWidth().aspectRatio(BANNER_ASPECT).clip(bannerShape)
                 .then(
                     if (hasBanner) Modifier.background(Brush.linearGradient(listOf(Color(0xFF2F5550), Color(0xFF1F3A40), Color(0xFF3B3530))))
                     else Modifier.dashedOutline(palette.text.copy(alpha = .22f), 20.dp)

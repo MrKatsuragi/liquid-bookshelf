@@ -266,9 +266,9 @@ test('profile picture and banner: position and zoom before use; big photos are c
   assert.ok(app.includes('<ImageAdjuster') && read('components/reader-profile-editor.js').includes('aspect={bannerRatio}'));
   // The picker and the preview copy the public banner's height rule, so the chosen crop is what visitors see.
   const css = read('app/app-consistency.css');
-  assert.ok(css.includes('.profile-banner { position:relative; height:clamp(150px, 26vw, 280px);'));
-  assert.ok(css.includes('@media (min-width: 801px) { .profile-banner { height:clamp(180px, 31.2vw, 336px); } }'));
-  assert.ok(read('components/reader-profile-editor.js').includes('width >= 801 ? Math.min(336, Math.max(180, width * 0.312)) : Math.min(280, Math.max(150, width * 0.26))'));
+  assert.ok(css.includes('.profile-banner { position:relative; aspect-ratio:2.5;'));
+  assert.ok(css.includes('@media (min-width: 801px) { .profile-banner { aspect-ratio:4.5; } }'));
+  assert.ok(read('components/reader-profile-editor.js').includes('return window.innerWidth >= 801 ? 4.5 : 2.5;'));
   assert.ok(!app.includes("if (file.size > 8 * 1024 * 1024) throw new Error(t('profileImageTooLarge'));"));
 });
 

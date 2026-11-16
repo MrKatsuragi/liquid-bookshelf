@@ -27,15 +27,10 @@ async function bannerBlob(file) {
   return blob;
 }
 
-// The public banner (.profile-banner) fills the page width and is clamp(150px, 26vw, 280px) tall on
-// phones, clamp(180px, 31.2vw, 336px) on computers, so
-// its shape depends on the screen. The picker and the preview copy that shape, so the photo is cropped
-// the way visitors on this screen size see it.
+// The public banner (.profile-banner) is 2.5:1 on phones and 4.5:1 on computers (801px and wider).
+// The picker and the preview use the same shape, so the photo is cropped the way this screen shows it.
 function publicBannerRatio() {
-  const width = window.innerWidth;
-  const sidePadding = Math.min(40, Math.max(16, width * 0.03));
-  const height = width >= 801 ? Math.min(336, Math.max(180, width * 0.312)) : Math.min(280, Math.max(150, width * 0.26));
-  return (width - 2 * sidePadding) / height;
+  return window.innerWidth >= 801 ? 4.5 : 2.5;
 }
 
 function usePublicBannerRatio() {
