@@ -4,6 +4,35 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
+## v4.1.0 — Profile & Account
+
+### Changed
+
+- Edit profile is gone: your username, picture, banner, bio, favourites and
+  who can see your profile are all edited in Settings → Profile & Account and
+  saved together with one Save Changes bar that slides in when something changed.
+- Favourites: tap an empty slot to search your library in a small pop-up.
+- The banner keeps one shape per screen type (2.5:1 on phones, 4.5:1 on
+  computers), and the picker and the preview crop to that shape.
+- Profiles have a share button; the full username is no longer cut off on phones.
+- Light theme: clearer filter chips and softer coloured spines in the feed.
+- On computers the Friends button heads the friends list in the side menu.
+- A drawn cover keeps its colour while you type the title.
+
+### Fixed
+
+- Enter signs in on the Sign In page, also with autofill and password managers;
+  on Create Account it moves to the next empty box.
+- Usernames that only differ by 0/o or 1/l count as the same name.
+- Favourites search treats İ, ı, I and i alike.
+
+### Security
+
+- Size limits on text saved to the database, per-account limits on books, tags
+  and categories, and rate limits on profile and image requests.
+
+---
+
 ## v4.0.4 — About Page
 
 ### Added

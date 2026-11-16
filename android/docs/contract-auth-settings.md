@@ -18,7 +18,7 @@ Supabase client (browser): `@supabase/ssr` `createBrowserClient(NEXT_PUBLIC_SUPA
 - Submit button: label "Sign In"; while submitting "Signing in…" + spinner; while auth not yet initialised "Getting ready…" and disabled (`signIn`, `signingIn`, `preparingSignIn`).
 - Footer: "Don't have an account?" + button "Create Account" (-> signup mode). Switching modes carries the typed value: signin->signup: if identifier has no `@` it becomes the username field and clears email; signup->signin: if email empty and username typed, username goes into the identifier box (B:3853-3871).
 
-### 1.2 Enter-key behaviour (regression-tested, see CLAUDE.md "Auth regressions")
+### 1.2 Enter-key behaviour (regression-tested)
 - In the identifier field, Enter with an **empty password** => do NOT submit, no request, clear error, focus the Password field (B:3824).
 - Otherwise Enter submits the form once. A pending flag (`signInPendingRef`) blocks double submits (B:1426).
 
@@ -113,7 +113,7 @@ Web-only landing for Supabase email links (sign-up confirmation, email change, r
 ### 3.6 OAuth (Google) — start only
 - Button "Continue with Google" (also on sign-up). `supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: "<origin>/auth/callback?next=/", scopes: 'openid email profile' } })` (B:1479-1489). Error starting -> toast "Could not start sign-in. Please try again.".
 - Return: `GET /auth/callback?code=...&next=/` (`app/auth/callback/route.js`) exchanges the PKCE `code` with `exchangeCodeForSession`, sets cookies, redirects to `next` (only same-origin paths accepted; else `/`). On provider error or exchange failure redirects with `?auth_error=oauth_failed`; the app shows toast "Sign-in didn't finish. Try again." and strips the param (B:552-557).
-- Android: use Supabase's OAuth flow with a deep-link redirect (the web redirect URL is not usable in-app); the provider stays "google" with scopes `openid email profile`. Leave on the standard Supabase flow per product decision (CLAUDE.md).
+- Android: use Supabase's OAuth flow with a deep-link redirect (the web redirect URL is not usable in-app); the provider stays "google" with scopes `openid email profile`. Leave on the standard Supabase flow per product decision.
 - Google users have no `username` metadata/profile username -> they hit the Username setup dialog (2.5). The profile row is created by the trigger (username null) or by the client create path (4.1).
 - Linking from Account Settings: `auth.linkIdentity({provider:'google', options:{redirectTo:"<origin>/auth/callback?next=/", scopes:'openid email profile'}})`; failure with `error.code==='identity_already_exists'` or message `/already|linked|identity/i` -> toast "This Google account is already connected to another Liquid Bookshelf account."; other -> "Couldn't connect this account. Try again.". Unlink: `auth.unlinkIdentity(identity)` where identity is from `auth.getUserIdentities()` (loaded when session user changes, B:597-612); if only one identity -> toast (warning) "Keep another sign-in method connected before disconnecting this one."; error -> "Could not disconnect this account."; success -> "Google account disconnected." (B:1491-1521).
 

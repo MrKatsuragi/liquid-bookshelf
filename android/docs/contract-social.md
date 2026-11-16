@@ -13,7 +13,7 @@ There is NO realtime/websocket/polling, and NO comments/thread on a share (a sha
 
 ### 1.1 Common rules
 - Runtime nodejs. All responses (`json()` backend.js:7) carry `Cache-Control: private, no-store`.
-- Feature flag (`lib/social/request.js:2-10` `socialBackendEnabled`): env `LIQUID_BOOKSHELF_SOCIAL_ENABLED==='true'` required. On Vercel Preview/Production the flag alone enables it. Otherwise only when Supabase URL host and request host are localhost/127.0.0.1/[::1], NODE_ENV=development, no VERCEL_ENV. Disabled => HTTP 503 `{"available":false,"error":"Social backend is not enabled."}` (backend.js:13). CLAUDE.md says Production got the flag with v3.0.0; not verified in Vercel.
+- Feature flag (`lib/social/request.js:2-10` `socialBackendEnabled`): env `LIQUID_BOOKSHELF_SOCIAL_ENABLED==='true'` required. On Vercel Preview/Production the flag alone enables it. Otherwise only when Supabase URL host and request host are localhost/127.0.0.1/[::1], NODE_ENV=development, no VERCEL_ENV. Disabled => HTTP 503 `{"available":false,"error":"Social backend is not enabled."}` (backend.js:13). Project notes say Production got the flag with v3.0.0; not verified in Vercel.
 - POST requires header `Origin` exactly equal to the request URL origin, else 403 `{"error":"Request denied."}` (backend.js:14).
 - Auth (`lib/server/social-session.js:5-10`): server `createServerClient(NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)` reading Next `cookies()`, then `client.auth.getUser()` (validated against Supabase Auth). No client/user => 401 `{"error":"Sign in required."}`.
 - Only GET and POST are exported; the 405 `{"error":"Method not allowed."}` branch (backend.js:45) is effectively unreachable.
@@ -114,7 +114,7 @@ Storage: private buckets `book-covers` and `avatars` (path starts `<ownerId>/`).
 Realtime: NONE. grep for `.channel(`, `postgres_changes`, `realtime` in app/components/lib: no matches; no channel names/tables/events exist. Whether older migrations add tables to the `supabase_realtime` publication: not checked in the social migrations (none of the social migrations mention it).
 
 ## 4. "Live updates"
-No push/polling. Data refreshes only: (1) on sign-in once `authReady && hydrationState==='ready'` (`setAccount` -> `load()` = friends dashboard + inbox page 1 in parallel, live.js:31,63; `components/bookshelf-app.js:3222`), (2) after every successful friendship/privacy action (`dashboard()` re-fetch for friendship actions, live.js:60), (3) local patching after share actions (section 5), (4) a `refresh` method exists (live.js:64) but I found no UI use (not exhaustively checked). The badge count therefore stays stale until reload or next action. No push notifications. CLAUDE.md "Hard rules": do not add polling or tab-focus full reloads.
+No push/polling. Data refreshes only: (1) on sign-in once `authReady && hydrationState==='ready'` (`setAccount` -> `load()` = friends dashboard + inbox page 1 in parallel, live.js:31,63; `components/bookshelf-app.js:3222`), (2) after every successful friendship/privacy action (`dashboard()` re-fetch for friendship actions, live.js:60), (3) local patching after share actions (section 5), (4) a `refresh` method exists (live.js:64) but I found no UI use (not exhaustively checked). The badge count therefore stays stale until reload or next action. No push notifications. Project rule: do not add polling or tab-focus full reloads.
 
 ## 5. UI behaviour and state rules
 
@@ -157,7 +157,7 @@ Two item kinds:
 INSERT into `public.books(user_id, title, author, isbn, publisher, language, publication_year, media_type, series, issue_number, status, is_read, recommendation_source)` with: `user_id=me`; `title=snapshot.title`; `author=coalesce(snapshot.author,'Unknown author')` (an empty string stays empty); `isbn, publisher, language, publication_year, media_type, series, issue_number = nullif(value,'')`; `status='suggested'` (enum value `book_status` added in `20261001062708_recommendation_acceptance.sql`); `is_read=false`; `recommendation_source='friend'` (check: null or 'friend'). Other columns = defaults; `social_canonical_key` is a generated column; no tags/notes; cover filled afterwards (section 6).
 - Friend provenance: only `recommendation_source='friend'` is stored on the book. Sender/share linkage lives in `social_private.accepted_items` (not client-readable; used to resolve covers). The sender name is NOT stored on the book; whether the UI shows who suggested it: unclear (only the "Suggested" badge found, bookshelf-app.js:5622).
 - The response books are full `books` rows (`to_jsonb`); the client adds `tags:[]`, `categories:[]` (live.js:59).
-- "Suggested" semantics: `status='suggested'` is its own book status (not `owned`, `borrowed`, `lent`). Suggested != Owned: the Owned tab filter excludes it (bookshelf-app.js:3417). Badge "Suggested" on cards (bookshelf-app.js:5622); editor StatusChoice value `suggested` labelled "Suggested" (5297). Quick menu for a suggested book has "Mark as Owned" (bookshelf-app.js:5597 -> `updateBookStatus(book,'owned')`, direct `books.update({status:'owned', lent_to:null})` by id, reading status unchanged; bookshelf-app.js:2854-2865). Owned shows no chip; Borrowed/Lent/Suggested do (CLAUDE.md). Book stays `is_read=false` until the user marks it read.
+- "Suggested" semantics: `status='suggested'` is its own book status (not `owned`, `borrowed`, `lent`). Suggested != Owned: the Owned tab filter excludes it (bookshelf-app.js:3417). Badge "Suggested" on cards (bookshelf-app.js:5622); editor StatusChoice value `suggested` labelled "Suggested" (5297). Quick menu for a suggested book has "Mark as Owned" (bookshelf-app.js:5597 -> `updateBookStatus(book,'owned')`, direct `books.update({status:'owned', lent_to:null})` by id, reading status unchanged; bookshelf-app.js:2854-2865). Owned shows no chip; Borrowed/Lent/Suggested do (product decision). Book stays `is_read=false` until the user marks it read.
 
 ## 6. Durable covers (`lib/social/durable-covers.js`, called at backend.js:52 after a successful accept-share)
 - For `accepted = added + recovered` books that are mine and have neither `cover_path` nor `cover_url` (max 20, 3 concurrent workers):
@@ -184,7 +184,7 @@ Other labels: Friends, Inbox, Share, Unfriend, "Share a little inspiration" (sha
 ## 9. Not present / unclear
 - Comments/messages thread on a share: NOT IMPLEMENTED (only `book_shares.message`, <=400 chars, set at send). Searched lib/social and components for comment/thread: none for shares (book community comments are in `components/book-community.js`, not examined here).
 - Realtime, push, polling: none.
-- Whether Production has `LIQUID_BOOKSHELF_SOCIAL_ENABLED`: unverified (CLAUDE.md says yes since v3.0.0).
+- Whether Production has `LIQUID_BOOKSHELF_SOCIAL_ENABLED`: unverified (project notes say yes since v3.0.0).
 - Native auth approach (cookie vs direct Supabase RPC): decision needed (section 0).
 - `renderAvatar`/`renderCover` internals (use of versions), `profilePath` format (`/u/<username>` inferred), preset avatar ids: unclear.
 - Whether the sender is displayed on an accepted Suggested book: unclear.
