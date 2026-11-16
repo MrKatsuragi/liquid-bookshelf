@@ -782,7 +782,9 @@
 .profile-topbar-avatar { display:inline-flex; padding:0; border:0; border-radius:50%; background:none; cursor:pointer; }
 .profile-topbar-avatar .avatar { width:42px; height:42px; margin:0; }
 .profile-topbar-avatar .avatar svg, .profile-topbar-avatar .avatar img { width:100%; height:100%; }
-.profile-banner { position:relative; height:clamp(150px, 26vw, 280px); overflow:hidden; border-radius:20px; background:linear-gradient(135deg, #2f5550, #1f3a40 55%, #3b3530); }
+/* One fixed shape on every screen (BANNER_ASPECT in reader-profile-editor.js, also used by the
+   picker and the Android app), so the photo is cropped exactly as chosen. */
+.profile-banner { position:relative; aspect-ratio:2.5; overflow:hidden; border-radius:20px; background:linear-gradient(135deg, #2f5550, #1f3a40 55%, #3b3530); }
 .profile-banner > img { width:100%; height:100%; object-fit:cover; }
 .profile-banner.collage { display:grid; grid-template-columns:repeat(4, 1fr); }
 .profile-banner.collage .book-cover { width:100%; height:100%; aspect-ratio:auto; border-radius:0; box-shadow:none; filter:blur(14px) saturate(.9); transform:scale(1.25); opacity:.75; }
@@ -896,7 +898,7 @@
 /* Edit profile on the profile page: banner, bio, favourites, who can see it. */
 .profile-editor { width:min(560px, 100%); }
 .profile-banner-field { display:grid; gap:8px; }
-.profile-banner-preview { position:relative; display:grid; place-items:center; aspect-ratio:2.4; overflow:hidden; padding:12px 12px 56px; border:1.5px dashed color-mix(in srgb, currentColor 22%, transparent); border-radius:14px; background:center / cover no-repeat; text-align:center; }
+.profile-banner-preview { position:relative; display:grid; place-items:center; aspect-ratio:2.5; overflow:hidden; padding:12px 12px 56px; border:1.5px dashed color-mix(in srgb, currentColor 22%, transparent); border-radius:14px; background:center / cover no-repeat; text-align:center; }
 .profile-banner-preview.has-image { border-style:solid; }
 .profile-banner-preview.has-image::after { content:''; position:absolute; inset:0; background:linear-gradient(to bottom, transparent 38%, rgb(0 0 0 / .28) 62%, rgb(0 0 0 / .66)); pointer-events:none; }
 .profile-banner-preview small { opacity:.7; font-size:.8rem; }

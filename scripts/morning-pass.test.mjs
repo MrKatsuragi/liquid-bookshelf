@@ -263,7 +263,13 @@ test('profile picture and banner: position and zoom before use; big photos are c
   const adjuster = read('components/image-adjuster.js');
   assert.ok(adjuster.includes('export async function encodeCanvas(canvas, maxBytes = 900 * 1024)'));
   assert.ok(adjuster.includes("createImageBitmap(file, { imageOrientation: 'from-image' })"));
-  assert.ok(app.includes('<ImageAdjuster') && read('components/reader-profile-editor.js').includes('aspect={3}'));
+  assert.ok(app.includes('<ImageAdjuster') && read('components/reader-profile-editor.js').includes('aspect={BANNER_ASPECT}'));
+  // The picker, the settings preview, the profile page and the Android app share one banner shape,
+  // so the chosen crop is what everyone sees.
+  const aspect = read('components/reader-profile-editor.js').match(/export const BANNER_ASPECT = ([\d.]+);/)[1];
+  const css = read('app/app-consistency.css');
+  assert.match(css, new RegExp(String.raw`\.profile-banner \{[^}]*aspect-ratio:${aspect};`));
+  assert.match(css, new RegExp(String.raw`\.profile-banner-preview \{[^}]*aspect-ratio:${aspect};`));
   assert.ok(!app.includes("if (file.size > 8 * 1024 * 1024) throw new Error(t('profileImageTooLarge'));"));
 });
 

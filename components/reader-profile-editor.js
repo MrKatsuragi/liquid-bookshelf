@@ -11,6 +11,9 @@ import { ProfileCover } from '@/components/reader-profile';
 
 // Favourite books on a profile; the database allows the same number (profiles_favorites_limit).
 export const FAVORITES_LIMIT = 8;
+// Banner shape everywhere (the .profile-banner CSS and the Android app use the same 2.5:1), so the
+// part of the photo chosen in the picker is exactly what the profile page shows.
+export const BANNER_ASPECT = 2.5;
 
 // Banners are scaled down and re-encoded in the browser so uploads stay small.
 async function bannerBlob(file) {
@@ -139,7 +142,7 @@ export function useProfileDetailsEditor({ username, supabase, t }) {
             <ImageAdjuster
               file={adjustingBanner}
               shape="banner"
-              aspect={3}
+              aspect={BANNER_ASPECT}
               outputWidth={1800}
               title={t('adjustBannerTitle')}
               onCancel={() => setAdjustingBanner(null)}
