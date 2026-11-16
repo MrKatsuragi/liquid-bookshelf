@@ -204,7 +204,7 @@ private fun ProfileBody(
     LazyColumn(Modifier.fillMaxSize(), listState) {
         item {
             Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                Box(Modifier.fillMaxWidth().aspectRatio(BANNER_ASPECT).clip(RoundedCornerShape(20.dp))
+                Box(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(20.dp))
                     .background(Brush.linearGradient(listOf(Color(0xFF2F5550), Color(0xFF1F3A40), Color(0xFF3B3530))))) {
                     if (bannerUrl != null) AsyncImage(bannerUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))))
@@ -307,7 +307,7 @@ private fun RelationChip(text: String) = Text(text.uppercase(), color = Color.Wh
 @Composable
 private fun ProfileSkeleton() = Column(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-        SkeletonBox(Modifier.fillMaxWidth().aspectRatio(BANNER_ASPECT), RoundedCornerShape(20.dp))
+        SkeletonBox(Modifier.fillMaxWidth().height(150.dp), RoundedCornerShape(20.dp))
         Box(Modifier.align(Alignment.BottomStart).offset(x = 16.dp, y = 42.dp).size(84.dp).clip(CircleShape).background(palette.panel).padding(4.dp)) {
             SkeletonBox(Modifier.fillMaxSize(), CircleShape)
         }

@@ -765,9 +765,6 @@
    figures), not the serif with old-style figures. */
 .reader-profile-page { --room-surface:#edf2ed; --room-edge:#d1dfd8; --room-accent:#527b74; --room-muted:#657c77; width:100%; min-height:100dvh; margin:0; padding:calc(14px + env(safe-area-inset-top)) clamp(16px, 3vw, 40px) calc(48px + env(safe-area-inset-bottom)); display:grid; align-content:start; gap:22px; box-sizing:border-box; font-variant-numeric:lining-nums; }
 [data-resolved-theme='dark'] .reader-profile-page { --room-surface:#2b4146; --room-edge:#455f5e; --room-accent:#9dbdb0; --room-muted:#b6cbc2; }
-/* Everything under the top bar is one centred column, so the fixed-shape banner stays a sensible
-   height on wide screens (at most 840 / 2.5 = 336px). */
-.reader-profile-page > :not(.profile-topbar) { width:100%; max-width:840px; justify-self:center; }
 /* Same surface, border and backing strip as the library toolbar. */
 .profile-topbar { position:sticky; top:calc(14px + env(safe-area-inset-top)); z-index:var(--z-toolbar); display:grid; grid-template-columns:minmax(0, 1fr) auto minmax(0, 1fr); align-items:center; gap:12px; padding:10px; border:1px solid rgba(19, 40, 56, .14); border-radius:8px; background:#f2f5f3; box-shadow:0 10px 28px rgba(33, 61, 74, .14); }
 .profile-topbar::before { content:''; position:absolute; z-index:-1; left:-50vw; right:-50vw; top:calc(-15px - env(safe-area-inset-top)); height:calc(14px + env(safe-area-inset-top)); background:#e3eae7; pointer-events:none; }
@@ -785,9 +782,10 @@
 .profile-topbar-avatar { display:inline-flex; padding:0; border:0; border-radius:50%; background:none; cursor:pointer; }
 .profile-topbar-avatar .avatar { width:42px; height:42px; margin:0; }
 .profile-topbar-avatar .avatar svg, .profile-topbar-avatar .avatar img { width:100%; height:100%; }
-/* One fixed shape on every screen (BANNER_ASPECT in reader-profile-editor.js, also used by the
-   picker and the Android app), so the photo is cropped exactly as chosen. */
-.profile-banner { position:relative; aspect-ratio:2.5; overflow:hidden; border-radius:20px; background:linear-gradient(135deg, #2f5550, #1f3a40 55%, #3b3530); }
+/* Full width; the height follows the screen (20% taller on computers). publicBannerRatio() in
+   reader-profile-editor.js copies this, so the picker and the preview crop the photo the same way. */
+@media (min-width: 801px) { .profile-banner { height:clamp(180px, 31.2vw, 336px); } }
+.profile-banner { position:relative; height:clamp(150px, 26vw, 280px); overflow:hidden; border-radius:20px; background:linear-gradient(135deg, #2f5550, #1f3a40 55%, #3b3530); }
 .profile-banner > img { width:100%; height:100%; object-fit:cover; }
 .profile-banner.collage { display:grid; grid-template-columns:repeat(4, 1fr); }
 .profile-banner.collage .book-cover { width:100%; height:100%; aspect-ratio:auto; border-radius:0; box-shadow:none; filter:blur(14px) saturate(.9); transform:scale(1.25); opacity:.75; }

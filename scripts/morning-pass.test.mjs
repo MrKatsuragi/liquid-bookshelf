@@ -263,13 +263,12 @@ test('profile picture and banner: position and zoom before use; big photos are c
   const adjuster = read('components/image-adjuster.js');
   assert.ok(adjuster.includes('export async function encodeCanvas(canvas, maxBytes = 900 * 1024)'));
   assert.ok(adjuster.includes("createImageBitmap(file, { imageOrientation: 'from-image' })"));
-  assert.ok(app.includes('<ImageAdjuster') && read('components/reader-profile-editor.js').includes('aspect={BANNER_ASPECT}'));
-  // The picker, the settings preview, the profile page and the Android app share one banner shape,
-  // so the chosen crop is what everyone sees.
-  const aspect = read('components/reader-profile-editor.js').match(/export const BANNER_ASPECT = ([\d.]+);/)[1];
+  assert.ok(app.includes('<ImageAdjuster') && read('components/reader-profile-editor.js').includes('aspect={bannerRatio}'));
+  // The picker and the preview copy the public banner's height rule, so the chosen crop is what visitors see.
   const css = read('app/app-consistency.css');
-  assert.match(css, new RegExp(String.raw`\.profile-banner \{[^}]*aspect-ratio:${aspect};`));
-  assert.match(css, new RegExp(String.raw`\.profile-banner-preview \{[^}]*aspect-ratio:${aspect};`));
+  assert.ok(css.includes('.profile-banner { position:relative; height:clamp(150px, 26vw, 280px);'));
+  assert.ok(css.includes('@media (min-width: 801px) { .profile-banner { height:clamp(180px, 31.2vw, 336px); } }'));
+  assert.ok(read('components/reader-profile-editor.js').includes('width >= 801 ? Math.min(336, Math.max(180, width * 0.312)) : Math.min(280, Math.max(150, width * 0.26))'));
   assert.ok(!app.includes("if (file.size > 8 * 1024 * 1024) throw new Error(t('profileImageTooLarge'));"));
 });
 

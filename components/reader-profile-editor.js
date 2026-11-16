@@ -11,9 +11,6 @@ import { ProfileCover } from '@/components/reader-profile';
 
 // Favourite books on a profile; the database allows the same number (profiles_favorites_limit).
 export const FAVORITES_LIMIT = 8;
-// Banner shape everywhere (the .profile-banner CSS and the Android app use the same 2.5:1), so the
-// part of the photo chosen in the picker is exactly what the profile page shows.
-export const BANNER_ASPECT = 2.5;
 
 // Banners are scaled down and re-encoded in the browser so uploads stay small.
 async function bannerBlob(file) {
@@ -30,6 +27,28 @@ async function bannerBlob(file) {
   return blob;
 }
 
+// The public banner (.profile-banner) fills the page width and is clamp(150px, 26vw, 280px) tall on
+// phones, clamp(180px, 31.2vw, 336px) on computers, so
+// its shape depends on the screen. The picker and the preview copy that shape, so the photo is cropped
+// the way visitors on this screen size see it.
+function publicBannerRatio() {
+  const width = window.innerWidth;
+  const sidePadding = Math.min(40, Math.max(16, width * 0.03));
+  const height = width >= 801 ? Math.min(336, Math.max(180, width * 0.312)) : Math.min(280, Math.max(150, width * 0.26));
+  return (width - 2 * sidePadding) / height;
+}
+
+function usePublicBannerRatio() {
+  const [ratio, setRatio] = useState(2.5);
+  useEffect(() => {
+    const update = () => setRatio(publicBannerRatio());
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+  return ratio;
+}
+
 /**
  * Loads your own profile page details and keeps the edits until they are saved.
  * Returns { ready, dirty, save, reset, bannerField, fields }: the banner and the other fields to show, `save()` resolves to true or false.
@@ -44,6 +63,7 @@ export function useProfileDetailsEditor({ username, supabase, t }) {
   const [adjustingBanner, setAdjustingBanner] = useState(null);
   const [query, setQuery] = useState('');
   const [picking, setPicking] = useState(false);
+  const bannerRatio = usePublicBannerRatio();
   const [results, setResults] = useState([]);
   const [searchedFor, setSearchedFor] = useState('');
   const [error, setError] = useState('');
@@ -132,7 +152,7 @@ export function useProfileDetailsEditor({ username, supabase, t }) {
       <div className="profile-banner-field">
         <span className="profile-field-label">{t('profileBanner')}</span>
         {/* Change and Remove sit inside the photo, over the same dark fade the public banner has. */}
-        <div className={`profile-banner-preview${currentBanner ? ' has-image' : ''}`} style={currentBanner ? { backgroundImage: `url("${currentBanner}")` } : undefined}>
+        <div className={`profile-banner-preview${currentBanner ? ' has-image' : ''}`} style={{ aspectRatio: String(bannerRatio), ...(currentBanner ? { backgroundImage: `url("${currentBanner}")` } : {}) }}>
           {!currentBanner && <small>{t('profileBannerEmpty')}</small>}
           <div className="profile-banner-actions">
             <label title={t(currentBanner ? 'profileBannerChange' : 'profileBannerAdd')}><ImagePlus size={18} /><input aria-label={t(currentBanner ? 'profileBannerChange' : 'profileBannerAdd')} type="file" accept="image/*" onChange={(event) => { pickBanner(event.target.files?.[0]); event.target.value = ''; }} /></label>
@@ -142,7 +162,7 @@ export function useProfileDetailsEditor({ username, supabase, t }) {
             <ImageAdjuster
               file={adjustingBanner}
               shape="banner"
-              aspect={BANNER_ASPECT}
+              aspect={bannerRatio}
               outputWidth={1800}
               title={t('adjustBannerTitle')}
               onCancel={() => setAdjustingBanner(null)}
