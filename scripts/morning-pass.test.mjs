@@ -174,7 +174,7 @@ test('computers: header with round search, chips, side bar; search suggests and 
   assert.ok(app.includes('<DesktopHeader') && app.includes('<SideNav') && app.includes('chips={<DesktopChips groups={deskChipGroups} t={t} />}'));
   assert.ok(desk.includes('className="side-nav-item side-nav-settings"') && desk.includes('setShown((count) => count + 5)'));
   assert.ok(search.includes("if (event.key === 'Enter') {") && search.includes('onSubmit(value);'));
-  assert.ok(app.includes('onSubmit: (value) => setSearchText(value.trim()),') && app.includes('if (found.length === 6) break;'));
+  assert.ok(app.includes('onSubmit: (value) => setSearchText(value.trim()),') && search.includes('if (found.length === 6) break;'));
   assert.ok(consistency.includes('.has-desk .toolbar-dock { display:none; }') && consistency.includes('.desk-top, .side-nav { display:none; }'));
   assert.ok(consistency.includes('.social-friend-menu.dropdown-popover button { display:flex; justify-content:flex-start;'));
 });

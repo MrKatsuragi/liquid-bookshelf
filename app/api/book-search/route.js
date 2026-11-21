@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import {
   buildCoverCandidates,
   countLanguages,
@@ -12,7 +12,8 @@ import { countryDefaultLanguage, normalizeCountryCode } from '@/lib/book-search/
 import { detectIdentifier } from '@/lib/book-search/identifier';
 import { providerLabels } from '@/lib/book-search/provider-registry';
 import { buildSearchContext } from '@/lib/book-search/query';
-import { canCacheDiscovery, discoverBooks } from '@/lib/book-search/search-service';
+import { discoverBooks, discoveryCacheHours } from '@/lib/book-search/search-service';
+import { beforeDeadline, stagedAttempts } from '@/lib/book-search/staged-attempts';
 import { normalizeSearchText } from '@/lib/book-search/text';
 import { authorSuggestions, fieldSearchUnavailable, titleSuggestions } from '@/lib/book-search/field-adapters';
 import { readBookMetadataCache, writeBookMetadataCache } from '@/lib/server/book-metadata-cache';
@@ -27,6 +28,10 @@ const resultLimits = { fast: 18, deep: 40 };
 // Longest search text accepted; longer input is cut (no real title or author is this long).
 const maxInputLength = 200;
 const maxMemoryEntries = 300;
+// Once some books are found, the follow-up searches (language, general) get this long from the
+// start of the request; a slower one finishes in the background and fills the cache for next
+// time (user choice 2026-11-21: 2.5 s).
+const answerBudgetMs = 2500;
 // Typing in the title and author boxes searches as you go, so this leaves plenty of room.
 const perIp = createRateLimiter({ limit: 90, windowMs: 60 * 1000 });
 
@@ -104,9 +109,18 @@ export async function GET(request) {
   try {
     const pool = new Map();
     let discovery = null, normalizedCandidates = [], ranked = [], fieldResults = [];
-    for (const [index, [cacheKey, attemptContext]] of attempts.entries()) {
+    // A slow first answer (over 0.6 s) starts the language and general searches at once instead
+    // of one after another; a quick one keeps them waiting as before (user choice 2026-11-21).
+    const staged = stagedAttempts(attempts.length, (index) => discoverWithCache(...attempts[index]));
+    for (const index of attempts.keys()) {
       if (index > 0 && fieldResults.length >= 3) break;
-      const next = await discoverWithCache(cacheKey, attemptContext);
+      const next = index > 0 && fieldResults.length > 0
+        ? await beforeDeadline(staged.get(index), startedAt + answerBudgetMs)
+        : await staged.get(index);
+      if (!next) {
+        after(() => staged.settled());
+        break;
+      }
       if (index === 0 && field && fieldSearchUnavailable(next)) throw new Error('Field providers unavailable');
       discovery = discovery
         ? { ...discovery, groups: [...discovery.groups, ...next.groups], rawRecordCount: discovery.rawRecordCount + next.rawRecordCount }
@@ -119,6 +133,7 @@ export async function GET(request) {
       const languageResults = filterByEditionLanguage(ranked, context.languageFilter);
       fieldResults = field === 'title' ? titleSuggestions(languageResults, searchInput) : field === 'author' ? authorSuggestions(languageResults, searchInput) : languageResults;
     }
+    staged.stop();
     discovery = { ...discovery, candidates: normalizedCandidates };
     const languageCounts = countLanguages(normalizedCandidates);
     const filtered = fieldResults
@@ -169,12 +184,12 @@ async function discoverWithCache(cacheKey, context) {
   }
 
   const discovery = await discoverBooks(context);
-  const cacheable = canCacheDiscovery(discovery);
+  const ttlHours = discoveryCacheHours(discovery, { isbn: Boolean(context.isbn) });
   if (!context.field || !fieldSearchUnavailable(discovery)) {
     memoryCache.set(cacheKey, { createdAt: Date.now(), discovery });
     capMap(memoryCache, maxMemoryEntries);
   }
-  if (cacheable) {
+  if (ttlHours > 0) {
     await writeBookMetadataCache({
       cacheKey,
       lookupType: context.isbn ? 'isbn' : 'query',
@@ -183,7 +198,7 @@ async function discoverWithCache(cacheKey, context) {
       isbn13: context.isbn13,
       candidates: discovery.candidates,
       providers: diagnosticProviders(discovery.groups),
-      ttlHours: context.isbn ? 24 * 30 : 24,
+      ttlHours,
     });
   }
   return { ...discovery, cached: false };

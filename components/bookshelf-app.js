@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { createLocalObjectUrl, revokeLocalObjectUrl } from '@/lib/ui/local-object-urls';
 import Link from 'next/link';
@@ -71,6 +71,7 @@ import { Avatar, Cover, PrivateCoverCacheContext, SocialAvatar } from '@/compone
 import { AppLogo, OAuthButtons, PasswordField, RecoveryPage, UsernameInput, UsernameSetupPrompt } from '@/components/account-forms';
 import { BulkActionBar, FilterSheet, InteractionDebugPanel, PinnedToolbar, ReleaseSplash } from '@/components/library-panels';
 import { Badges, BookCard } from '@/components/book-card';
+import { bookSearchText } from '@/lib/library-search-text';
 import { AccountMenu } from '@/components/account-menu';
 import { BookModal, LendingDialog } from '@/components/book-modal';
 import { ProfileModal } from '@/components/profile-modal';
@@ -203,8 +204,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const [activeTab, setActiveTab] = useState('all');
   const [readFilter, setReadFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
-  // The search box's text; the page is filtered by searchText, set on Enter or the magnifier.
-  const [searchDraft, setSearchDraft] = useState('');
+  // The page is filtered by searchText, set on Enter or the magnifier. The box's own typed text
+  // lives in LibrarySearch, so typing doesn't redraw the whole app.
   const [sideNavOpen, setSideNavOpen] = useState(false);
   const [sortBy, setSortBy] = useState('recent');
   const [searchText, setSearchText] = useState('');
@@ -3261,17 +3262,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     return lockBodyScroll();
   }, [modal, feedbackModal, updateSplashOpen, tourActive, lendingRequest, confirmRequest]);
   const displayBooks = useMemo(() => [...books, ...social.suggested], [books, social.suggested]);
-  // Search suggestions: up to six of your books whose title or author holds the typed text.
-  const searchSuggestions = useMemo(() => {
-    const needle = normalizeSearchText(searchDraft);
-    if (!needle) return [];
-    const found = [];
-    for (const book of displayBooks) {
-      if (normalizeSearchText(`${book.title || ''} ${book.author || ''}`).includes(needle)) found.push(book);
-      if (found.length === 6) break;
-    }
-    return found;
-  }, [displayBooks, searchDraft]);
   // Computers: the chip row under the header (Sort, Read / Unread, ownership, View).
   const deskChipGroups = [
     { id: 'sort', tour: 'sort', label: t('sort'), options: localizedSortOptions.map(([value, label]) => ({ value, label, active: sortBy === value })), onChoose: setSortBy },
@@ -3295,11 +3285,10 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       .sort((a, b) => (social.state.lastActivity?.[b.id] || '').localeCompare(social.state.lastActivity?.[a.id] || '') || (a.username || '').localeCompare(b.username || ''));
   }, [social.active, social.state.friends, social.state.users, social.state.lastActivity]);
   const searchProps = {
-    value: searchDraft,
-    onChange: (value) => { setSearchDraft(value); if (!value.trim()) setSearchText(''); },
+    books: displayBooks,
+    onEmpty: () => setSearchText(''),
     onSubmit: (value) => setSearchText(value.trim()),
-    onClear: () => { setSearchDraft(''); setSearchText(''); },
-    suggestions: searchSuggestions,
+    onClear: () => setSearchText(''),
     onPick: (book) => openBookDetail(book),
     renderCover: (book) => <Cover book={book} />,
     placeholder: t('searchBooks'),
@@ -3309,23 +3298,33 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const libraryViewRef = useRef(null);
   useReorderAnimation(libraryViewRef, `${sortBy}|${activeTab}|${readFilter}|${typeFilter}`);
 
+  // What a shelf card's buttons do. The cards only redraw when their own book or state changes
+  // (see LibraryBookCard), so they call through this ref, which always holds this render's
+  // functions; a card that skipped a redraw can never act on old state.
+  const cardActions = useRef(null);
+  useLayoutEffect(() => {
+    cardActions.current = {
+      toggleMenu: (book) => { setFilterMenuOpen(false); setAccountMenuOpen(false); setOpenMenuId((current) => (current === book.id ? null : book.id)); },
+      open: (book) => openBookDetail(book),
+      edit: (book) => openBookEditor(book),
+      delete: (book) => {
+        if (!book.preview_suggested) { deleteBook(book.id); return; }
+        setOpenMenuId(null);
+        setConfirmRequest({ title: t('confirmDelete'), message: t('confirmDeleteMessage'), confirmLabel: t('delete'), danger: true, onConfirm: () => { setConfirmRequest(null); social.act({ type: 'delete-suggested', id: book.id }); } });
+      },
+      status: (book, status) => (book.preview_suggested ? social.act({ type: 'mark-owned', id: book.id }) : updateBookStatus(book, status)),
+      readStatus: (book, isRead) => (book.preview_suggested ? social.act({ type: 'mark-read', id: book.id, value: isRead }) : updateReadStatus(book, isRead)),
+      share: (book) => social.open({ kind: 'share', book }),
+      findCover: (book) => findSingleCover(book),
+      select: (book) => toggleSelection(book.id),
+      enterSelection: (book) => { setOpenMenuId(null); setSelectionMode(true); setSelectedIds(new Set([book.id])); },
+    };
+  });
+
   const visibleBooks = useMemo(() => {
     const needle = normalizeSearchText(searchText);
     const filtered = displayBooks.filter((book) => {
-      const searchableText = [
-        book.title,
-        book.author,
-        book.language,
-        book.publisher,
-        book.publication_year,
-        book.isbn,
-        book.is_read ? 'read' : 'unread',
-        ...book.tags.map((tag) => tag.name.replace(/^meta:/i, '')),
-        ...book.categories.map((category) => category.name),
-      ].join(' ');
-      const matchesSearch =
-        !needle ||
-        normalizeSearchText(searchableText).includes(needle);
+      const matchesSearch = !needle || bookSearchText(book).includes(needle);
       const matchesTab =
         activeTab === 'all' ||
         (activeTab === 'lent' && book.status === 'lent') ||
@@ -3965,29 +3964,16 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             {!loading &&
               !libraryLoadError &&
               visibleBooks.slice(0, bookLimit).map((book, index) => (
-                <BookCard
+                <LibraryBookCard
                   key={book.id}
                   index={index}
                   book={book}
-                  readOnly={false}
                   viewMode={viewMode}
                   menuOpen={openMenuId === book.id}
-                  onToggleMenu={() => { setFilterMenuOpen(false); setAccountMenuOpen(false); setOpenMenuId(openMenuId === book.id ? null : book.id); }}
-                  onOpen={() => openBookDetail(book)}
-                  onEdit={() => openBookEditor(book)}
-                  onDelete={book.preview_suggested ? () => {setOpenMenuId(null);setConfirmRequest({title:t('confirmDelete'),message:t('confirmDeleteMessage'),confirmLabel:t('delete'),danger:true,onConfirm:()=>{setConfirmRequest(null);social.act({type:'delete-suggested',id:book.id});}});} : () => deleteBook(book.id)}
-                  onStatus={(status) => book.preview_suggested ? social.act({ type: 'mark-owned', id: book.id }) : updateBookStatus(book, status)}
-                  onReadStatus={(isRead) => book.preview_suggested ? social.act({ type: 'mark-read', id: book.id, value: isRead }) : updateReadStatus(book, isRead)}
-                  onShare={social.active ? () => social.open({ kind: 'share', book }) : undefined}
-                  onFindCover={() => findSingleCover(book)}
+                  canShare={social.active}
                   selectionMode={selectionMode}
                   selected={selectedIds.has(book.id)}
-                  onSelect={() => toggleSelection(book.id)}
-                  onEnterSelection={() => {
-                    setOpenMenuId(null);
-                    setSelectionMode(true);
-                    setSelectedIds(new Set([book.id]));
-                  }}
+                  actions={cardActions}
                   t={t}
                 />
               ))}
@@ -4335,6 +4321,30 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
 // Books per page in the library: fewer on phones (memory and scrolling), more on computers.
 // Long libraries show this many books at a time (then "Show more"), the same on every screen,
 // so the footer stays within reach.
+// One book on the library shelf. memo() skips the redraw unless this card's own props change
+// (its book, view, menu, selection, language), so typing in the search box or opening one
+// book's menu no longer redraws every card. The buttons go through `actions`, a ref the app
+// refreshes after every render, so they always use the current state.
+const LibraryBookCard = memo(function LibraryBookCard({ book, actions, canShare, ...props }) {
+  return (
+    <BookCard
+      {...props}
+      book={book}
+      readOnly={false}
+      onToggleMenu={() => actions.current.toggleMenu(book)}
+      onOpen={() => actions.current.open(book)}
+      onEdit={() => actions.current.edit(book)}
+      onDelete={() => actions.current.delete(book)}
+      onStatus={(status) => actions.current.status(book, status)}
+      onReadStatus={(isRead) => actions.current.readStatus(book, isRead)}
+      onShare={canShare ? () => actions.current.share(book) : undefined}
+      onFindCover={() => actions.current.findCover(book)}
+      onSelect={() => actions.current.select(book)}
+      onEnterSelection={() => actions.current.enterSelection(book)}
+    />
+  );
+});
+
 function bookPageSize() {
   return 120;
 }

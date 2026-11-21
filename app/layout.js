@@ -3,6 +3,7 @@ import './feedback.css';
 import './book-experience.css';
 import './social-preview.css';
 import './app-consistency.css';
+import { SpeedInsights } from '@vercel/speed-insights/next';
 
 export const metadata = {
   title: 'Liquid Bookshelf',
@@ -44,7 +45,7 @@ export default function RootLayout({ children }) {
         {supabaseOrigin && <link rel="dns-prefetch" href={supabaseOrigin} />}
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body>{children}</body>
+      <body>{children}<SpeedInsights /></body>
     </html>
   );
 }

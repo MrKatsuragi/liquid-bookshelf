@@ -1,18 +1,51 @@
 'use client';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Search, X } from 'lucide-react';
+import { normalizeSearchText } from '@/lib/book-search/text';
+import { bookTitleAuthorText } from '@/lib/library-search-text';
+
+// The typed text lives here, not in the app: each keystroke then redraws only the search boxes
+// and their suggestions instead of the whole library page. The computer and phone boxes are both
+// on the page (CSS shows one), so they share this one text and stay in step when the window is
+// resized. The page itself is only filtered on Enter, the magnifier or "Search for …".
+let draftText = '';
+const draftListeners = new Set();
+function setDraftText(value) {
+  if (value === draftText) return;
+  draftText = value;
+  for (const listener of draftListeners) listener();
+}
+function subscribeDraft(listener) {
+  draftListeners.add(listener);
+  return () => draftListeners.delete(listener);
+}
+const readDraft = () => draftText;
+const readServerDraft = () => '';
 
 // The library search. Typing shows up to six matching books under the box (like the Add Book
 // search); Enter or the magnifier filters the whole page by the text, and picking a suggestion
 // opens that book. Computers get a round bar with the magnifier as a button on its right;
 // phones keep the toolbar's box with the icon on the left (the keyboard's Search key applies it).
-export function LibrarySearch({ variant = 'mobile', value, onChange, onSubmit, onClear, suggestions = [], onPick, renderCover, placeholder, t, tour = 'search' }) {
+export function LibrarySearch({ variant = 'mobile', books = [], onEmpty, onSubmit, onClear, onPick, renderCover, placeholder, t, tour = 'search' }) {
+  const value = useSyncExternalStore(subscribeDraft, readDraft, readServerDraft);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const root = useRef(null);
   const input = useRef(null);
   const listId = useId();
   const shown = open && value.trim().length > 0;
+  // Up to six of your books whose title or author holds the typed text. Only the open box
+  // looks (the hidden one on the other screen size skips the work).
+  const suggestions = useMemo(() => {
+    const needle = shown ? normalizeSearchText(value) : '';
+    if (!needle) return [];
+    const found = [];
+    for (const book of books) {
+      if (bookTitleAuthorText(book).includes(needle)) found.push(book);
+      if (found.length === 6) break;
+    }
+    return found;
+  }, [books, shown, value]);
   useEffect(() => { setActive(-1); }, [value]);
   useEffect(() => {
     if (!shown) return undefined;
@@ -42,13 +75,13 @@ export function LibrarySearch({ variant = 'mobile', value, onChange, onSubmit, o
   }
   const clear = (
     value && <button type="button" className="search-clear" aria-label={t('clearSearch')} title={t('clearSearch')}
-      onClick={() => { onClear(); setOpen(false); input.current?.focus(); }}><X size={16} /></button>
+      onClick={() => { setDraftText(''); onClear(); setOpen(false); input.current?.focus(); }}><X size={16} /></button>
   );
   const field = (
     <input
       ref={input}
       value={value}
-      onChange={(event) => { onChange(event.target.value); setOpen(true); }}
+      onChange={(event) => { const next = event.target.value; setDraftText(next); if (!next.trim()) onEmpty?.(); setOpen(true); }}
       onFocus={() => setOpen(true)}
       onKeyDown={keyDown}
       placeholder={placeholder}
