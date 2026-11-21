@@ -6,6 +6,7 @@ import io.github.jan.supabase.auth.auth
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.forms.FormBuilder
 import io.ktor.client.request.forms.MultiPartFormDataContent
@@ -39,7 +40,7 @@ class ApiError(val status: Int, message: String) : Exception(message)
 object SiteApi {
     private val http = HttpClient(OkHttp) {
         expectSuccess = false
-        install(HttpTimeout) { requestTimeoutMillis = 45_000; connectTimeoutMillis = 15_000 }
+        install(HttpTimeout) { requestTimeoutMillis = 20_000; connectTimeoutMillis = 10_000 }
     }
 
     /**
@@ -107,7 +108,8 @@ object SiteApi {
         }
 
     suspend fun postMultipart(path: String, parts: FormBuilder.() -> Unit): JsonElement =
-        call(HttpMethod.Post, path) { setBody(MultiPartFormDataContent(formData(parts))) }
+        // Photo uploads get longer than other calls: a slow phone network can need more than 20 s.
+        call(HttpMethod.Post, path) { timeout { requestTimeoutMillis = 60_000 }; setBody(MultiPartFormDataContent(formData(parts))) }
 
     /** Absolute URL for an image served by the website (the image loader adds the cookie itself). */
     fun url(path: String): String = if (path.startsWith("http")) path else Config.SITE + path

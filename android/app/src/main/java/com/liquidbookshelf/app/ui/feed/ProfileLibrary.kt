@@ -126,7 +126,7 @@ private fun openBook(own: Boolean, b: ProfileBook, cover: String?) {
 
 /** Favourites: up to 8 covers, four per row on phones. */
 fun LazyListScope.favoriteRows(owner: String, own: Boolean, favorites: List<ProfileBook>) {
-    items(favorites.chunked(4)) { row ->
+    items(favorites.chunked(4), key = { row -> "fav:" + row.first().id }) { row ->
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { b ->
                 val url = coverFor(owner, b)
@@ -181,7 +181,7 @@ fun LazyListScope.libraryItems(
             ProfileSearchBox(state.search, { state.search = it }, t("profileSearchBooks"))
         }
     }
-    items(state.books.chunked(3)) { row ->
+    items(state.books.chunked(3), key = { row -> "lib:" + row.first().id }) { row ->
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             row.forEach { b ->
                 val url = coverFor(owner, b)
