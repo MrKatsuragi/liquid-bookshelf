@@ -115,3 +115,12 @@ test('a new rating updates the summary immediately and can be undone', () => {
   assert.ok(write.indexOf('setRating(value.rating || null); setData') < write.indexOf("fetch('/api/community'"), 'rating shows before the request');
   assert.match(write, /setRating\(previousRating\)/, 'a failed save restores the previous rating');
 });
+
+test('one account can post at most 5 comments a minute; ratings are not limited', () => {
+  const route = readFileSync(new URL('../app/api/community/route.js', import.meta.url), 'utf8');
+  assert.match(route, /const commentsPerUser = createRateLimiter\(\{ limit: 5, windowMs: 60 \* 1000 \}\);/);
+  const post = route.slice(route.indexOf('export async function POST'));
+  const check = post.indexOf("input.action === 'comment' && commentsPerUser.hit(user.id)");
+  assert.ok(check > 0 && check < post.indexOf(".from('public_book_comments').insert"), 'limit runs before the comment is saved');
+  assert.ok(check > post.indexOf('if (!user)'), 'limit is per signed-in account');
+});

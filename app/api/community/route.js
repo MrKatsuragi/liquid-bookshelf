@@ -4,8 +4,11 @@ import { feedbackSession } from '@/lib/server/feedback-session';
 import { canonicalBook, previewDemoAllowed, safePublicProfile, validRating } from '@/lib/community/model';
 import { communityAvatars } from '@/lib/server/community-avatars';
 import { CommunityInputError, readCommunityBody, sameCommunityOrigin } from '@/lib/community/request';
+import { createRateLimiter } from '@/lib/server/rate-limit';
 
 export const runtime = 'nodejs';
+// One account can't flood a book's comments: 5 a minute (kept per server instance, a backstop).
+const commentsPerUser = createRateLimiter({ limit: 5, windowMs: 60 * 1000 });
 
 // On wherever the server flag is set, Production included (v3.0.0).
 
@@ -180,6 +183,9 @@ export async function POST(request) {
     if (input.action === 'rating' ? !validRating(input.rating) : input.action !== 'comment' || typeof input.body !== 'string' || !input.body.trim() || input.body.trim().length > 1000) return json({
       error: 'Invalid rating or comment.'
     }, 400);
+    if (input.action === 'comment' && commentsPerUser.hit(user.id)) return json({
+      error: 'You are commenting too quickly. Please wait a moment.'
+    }, 429);
     let found = await client.from('public_book_entities').select('id').eq('canonical_key', entity.canonical_key).maybeSingle();
     if (found.error) throw found.error;
     if (input.action === 'rating' && input.rating === 0) {
