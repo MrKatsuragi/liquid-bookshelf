@@ -4,6 +4,25 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
+## v4.1.1 — Speed & Security
+
+### Changed
+
+- Typing in the library search box no longer redraws the whole library, so it
+  stays instant with thousands of books; book menus open faster too.
+- Book search (Add Book) answers in about 2 seconds instead of about 5: when the
+  first search is slow, the language and general searches start at once, the
+  answer waits at most 2.5 seconds once books are found, and partial results are
+  remembered for an hour.
+- Vercel Speed Insights measures how fast pages load for readers.
+
+### Security
+
+- Next.js 16.4.5 and minimatch 11.0.10 (fixes published security advisories).
+- An account can post at most 5 comments a minute.
+
+---
+
 ## v4.1.0 — Profile & Account
 
 ### Changed
