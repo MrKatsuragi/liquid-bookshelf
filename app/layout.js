@@ -4,6 +4,11 @@ import './book-experience.css';
 import './social-preview.css';
 import './app-consistency.css';
 import { SpeedInsights } from '@vercel/speed-insights/next';
+import { Newsreader, Public_Sans } from 'next/font/google';
+
+// Self-hosted at build time; latin-ext covers Turkish and German letters.
+const displayFont = Newsreader({ subsets: ['latin', 'latin-ext'], axes: ['opsz'], style: ['normal', 'italic'], variable: '--font-newsreader', display: 'swap' });
+const uiFont = Public_Sans({ subsets: ['latin', 'latin-ext'], variable: '--font-public-sans', display: 'swap' });
 
 export const metadata = {
   title: 'Liquid Bookshelf',
@@ -37,7 +42,7 @@ const supabaseOrigin = (() => {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={`${displayFont.variable} ${uiFont.variable}`} suppressHydrationWarning>
       <head>
         {/* Open the connection to Supabase while the page is still loading, so sign-in
             checks and the first library request don't wait for DNS and TLS. */}

@@ -70,7 +70,7 @@ test('editor: Language, Media type and Year share a row on wide screens; covers 
 
 test('one heading style and one top-bar button style everywhere', () => {
   const consistency = readFileSync(new URL('../app/app-consistency.css', import.meta.url), 'utf8');
-  assert.ok(consistency.includes(':where(h1, h2, h3, h4) { font-family: inherit; font-weight: 700; }'));
+  assert.ok(consistency.includes(':where(h1, h2, h3, h4) { font-family: var(--font-display); font-weight: 700; }'));
   assert.ok(consistency.includes(':is(.toolbar, .profile-topbar) :is(button, a) { font-family: inherit; font-weight: 600; }'));
   assert.ok(!/legal-card h1[^}]*Georgia/.test(consistency));
   assert.ok(!/font-weight:800/.test(consistency.slice(consistency.indexOf('/* Reader profile page'))));
