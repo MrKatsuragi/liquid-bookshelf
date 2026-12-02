@@ -5,7 +5,6 @@ import { createPortal } from 'react-dom';
 import { observeTitleVisibility } from '@/lib/ui/viewport-observer';
 import { useFloatingMenu } from './use-floating-menu';
 import {
-  BookOpen,
   CheckCircle2,
   CheckSquare,
   Circle,
@@ -14,9 +13,9 @@ import {
   Share2,
   Square,
   Trash2,
-  UserRound,
 } from 'lucide-react';
 import { lightHaptic } from '@/lib/ui/haptic';
+import { inferEditionLanguage } from '@/lib/book-search/text';
 import { Cover } from '@/components/book-cover';
 import { isMetadataTag } from '@/lib/library-helpers';
 
@@ -186,14 +185,14 @@ export function BookCard({
         {viewMode === 'list' ? (
           <>
             <div className="list-title-line">
-              <h2>{book.title}</h2>
+              <h2 lang={inferEditionLanguage(book) || undefined}>{book.title}</h2>
               <span className="list-author">- {book.author}</span>
             </div>
             <Badges book={book} compact t={t} />
           </>
         ) : (
           <>
-            {viewMode === 'cover' ? <MarqueeBookTitle title={book.title} /> : <h2>{book.title}</h2>}
+            {viewMode === 'cover' ? <MarqueeBookTitle title={book.title} /> : <h2 lang={inferEditionLanguage(book) || undefined}>{book.title}</h2>}
             <p>{book.author}</p>
             <Badges book={book} t={t} />
           </>
@@ -253,7 +252,7 @@ export function Badges({ book, compact = false, detail = false, readOnly = false
   const visibleTags = (Array.isArray(book.tags) ? book.tags : []).map(tag => typeof tag === 'string' ? { name: tag } : tag).filter((tag) => tag?.name && !isMetadataTag(tag.name));
   const shownTags = compact ? [] : visibleTags.slice(0, 3);
   const extraTagCount = compact ? 0 : visibleTags.length - shownTags.length;
-  const readLabel = <>{book.is_read ? <CheckCircle2 size={11} /> : <Circle size={11} />}{book.is_read ? t('read').toUpperCase() : t('unread').toUpperCase()}</>;
+  const readLabel = book.is_read ? t('read') : t('unread');
   const mediaLabelKey = mediaTypeLabelKeys[book.media_type];
   return (
     <div className="badges">
@@ -261,16 +260,16 @@ export function Badges({ book, compact = false, detail = false, readOnly = false
           accident on phones. Read/Unread lives in the hold menu and Book Detail. */}
       <span className={book.is_read ? 'badge read' : 'badge unread'}>{readLabel}</span>
       {readOnly ? null : <>
-      {mediaLabelKey && <span className="badge media">{t(mediaLabelKey).toUpperCase()}</span>}
+      {mediaLabelKey && <span className="badge media">{t(mediaLabelKey)}</span>}
       {(book.preview_suggested || book.status === 'suggested') && <span className="badge suggested">{t('socialSuggested')}</span>}
       {book.status === 'borrowed' && (
         <span className="badge borrowed">
-          <BookOpen size={11} /> {t('borrowed').toUpperCase()}
+          {t('borrowed')}
         </span>
       )}
       {book.status === 'lent' && (
         <span className="badge lent">
-          <UserRound size={11} /> {detail ? t('lent').toUpperCase() : t('lentTo').toUpperCase()} {!detail && book.lent_to}
+          {detail ? t('lent') : t('lentTo')} {!detail && book.lent_to}
         </span>
       )}
       {shownTags.map((tag) => (
