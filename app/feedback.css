@@ -2,25 +2,25 @@
 .feedback-shell {
   width: min(1140px, calc(100% - 32px));
   margin: 0 auto;
-  padding: 28px 0 64px;
+  padding: var(--space-9) 0 var(--space-12);
 }
 /* The owner page uses the whole window, with a small gutter. */
 .feedback-admin-shell {
   width: auto;
   margin: 0;
-  padding: 24px clamp(16px, 2.5vw, 32px) 64px;
+  padding: var(--space-8) clamp(var(--space-6), 2.5vw, var(--space-9)) var(--space-12);
 }
 .feedback-back {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-3);
   color: inherit;
   text-decoration: none;
-  margin-bottom: 25px;
+  margin-bottom: var(--space-8);
   font-size: var(--text-md);
 }
 .feedback-panel {
-  padding: clamp(20px, 4vw, 38px);
+  padding: clamp(var(--space-7), 4vw, var(--space-10));
   border-radius: var(--radius-lg);
 }
 .feedback-eyebrow {
@@ -28,20 +28,20 @@
   font-weight: 600;
   letter-spacing: 0.14em;
   opacity: 0.65;
-  margin: 16px 0 9px;
+  margin: var(--space-6) 0 var(--space-4);
 }
 .feedback-shell h1 {
   font-size: clamp(25px, 4vw, 36px);
   letter-spacing: -0.04em;
   line-height: 1.12;
-  margin: 0 0 14px;
+  margin: 0 0 var(--space-6);
 }
 .feedback-intro {
   font-size: var(--text-md);
   line-height: 1.7;
   opacity: 0.75;
   max-width: 520px;
-  margin-bottom: 26px;
+  margin-bottom: var(--space-8);
 }
 .feedback-emblem {
   display: grid;
@@ -64,12 +64,12 @@
   margin: 0;
   min-width: 0;
   display: grid;
-  gap: 20px;
+  gap: var(--space-7);
 }
 .feedback-form label,
 .feedback-filters label {
   display: grid;
-  gap: 9px;
+  gap: var(--space-4);
   font-size: var(--text-md);
   font-weight: 600;
 }
@@ -86,7 +86,7 @@
 .feedback-filters select {
   width: 100%;
   min-height: 46px;
-  padding: 12px 14px;
+  padding: var(--space-5) var(--space-6);
   border: 1px solid rgba(70, 95, 110, 0.22);
   border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.66);
@@ -99,15 +99,15 @@
   line-height: 1.55;
 }
 .feedback-form .feedback-file-input {
-  padding: 8px;
+  padding: var(--space-3);
   min-height: 48px;
   overflow: hidden;
   font-size: var(--text-md);
 }
 .feedback-file-input::file-selector-button {
   min-height: 34px;
-  margin-right: 10px;
-  padding: 0 12px;
+  margin-right: var(--space-4);
+  padding: 0 var(--space-5);
   border: 0;
   border-radius: var(--radius-sm);
   background: #132838;
@@ -140,13 +140,13 @@
 .feedback-error {
   color: #973b32;
   border-radius: var(--radius-md);
-  padding: 12px;
+  padding: var(--space-5);
   background: #f8e1df;
   font-size: var(--text-md);
 }
 .feedback-section-label {
   display: block;
-  padding: 8px 14px 3px;
+  padding: var(--space-3) var(--space-6) 3px;
   opacity: 0.6;
   font-size: var(--text-2xs);
   text-transform: uppercase;
@@ -160,44 +160,44 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-5);
 }
 /* Owner page: a left sidebar like a video site's — grouped rows, the open one filled. */
 .admin-layout {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
-  gap: 24px;
+  gap: var(--space-8);
   align-items: start;
-  margin-top: 8px;
+  margin-top: var(--space-3);
 }
 .admin-nav {
   position: sticky;
   top: 20px;
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 .admin-nav-group {
   display: grid;
   gap: 2px;
-  padding-bottom: 10px;
+  padding-bottom: var(--space-4);
 }
 .admin-nav-group + .admin-nav-group {
-  padding-top: 12px;
+  padding-top: var(--space-5);
   border-top: 1px solid rgba(70, 95, 110, 0.22);
 }
 .admin-nav-title {
-  margin: 0 0 6px;
-  padding: 0 12px;
+  margin: 0 0 var(--space-2);
+  padding: 0 var(--space-5);
   font-size: var(--text-md);
   font-weight: 600;
 }
 .admin-nav button {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--space-6);
   width: 100%;
   min-height: 42px;
-  padding: 0 12px;
+  padding: 0 var(--space-5);
   border: 0;
   border-radius: var(--radius-md);
   background: transparent;
@@ -216,7 +216,7 @@
 }
 .admin-nav-count {
   font-size: var(--text-xs);
-  padding: 2px 7px;
+  padding: 2px var(--space-3);
   border-radius: var(--radius-sm);
   background: #8faeb324;
 }
@@ -233,8 +233,8 @@
 .feedback-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  padding-bottom: 24px;
+  gap: var(--space-5);
+  padding-bottom: var(--space-8);
 }
 .feedback-filters label {
   flex: 1 1 130px;
@@ -246,15 +246,15 @@
 .feedback-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
-  gap: 14px;
+  gap: var(--space-6);
 }
 .feedback-card {
   display: grid;
-  gap: 10px;
+  gap: var(--space-4);
   text-align: left;
   border: 1px solid rgba(70, 95, 110, 0.18);
   border-radius: var(--radius-lg);
-  padding: 20px;
+  padding: var(--space-7);
   background: rgba(255, 255, 255, 0.4);
 }
 .feedback-card.ideas {
@@ -280,7 +280,7 @@
   opacity: 0.7;
 }
 .feedback-empty {
-  padding: 55px 0;
+  padding: var(--space-11) 0;
   text-align: center;
   opacity: 0.7;
 }
@@ -289,8 +289,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin-top: 24px;
+  gap: var(--space-5);
+  margin-top: var(--space-8);
 }
 .feedback-pagination span {
   margin-right: auto;
@@ -303,7 +303,7 @@
   overscroll-behavior: contain;
   border: 1px solid rgba(70, 95, 110, 0.25);
   border-radius: var(--radius-lg);
-  padding: clamp(20px, 4vw, 32px);
+  padding: clamp(var(--space-7), 4vw, var(--space-9));
   color: inherit;
   background: #f2f8fa;
 }
@@ -317,7 +317,7 @@
 .feedback-detail-metadata {
   display: grid;
   grid-template-columns: 135px 1fr;
-  gap: 10px;
+  gap: var(--space-4);
   font-size: var(--text-sm);
 }
 .feedback-detail-metadata dt {
@@ -328,7 +328,7 @@
   overflow-wrap: anywhere;
 }
 .feedback-detail-text {
-  margin: 24px 0;
+  margin: var(--space-8) 0;
 }
 .feedback-detail-text h3 {
   font-size: var(--text-sm);
@@ -348,11 +348,11 @@
 }
 .feedback-dialog details {
   font-size: var(--text-xs);
-  margin: 24px 0;
+  margin: var(--space-8) 0;
   overflow-wrap: anywhere;
 }
 .feedback-archive-confirm {
-  padding: 15px;
+  padding: var(--space-6);
   border: 1px solid #899ba855;
   border-radius: var(--radius-md);
 }
@@ -386,19 +386,19 @@
 @media (max-width: 760px) {
   .admin-layout {
     grid-template-columns: 1fr;
-    gap: 14px;
+    gap: var(--space-6);
   }
   .admin-nav {
     position: static;
     display: flex;
-    gap: 8px;
+    gap: var(--space-3);
     overflow-x: auto;
     scrollbar-width: none;
   }
   .admin-nav-group,
   .admin-nav-group + .admin-nav-group {
     display: flex;
-    gap: 8px;
+    gap: var(--space-3);
     padding: 0;
     border: 0;
   }
@@ -408,24 +408,24 @@
   .admin-nav button {
     width: auto;
     flex: none;
-    gap: 8px;
+    gap: var(--space-3);
     border: 1px solid rgba(70, 95, 110, 0.22);
     white-space: nowrap;
   }
 }
 @media (max-width: 600px) {
   .feedback-shell {
-    padding-top: 18px;
+    padding-top: var(--space-7);
   }
   .feedback-panel {
     border-radius: var(--radius-lg);
   }
   .feedback-detail-metadata {
     grid-template-columns: 1fr;
-    gap: 5px;
+    gap: var(--space-2);
   }
   .feedback-detail-metadata dd {
-    margin-bottom: 8px;
+    margin-bottom: var(--space-3);
   }
 }
 
@@ -444,8 +444,8 @@
 /* Both forms share one size: header and footer stay put, the fields scroll between them. */
 dialog.feedback-compose-dialog { height: min(780px, calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); min-height: 0; overflow: hidden; }
 dialog.feedback-compose-dialog .feedback-form { display: flex; height: 100%; flex-direction: column; }
-dialog.feedback-compose-dialog .feedback-form .feedback-fields { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 18px; }
-.feedback-form .feedback-fields label > span:first-child, .feedback-attachment-label { display: flex; align-items: baseline; gap: 8px; }
+dialog.feedback-compose-dialog .feedback-form .feedback-fields { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: var(--space-7); }
+.feedback-form .feedback-fields label > span:first-child, .feedback-attachment-label { display: flex; align-items: baseline; gap: var(--space-3); }
 .feedback-attachment-label { flex: 1 0 100%; font-size: var(--text-md); font-weight: 600; }
 .feedback-compose-dialog::backdrop {
   background: rgba(17, 33, 43, .32);
@@ -457,8 +457,8 @@ dialog.feedback-compose-dialog .feedback-form .feedback-fields { flex: 1 1 auto;
   z-index: 2;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px var(--app-panel-padding);
+  gap: var(--space-5);
+  padding: var(--space-6) var(--app-panel-padding);
   border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
   background: var(--app-panel-surface);
 }
@@ -467,8 +467,8 @@ dialog.feedback-compose-dialog .feedback-form .feedback-fields { flex: 1 1 auto;
 .feedback-compose-header p { margin: 3px 0 0; font-size: var(--text-md); line-height: 1.45; opacity: .78; }
 .feedback-compose-header .feedback-emblem { width: 40px; height: 40px; flex: 0 0 40px; border-radius: var(--radius-md); }
 .feedback-compose-header .feedback-close { position: static; flex: 0 0 44px; width: 44px; height: 44px; margin: 0; }
-.feedback-compose-dialog .feedback-form .feedback-fields { gap: 16px; padding: 18px var(--app-panel-padding) 6px; }
-.feedback-attachment { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.feedback-compose-dialog .feedback-form .feedback-fields { gap: var(--space-6); padding: var(--space-7) var(--app-panel-padding) var(--space-2); }
+.feedback-attachment { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
 .feedback-attachment > small { opacity: .7; font-size: var(--text-xs); }
 .feedback-form .feedback-file-button {
   position: relative;
@@ -476,8 +476,8 @@ dialog.feedback-compose-dialog .feedback-form .feedback-fields { flex: 1 1 auto;
   max-width: 100%;
   min-height: 44px;
   align-items: center;
-  gap: 8px;
-  padding: 0 14px;
+  gap: var(--space-3);
+  padding: 0 var(--space-6);
   border: 1px dashed color-mix(in srgb, currentColor 30%, transparent);
   border-radius: var(--radius-md);
   cursor: pointer;
@@ -494,14 +494,14 @@ dialog.feedback-compose-dialog .feedback-form .feedback-fields { flex: 1 1 auto;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
-  padding: 12px var(--app-panel-padding) calc(12px + env(safe-area-inset-bottom));
+  gap: var(--space-4);
+  padding: var(--space-5) var(--app-panel-padding) calc(var(--space-5) + env(safe-area-inset-bottom));
   border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
   background: var(--app-panel-surface);
 }
 .feedback-actions .feedback-error { flex: 1 0 100%; margin: 0; }
 .feedback-actions button { min-height: 44px; }
-.feedback-actions .feedback-submit { width: auto; padding: 0 18px; }
+.feedback-actions .feedback-submit { width: auto; padding: 0 var(--space-7); }
 @media (max-width: 600px) {
   dialog.feedback-compose-dialog {
     height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
@@ -520,6 +520,6 @@ dialog.feedback-compose-dialog .feedback-form .feedback-fields { flex: 1 1 auto;
 .feedback-discard-popup:not([open]) { display: none; }
 
 /* Themed selects in the feedback forms and admin filters: label above, field-styled trigger. */
-.feedback-select-field, .feedback-admin-select { display: grid; gap: 9px; min-width: 0; font-size: var(--text-md); font-weight: 600; }
+.feedback-select-field, .feedback-admin-select { display: grid; gap: var(--space-4); min-width: 0; font-size: var(--text-md); font-weight: 600; }
 .feedback-select-field .bookshelf-dropdown, .feedback-admin-select .bookshelf-dropdown { width: 100%; }
 .feedback-select-field .dropdown-trigger, .feedback-admin-select .dropdown-trigger { font-weight: 600; }

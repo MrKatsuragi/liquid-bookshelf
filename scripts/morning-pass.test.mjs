@@ -34,7 +34,7 @@ test('the feed clips sideways without becoming a scroll box', () => {
 
 test('Book Detail facts sit beside the cover and grow with it; Send is inside the comment box', () => {
   assert.ok(consistency.includes('--detail-fact-size:clamp(15px, calc(var(--detail-cover-w) * .066), 23px)'));
-  assert.ok(consistency.includes('column-gap:clamp(12px, 1.1vw, 16px);'));
+  assert.ok(consistency.includes('column-gap:clamp(var(--space-5), 1.1vw, var(--space-6));'));
   const book = read('app/book-experience.css');
   assert.ok(book.includes('.community-composer .community-send { position:absolute; right:5px; bottom:5px;'));
   assert.ok(book.includes('.community-composer-field textarea { padding-right:48px; }'));
