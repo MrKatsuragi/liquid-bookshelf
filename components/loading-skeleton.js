@@ -52,7 +52,7 @@ export function LibrarySkeleton({ label, cards = 8 }) {
         ))}
       </div>
       <div className="mobile-tabbar skeleton-tabbar" aria-hidden="true">
-        {[0, 1, 2, 3, 4].map((index) => <span key={index} className={index === 2 ? 'skeleton-block skeleton-tab-add' : 'skeleton-block skeleton-tab'} />)}
+        {[0, 1, 2, 3, 4].map((index) => <span key={index} className="skeleton-block skeleton-tab" />)}
       </div>
     </div>
   );
