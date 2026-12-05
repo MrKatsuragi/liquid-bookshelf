@@ -230,11 +230,42 @@ function BookMenu({ anchorRef, book, open, onToggle, onDelete, onStatus, onReadS
     event.stopPropagation();
     action();
   }
+  // Phones: the sheet follows a finger dragged down and closes past 80px (or a quick flick).
+  // A drag that started on a row does not also press it.
+  const drag = useRef(null);
+  function dragStart(event) {
+    if (event.pointerType === 'mouse' || !window.matchMedia('(max-width: 800px)').matches) return;
+    if (popup.current) delete popup.current.dataset.dragged;
+    drag.current = { y: event.clientY, time: event.timeStamp, dy: 0, moved: false };
+  }
+  function dragMove(event) {
+    const state = drag.current;
+    if (!state) return;
+    state.dy = Math.max(0, event.clientY - state.y);
+    if (state.dy > 8) state.moved = true;
+    if (state.moved && popup.current) { popup.current.style.transition = 'none'; popup.current.style.transform = `translateY(${state.dy}px)`; }
+  }
+  function dragEnd(event) {
+    const state = drag.current;
+    drag.current = null;
+    if (!state?.moved || !popup.current) return;
+    const fast = state.dy / Math.max(1, event.timeStamp - state.time) > 0.6;
+    popup.current.style.transition = '';
+    if (event.type !== 'pointercancel' && (state.dy > 80 || fast)) { onToggle(); return; }
+    popup.current.style.transform = '';
+    popup.current.dataset.dragged = '1';
+  }
+  function swallowDraggedClick(event) {
+    if (popup.current?.dataset.dragged !== '1') return;
+    delete popup.current.dataset.dragged;
+    event.preventDefault();
+    event.stopPropagation();
+  }
 
   return (
     <>
       {open && createPortal(
-        <div ref={popup} className="menu-popover" role="menu" onKeyDown={navigateMenu} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} aria-label={t("bookActions")} data-book-menu-id={book.id} data-interaction-debug="menu">
+        <div ref={popup} className="menu-popover" role="menu" onKeyDown={navigateMenu} onPointerDown={(event) => { event.stopPropagation(); dragStart(event); }} onPointerMove={dragMove} onPointerUp={dragEnd} onPointerCancel={dragEnd} onClickCapture={swallowDraggedClick} onClick={(event) => event.stopPropagation()} aria-label={t("bookActions")} data-book-menu-id={book.id} data-interaction-debug="menu">
           {/* On phones the menu is a bottom sheet, away from the card: name the book it acts on. */}
           <div className="menu-popover-book" aria-hidden="true"><Cover book={book} /><span><strong>{book.title}</strong><small>{book.author}</small></span></div>
           {onShare && <button role="menuitem" onClick={(event) => runMenuAction(event, onShare)} type="button"><Share2 size={15} /> {t('socialShare')}</button>}

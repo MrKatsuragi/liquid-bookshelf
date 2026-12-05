@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Bell, BookOpen, Check, ChevronLeft, Eye, EyeOff, Inbox, ListChecks, Lock, MoreHorizontal, Plus, QrCode, Search, Send, Share2, UserMinus, Users, X } from 'lucide-react';
+import { Bell, BookOpen, Check, ChevronLeft, ChevronRight, Eye, EyeOff, Inbox, ListChecks, Lock, MoreHorizontal, Plus, QrCode, Search, Send, Share2, UserMinus, Users, X } from 'lucide-react';
 import { createSocialDemo, demoBooks, demoUsers, sameCanonicalBook, socialDemoAllowed, socialDemoReducer } from '@/lib/social/preview';
 import { socialNoticeText } from '@/lib/social/messages';
 import { lockBodyScroll } from '@/lib/ui/body-scroll-lock';
@@ -368,13 +368,13 @@ export function PreviewSocialPanel({
     if (social.live) social.search(panel.kind === 'friends' ? query : '');
   }, [social.live, social.search, query, panel.kind]);
   const results = social.live ? state.searchResults : demoUsers.filter(user => user.username.toLowerCase().includes(query.trim().toLowerCase()));
-  const title = panel.kind === 'friends' ? t('socialFriends') : panel.kind === 'inbox' ? t('socialInboxTitle') : panel.kind === 'library' ? t('socialLibraryTitle', {
+  const title = panel.kind === 'friends' ? t('socialFriends') : panel.kind === 'inbox' ? t('socialInbox') : panel.kind === 'library' ? t('socialLibraryTitle', {
     name: friend?.username
   }) : panel.kind === 'hub' ? t('socialHub') : t('socialShareTitle');
   return <div className="modal-backdrop social-backdrop" onWheel={event => event.target === event.currentTarget && event.preventDefault()} onTouchMove={event => event.target === event.currentTarget && event.preventDefault()} onClick={event => {
     if (event.target !== event.currentTarget) return;
     nested ? goBack(event) : closePanel(event);
-  }}><section ref={dialog} className={'social-panel glass' + (panel.kind === 'friends' ? ' is-friends' : '')} role="dialog" aria-modal="true" aria-labelledby="social-panel-title"><div className="social-content-grid" aria-busy={state.busy || state.loading}>
+  }}><section ref={dialog} className={'social-panel glass' + (panel.kind === 'friends' ? ' is-friends' : panel.kind === 'inbox' ? ' is-inbox' : '')} role="dialog" aria-modal="true" aria-labelledby="social-panel-title"><div className="social-content-grid" aria-busy={state.busy || state.loading}>
         <header className="social-heading">
           {nested && <button type="button" className="icon-button soft social-heading-back" aria-label={t('back')} onClick={goBack}><ChevronLeft size={20} /></button>}
           <div className="social-heading-identity">
@@ -494,6 +494,23 @@ export function PreviewSocialPanel({
             <h3>{social.live ? state.library.error : t('socialPrivateShelf')}</h3>
           </div>}
         </section>}
+        {panel.kind === 'inbox' && social.live && state.sentRequests.length > 0 && <details className="social-section social-requests social-sent-requests">
+          <summary>
+            <Send size={16} aria-hidden="true" />
+            <span>{t('socialSentRequests')}</span>
+            <span className="social-sent-count">{state.sentRequests.length}</span>
+            <ChevronRight size={18} aria-hidden="true" />
+          </summary>
+          {state.sentRequests.map(id => <article className="social-friend" key={id}>
+            {profileLink(person(id))}
+            <div className="social-row-actions">
+              <button type="button" className="soft-button" disabled={Boolean(pending)} onClick={() => run(`cancel-request:${id}`, {
+                type: 'cancel-request',
+                id
+              })}>{busyLabel(`cancel-request:${id}`, <X size={16} />, t('cancel'))}</button>
+            </div>
+          </article>)}
+        </details>}
         {panel.kind === 'inbox' && shownRequests.length > 0 && <section className="social-section social-requests" data-tour="inbox-requests">
           <h3>
             {t('socialIncoming')}
@@ -590,21 +607,6 @@ export function PreviewSocialPanel({
             <Inbox size={32} />
             <h3>{t('socialCaughtUp')}</h3>
           </div>}
-        </section>}
-        {panel.kind === 'inbox' && social.live && state.sentRequests.length > 0 && <section className="social-section social-requests social-sent-requests">
-          <h3>
-            {t('socialSentRequests')}
-            <span>{state.sentRequests.length}</span>
-          </h3>
-          {state.sentRequests.map(id => <article className="social-friend" key={id}>
-            {profileLink(person(id))}
-            <div className="social-row-actions">
-              <button type="button" className="soft-button" disabled={Boolean(pending)} onClick={() => run(`cancel-request:${id}`, {
-                type: 'cancel-request',
-                id
-              })}>{busyLabel(`cancel-request:${id}`, <X size={16} />, t('socialCancelRequest'))}</button>
-            </div>
-          </article>)}
         </section>}
         {isShare && <section className="social-section social-share-flow">
           <ol className="social-steps">{['book', 'friend', 'message'].map((stage, index) => {

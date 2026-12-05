@@ -32,18 +32,19 @@ export function OnboardingTour({ step, setStep, onSkip, onFinish, onTargetChange
         { target: 'filters-menu', title: t('tourChipsTitle'), body: t('tourChips') },
         ...library,
       ];
-      // Phones: search and the filter sheet at the top, then the bottom bar left to right
-      // (Friends, Add Book, Inbox, You), the feed and the books.
+      // Phones: search and the filter button at the top (the sheet stays shut, so nothing covers
+      // it), the Inbox bell, then the bottom bar left to right, and the books.
       return [
         welcome,
         search,
-        { target: 'arrange-menu', fallbackTarget: 'arrange', title: t('tourChipsTitle'), body: t('tourChips') },
+        { target: 'arrange', title: t('tourChipsTitle'), body: t('tourChips') },
         // The Inbox bell sits in the header; then the bottom bar from left to right.
         ...(socialEnabled ? [{ target: 'tab-inbox', title: t('tourInboxTitle'), body: t('tourInbox') }] : []),
         { target: 'tab-add', title: t('tourAddBookTitle'), body: t('tourAddBook') },
         ...(socialEnabled ? [{ target: 'tab-friends', title: t('tourFriendsTitle'), body: t('tourFriends') }] : []),
+        { target: 'tab-discover', title: t('tourDiscoverTabTitle'), body: t('tourDiscoverTab') },
         { target: 'tab-profile', title: t('tourProfileTitle'), body: t('tourYou') },
-        ...library,
+        ...library.filter((item) => item.target !== 'discovery'),
         ...(socialEnabled ? [{ target: hasBooks ? 'book-card' : 'tab-friends', title: t('tourShareTitle'), body: t('tourShare') }] : []),
       ];
     },

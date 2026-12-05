@@ -579,8 +579,8 @@
 .toolbar-dock { min-height:var(--toolbar-height,66px); margin:0 0 var(--space-5); }
 .toolbar { position:fixed; top:calc(14px + env(safe-area-inset-top)); left:calc((100% - var(--app-shell-width)) / 2); transform:none; width:var(--app-shell-width); margin:0; }
 /* A solid strip behind the pinned bar so scrolled content never shows above it. */
-.toolbar::before { content:''; position:absolute; z-index:-1; left:-50vw; right:-50vw; top:calc(-15px - env(safe-area-inset-top)); height:calc(14px + env(safe-area-inset-top)); background:#e6e6e6; pointer-events:none; }
-[data-resolved-theme='dark'] .toolbar::before { background:#1d1d1d; }
+.toolbar::before { content:''; position:absolute; z-index:-1; left:-50vw; right:-50vw; top:calc(-15px - env(safe-area-inset-top)); height:calc(14px + env(safe-area-inset-top)); background:#f2f2f7; pointer-events:none; }
+[data-resolved-theme='dark'] .toolbar::before { background:#000; }
 .tour-target-clone .toolbar::before { content:none; }
 @media(max-width:860px) { :root { --app-shell-width:min(calc(100% - 20px),1180px); } }
 @media(max-width:600px) { :root { --app-shell-width:min(calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)),1180px); } .toolbar-dock { min-height:var(--toolbar-height,62px); } }
@@ -755,8 +755,8 @@
 /* Same surface, border and backing strip as the library toolbar. Computers only once a profile
    is shown: on phones the banner's round buttons and the bottom bar replace it. */
 .profile-topbar { position:sticky; top:calc(14px + env(safe-area-inset-top)); z-index:var(--z-toolbar); display:grid; grid-template-columns:minmax(0, 1fr) auto minmax(0, 1fr); align-items:center; gap:var(--space-5); padding:var(--space-4); border:1px solid rgba(29, 29, 29, .14); border-radius:var(--radius-sm); background:#f3f3f3; box-shadow:0 10px 28px rgba(45, 45, 45, .14); }
-.profile-topbar::before { content:''; position:absolute; z-index:-1; left:-50vw; right:-50vw; top:calc(-15px - env(safe-area-inset-top)); height:calc(14px + env(safe-area-inset-top)); background:#e6e6e6; pointer-events:none; }
-[data-resolved-theme='dark'] .profile-topbar::before { background:#1d1d1d; }
+.profile-topbar::before { content:''; position:absolute; z-index:-1; left:-50vw; right:-50vw; top:calc(-15px - env(safe-area-inset-top)); height:calc(14px + env(safe-area-inset-top)); background:#f2f2f7; pointer-events:none; }
+[data-resolved-theme='dark'] .profile-topbar::before { background:#000; }
 [data-resolved-theme='dark'] .profile-topbar { border-color:rgba(242, 242, 242, .12); background:#1d1d1d; box-shadow:0 16px 42px rgba(0, 0, 0, .34); }
 .profile-brand { max-width:none; justify-self:center; font-weight:700; text-decoration:none; }
 .profile-topbar-side { display:flex; align-items:center; gap:var(--space-3); min-width:0; }
@@ -773,8 +773,10 @@
 .profile-hero { position:relative; flex:none; height:calc(158px + env(safe-area-inset-top)); --banner-accent:#2f5550; }
 .profile-banner { position:absolute; inset:0; overflow:hidden; background:linear-gradient(180deg, var(--banner-accent) 0%, color-mix(in srgb, var(--banner-accent) 55%, var(--profile-bg)) 55%, var(--profile-bg) 100%); }
 .profile-banner.has-image { background:var(--profile-bg); }
-.profile-banner > img { display:block; width:100%; height:auto; aspect-ratio:2.5; object-fit:cover; -webkit-mask-image:linear-gradient(#000 50%, transparent); mask-image:linear-gradient(#000 50%, transparent); }
-.profile-banner.has-image::after { content:''; position:absolute; inset:0; background:linear-gradient(180deg, rgb(0 0 0 / .18) 0%, transparent 32%); pointer-events:none; }
+/* The fade is an overlay the size of the picture that ends in the page colour (a mask on the
+   <img> left a hard edge on iPhones). */
+.profile-banner > img { display:block; width:100%; height:auto; aspect-ratio:2.5; object-fit:cover; }
+.profile-banner.has-image::after { content:''; position:absolute; top:0; left:0; right:0; box-sizing:content-box; padding-bottom:2px; aspect-ratio:2.5; background:linear-gradient(180deg, rgb(0 0 0 / .18) 0%, transparent 30%, transparent 45%, color-mix(in srgb, var(--profile-bg) 55%, transparent) 72%, var(--profile-bg) 99%); pointer-events:none; }
 .profile-bar { position:relative; z-index:3; display:flex; align-items:center; gap:8px; padding:calc(10px + env(safe-area-inset-top)) 16px 0; }
 .profile-bar-spacer { flex:1; }
 /* Round 44px buttons: frosted white on light pages, smoky on dark ones. */
@@ -831,6 +833,13 @@
 .profile-strip::-webkit-scrollbar { display:none; }
 .profile-strip > .profile-book { flex:none; width:108px; scroll-snap-align:start; }
 .profile-book-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px 12px; margin:0; padding:0 16px 8px; list-style:none; }
+/* Favourites → See all: a page of its own over the profile, with a back button. */
+.reader-profile-page.profile-shelf-page { position:fixed; inset:0; z-index:var(--z-modal); display:block; overflow-y:auto; overscroll-behavior:contain; margin:0; padding:0 0 calc(24px + env(safe-area-inset-bottom)); background:var(--profile-bg); color:var(--list-text); }
+.profile-shelf-bar { position:sticky; top:0; z-index:1; display:grid; grid-template-columns:44px minmax(0, 1fr) 44px; align-items:center; gap:8px; margin-bottom:12px; padding:calc(10px + env(safe-area-inset-top)) 16px 10px; background:var(--profile-bg); }
+.profile-shelf-bar h2 { margin:0; overflow:hidden; font-family:var(--font-display); font-size:22px; font-weight:600; text-align:center; text-overflow:ellipsis; white-space:nowrap; }
+.profile-shelf-count { color:var(--profile-muted); font-size:13px; text-align:right; }
+.profile-shelf-page .profile-round { background:var(--profile-card); box-shadow:none; color:inherit; }
+@media (min-width: 801px) { .reader-profile-page.profile-shelf-page { padding-inline:max(16px, calc((100% - 900px) / 2)); } }
 .profile-book { display:grid; align-content:start; min-width:0; }
 .profile-book-cover { position:relative; display:block; }
 .reader-profile-page .book-cover.profile-cover { display:block; width:100%; height:auto; aspect-ratio:2 / 3; border-radius:4px; }
@@ -872,7 +881,7 @@
   .profile-topbar { margin-bottom:var(--space-7); }
   .profile-hero { height:220px; }
   .profile-banner { border-radius:var(--radius-lg); }
-  .profile-banner > img { aspect-ratio:4.5; }
+  .profile-banner > img, .profile-banner.has-image::after { aspect-ratio:4.5; }
   .profile-bar { padding-top:12px; }
   .profile-bar :is(.profile-back, .profile-settings-round) { display:none; }
   .profile-head { margin-top:-64px; }
@@ -1314,7 +1323,7 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 /* Discover tab (components/discover-page.js): big serif title, search field, language chips,
    Today's Pick card and sideways shelf rows of 108 px covers. iOS black palette; phones first,
    and at computer widths the rows simply show more covers. */
-.discover-page { --dc-card:#fff; --dc-fill:#e5e5ea; --dc-muted:#6c6c70; --dc-line:rgba(0, 0, 0, .08); --dc-primary:#000; --dc-on-primary:#fff; display:block; padding-bottom:var(--space-8); }
+.discover-page { --dc-card:#fff; --dc-fill:#e5e5ea; --dc-muted:#6c6c70; --dc-line:rgba(0, 0, 0, .08); --dc-primary:#000; --dc-on-primary:#fff; display:block; min-height:100dvh; padding-bottom:var(--space-8); }
 [data-resolved-theme='dark'] .discover-page { --dc-card:#1c1c1e; --dc-fill:#2c2c2e; --dc-muted:#8e8e93; --dc-line:rgba(255, 255, 255, .1); --dc-primary:#fff; --dc-on-primary:#000; }
 .discover-page button { font-family:inherit; }
 .discover-head { display:flex; align-items:center; min-height:44px; padding:var(--space-5) var(--space-6); }
@@ -1337,6 +1346,8 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .discover-pick-actions { display:flex; flex-wrap:nowrap; gap:var(--space-3); margin-top:var(--space-5); }
 .discover-button { min-height:44px; padding:0 var(--space-5); white-space:nowrap; border:0; border-radius:12px; background:transparent; box-shadow:inset 0 0 0 1px var(--dc-line); color:inherit; font-size:13px; font-weight:600; cursor:pointer; }
 .discover-button.primary { background:var(--dc-primary); color:var(--dc-on-primary); box-shadow:none; }
+.discover-empty { display:grid; justify-items:start; gap:var(--space-4); margin:0 var(--space-6) var(--space-7); padding:var(--space-6); border-radius:16px; background:var(--dc-card); color:var(--dc-muted); }
+.discover-empty p { margin:0; }
 .discover-row { margin-bottom:var(--space-7); }
 .discover-row-head { display:flex; justify-content:space-between; align-items:center; gap:var(--space-5); min-height:44px; padding:0 var(--space-6) var(--space-1); }
 .discover-row-head h2 { margin:0; font:600 19px/1.2 var(--font-display); }
@@ -1435,7 +1446,10 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
    the brick red. It floats 8px in from the edges (every panel stays 7px inside the screen; see
    scripts/ui-consistency.browser.mjs). No backdrop blur (Mobile Safari). */
 @media (max-width: 800px) {
-  .menu-popover, [data-resolved-theme] .menu-popover { top:auto !important; left:8px !important; right:8px; bottom:calc(8px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; width:auto; max-width:none; max-height:min(80dvh, 640px); gap:0; padding:var(--space-3) 0 var(--space-6); border:0; border-radius:24px; background:var(--list-page); box-shadow:0 -10px 30px rgba(0, 0, 0, .25); -webkit-backdrop-filter:none; backdrop-filter:none; }
+  .menu-popover, [data-resolved-theme] .menu-popover { top:auto !important; left:8px !important; right:8px; bottom:calc(8px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; width:auto; max-width:none; max-height:min(80dvh, 640px); gap:0; padding:var(--space-3) 0 var(--space-6); border:0; border-radius:24px; background:var(--list-page); box-shadow:0 0 0 100vmax rgba(0, 0, 0, .4), 0 -10px 30px rgba(0, 0, 0, .25); -webkit-backdrop-filter:none; backdrop-filter:none; touch-action:none; transition:transform 220ms cubic-bezier(.2, .8, .2, 1); }
+  /* Dark: the sheet is a step lighter than the page and its rows a step lighter again; the
+     100vmax shadow above is the scrim that dims the page behind it. */
+  [data-resolved-theme='dark'] .menu-popover { background:var(--list-card); box-shadow:0 0 0 100vmax rgba(0, 0, 0, .55); }
   .menu-popover::before { content:''; flex:none; width:36px; height:5px; margin:0 auto var(--space-5); border-radius:3px; background:color-mix(in srgb, var(--list-muted) 50%, transparent); }
   .menu-popover .menu-popover-book { display:flex; flex:none; align-items:center; gap:12px; margin:0; padding:0 20px 14px; border:0; }
   .menu-popover-book .book-cover { flex:0 0 36px; width:36px; }
@@ -1445,6 +1459,8 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   [data-resolved-theme] .menu-popover button:active { background:color-mix(in srgb, var(--list-card), var(--list-text) 8%); }
   [data-resolved-theme] .menu-popover button.danger { background:var(--list-card); color:#9a3324; }
   [data-resolved-theme='dark'] .menu-popover button.danger { color:#f4a690; }
+  [data-resolved-theme='dark'] .menu-popover button, [data-resolved-theme='dark'] .menu-popover button:hover, [data-resolved-theme='dark'] .menu-popover button.danger { background:var(--list-tile); }
+  [data-resolved-theme='dark'] .menu-popover button > svg { background:#3a3a3c; }
   .menu-popover button > svg { box-sizing:content-box; flex:none; width:16px; height:16px; padding:7px; border-radius:8px; background:var(--list-tile); }
   .menu-popover button + button::before { content:''; position:absolute; top:0; left:56px; right:0; height:1px; background:linear-gradient(90deg, var(--list-sep), var(--list-sep) 70%, transparent); pointer-events:none; }
   [data-resolved-theme] .menu-popover .menu-popover-book + button { border-top-left-radius:16px; border-top-right-radius:16px; }
@@ -1478,7 +1494,7 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .book-detail .book-detail-byline { margin:4px 0 10px; color:var(--list-muted); font-size:15px; }
 .book-detail .book-detail-hero > .badges { justify-content:center; margin:0 0 16px; }
 /* Buttons: primary (read/unread, add) + square share; then outlined lend/return + note. */
-.book-detail .detail-actions { display:grid; gap:8px; width:100%; margin:0; }
+.book-detail .detail-actions { display:grid; grid-template-columns:minmax(0, 1fr); justify-items:stretch; gap:8px; width:100%; margin:0; }
 .book-detail .detail-action-row { display:flex; gap:8px; }
 .book-detail .detail-actions button { display:inline-flex; flex:1 1 0; align-items:center; justify-content:center; gap:6px; min-width:0; min-height:44px; margin:0; padding:0 16px; border:0; border-radius:12px; background:transparent; box-shadow:inset 0 0 0 1px var(--list-outline); color:var(--list-text); font-size:14px; font-weight:600; white-space:nowrap; }
 .book-detail .detail-actions .detail-primary { background:#000; box-shadow:none; color:#fff; }
@@ -1610,8 +1626,20 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
    a row of round friend pictures (tap = profile, hold = friend sheet), shelf rows, and an Invite
    card. Same iOS page/card colours as the Inbox. Friend requests live only in the Inbox. */
 .social-panel.is-friends { --app-panel-surface:var(--list-page); color:var(--list-text); }
-.social-panel.is-friends .social-heading { border-bottom:0; }
-.social-panel.is-friends .social-heading h2 { font:600 32px/1.05 var(--font-display); }
+.social-panel:is(.is-friends, .is-inbox) .social-heading { border-bottom:0; }
+.social-panel:is(.is-friends, .is-inbox) .social-heading h2 { font:600 32px/1.05 var(--font-display); }
+/* Sent requests: one row at the top of the Inbox; tapping it opens the list under it. */
+.social-sent-requests > summary { display:flex; align-items:center; gap:12px; min-height:52px; padding:0 14px; border-radius:16px; background:var(--list-card); color:var(--list-text); font-size:15px; font-weight:600; list-style:none; cursor:pointer; }
+.social-sent-requests > summary::-webkit-details-marker { display:none; }
+.social-sent-requests > summary > svg:first-child { box-sizing:content-box; width:16px; height:16px; padding:7px; border-radius:8px; background:var(--list-tile); }
+.social-sent-count { margin-left:auto; color:var(--list-muted); font-weight:500; }
+.social-sent-requests > summary > svg:last-child { color:var(--list-muted); transition:transform 160ms ease; }
+.social-sent-requests[open] > summary { margin-bottom:8px; }
+.social-sent-requests[open] > summary > svg:last-child { transform:rotate(90deg); }
+.social-sent-requests .social-friend { grid-template-columns:minmax(0, 1fr) auto; }
+.social-sent-requests .social-friend > .social-row-actions { grid-column:2; padding-left:0; }
+.social-sent-requests .social-row-actions > button { min-height:36px; padding:0 var(--space-5); }
+.social-panel.is-inbox .social-inbox.is-empty { min-height:min(40vh, 360px); }
 .social-heading-qr { flex:none; width:44px; min-width:44px; height:44px; border-radius:50%; }
 .social-panel.is-friends .social-search .search-filter { display:flex; align-items:center; gap:8px; height:44px; padding:0 14px; border:0; border-radius:999px; background:var(--list-card); box-shadow:inset 0 0 0 1px var(--list-sep); color:var(--list-muted); }
 .social-panel.is-friends .social-search input { flex:1; min-width:0; border:0; background:transparent; color:var(--list-text); outline:0; }

@@ -10,6 +10,7 @@ import { clothColor } from '@/lib/ui/cloth-color';
 import { BusyLabel } from '@/components/busy-dots';
 import { useReorderAnimation } from '@/lib/ui/reorder-animation';
 import Dropdown from '@/components/dropdown';
+import { lockBodyScroll } from '@/lib/ui/body-scroll-lock';
 
 // A cover on a profile page: the picture, or a cloth cover with the title when there is none.
 export function ProfileCover({ book, owner }) {
@@ -116,8 +117,8 @@ export function ProfileLibrary({ handle, owner, initialBooks, initialNext, langu
   );
 }
 
-// A shelf row (favourites): covers that slide sideways, and See all to show them all as a grid.
-// Built for long lists (up to 64): the covers load lazily as they come into view.
+// A shelf row (favourites): covers that slide sideways, and See all to open them all as a grid
+// on a page of their own. Built for long lists (up to 64): the covers load lazily.
 export function ProfileShelfRow({ title, books, owner, language }) {
   const t = useMemo(() => createTranslator(language), [language]);
   const [all, setAll] = useState(false);
@@ -125,10 +126,32 @@ export function ProfileShelfRow({ title, books, owner, language }) {
     <section className="profile-row">
       <div className="profile-row-head">
         <h2>{title}</h2>
-        {books.length > 3 && <button type="button" className="profile-see-all" aria-expanded={all} onClick={() => setAll((value) => !value)}>{t(all ? 'profileShowLess' : 'profileSeeAll')}<ChevronRight size={15} /></button>}
+        {books.length > 3 && <button type="button" className="profile-see-all" aria-haspopup="dialog" onClick={() => setAll(true)}>{t('profileSeeAll')}<ChevronRight size={15} /></button>}
       </div>
-      <ul className={all ? 'profile-book-grid' : 'profile-strip'}>{books.map((book) => <ProfileBook key={book.id} book={book} owner={owner} t={t} />)}</ul>
+      <ul className="profile-strip">{books.map((book) => <ProfileBook key={book.id} book={book} owner={owner} t={t} />)}</ul>
+      {all && createPortal(<ProfileShelfPage title={title} books={books} owner={owner} t={t} onClose={() => setAll(false)} />, document.body)}
     </section>
+  );
+}
+
+function ProfileShelfPage({ title, books, owner, t, onClose }) {
+  const close = useRef(null);
+  useEffect(() => {
+    const unlock = lockBodyScroll();
+    close.current?.focus({ preventScroll: true });
+    const onKey = (event) => { if (event.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('keydown', onKey); unlock(); };
+  }, [onClose]);
+  return (
+    <div className="profile-shelf-page reader-profile-page" role="dialog" aria-modal="true" aria-labelledby="profile-shelf-title">
+      <div className="profile-shelf-bar">
+        <button ref={close} type="button" className="profile-round" aria-label={t('back')} title={t('back')} onClick={onClose}><ChevronLeft size={22} /></button>
+        <h2 id="profile-shelf-title">{title}</h2>
+        <span className="profile-shelf-count">{books.length}</span>
+      </div>
+      <ul className="profile-book-grid">{books.map((book) => <ProfileBook key={book.id} book={book} owner={owner} t={t} />)}</ul>
+    </div>
   );
 }
 

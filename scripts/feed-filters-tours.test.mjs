@@ -36,11 +36,11 @@ test('filters: My Library is every book, Ownership has Owned, Lent and Borrowed'
   }
 });
 
-test('phones: the tour opens the filter sheet, then walks the bottom bar left to right', () => {
-  assert.ok(app.includes("{ target: 'arrange-menu', fallbackTarget: 'arrange', title: t('tourChipsTitle'), body: t('tourChips') },"));
-  assert.ok(app.includes("if (tourActive && tourTarget === 'arrange-menu') {"));
-  const order = ["{ target: 'tab-inbox'", "{ target: 'tab-add'", "{ target: 'tab-friends'", "{ target: 'tab-profile'"].map((needle) => app.indexOf(needle));
-  assert.ok(order.every((index, i) => index > 0 && (i === 0 || index > order[i - 1])), 'Inbox bell, Add Book, Friends, You');
+test('phones: the tour points at the filter button (sheet shut), then walks the bottom bar left to right', () => {
+  assert.ok(app.includes("{ target: 'arrange', title: t('tourChipsTitle'), body: t('tourChips') },"));
+  assert.ok(!app.includes("target: 'arrange-menu'"));
+  const order = ["{ target: 'tab-inbox'", "{ target: 'tab-add'", "{ target: 'tab-friends'", "{ target: 'tab-discover'", "{ target: 'tab-profile'"].map((needle) => app.indexOf(needle));
+  assert.ok(order.every((index, i) => index > 0 && (i === 0 || index > order[i - 1])), 'Inbox bell, Add Book, Friends, Discover, You');
   const bar = readFileSync(new URL('../components/mobile-tab-bar.js', import.meta.url), 'utf8');
   for (const target of ['tab-home', 'tab-discover', 'tab-friends', 'tab-add', 'tab-profile']) assert.ok(bar.includes(`data-tour="${target}"`), target);
   // The Inbox is a bell in the phone header now.

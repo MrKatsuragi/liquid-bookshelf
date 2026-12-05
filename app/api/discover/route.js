@@ -11,7 +11,8 @@ export const runtime = 'nodejs';
 // (keyed by the full URL), so a reader opening Discover again costs no upstream request.
 // Only the chip and author/series names from the reader's library are sent, never who they are.
 const userAgent = `LiquidBookshelf/3.0 (https://github.com/MrKatsuragi/liquid-bookshelf; ${process.env.OPEN_LIBRARY_CONTACT || 'contact via GitHub'})`;
-const rowTimeoutMs = 2500;
+// Open Library often takes several seconds; once a row is in the data cache it is instant.
+const rowTimeoutMs = 6000;
 const perIp = createRateLimiter({ limit: 30, windowMs: 60 * 1000 });
 
 async function fetchRow({ id, url }) {
@@ -26,8 +27,10 @@ export async function GET(request) {
   const queries = buildDiscoverQueries(params);
   const settled = await Promise.allSettled(queries.map(fetchRow));
   const sections = shapeDiscoverSections(settled.map((result, index) => result.status === 'fulfilled' ? result.value : { id: queries[index].id, data: null }));
-  // Every row failing usually means Open Library is down: don't let the CDN keep that.
+  // Only a complete answer stays in the CDN for an hour; with rows missing (Open Library slow or
+  // down) it is kept for a minute, and an empty one not at all.
+  const complete = settled.every((result) => result.status === 'fulfilled' && result.value.data);
   return NextResponse.json({ sections }, {
-    headers: { 'Cache-Control': sections.length ? 'public, s-maxage=3600, stale-while-revalidate=86400' : 'no-store' },
+    headers: { 'Cache-Control': !sections.length ? 'no-store' : complete ? 'public, s-maxage=3600, stale-while-revalidate=86400' : 'public, s-maxage=60' },
   });
 }

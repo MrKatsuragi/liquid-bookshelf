@@ -24,7 +24,9 @@ function loadSections(query) {
     responses.set(query, fetch(`/api/discover?${query}`)
       .then((response) => response.ok ? response.json() : { sections: [] })
       .then((data) => Array.isArray(data?.sections) ? data.sections : [])
-      .catch(() => { responses.delete(query); return []; }));
+      .catch(() => [])
+      // An empty answer is not remembered, so Try again (or the next visit) asks once more.
+      .then((sections) => { if (!sections.length) responses.delete(query); return sections; }));
   }
   return responses.get(query);
 }
@@ -87,11 +89,12 @@ export function DiscoverPage({ t, books = [], dailyBook = null, onOpenBook, onAd
   // mount and chip (and once more if the library finishes loading with different picks).
   const query = discoverQueryString({ filter, ...seeds });
   const [loaded, setLoaded] = useState({ query: '', sections: [] });
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let cancelled = false;
     loadSections(query).then((sections) => { if (!cancelled) setLoaded({ query, sections }); });
     return () => { cancelled = true; };
-  }, [query]);
+  }, [query, attempt]);
   const loading = loaded.query !== query;
   const sections = loading ? [] : rowOrder.map((id) => loaded.sections.find((section) => section.id === id)).filter(Boolean);
 
@@ -127,6 +130,12 @@ export function DiscoverPage({ t, books = [], dailyBook = null, onOpenBook, onAd
         </section>
       )}
 
+      {!loading && !sections.length && (
+        <div className="discover-empty" role="status">
+          <p>{t('discoverUnavailable')}</p>
+          <button type="button" className="discover-button" onClick={() => { setLoaded({ query: '', sections: [] }); setAttempt((value) => value + 1); }}>{t('discoverRetry')}</button>
+        </div>
+      )}
       {loading
         ? <div role="status" aria-label={t('discoverLoading')}><SkeletonRow /><SkeletonRow /><SkeletonRow /></div>
         : sections.map((section) => (

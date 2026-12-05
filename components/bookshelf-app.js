@@ -348,8 +348,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const accountMenuRef = useRef(null);
   const tourOpenedFilterMenu = useRef(false);
   // The first-run tour's current target, so it can open Reading together on phones.
-  const [tourTarget, setTourTarget] = useState(null);
-  const tourOpenedArrange = useRef(false);
   const autoOnboardingHandledRef = useRef(false);
   const metadataSanitizeRef = useRef(new Set());
   const profileLoadRef = useRef(0);
@@ -715,15 +713,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     media.addEventListener('change', updateMobileTourLayout);
     return () => media.removeEventListener('change', updateMobileTourLayout);
   }, []);
-
-  // Phones: while the tour describes Sort & View, its menu is open (and closes again after).
-  useEffect(() => {
-    if (tourActive && tourTarget === 'arrange-menu') {
-      if (!arrangeMenuOpen) { tourOpenedArrange.current = true; setArrangeMenuOpen(true); }
-      return;
-    }
-    if (tourOpenedArrange.current) { tourOpenedArrange.current = false; setArrangeMenuOpen(false); }
-  }, [arrangeMenuOpen, tourActive, tourTarget]);
 
   // The filter menu reaches down to the bottom of the screen when its rows need the room.
   useLayoutEffect(() => {
@@ -4356,7 +4345,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
           mobileTargets={mobileTourLayout}
           hasBooks={books.length > 0}
           socialEnabled={social.active}
-          onTargetChange={setTourTarget}
           t={t}
         />
       )}

@@ -46,10 +46,11 @@ export function HomeTop({ t, books, count, readFilter, activeTab, onChip, onSeeA
           <Row title={t('homeSuggested')} books={suggested} renderCover={renderCover} onOpen={onOpen} onSeeAll={onSeeAllSuggested} t={t} />
         </>
       )}
-      <div className="home-row-head home-all-head">
+      {/* A chip already says what the grid shows, so the "All books" heading is only for All. */}
+      {current === 'all' && <div className="home-row-head home-all-head">
         <h2>{t('homeAllBooks')}</h2>
         <span className="home-count">{t('homeBookCount', { count })}</span>
-      </div>
+      </div>}
     </div>
   );
 }

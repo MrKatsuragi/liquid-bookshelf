@@ -2974,7 +2974,7 @@ html.no-text-select * {
 
 .tour-spotlight {
   position: absolute;
-  border: 2px solid rgba(172, 232, 244, 0.96);
+  border: 2px solid rgba(255, 255, 255, 0.9);
   border-radius: var(--radius-md);
   box-shadow:
     0 0 0 9999px rgba(0, 0, 0, 0.62),
