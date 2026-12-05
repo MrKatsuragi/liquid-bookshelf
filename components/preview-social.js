@@ -2,13 +2,14 @@
 
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Bell, BookOpen, Check, ChevronLeft, Eye, EyeOff, Inbox, ListChecks, Lock, MoreHorizontal, Search, Send, UserMinus, Users, X } from 'lucide-react';
+import { Bell, BookOpen, Check, ChevronLeft, Eye, EyeOff, Inbox, ListChecks, Lock, MoreHorizontal, Plus, QrCode, Search, Send, Share2, UserMinus, Users, X } from 'lucide-react';
 import { createSocialDemo, demoBooks, demoUsers, sameCanonicalBook, socialDemoAllowed, socialDemoReducer } from '@/lib/social/preview';
 import { socialNoticeText } from '@/lib/social/messages';
 import { lockBodyScroll } from '@/lib/ui/body-scroll-lock';
 import { lightHaptic } from '@/lib/ui/haptic';
 import { BusyLabel } from '@/components/busy-dots';
 import { profilePath } from '@/lib/profile/view';
+import { profileQrSvg, shareProfileLink } from '@/lib/profile/share';
 import { useReorderAnimation } from '@/lib/ui/reorder-animation';
 import { recordDismissDebug } from '@/lib/ui/dismiss-debug';
 
@@ -112,6 +113,8 @@ export function PreviewSocialPanel({
   renderCover,
   dismissGuard,
   tourExample = null,
+  onOpenBook,
+  profileHref = '',
   t
 }) {
   const [query, setQuery] = useState('');
@@ -124,6 +127,13 @@ export function PreviewSocialPanel({
   const [inboxChoices, setInboxChoices] = useState([]);
   const [friendMenu, setFriendMenu] = useState('');
   const [pending, setPending] = useState('');
+  const [qr, setQr] = useState('');
+  const [copied, setCopied] = useState(false);
+  const searchRef = useRef(null);
+  // Escape closes the friend sheet or the QR code before the page itself.
+  const overlayClose = useRef(null);
+  overlayClose.current = friendMenu ? () => setFriendMenu('') : qr ? () => setQr('') : null;
+  const hold = useRef(null);
   const dialog = useRef(null);
   const heading = useRef(null);
   const previousFocus = useRef(null);
@@ -204,6 +214,7 @@ export function PreviewSocialPanel({
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopImmediatePropagation();
+        if (overlayClose.current) return overlayClose.current();
         nestedRef.current ? navigation.current(event) : closeRef.current(event);
         return;
       }
@@ -261,25 +272,6 @@ export function PreviewSocialPanel({
     {icon}
     {label}
   </BusyLabel>;
-  // A friend's ⋯ menu closes on a tap anywhere else or Escape.
-  useEffect(() => {
-    if (!friendMenu) return undefined;
-    const close = event => {
-      if (!event.target.closest?.('.social-friend-more')) setFriendMenu('');
-    };
-    const key = event => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        setFriendMenu('');
-      }
-    };
-    document.addEventListener('pointerdown', close);
-    document.addEventListener('keydown', key, true);
-    return () => {
-      document.removeEventListener('pointerdown', close);
-      document.removeEventListener('keydown', key, true);
-    };
-  }, [friendMenu]);
   // Switching Recent / A–Z moves each friend to its new place.
   const friendsListRef = useRef(null);
   useReorderAnimation(friendsListRef, friendOrder);
@@ -303,67 +295,75 @@ export function PreviewSocialPanel({
     <strong>{user?.username}</strong>
   </span>;
   const profileLink = user => social.live && user?.id !== EXAMPLE_READER && profilePath(user?.username) ? <Link className="social-person-link" href={profilePath(user.username)} title={t('viewProfile')}>{identity(user)}</Link> : identity(user);
-  const toggleBook = book => setSelectedBooks(current => current.some(item => item.id === book.id) ? current.filter(item => item.id !== book.id) : [...current, book]); // A friend's card: the left part (picture and name) opens their profile; the right part keeps
-  // its own controls, with room around them so they are easy to hit: who sees your library,
-  // View Library, and ⋯ for Share a book and Unfriend.
-  const friendLink = user => social.live && user?.id !== EXAMPLE_READER && profilePath(user?.username) ? <Link className="social-friend-main" href={profilePath(user.username)} title={t('viewProfile')}>{identity(user)}</Link> : <span className="social-friend-main">{identity(user)}</span>;
-  const friendRow = user => <article className="social-friend" key={user.id} data-flip-id={user.id}>
-    {friendLink(user)}
-    <div className="social-row-actions" data-tour="friends-actions">
-      <button type="button" className="soft-button social-library-toggle" data-tour="friends-visibility" role="switch" aria-checked={Boolean(state.libraryShares?.[user.id])} aria-label={t('socialShareLibraryWith', {
-        name: user.username
-      })} title={t('socialShareLibraryWith', {
-        name: user.username
-      })} disabled={social.live && (state.loading || state.busy)} onClick={() => act({
-        type: 'privacy',
-        id: user.id,
-        value: !state.libraryShares?.[user.id]
-      })}>
-        {state.libraryShares?.[user.id] ? <Eye size={15} /> : <EyeOff size={15} />}
-        {t(state.libraryShares?.[user.id] ? 'socialLibraryShared' : 'socialLibraryHidden')}
-      </button>
-      {/* View Library opens the friend's page, like tapping their name (the in-window library is the fallback without real profiles). */}
-      {social.live && profilePath(user.username) ? <Link className="soft-button social-view-library" href={profilePath(user.username)}>
-        <BookOpen size={15} />
-        {t('socialViewLibrary')}
-      </Link> : <button type="button" className="soft-button" onClick={() => openPanel({
+  const toggleBook = book => setSelectedBooks(current => current.some(item => item.id === book.id) ? current.filter(item => item.id !== book.id) : [...current, book]);
+  // Friends page: a round picture per friend; tapping opens their profile. Holding it (or a
+  // right-click, or its ⋯ that shows on focus/hover) opens the friend sheet: who sees your
+  // library, View Library, Share books and Unfriend.
+  const holdEnd = () => clearTimeout(hold.current?.timer);
+  const holdProps = id => ({
+    onPointerDown: event => {
+      holdEnd();
+      hold.current = {
+        x: event.clientX,
+        y: event.clientY,
+        fired: false,
+        timer: setTimeout(() => {
+          hold.current.fired = true;
+          lightHaptic();
+          setFriendMenu(id);
+        }, 500)
+      };
+    },
+    // Scrolling the row is not a hold.
+    onPointerMove: event => hold.current && Math.hypot(event.clientX - hold.current.x, event.clientY - hold.current.y) > 8 && holdEnd(),
+    onPointerUp: holdEnd,
+    onPointerCancel: holdEnd,
+    onPointerLeave: holdEnd,
+    onContextMenu: event => {
+      event.preventDefault();
+      setFriendMenu(id);
+    },
+    // The release that ends a hold doesn't also open the profile.
+    onClickCapture: event => {
+      if (!hold.current?.fired) return;
+      hold.current.fired = false;
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  });
+  const friendAvatar = user => {
+    const example = user.id === EXAMPLE_READER;
+    const href = social.live && !example ? profilePath(user.username) : '';
+    const face = <>
+      {renderAvatar(user)}
+      <small>{user.username}</small>
+    </>;
+    return <div className="social-avatar-item" key={user.id} data-flip-id={user.id} {...example ? {
+      inert: true
+    } : holdProps(user.id)}>
+      {href ? <Link className="social-avatar-link" href={href} title={t('viewProfile')}>{face}</Link> : <button type="button" className="social-avatar-link" onClick={() => openPanel({
         kind: 'library',
         friendId: user.id
-      })}>
-        <BookOpen size={15} />
-        {t('socialViewLibrary')}
-      </button>}
-      <div className="social-friend-more">
-        <button type="button" className="icon-button soft social-friend-more-button" aria-label={t('socialFriendOptions', {
-          name: user.username
-        })} title={t('socialFriendOptions', {
-          name: user.username
-        })} aria-expanded={friendMenu === user.id} onClick={() => setFriendMenu(current => current === user.id ? '' : user.id)}><MoreHorizontal size={17} /></button>
-        {friendMenu === user.id && <div className="dropdown-popover social-friend-menu" role="menu">
-          <button type="button" role="menuitem" onClick={() => {
-            setFriendMenu('');
-            openPanel({
-              kind: 'pick-book',
-              friendId: user.id
-            });
-          }}><span className="dropdown-option-label">
-              <Send size={16} />
-              {t('socialShareBooks')}
-            </span></button>
-          <button type="button" role="menuitem" className="danger" onClick={() => {
-            setFriendMenu('');
-            act({
-              type: 'confirm-remove',
-              id: user.id
-            });
-          }}><span className="dropdown-option-label">
-              <UserMinus size={16} />
-              {t('socialUnfriend')}
-            </span></button>
-        </div>}
-      </div>
-    </div>
-  </article>;
+      })}>{face}</button>}
+      {!example && <button type="button" className="social-avatar-options" aria-label={t('socialFriendOptions', {
+        name: user.username
+      })} onClick={() => setFriendMenu(user.id)}><MoreHorizontal size={14} /></button>}
+    </div>;
+  };
+  // Without a profile link (Preview demo, no username yet) Invite and QR fall back to the username search.
+  const focusSearch = () => searchRef.current?.focus();
+  async function shareProfile() {
+    if (!profileHref) return focusSearch();
+    if ((await shareProfileLink(profileHref)) !== 'copied') return;
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1200);
+  }
+  async function showQr() {
+    if (!profileHref) return focusSearch();
+    setQr(await profileQrSvg(profileHref, t('profileQrLabel')));
+  }
+  // Books you lent to or borrowed from someone (only a lent book stores a name).
+  const lentBorrowed = panel.kind === 'friends' ? books.filter(book => book.status === 'lent' || book.status === 'borrowed') : [];
   useEffect(() => {
     if (social.live) social.search(panel.kind === 'friends' ? query : '');
   }, [social.live, social.search, query, panel.kind]);
@@ -374,13 +374,14 @@ export function PreviewSocialPanel({
   return <div className="modal-backdrop social-backdrop" onWheel={event => event.target === event.currentTarget && event.preventDefault()} onTouchMove={event => event.target === event.currentTarget && event.preventDefault()} onClick={event => {
     if (event.target !== event.currentTarget) return;
     nested ? goBack(event) : closePanel(event);
-  }}><section ref={dialog} className="social-panel glass" role="dialog" aria-modal="true" aria-labelledby="social-panel-title"><div className="social-content-grid" aria-busy={state.busy || state.loading}>
+  }}><section ref={dialog} className={'social-panel glass' + (panel.kind === 'friends' ? ' is-friends' : '')} role="dialog" aria-modal="true" aria-labelledby="social-panel-title"><div className="social-content-grid" aria-busy={state.busy || state.loading}>
         <header className="social-heading">
           {nested && <button type="button" className="icon-button soft social-heading-back" aria-label={t('back')} onClick={goBack}><ChevronLeft size={20} /></button>}
           <div className="social-heading-identity">
             {panel.kind === 'library' && friend && renderAvatar(friend)}
             <div><h2 ref={heading} tabIndex="-1" id="social-panel-title">{title}</h2></div>
           </div>
+          {panel.kind === 'friends' && <button type="button" className="icon-button soft social-heading-qr" aria-label={t('socialShowQr')} title={t('socialShowQr')} onClick={showQr}><QrCode size={19} /></button>}
           <button type="button" className="icon-button soft social-heading-close" aria-label={t('socialClose')} onClick={closePanel}><X size={19} /></button>
         </header>
         {!social.live && <p className="social-demo-note">{t('socialDemoNote')}</p>}
@@ -415,10 +416,9 @@ export function PreviewSocialPanel({
         </div>}
         {panel.kind === 'friends' && <>
           <label className="social-search" data-tour="friends-search">
-            <span>{t('socialAddUsername')}</span>
             <span className="search-filter">
               <Search size={18} />
-              <input value={query} onChange={event => setQuery(event.target.value)} placeholder={t('socialSearch')} />
+              <input ref={searchRef} value={query} onChange={event => setQuery(event.target.value)} placeholder={t('socialSearchFriends')} aria-label={t('socialAddUsername')} />
             </span>
           </label>
           {query.trim() ? <section className="social-section">
@@ -432,7 +432,8 @@ export function PreviewSocialPanel({
               })}>{t(state.requests.includes(user.id) ? 'socialAcceptRequest' : state.sentRequests.includes(user.id) ? 'socialCancelRequest' : 'socialAddFriend')}</button>}
             </article>)}
           </section> : <>
-            <section ref={friendsListRef} className="social-section" data-tour="friends-list">
+            {/* Friend requests (sent and received) live in the Inbox, not here. */}
+            <section className="social-section social-friend-avatars" data-tour="friends-list">
               <h3>
                 {t('socialYourFriends')}
                 <span>
@@ -441,22 +442,34 @@ export function PreviewSocialPanel({
                 </span>
                 {friends.length > 1 && <span className="social-sort" role="group" aria-label={t('socialSortFriends')}>{['recent', 'name'].map(order => <button type="button" key={order} aria-pressed={friendOrder === order} onClick={() => setFriendOrder(order)}>{t(order === 'recent' ? 'socialSortRecent' : 'socialSortName')}</button>)}</span>}
               </h3>
-              {friendsExample ? <div className="social-tour-example" inert>{friendRow(exampleReader)}</div> : friends.map(friendRow)}
+              <div ref={friendsListRef} className="social-avatar-row">
+                {(friendsExample ? [exampleReader] : friends).map(friendAvatar)}
+                {social.live && state.friendsNext && <button type="button" className="social-avatar-item social-avatar-link" disabled={state.friendsLoading || state.busy} onClick={social.loadFriends}>
+                  <span className="social-avatar-add"><MoreHorizontal size={22} /></span>
+                  <small>{t('socialMoreReaders')}</small>
+                </button>}
+                <button type="button" className="social-avatar-item social-avatar-link" onClick={focusSearch}>
+                  <span className="social-avatar-add"><Plus size={24} /></span>
+                  <small>{t('socialInvite')}</small>
+                </button>
+              </div>
             </section>
-            {social.live && state.sentRequests.length > 0 && <section className="social-section">
-              <h3>
-                {t('socialSentRequests')}
-                <span>{state.sentRequests.length}</span>
-              </h3>
-              {state.sentRequests.map(id => <article className="social-friend" key={id}>
-                {profileLink(person(id))}
-                <button type="button" className="soft-button" onClick={() => act({
-                  type: 'cancel-request',
-                  id
-                })}>{t('socialCancelRequest')}</button>
-              </article>)}
+            {lentBorrowed.length > 0 && <section className="social-shelf-row">
+              <h3>{t('socialLentBorrowed')}</h3>
+              <div className="social-shelf-strip">{lentBorrowed.map(book => <button type="button" className="social-shelf-card" key={book.id} onClick={() => onOpenBook?.(book)}>
+                  {renderCover(book)}
+                  <strong>{book.title}</strong>
+                  <small>{book.status === 'lent' ? `→ ${book.lent_to || t('lent')}` : `← ${t('borrowed')}`}</small>
+                </button>)}</div>
             </section>}
-            {social.live && state.friendsNext && <button type="button" className="soft-button" disabled={state.friendsLoading || state.busy} onClick={social.loadFriends}>{t('socialMoreReaders')}</button>}
+            <section className="social-invite-card">
+              <QrCode size={22} aria-hidden="true" />
+              <div>
+                <strong>{t('socialInviteTitle')}</strong>
+                <small>{t('socialInviteBody')}</small>
+              </div>
+              <button type="button" className="soft-button" onClick={shareProfile}>{copied ? <Check size={16} /> : <Share2 size={16} />}{t(copied ? 'linkCopied' : 'socialShare')}</button>
+            </section>
           </>}
         </>}
         {panel.kind === 'library' && <section className="social-section social-readonly-library">
@@ -578,6 +591,21 @@ export function PreviewSocialPanel({
             <h3>{t('socialCaughtUp')}</h3>
           </div>}
         </section>}
+        {panel.kind === 'inbox' && social.live && state.sentRequests.length > 0 && <section className="social-section social-requests social-sent-requests">
+          <h3>
+            {t('socialSentRequests')}
+            <span>{state.sentRequests.length}</span>
+          </h3>
+          {state.sentRequests.map(id => <article className="social-friend" key={id}>
+            {profileLink(person(id))}
+            <div className="social-row-actions">
+              <button type="button" className="soft-button" disabled={Boolean(pending)} onClick={() => run(`cancel-request:${id}`, {
+                type: 'cancel-request',
+                id
+              })}>{busyLabel(`cancel-request:${id}`, <X size={16} />, t('socialCancelRequest'))}</button>
+            </div>
+          </article>)}
+        </section>}
         {isShare && <section className="social-section social-share-flow">
           <ol className="social-steps">{['book', 'friend', 'message'].map((stage, index) => {
               const current = shareStage === stage;
@@ -662,6 +690,77 @@ export function PreviewSocialPanel({
           </footer>
         </section>}
         {state.notice && <p className="social-status" role="status">{socialNoticeText(state, t)}</p>}
+        {friendMenu && (() => {
+          const user = person(friendMenu);
+          const shared = Boolean(state.libraryShares?.[user.id]);
+          const close = () => setFriendMenu('');
+          return <div className="social-confirm-backdrop social-sheet-backdrop" onClick={event => event.target === event.currentTarget && close()}><section className="social-friend-sheet" role="dialog" aria-modal="true" aria-label={t('socialFriendOptions', {
+              name: user.username
+            })} data-tour="friends-actions">
+              <header>
+                {renderAvatar(user)}
+                <strong>{user.username}</strong>
+              </header>
+              <div className="social-sheet-group">
+                <button type="button" autoFocus className="social-library-toggle" data-tour="friends-visibility" role="switch" aria-checked={shared} disabled={social.live && (state.loading || state.busy)} onClick={() => act({
+                  type: 'privacy',
+                  id: user.id,
+                  value: !shared
+                })}>
+                  {shared ? <Eye size={16} /> : <EyeOff size={16} />}
+                  <span>{t('socialShareLibraryWith', {
+                      name: user.username
+                    })}</span>
+                  <small>{t(shared ? 'socialLibraryShared' : 'socialLibraryHidden')}</small>
+                </button>
+                {/* View Library opens the friend's page (the in-window library is the fallback without real profiles). */}
+                {social.live && profilePath(user.username) ? <Link className="social-view-library" href={profilePath(user.username)} onClick={close}>
+                  <BookOpen size={16} />
+                  <span>{t('socialViewLibrary')}</span>
+                </Link> : <button type="button" onClick={() => {
+                  close();
+                  openPanel({
+                    kind: 'library',
+                    friendId: user.id
+                  });
+                }}>
+                  <BookOpen size={16} />
+                  <span>{t('socialViewLibrary')}</span>
+                </button>}
+                <button type="button" onClick={() => {
+                  close();
+                  openPanel({
+                    kind: 'pick-book',
+                    friendId: user.id
+                  });
+                }}>
+                  <Send size={16} />
+                  <span>{t('socialShareBooks')}</span>
+                </button>
+                <button type="button" className="danger" onClick={() => {
+                  close();
+                  act({
+                    type: 'confirm-remove',
+                    id: user.id
+                  });
+                }}>
+                  <UserMinus size={16} />
+                  <span>{t('socialUnfriend')}</span>
+                </button>
+              </div>
+              <button type="button" className="social-sheet-cancel" onClick={close}>{t('cancel')}</button>
+            </section></div>;
+        })()}
+        {qr && <div className="social-confirm-backdrop social-sheet-backdrop" onClick={event => event.target === event.currentTarget && setQr('')}><section className="social-confirm-dialog social-qr-dialog" role="dialog" aria-modal="true" aria-label={t('profileShowQr')}>
+            <div className="profile-qr-code" dangerouslySetInnerHTML={{
+            __html: qr
+          }} />
+            <p>{profileHref}</p>
+            <div>
+              <button type="button" className="primary-button" onClick={shareProfile}>{copied ? <Check size={16} /> : <Share2 size={16} />}{t(copied ? 'linkCopied' : 'profileShareLinkItem')}</button>
+              <button type="button" className="soft-button" autoFocus onClick={() => setQr('')}>{t('close')}</button>
+            </div>
+          </section></div>}
         {state.confirmRemove && (() => {
           const user = person(state.confirmRemove);
           return <div className="social-confirm-backdrop"><section className="social-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="remove-friend-title">

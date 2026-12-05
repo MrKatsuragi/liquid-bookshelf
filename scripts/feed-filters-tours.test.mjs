@@ -65,7 +65,7 @@ test('Share keeps every step; a chosen friend or book is preselected, never skip
 
 test('an empty Friends list or Inbox shows an example row (not pressable) while its tour runs', () => {
   assert.ok(app.includes("tourExample={['friends', 'inbox'].includes(contextTour) ? contextTour : null}"));
-  assert.ok(has(social, "friendsExample?<div className=\"social-tour-example\" inert>{friendRow(exampleReader)}</div>:friends.map(friendRow)"));
+  assert.ok(has(social, "(friendsExample?[exampleReader]:friends).map(friendAvatar)") && has(social, "{...example?{inert:true}:holdProps(user.id)}"));
   assert.ok(has(social, "shownRequests=tourExample==='inbox'&&!state.requests.length?[EXAMPLE_READER]:state.requests"));
   assert.ok(has(social, "inert={item.example||undefined}") && has(social, "inert={id===EXAMPLE_READER||undefined}"));
   // Real lists win: the example only fills an empty one.
