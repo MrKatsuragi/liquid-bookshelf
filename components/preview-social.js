@@ -9,7 +9,7 @@ import { lockBodyScroll } from '@/lib/ui/body-scroll-lock';
 import { lightHaptic } from '@/lib/ui/haptic';
 import { BusyLabel } from '@/components/busy-dots';
 import { profilePath } from '@/lib/profile/view';
-import { profileQrSvg, shareProfileLink } from '@/lib/profile/share';
+import { profileQrSvg, shareInviteLink } from '@/lib/profile/share';
 import { useReorderAnimation } from '@/lib/ui/reorder-animation';
 import { recordDismissDebug } from '@/lib/ui/dismiss-debug';
 
@@ -352,9 +352,10 @@ export function PreviewSocialPanel({
   };
   // Without a profile link (Preview demo, no username yet) Invite and QR fall back to the username search.
   const focusSearch = () => searchRef.current?.focus();
+  // Invite: the phone's share sheet with an invite link (opening it makes you friends).
   async function shareProfile() {
-    if (!profileHref) return focusSearch();
-    if ((await shareProfileLink(profileHref)) !== 'copied') return;
+    if (!social.live && !profileHref) return focusSearch();
+    if ((await shareInviteLink(profileHref, t('socialInviteMessage'))) !== 'copied') return;
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1200);
   }
@@ -448,7 +449,7 @@ export function PreviewSocialPanel({
                   <span className="social-avatar-add"><MoreHorizontal size={22} /></span>
                   <small>{t('socialMoreReaders')}</small>
                 </button>}
-                <button type="button" className="social-avatar-item social-avatar-link" onClick={focusSearch}>
+                <button type="button" className="social-avatar-item social-avatar-link" onClick={shareProfile}>
                   <span className="social-avatar-add"><Plus size={24} /></span>
                   <small>{t('socialInvite')}</small>
                 </button>

@@ -324,6 +324,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const [contextTour, setContextTour] = useState(null);
   const [contextTourStep, setContextTourStep] = useState(0);
   const [tourStep, setTourStep] = useState(0);
+  const pendingInviteRef = useRef('');
+  const inviteTriedRef = useRef(false);
   const [tourReplayMode, setTourReplayMode] = useState(false);
   const [mobileTourLayout, setMobileTourLayout] = useState(false);
   const [lendingRequest, setLendingRequest] = useState(null);
@@ -3193,6 +3195,38 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     window.history.replaceState(window.history.state, '', window.location.pathname);
     if (open === 'settings') openSettings(); else { setProfileFromSettings(false); setModal('profile'); }
   }, [session?.user, hydrationState, accountSetupPending]);
+  // Friend invite links (/?invite=TOKEN): kept in this browser until the reader is signed in with
+  // a finished account (so sign-up in between works), then sent once; the server makes them friends.
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get('invite');
+    if (!token) return;
+    try { localStorage.setItem(pendingInviteKey, token); } catch { /* private mode: still tried below */ }
+    pendingInviteRef.current = token;
+    const params = new URLSearchParams(window.location.search);
+    params.delete('invite');
+    window.history.replaceState(window.history.state, '', window.location.pathname + (params.size ? `?${params}` : ''));
+  }, []);
+  useEffect(() => {
+    if (!session?.user || hydrationState !== 'ready' || accountSetupPending || inviteTriedRef.current) return;
+    let token = pendingInviteRef.current;
+    try { token = localStorage.getItem(pendingInviteKey) || token; } catch { /* use the ref */ }
+    if (!token) return;
+    inviteTriedRef.current = true;
+    const forget = () => { pendingInviteRef.current = ''; try { localStorage.removeItem(pendingInviteKey); } catch { /* nothing kept */ } };
+    fetch('/api/invite', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (response.ok) {
+          forget();
+          if (data.result === 'friends') {
+            showNotice(t('socialInviteAdded', { name: data.username || t('readerFallback') }), 'success');
+            window.dispatchEvent(new Event(FRIENDSHIP_CHANGED_EVENT));
+          }
+        } else if (data.error === 'expired') { forget(); showNotice(t('socialInviteExpired'), 'warning'); }
+        // Anything else (offline, busy, account not finished) keeps the link for the next visit.
+      })
+      .catch(() => {});
+  }, [session?.user, hydrationState, accountSetupPending]);
   // Sign-up fields outlined in red once Create Account was pressed; each clears as soon as it's fixed.
   const signupInvalid = {
     username: signupTried && (!isValidUsernameValue(username) || usernameAvailability === 'taken'),
@@ -3988,7 +4022,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
               else if (id === 'read' || id === 'unread') { setActiveTab('all'); setReadFilter(id); }
               else { setReadFilter('all'); setActiveTab(id); }
             }}
-            onSeeAllRecent={() => { setSortBy('recent'); libraryViewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
             renderCover={(book) => <Cover book={book} large />}
             onOpen={openBookDetail}
             showRows={!searchText.trim() && readFilter === 'all' && activeTab === 'all' && books.length > 0}
@@ -4402,6 +4435,7 @@ function bookPageSize() {
 // are saved in the account (profiles.seen_tours, so every device knows) and in the browser.
 // Bump the key's version to show every menu tour again to everyone (v2: v3.1.1).
 const contextTourKey = 'liquid-bookshelf:context-tours-v2';
+const pendingInviteKey = 'liquid-bookshelf:pending-invite';
 
 // The signed-in account's seen tours, or null while unknown or when the column is missing
 // (an older database): then the browser copy alone decides, as before.

@@ -1,6 +1,7 @@
 'use client';
 // One book on the shelf (grid, list or spine), its quick menu, and the status chips.
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { lockBodyScroll } from '@/lib/ui/body-scroll-lock';
 import { createPortal } from 'react-dom';
 import { observeTitleVisibility } from '@/lib/ui/viewport-observer';
 import { useFloatingMenu } from './use-floating-menu';
@@ -215,6 +216,8 @@ export function BookCard({
 function BookMenu({ anchorRef, book, open, onToggle, onDelete, onStatus, onReadStatus, onShare, onEdit, onSelect, t }) {
   const popup = useRef(null);
   useFloatingMenu(open, anchorRef, popup);
+  // The page behind stays still while the menu is open.
+  useEffect(() => (open ? lockBodyScroll() : undefined), [open]);
   function navigateMenu(event) {
     if (event.key === 'Escape') {
       event.preventDefault();

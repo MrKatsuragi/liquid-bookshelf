@@ -1,6 +1,7 @@
 'use client';
 // The Book Detail and Add/Edit Book window, with its notes, rating, tags and lending dialog.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { revokeLocalObjectUrl } from '@/lib/ui/local-object-urls';
 import {
   BookPlus,
@@ -311,16 +312,15 @@ export function BookModal({
     : draft.status === 'owned' ? { status: 'lent', icon: <Handshake size={16} />, label: t('markLent') } : null;
   const detailRef = useRef(null);
   const [moreOpen, setMoreOpen] = useState(false);
-  function openNotes() {
-    const notes = detailRef.current?.querySelector('.book-notes textarea');
-    notes?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    notes?.focus({ preventScroll: true });
-  }
+  // Notes open as a page of their own over the book page (Note button).
+  const [notesOpen, setNotesOpen] = useState(false);
+  function openNotes() { setNotesOpen(true); }
   const detailMetadata = <div className="book-detail-hero">
         <div className="book-detail-cover"><Cover book={coverPreviewBook} clothTitle={clothTitle} large priority full /></div>
         <h2 className="book-detail-title">{draft.title}</h2>
         {(draft.author || draft.publication_year) && <p className="book-detail-byline">{[draft.author, draft.publication_year].filter(Boolean).join(' · ')}</p>}
-        <Badges detail book={{ ...draft, tags: draft.tags.map(name => ({ id: name, name })) }} t={t} />
+        {/* A book found online isn't on your shelf yet, so it has no Read/Unread. */}
+        {!draft.external && <Badges detail book={{ ...draft, tags: draft.tags.map(name => ({ id: name, name })) }} t={t} />}
         <div className="detail-actions" data-tour="detail-actions">
           {(onAddToLibrary || onToggleRead || onShare) && <div className="detail-action-row">
             {onAddToLibrary && <button type="button" className="detail-primary detail-add" onClick={onAddToLibrary}><BookPlus size={16} /> {t('addToLibrary')}</button>}
@@ -355,7 +355,8 @@ export function BookModal({
           </div>}
         </div>}
       </div>
-      <div className="modal-layout book-experience-layout">{readOnly ? <><div className="book-details-column">{detailMetadata}{externalRating}</div>{onAddToLibrary ? <aside className="preview-recommendation-note detail-about"><h3>{t('aboutThisBook')}</h3><p>{draft.description || t('noDescription')}</p></aside> : <aside className="preview-recommendation-note"><h3>{t('socialSuggestionTitle')}</h3><p>{t('socialSuggestionBody')}</p><p>{t('socialSuggestionFooter')}</p></aside>}</> : <BookCommunity metadata={detailMetadata} ratingExtra={externalRating} notes={hasNotes ? <BookNotes key={draft.id} bookId={draft.id} store={notesStore} t={t} /> : null} t={t} communityMode={communityMode} entity={communityEntity} viewerProfile={viewerProfile} renderAvatar={profile => <Avatar username={profile.username} avatarId={profile.avatarId} src={profile.avatarUrl} />} />}</div>
+      {notesOpen && hasNotes && createPortal(<BookNotesPage key={draft.id} book={draft} store={notesStore} t={t} onClose={() => setNotesOpen(false)} />, document.body)}
+      <div className="modal-layout book-experience-layout">{readOnly ? <><div className="book-details-column">{detailMetadata}{externalRating}</div>{onAddToLibrary ? <aside className="preview-recommendation-note detail-about"><h3>{t('aboutThisBook')}</h3><p>{draft.description || t('noDescription')}</p></aside> : <aside className="preview-recommendation-note"><h3>{t('socialSuggestionTitle')}</h3><p>{t('socialSuggestionBody')}</p><p>{t('socialSuggestionFooter')}</p></aside>}</> : <BookCommunity metadata={detailMetadata} ratingExtra={externalRating} notes={null} t={t} communityMode={communityMode} entity={communityEntity} viewerProfile={viewerProfile} renderAvatar={profile => <Avatar username={profile.username} avatarId={profile.avatarId} src={profile.avatarUrl} />} />}</div>
     </section>
   </div>;
 
@@ -620,6 +621,22 @@ function BookNotes({ bookId, store, t }) {
       onChange={(event) => { setBody(event.target.value); latest.current = event.target.value; window.clearTimeout(timer.current); timer.current = window.setTimeout(save, 900); }}
       onBlur={save} />
   </section>;
+}
+
+// The Notes page: a full screen over the book page with a back button and one big text box.
+// Escape and Back close only this page; the note saves as it does inline (on pause and close).
+function BookNotesPage({ book, store, t, onClose }) {
+  const back = useRef(null);
+  useEffect(() => { back.current?.focus({ preventScroll: true }); }, []);
+  return <div className="notes-page" role="dialog" aria-modal="true" aria-label={t('personalNotes')}
+    onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose(); } }}
+    onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
+    <div className="notes-page-bar">
+      <button ref={back} type="button" className="detail-round" aria-label={t('back')} title={t('back')} onClick={onClose}><ChevronLeft size={22} /></button>
+      <div className="notes-page-title"><strong>{book.title}</strong>{book.author && <small>{book.author}</small>}</div>
+    </div>
+    <BookNotes bookId={book.id} store={store} t={t} />
+  </div>;
 }
 
 // Google Books' public rating for the edition (by ISBN), shown beside the community rating.

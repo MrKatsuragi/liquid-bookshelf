@@ -1,20 +1,36 @@
 'use client';
 // Phones: the top of Home — big "Library" title, filter chips, then the "Recently added" and
 // "Suggested by friends" shelf rows above the full cover grid. Computers keep their own header.
-import { ChevronRight } from 'lucide-react';
+// Each row shows at most 12 books and folds away from its heading; the choice is remembered.
+import { useEffect, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { lightHaptic } from '@/lib/ui/haptic';
 
 import { HOME_CHIPS, activeHomeChip, homeRows } from '@/lib/home-rows';
 
-function Row({ title, books, renderCover, onOpen, onSeeAll, t }) {
+const foldedKey = 'liquid-bookshelf:home-rows-folded';
+
+function readFolded() {
+  try { return JSON.parse(localStorage.getItem(foldedKey) || '{}') || {}; } catch { return {}; }
+}
+
+function Row({ id, title, books, renderCover, onOpen }) {
+  const [folded, setFolded] = useState(false);
+  useEffect(() => { setFolded(Boolean(readFolded()[id])); }, [id]);
+  function toggle() {
+    const next = !folded;
+    setFolded(next);
+    try { localStorage.setItem(foldedKey, JSON.stringify({ ...readFolded(), [id]: next })); } catch { /* private mode */ }
+  }
   if (!books.length) return null;
+  const listId = `home-row-${id}`;
   return (
-    <section className="home-row" aria-label={title}>
-      <div className="home-row-head">
+    <section className={`home-row${folded ? ' is-folded' : ''}`} aria-label={title}>
+      <button type="button" className="home-row-head home-row-toggle" aria-expanded={!folded} aria-controls={listId} onClick={toggle}>
         <h2>{title}</h2>
-        {onSeeAll && <button type="button" className="home-see-all" onClick={onSeeAll}>{t('discoverSeeAll')}<ChevronRight size={15} aria-hidden="true" /></button>}
-      </div>
-      <ul className="home-strip">
+        <span className="home-row-count">{books.length}<ChevronDown size={17} aria-hidden="true" /></span>
+      </button>
+      {!folded && <ul id={listId} className="home-strip">
         {books.map((book) => (
           <li key={book.id}>
             <button type="button" className="home-item" onClick={() => { lightHaptic(); onOpen(book); }}>
@@ -24,12 +40,12 @@ function Row({ title, books, renderCover, onOpen, onSeeAll, t }) {
             </button>
           </li>
         ))}
-      </ul>
+      </ul>}
     </section>
   );
 }
 
-export function HomeTop({ t, books, count, readFilter, activeTab, onChip, onSeeAllRecent, onSeeAllSuggested, renderCover, onOpen, showRows }) {
+export function HomeTop({ t, books, count, readFilter, activeTab, onChip, renderCover, onOpen, showRows }) {
   const current = activeHomeChip(readFilter, activeTab);
   const { recent, suggested } = homeRows(books);
   return (
@@ -42,8 +58,8 @@ export function HomeTop({ t, books, count, readFilter, activeTab, onChip, onSeeA
       </div>
       {showRows && (
         <>
-          <Row title={t('homeRecentlyAdded')} books={recent} renderCover={renderCover} onOpen={onOpen} onSeeAll={onSeeAllRecent} t={t} />
-          <Row title={t('homeSuggested')} books={suggested} renderCover={renderCover} onOpen={onOpen} onSeeAll={onSeeAllSuggested} t={t} />
+          <Row id="recent" title={t('homeRecentlyAdded')} books={recent} renderCover={renderCover} onOpen={onOpen} />
+          <Row id="suggested" title={t('homeSuggested')} books={suggested} renderCover={renderCover} onOpen={onOpen} />
         </>
       )}
       {/* A chip already says what the grid shows, so the "All books" heading is only for All. */}

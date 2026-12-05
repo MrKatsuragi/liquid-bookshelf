@@ -31,12 +31,13 @@ function loadSections(query) {
   return responses.get(query);
 }
 
-function ShelfItem({ item, owned, t, onOpenBook, onAddBook, filter }) {
+function ShelfItem({ item, owned, t, onOpenBook, filter }) {
   const book = owned || { title: item.title, author: item.author, cover_url: item.cover };
+  // Every book opens its book page: your own copy, or a preview with Add to library (the same
+  // shape as a Hot Topic, so Add to library opens Add Book filled in).
   const open = () => {
     if (owned) onOpenBook?.(owned);
-    // Same shape as a Hot Topic, so Add Book can open filled in (addExternalBook in bookshelf-app).
-    else onAddBook?.({ external: true, title: item.title, author: item.author, cover_url: item.cover, publication_year: item.year ? String(item.year) : '', language: languageOf[filter] || '', publisher: '', isbn: '' });
+    else onOpenBook?.({ external: true, title: item.title, author: item.author, cover_url: item.cover, publication_year: item.year ? String(item.year) : '', language: languageOf[filter] || '', publisher: '', isbn: '' });
   };
   return (
     <li className="discover-item">
@@ -49,7 +50,7 @@ function ShelfItem({ item, owned, t, onOpenBook, onAddBook, filter }) {
   );
 }
 
-function ShelfRow({ id, title, items, ownedByTitle, t, onOpenBook, onAddBook, filter }) {
+function ShelfRow({ id, title, items, ownedByTitle, t, onOpenBook, filter }) {
   const [expanded, setExpanded] = useState(false);
   const headingId = `discover-row-${id}`;
   return (
@@ -63,7 +64,7 @@ function ShelfRow({ id, title, items, ownedByTitle, t, onOpenBook, onAddBook, fi
         )}
       </div>
       <ul className={`discover-strip${expanded ? ' expanded' : ''}`} aria-labelledby={headingId}>
-        {items.map((item) => <ShelfItem key={item.key} item={item} owned={ownedByTitle.get(foldSearchText(item.title))} t={t} onOpenBook={onOpenBook} onAddBook={onAddBook} filter={filter} />)}
+        {items.map((item) => <ShelfItem key={item.key} item={item} owned={ownedByTitle.get(foldSearchText(item.title))} t={t} onOpenBook={onOpenBook} filter={filter} />)}
       </ul>
     </section>
   );
@@ -139,7 +140,7 @@ export function DiscoverPage({ t, books = [], dailyBook = null, onOpenBook, onAd
       {loading
         ? <div role="status" aria-label={t('discoverLoading')}><SkeletonRow /><SkeletonRow /><SkeletonRow /></div>
         : sections.map((section) => (
-          <ShelfRow key={`${filter}-${section.id}`} id={section.id} items={section.items} ownedByTitle={ownedByTitle} t={t} onOpenBook={onOpenBook} onAddBook={onAddBook} filter={filter}
+          <ShelfRow key={`${filter}-${section.id}`} id={section.id} items={section.items} ownedByTitle={ownedByTitle} t={t} onOpenBook={onOpenBook} filter={filter}
             title={t(rowLabels[section.id], { author: seeds.author })} />
         ))}
     </div>

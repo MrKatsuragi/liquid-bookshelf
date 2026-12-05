@@ -5,6 +5,28 @@ import { Camera, X } from 'lucide-react';
 import { detectIdentifier, isScannableIdentifier, scannerFormats } from '@/lib/book-search/identifier';
 
 const requiredNativeFormats = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
+// The camera opens zoomed in (2x where the phone allows it) so a barcode fills the frame from a
+// comfortable distance: iPhones with a wide main lens can't focus closer than ~15 cm, and at 1x a
+// barcode held that far away is too small to read. 1x/2x/3x buttons appear when zoom is supported.
+const startZoom = 2;
+const zoomSteps = [1, 2, 3];
+
+// The back camera at a high resolution (more pixels on the bars), focusing continuously.
+async function openCamera() {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+  });
+  const track = stream.getVideoTracks()[0];
+  const caps = track?.getCapabilities?.() || {};
+  if (caps.focusMode?.includes?.('continuous')) await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+  const zoom = caps.zoom && Number.isFinite(caps.zoom.max) && caps.zoom.max > (caps.zoom.min || 1) ? { min: caps.zoom.min || 1, max: caps.zoom.max } : null;
+  return { stream, track, zoom };
+}
+
+export function clampZoom(value, range) {
+  return Math.min(range.max, Math.max(range.min, value));
+}
 
 export default function BarcodeScanner({ onDetected, onClose, t }) {
   const videoRef = useRef(null);
@@ -16,6 +38,15 @@ export default function BarcodeScanner({ onDetected, onClose, t }) {
   const onDetectedRef = useRef(onDetected);
   const [state, setState] = useState('starting');
   const [errorKey, setErrorKey] = useState('');
+  const trackRef = useRef(null);
+  const [zoomRange, setZoomRange] = useState(null);
+  const [zoom, setZoom] = useState(1);
+
+  async function applyZoom(value, range = zoomRange) {
+    if (!range || !trackRef.current) return;
+    const next = clampZoom(value, range);
+    try { await trackRef.current.applyConstraints({ advanced: [{ zoom: next }] }); setZoom(next); } catch { /* keep the current zoom */ }
+  }
 
   useEffect(() => {
     onDetectedRef.current = onDetected;
@@ -29,10 +60,18 @@ export default function BarcodeScanner({ onDetected, onClose, t }) {
     async function startScanner() {
       try {
         const nativeFormats = await supportedNativeFormats();
+        const camera = await openCamera();
+        if (stoppedRef.current) {
+          camera.stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        streamRef.current = camera.stream;
+        trackRef.current = camera.track;
+        if (camera.zoom) { setZoomRange(camera.zoom); await applyZoom(startZoom, camera.zoom); }
         if (nativeFormats.length > 0) {
-          await startNativeScanner(nativeFormats);
+          await startNativeScanner(nativeFormats, camera.stream);
         } else {
-          await startZxingScanner();
+          await startZxingScanner(camera.stream);
         }
         if (!stoppedRef.current) setState('scanning');
       } catch (error) {
@@ -42,16 +81,7 @@ export default function BarcodeScanner({ onDetected, onClose, t }) {
       }
     }
 
-    async function startNativeScanner(formats) {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { facingMode: { ideal: 'environment' } },
-      });
-      if (stoppedRef.current) {
-        stream.getTracks().forEach((track) => track.stop());
-        return;
-      }
-      streamRef.current = stream;
+    async function startNativeScanner(formats, stream) {
       videoRef.current.srcObject = stream;
       await videoRef.current.play();
       const detector = new window.BarcodeDetector({ formats });
@@ -74,14 +104,14 @@ export default function BarcodeScanner({ onDetected, onClose, t }) {
       detectFrame();
     }
 
-    async function startZxingScanner() {
+    async function startZxingScanner(stream) {
       const { BrowserMultiFormatReader } = await import('@zxing/browser');
       if (stoppedRef.current) return;
       const reader = new BrowserMultiFormatReader(undefined, {
         delayBetweenScanAttempts: 180,
         delayBetweenScanSuccess: 500,
       });
-      controlsRef.current = await reader.decodeFromVideoDevice(undefined, videoRef.current, (result) => {
+      controlsRef.current = await reader.decodeFromStream(stream, videoRef.current, (result) => {
         if (!result || detectedRef.current) return;
         const detected = detectIdentifier(result.getText());
         if (isScannableIdentifier(detected)) acceptDetection(detected);
@@ -104,6 +134,7 @@ export default function BarcodeScanner({ onDetected, onClose, t }) {
     controlsRef.current = null;
     streamRef.current?.getTracks?.().forEach((track) => track.stop());
     streamRef.current = null;
+    trackRef.current = null;
     if (videoRef.current?.srcObject) videoRef.current.srcObject = null;
   }
 
@@ -123,6 +154,13 @@ export default function BarcodeScanner({ onDetected, onClose, t }) {
       <div className="barcode-camera-frame">
         <video ref={videoRef} muted playsInline aria-label={t('cameraPreview')} />
         {state !== 'error' && <div className="barcode-guide" aria-hidden="true" />}
+        {zoomRange && state === 'scanning' && (
+          <div className="barcode-zoom" role="group" aria-label={t('cameraZoom')}>
+            {zoomSteps.filter((step) => step >= zoomRange.min && step <= zoomRange.max).map((step) => (
+              <button key={step} type="button" aria-pressed={Math.abs(zoom - step) < 0.05} onClick={() => applyZoom(step)}>{step}×</button>
+            ))}
+          </div>
+        )}
         {state === 'starting' && <p>{t('startingCamera')}</p>}
         {state === 'found' && <p>{t('bookFound')}</p>}
         {state === 'error' && (

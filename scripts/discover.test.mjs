@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildDiscoverQueries, cleanDiscoverName, discoverQueryString, parseDiscoverParams, pickDiscoverSeeds, shapeDiscoverSections } from '../lib/discover.js';
+import { buildDiscoverQueries, cleanDiscoverName, discoverQueryString, parseDiscoverParams, pickDiscoverSeeds, shapeDiscoverItems, shapeDiscoverSections } from '../lib/discover.js';
 
 test('discover params: unknown filters fall back, names are cleaned and capped', () => {
   const params = parseDiscoverParams(new URLSearchParams({ filter: 'klingon', author: ' Franz  "Kafka" OR title:(x)\u0000 ', owned: '***', series: 'a'.repeat(300) }));
@@ -64,4 +64,16 @@ test('discover keys exist in every language', () => {
   for (const key of ['discoverTitle', 'discoverBecauseYouRead', 'discoverSeeAll', 'discoverComics', 'discoverLoading']) {
     assert.equal(source.match(new RegExp(`\\b${key}:`, 'g'))?.length, 3, key);
   }
+});
+
+test('with a language chip, rows show the edition in that language (title and cover)', () => {
+  const query = buildDiscoverQueries({ filter: 'tur', author: 'J. K. Rowling' }).find((item) => item.id === 'because');
+  const params = new URL(query.url).searchParams;
+  assert.equal(params.get('q'), 'language:tur');
+  assert.equal(params.get('lang'), 'tr');
+  assert.ok(params.get('fields').includes('editions.title'));
+  assert.ok(!new URL(buildDiscoverQueries({ filter: 'all', author: 'J. K. Rowling' }).find((item) => item.id === 'because').url).searchParams.get('fields').includes('editions'));
+  const [item] = shapeDiscoverItems([{ key: '/works/OL82537W', title: 'Harry Potter and the Chamber of Secrets', author_name: ['J. K. Rowling'], cover_i: 1, editions: { docs: [{ title: 'Harry Potter ve Sırlar Odası', cover_i: 3236137 }] } }]);
+  assert.equal(item.title, 'Harry Potter ve Sırlar Odası');
+  assert.equal(item.cover, 'https://covers.openlibrary.org/b/id/3236137-M.jpg');
 });

@@ -1735,3 +1735,64 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   .social-sheet-backdrop:has(.social-friend-sheet) { align-items:end; padding:8px 8px calc(8px + env(safe-area-inset-bottom)); }
   .social-friend-sheet { width:100%; box-sizing:border-box; }
 }
+
+/* Touch screens: iPhone Safari zooms the page into any text box whose text is under 16px and
+   leaves it zoomed. Every typed field is 16px there, whatever the component rule says. */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']), textarea, select { font-size:16px !important; }
+}
+
+/* Notes page (Note button on the book page): full screen over the book page, back button, the
+   book's title, then one big text box. */
+.notes-page { position:fixed; inset:0; z-index:calc(var(--z-modal) + 5); display:flex; flex-direction:column; gap:var(--space-5); padding:calc(10px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); background:var(--list-page); color:var(--list-text); }
+.notes-page-bar { display:flex; align-items:center; gap:12px; }
+.notes-page-bar .detail-round { flex:none; }
+.notes-page-title { display:grid; min-width:0; }
+.notes-page-title strong { overflow:hidden; font:600 19px/1.2 var(--font-display); white-space:nowrap; text-overflow:ellipsis; }
+.notes-page-title small { overflow:hidden; color:var(--list-muted); font-size:13px; white-space:nowrap; text-overflow:ellipsis; }
+.notes-page .book-notes { flex:1 1 auto; min-height:0; margin:0; padding:0; border:0; }
+.notes-page .book-notes textarea { flex:1 1 auto; min-height:0; padding:14px; border:0; border-radius:16px; background:var(--list-card); color:inherit; font-size:16px; line-height:1.5; }
+.notes-page .book-notes-head small { color:var(--list-muted); }
+@media (min-width: 801px) { .notes-page { padding-inline:max(16px, calc((100% - 720px) / 2)); } }
+
+/* Scanner zoom: 1x / 2x / 3x over the bottom of the camera picture. */
+.barcode-zoom { position:absolute; bottom:10px; left:50%; display:flex; gap:6px; padding:4px; border-radius:999px; background:rgba(0, 0, 0, .55); transform:translateX(-50%); }
+.barcode-zoom button { min-width:40px; height:32px; padding:0 8px; border:0; border-radius:999px; background:transparent; color:#fff; font:600 13px/1 var(--font-ui); }
+.barcode-zoom button[aria-pressed='true'] { background:#fff; color:#000; }
+
+/* Opening animations for every menu, sheet and page (enter only; closing is instant so a tap on X
+   never waits). Backdrops fade; sheets and pages rise a little; small menus grow from their
+   button; pages pushed over another page (Notes, Favourites) slide in from the right. */
+@keyframes ui-fade-in { from { opacity:0; } }
+@keyframes ui-rise-in { from { opacity:0; transform:translateY(18px); } }
+@keyframes ui-sheet-in { from { transform:translateY(100%); } }
+@keyframes ui-pop-in { from { opacity:0; transform:scale(.96); } }
+@keyframes ui-push-in { from { opacity:.4; transform:translateX(32px); } }
+:is(.modal-backdrop, .confirm-backdrop, .social-confirm-backdrop, .filter-sheet-backdrop) { animation:ui-fade-in 180ms ease-out backwards; }
+:is(.modal-backdrop, .confirm-backdrop, .social-confirm-backdrop) > :not(.detail-cover-glow) { animation:ui-rise-in 260ms cubic-bezier(.22, 1, .36, 1) backwards; }
+:is(.dropdown-popover, .account-menu, .detail-more-menu, .profile-share-menu, .menu-popover) { transform-origin:top center; animation:ui-pop-in 160ms cubic-bezier(.22, 1, .36, 1) backwards; }
+:is(.notes-page, .profile-shelf-page) { animation:ui-push-in 260ms cubic-bezier(.22, 1, .36, 1) backwards; }
+.tour-card { animation:ui-fade-in 200ms ease-out backwards; }
+@media (max-width: 800px) {
+  :is(.menu-popover, .social-friend-sheet, .account-menu) { animation:ui-sheet-in 300ms cubic-bezier(.22, 1, .36, 1) backwards; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.modal-backdrop, .confirm-backdrop, .social-confirm-backdrop, .filter-sheet-backdrop, .dropdown-popover, .account-menu, .detail-more-menu, .profile-share-menu, .menu-popover, .notes-page, .profile-shelf-page, .tour-card, .social-friend-sheet),
+  :is(.modal-backdrop, .confirm-backdrop, .social-confirm-backdrop) > * { animation:none; }
+}
+
+/* Phones: full-screen pages that aren't tabs (Settings, Inbox, a friend's library, the book page,
+   Add a book, Notes, Favourites) cover the bottom bar; only the tab pages keep it (Friends included). */
+@media (max-width: 800px) {
+  /* (:has can't be nested, so the Friends exception is the panel's own class.) */
+  body:has(.modal-backdrop:not(.social-backdrop), .social-panel:not(.is-friends), .profile-shelf-page, .notes-page) .mobile-tabbar { display:none; }
+  .settings-backdrop > .settings-page, .social-backdrop > .social-panel:not(.is-friends), .modal-backdrop > .profile-modal { padding-bottom:calc(var(--space-8) + env(safe-area-inset-bottom)); }
+}
+
+/* Home rows fold from their heading (chevron turns; the strip hides). */
+.home-row-toggle { width:100%; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.home-row-count { display:inline-flex; align-items:center; gap:4px; color:var(--home-muted, var(--list-muted)); font-size:13px; font-weight:600; }
+.home-row-count svg { transition:transform 200ms ease; }
+.home-row.is-folded .home-row-count svg { transform:rotate(-90deg); }
+.home-row.is-folded { margin-bottom:var(--space-2); }
+.home-row .home-strip { animation:ui-fade-in 200ms ease-out backwards; }
