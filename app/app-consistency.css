@@ -1364,10 +1364,10 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .discover-pick-cover .book-cover.large { width:96px; border-radius:3px; }
 .discover-pick-copy { min-width:0; }
 .discover-eyebrow { display:flex; align-items:center; gap:5px; margin:0 0 var(--space-1); color:var(--dc-muted); font-size:12px; font-weight:600; }
-.discover-pick h2 { margin:0; font:600 19px/1.2 var(--font-display); overflow-wrap:anywhere; }
+.discover-pick h2 { margin:0; font:600 19px/1.2 var(--font-display); overflow-wrap:break-word; hyphens:auto; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
 .discover-pick-author { margin:var(--space-0) 0 0; color:var(--dc-muted); font-size:13px; }
-.discover-pick-actions { display:flex; flex-wrap:wrap; gap:var(--space-3); margin-top:var(--space-5); }
-.discover-button { min-height:44px; padding:0 var(--space-6); border:0; border-radius:12px; background:transparent; box-shadow:inset 0 0 0 1px var(--dc-line); color:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+.discover-pick-actions { display:flex; flex-wrap:nowrap; gap:var(--space-3); margin-top:var(--space-5); }
+.discover-button { min-height:44px; padding:0 var(--space-5); white-space:nowrap; border:0; border-radius:12px; background:transparent; box-shadow:inset 0 0 0 1px var(--dc-line); color:inherit; font-size:13px; font-weight:600; cursor:pointer; }
 .discover-button.primary { background:var(--dc-primary); color:var(--dc-on-primary); box-shadow:none; }
 .discover-row { margin-bottom:var(--space-7); }
 .discover-row-head { display:flex; justify-content:space-between; align-items:center; gap:var(--space-5); min-height:44px; padding:0 var(--space-6) var(--space-1); }
