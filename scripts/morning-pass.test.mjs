@@ -171,7 +171,8 @@ test('friend cards and the profile menu: open profile, Shared/Hidden, View Libra
   assert.ok(order.every((index, i) => index > 0 && (i === 0 || index > order[i - 1])), 'Share a book, link, QR, Unfriend');
   assert.ok(profile.includes('navigator.share({ files: [file], title: document.title })'));
   assert.ok(app.includes("else if (kind === 'unfriend' && social.active && event.detail.userId) {"));
-  assert.ok(read('components/reader-profile-editor.js').includes('export const FAVORITES_LIMIT = 8;'));
+  assert.ok(read('components/reader-profile-editor.js').includes('export const FAVORITES_LIMIT = 64;'));
+  assert.ok(read('supabase/migrations/20261205000100_profile_favorites_sixty_four.sql').includes('check (cardinality(favorite_book_ids) <= 64)'));
   assert.ok(read('supabase/migrations/20261107000400_profile_favorites_eight.sql').includes('check (cardinality(favorite_book_ids) <= 8)'));
   assert.ok(consistency.includes('.profile-stats { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); margin:0 16px 14px; border-radius:16px;'));
 });

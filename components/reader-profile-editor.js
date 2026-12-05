@@ -10,7 +10,8 @@ import { ImageAdjuster } from '@/components/image-adjuster';
 import { ProfileCover } from '@/components/reader-profile';
 
 // Favourite books on a profile; the database allows the same number (profiles_favorites_limit).
-export const FAVORITES_LIMIT = 8;
+// Matches the profiles_favorites_limit check (64, migration 20261205000100).
+export const FAVORITES_LIMIT = 64;
 
 // Banners are scaled down and re-encoded in the browser so uploads stay small.
 async function bannerBlob(file) {
@@ -180,7 +181,8 @@ export function useProfileDetailsEditor({ username, supabase, t }) {
         <span className="profile-field-label">{t('profileFavorites')}</span>
         <small>{t('profileFavoritesHint')}</small>
         <ol className="profile-favorite-slots">
-          {Array.from({ length: FAVORITES_LIMIT }, (_, index) => index).map((index) => {
+          {/* The chosen books, then one empty slot to add the next (until the limit). */}
+          {Array.from({ length: Math.min(favorites.length + 1, FAVORITES_LIMIT) }, (_, index) => index).map((index) => {
             const book = favorites[index];
             return <li key={book?.id || `empty-${index}`} className={book ? '' : 'empty'}>{book ? <><ProfileCover book={book} owner={profile.userId} /><button type="button" className="icon-button profile-favorite-remove" aria-label={t('profileRemoveFavorite', { title: book.title })} onClick={() => setFavorites((current) => current.filter((item) => item.id !== book.id))}><X size={14} /></button></> : <button type="button" className="profile-favorite-add" onClick={() => { setQuery(''); setPicking(true); }} aria-label={t('profileAddFavorite')} title={t('profileAddFavorite')}><Plus size={20} /></button>}</li>;
           })}
