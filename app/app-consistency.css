@@ -581,6 +581,15 @@
 /* A solid strip behind the pinned bar so scrolled content never shows above it. */
 .toolbar::before { content:''; position:absolute; z-index:-1; left:-50vw; right:-50vw; top:calc(-15px - env(safe-area-inset-top)); height:calc(14px + env(safe-area-inset-top)); background:#f2f2f7; pointer-events:none; }
 [data-resolved-theme='dark'] .toolbar::before { background:#000; }
+/* Phones: the strip behind the clock and battery (app/layout.js). Safari takes the status-bar colour
+   from the fixed element at the top edge; without this it took the grey search bar on Home while
+   full pages gave black. Just under the toolbar, so the bar still sits on top of it. */
+.status-bar-fill { display:none; }
+@media (max-width: 800px) {
+  /* Only with the library's top bar: profile banners run up behind the clock on purpose. */
+  :root:has(.toolbar-dock) .status-bar-fill { position:fixed; z-index:calc(var(--z-toolbar) - 1); top:0; left:0; right:0; display:block; height:calc(14px + env(safe-area-inset-top)); background:#f2f2f7; pointer-events:none; }
+  :root[data-resolved-theme='dark']:has(.toolbar-dock) .status-bar-fill { background:#000; }
+}
 .tour-target-clone .toolbar::before { content:none; }
 @media(max-width:860px) { :root { --app-shell-width:min(calc(100% - 20px),1180px); } }
 @media(max-width:600px) { :root { --app-shell-width:min(calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)),1180px); } .toolbar-dock { min-height:var(--toolbar-height,62px); } }

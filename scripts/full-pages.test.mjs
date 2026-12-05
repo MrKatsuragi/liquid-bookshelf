@@ -35,3 +35,10 @@ test('Discover: the top bar searches for books to add, and owned books carry a t
   assert.ok(!read('components/account-menu.js').includes("<span><UserRound size={16} /> {t('viewProfile')}</span>"), 'Settings page has no View profile row');
   assert.ok(read('components/feedback-menu.js').includes('<span className="menu-section-label">'), 'Feedback heading like every other section');
 });
+
+test('phones: the status bar sits on the page colour on Home too, not on the grey search bar', () => {
+  // Safari tints the status bar from the fixed element at the top edge (Friends gave black, Home grey).
+  assert.ok(read('app/layout.js').includes('<body><div className="status-bar-fill" aria-hidden="true" />'));
+  assert.ok(css.includes(':root:has(.toolbar-dock) .status-bar-fill { position:fixed; z-index:calc(var(--z-toolbar) - 1); top:0; left:0; right:0;'));
+  assert.ok(css.includes(":root[data-resolved-theme='dark']:has(.toolbar-dock) .status-bar-fill { background:#000; }"), 'dark rule outranks the light one');
+});

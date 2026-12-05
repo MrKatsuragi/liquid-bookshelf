@@ -54,7 +54,9 @@ export default function RootLayout({ children }) {
         {supabaseOrigin && <link rel="dns-prefetch" href={supabaseOrigin} />}
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body>{children}<SpeedInsights /></body>
+      {/* status-bar-fill: Safari on iPhone tints the status bar from a fixed element at the top;
+          this full-width strip in the page colour makes it the same black (or grey) on every page. */}
+      <body><div className="status-bar-fill" aria-hidden="true" />{children}<SpeedInsights /></body>
     </html>
   );
 }
