@@ -390,7 +390,7 @@ export function BookModal({
             </button></li>;
           })}</ul>
         </section>)}
-      <button type="button" className="add-by-hand" onClick={() => setAddStep('form')}><PenLine size={16} /> {t('addBookByHand')}</button>
+      <button type="button" className="add-by-hand" onClick={() => { const typed = addQuery.trim(); if (typed && !draft.title) setDraft((current) => ({ ...current, title: typed })); setAddStep('form'); }}><PenLine size={16} /> {t('addBookByHand')}</button>
     </section>
   </div>;
   const editorBack = mode === 'add' ? () => setAddStep('search') : onBack;
