@@ -1,0 +1,140 @@
+'use client';
+// The Discover tab: Today's Pick, then shelf rows of books to find (from /api/discover, which
+// asks Open Library). Rows with nothing to show hide themselves; while loading, the rows are
+// soft skeletons of the same size, so nothing jumps.
+import { useEffect, useMemo, useState } from 'react';
+import { ChevronRight, Flame, Search } from 'lucide-react';
+import { Cover } from '@/components/book-cover';
+import { discoverQueryString, pickDiscoverSeeds } from '@/lib/discover';
+import { foldSearchText } from '@/lib/search-fold';
+
+const chips = [['all', 'discoverForYou'], ['tur', 'discoverTurkish'], ['ger', 'discoverGerman'], ['eng', 'discoverEnglish'], ['comics', 'discoverComicsChip']];
+// Row order on the page. TODO: "Friends are reading" (discoverFriendsReading) needs a cheap
+// friends' recent-books endpoint; lib/social has none yet, so the row is left out for now.
+const rowLabels = { popular: 'discoverPopular', because: 'discoverBecauseYouRead', new: 'discoverNewReleases', authors: 'discoverMoreFromAuthors', series: 'discoverContinueSeries', short: 'discoverShortReads', classics: 'discoverClassics', awards: 'discoverAwardWinners', comics: 'discoverComics' };
+const rowOrder = Object.keys(rowLabels);
+const languageOf = { tur: 'tr', ger: 'de', eng: 'en' };
+
+// One answer per query for the whole session (the server and CDN cache it for an hour too).
+const responses = new Map();
+let lastFilter = 'all';
+
+function loadSections(query) {
+  if (!responses.has(query)) {
+    responses.set(query, fetch(`/api/discover?${query}`)
+      .then((response) => response.ok ? response.json() : { sections: [] })
+      .then((data) => Array.isArray(data?.sections) ? data.sections : [])
+      .catch(() => { responses.delete(query); return []; }));
+  }
+  return responses.get(query);
+}
+
+function ShelfItem({ item, owned, t, onOpenBook, onAddBook, filter }) {
+  const book = owned || { title: item.title, author: item.author, cover_url: item.cover };
+  const open = () => {
+    if (owned) onOpenBook?.(owned);
+    // Same shape as a Hot Topic, so Add Book can open filled in (addExternalBook in bookshelf-app).
+    else onAddBook?.({ external: true, title: item.title, author: item.author, cover_url: item.cover, publication_year: item.year ? String(item.year) : '', language: languageOf[filter] || '', publisher: '', isbn: '' });
+  };
+  return (
+    <li className="discover-item">
+      <button type="button" onClick={open} aria-label={owned ? `${item.title}, ${item.author} (${t('discoverInLibrary')})` : `${item.title}, ${item.author}`}>
+        <span className="discover-cover"><Cover book={book} /></span>
+        <span className="discover-item-title">{item.title}</span>
+        <span className="discover-item-sub">{owned ? t('discoverInLibrary') : item.author}</span>
+      </button>
+    </li>
+  );
+}
+
+function ShelfRow({ id, title, items, ownedByTitle, t, onOpenBook, onAddBook, filter }) {
+  const [expanded, setExpanded] = useState(false);
+  const headingId = `discover-row-${id}`;
+  return (
+    <section className="discover-row" aria-labelledby={headingId}>
+      <div className="discover-row-head">
+        <h2 id={headingId}>{title}</h2>
+        {items.length > 3 && (
+          <button type="button" className="discover-see-all" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
+            {expanded ? t('discoverShowLess') : t('discoverSeeAll')}<ChevronRight size={15} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      <ul className={`discover-strip${expanded ? ' expanded' : ''}`} aria-labelledby={headingId}>
+        {items.map((item) => <ShelfItem key={item.key} item={item} owned={ownedByTitle.get(foldSearchText(item.title))} t={t} onOpenBook={onOpenBook} onAddBook={onAddBook} filter={filter} />)}
+      </ul>
+    </section>
+  );
+}
+
+function SkeletonRow() {
+  return (
+    <div className="discover-row" aria-hidden="true">
+      <div className="discover-row-head"><span className="skeleton-block discover-skeleton-heading" /></div>
+      <div className="discover-strip">
+        {[0, 1, 2, 3].map((index) => <span key={index} className="discover-item"><span className="skeleton-block discover-cover" /><span className="skeleton-block discover-skeleton-line" /></span>)}
+      </div>
+    </div>
+  );
+}
+
+export function DiscoverPage({ t, books = [], dailyBook = null, onOpenBook, onAddBook, onMarkRead }) {
+  const [filter, setFilter] = useState(lastFilter);
+  const seeds = useMemo(() => pickDiscoverSeeds(books), [books]);
+  // Books already on the reader's shelf open their own page instead of Add Book.
+  const ownedByTitle = useMemo(() => new Map(books.filter((book) => book?.title).map((book) => [foldSearchText(book.title), book])), [books]);
+  // The query changes only with the chip or the picked author/series, so this fetches once per
+  // mount and chip (and once more if the library finishes loading with different picks).
+  const query = discoverQueryString({ filter, ...seeds });
+  const [loaded, setLoaded] = useState({ query: '', sections: [] });
+  useEffect(() => {
+    let cancelled = false;
+    loadSections(query).then((sections) => { if (!cancelled) setLoaded({ query, sections }); });
+    return () => { cancelled = true; };
+  }, [query]);
+  const loading = loaded.query !== query;
+  const sections = loading ? [] : rowOrder.map((id) => loaded.sections.find((section) => section.id === id)).filter(Boolean);
+
+  function chooseFilter(next) {
+    lastFilter = next;
+    setFilter(next);
+  }
+
+  return (
+    <div className="discover-page">
+      <header className="discover-head"><h1>{t('discoverTitle')}</h1></header>
+      <button type="button" className="discover-search" onClick={() => onAddBook?.()}>
+        <Search size={18} aria-hidden="true" /><span>{t('discoverSearch')}</span>
+      </button>
+      <div className="discover-chips" role="group" aria-label={t('discoverLanguages')}>
+        {chips.map(([value, label]) => (
+          <button key={value} type="button" className={filter === value ? 'active' : ''} aria-pressed={filter === value} onClick={() => chooseFilter(value)}>{t(label)}</button>
+        ))}
+      </div>
+
+      {dailyBook && (
+        <section className="discover-pick" aria-labelledby="discover-pick-title">
+          <button type="button" className="discover-pick-cover" onClick={() => onOpenBook?.(dailyBook)} tabIndex={-1} aria-hidden="true"><Cover book={dailyBook} large priority /></button>
+          <div className="discover-pick-copy">
+            <p className="discover-eyebrow"><Flame size={15} aria-hidden="true" />{t('todaysPick')}</p>
+            <h2 id="discover-pick-title">{dailyBook.title}</h2>
+            {dailyBook.author && <p className="discover-pick-author">{dailyBook.author}</p>}
+            <div className="discover-pick-actions">
+              {onMarkRead && !dailyBook.is_read && <button type="button" className="discover-button primary" onClick={() => onMarkRead(dailyBook)}>{t('discoverMarkRead')}</button>}
+              <button type="button" className="discover-button" onClick={() => onOpenBook?.(dailyBook)}>{t('discoverOpen')}</button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {loading
+        ? <div role="status" aria-label={t('discoverLoading')}><SkeletonRow /><SkeletonRow /><SkeletonRow /></div>
+        : sections.map((section) => (
+          <ShelfRow key={`${filter}-${section.id}`} id={section.id} items={section.items} ownedByTitle={ownedByTitle} t={t} onOpenBook={onOpenBook} onAddBook={onAddBook} filter={filter}
+            title={t(rowLabels[section.id], { author: seeds.author })} />
+        ))}
+    </div>
+  );
+}
+
+export default DiscoverPage;

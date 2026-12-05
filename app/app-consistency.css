@@ -1346,3 +1346,50 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .image-adjuster-zoom input { flex:1 1 auto; accent-color:#676767; }
 .image-adjuster-actions { display:flex; justify-content:flex-end; gap:var(--space-3); }
 .image-adjuster-actions .primary-button { min-width:140px; }
+
+/* Discover tab (components/discover-page.js): big serif title, search field, language chips,
+   Today's Pick card and sideways shelf rows of 108 px covers. iOS black palette; phones first,
+   and at computer widths the rows simply show more covers. */
+.discover-page { --dc-card:#fff; --dc-fill:#e5e5ea; --dc-muted:#6c6c70; --dc-line:rgba(0, 0, 0, .08); --dc-primary:#000; --dc-on-primary:#fff; display:block; padding-bottom:var(--space-8); }
+[data-resolved-theme='dark'] .discover-page { --dc-card:#1c1c1e; --dc-fill:#2c2c2e; --dc-muted:#8e8e93; --dc-line:rgba(255, 255, 255, .1); --dc-primary:#fff; --dc-on-primary:#000; }
+.discover-page button { font-family:inherit; }
+.discover-head { display:flex; align-items:center; min-height:44px; padding:var(--space-5) var(--space-6); }
+/* Room on the right for the shell's bell. */
+.discover-head h1 { flex:1; margin:0; padding-right:52px; font:600 32px/1.05 var(--font-display); }
+.discover-search { display:flex; align-items:center; gap:var(--space-3); width:calc(100% - 2 * var(--space-6)); height:44px; margin:0 var(--space-6) var(--space-5); padding:0 var(--space-5); border:0; border-radius:999px; background:var(--dc-card); box-shadow:inset 0 0 0 1px var(--dc-line); color:var(--dc-muted); font-size:15px; text-align:left; cursor:pointer; }
+.discover-chips { display:flex; gap:var(--space-2); padding:var(--space-1) var(--space-6) var(--space-6); overflow-x:auto; scrollbar-width:none; }
+.discover-chips::-webkit-scrollbar { display:none; }
+/* 32 px chips with an invisible 44 px touch area. */
+.discover-chips button { position:relative; flex:none; height:32px; padding:0 13px; border:0; border-radius:999px; background:transparent; box-shadow:inset 0 0 0 1px var(--dc-line); color:var(--dc-muted); font-size:13px; font-weight:500; cursor:pointer; }
+.discover-chips button::after { content:""; position:absolute; inset:-6px 0; }
+.discover-chips button.active { background:var(--dc-primary); color:var(--dc-on-primary); box-shadow:none; }
+.discover-pick { display:grid; grid-template-columns:96px 1fr; gap:var(--space-6); align-items:center; margin:0 var(--space-6) var(--space-7); padding:var(--space-6); border-radius:16px; background:var(--dc-card); box-shadow:inset 0 0 0 1px var(--dc-line); }
+.discover-pick-cover { padding:0; border:0; background:none; cursor:pointer; }
+.discover-pick-cover .book-cover.large { width:96px; border-radius:3px; }
+.discover-pick-copy { min-width:0; }
+.discover-eyebrow { display:flex; align-items:center; gap:5px; margin:0 0 var(--space-1); color:var(--dc-muted); font-size:12px; font-weight:600; }
+.discover-pick h2 { margin:0; font:600 19px/1.2 var(--font-display); overflow-wrap:anywhere; }
+.discover-pick-author { margin:var(--space-0) 0 0; color:var(--dc-muted); font-size:13px; }
+.discover-pick-actions { display:flex; flex-wrap:wrap; gap:var(--space-3); margin-top:var(--space-5); }
+.discover-button { min-height:44px; padding:0 var(--space-6); border:0; border-radius:12px; background:transparent; box-shadow:inset 0 0 0 1px var(--dc-line); color:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+.discover-button.primary { background:var(--dc-primary); color:var(--dc-on-primary); box-shadow:none; }
+.discover-row { margin-bottom:var(--space-7); }
+.discover-row-head { display:flex; justify-content:space-between; align-items:center; gap:var(--space-5); min-height:44px; padding:0 var(--space-6) var(--space-1); }
+.discover-row-head h2 { margin:0; font:600 19px/1.2 var(--font-display); }
+.discover-see-all { display:inline-flex; align-items:center; gap:2px; min-height:44px; padding:0; border:0; background:none; color:var(--dc-muted); font-size:13px; font-weight:600; white-space:nowrap; cursor:pointer; }
+.discover-strip { display:flex; gap:14px; margin:0; padding:0 var(--space-6) var(--space-1); list-style:none; overflow-x:auto; scroll-snap-type:x proximity; scroll-padding-inline:var(--space-6); scrollbar-width:none; }
+.discover-strip::-webkit-scrollbar { display:none; }
+.discover-strip.expanded { display:grid; grid-template-columns:repeat(auto-fill, minmax(108px, 1fr)); overflow:visible; }
+.discover-item { flex:none; width:108px; scroll-snap-align:start; }
+.discover-strip.expanded .discover-item { width:auto; }
+.discover-item button { display:block; width:100%; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.discover-cover { display:block; width:100%; aspect-ratio:2 / 3; }
+.discover-cover .book-cover { width:100%; height:100%; border-radius:3px; background:var(--dc-fill); box-shadow:0 1px 3px rgba(0, 0, 0, .25); }
+.discover-cover .book-cover img { object-fit:cover; }
+.discover-item-title { display:-webkit-box; margin-top:7px; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:2; font:600 13px/1.25 var(--font-display); }
+.discover-item-sub { display:block; overflow:hidden; color:var(--dc-muted); font-size:12px; white-space:nowrap; text-overflow:ellipsis; }
+.discover-skeleton-heading { width:160px; height:19px; }
+.discover-skeleton-line { width:80%; height:12px; margin-top:var(--space-3); }
+@media (min-width: 801px) {
+  .discover-search, .discover-pick { max-width:560px; }
+}
