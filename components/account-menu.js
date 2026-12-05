@@ -144,8 +144,8 @@ export function AccountMenu({
 
   return frame(
     <>
-      {/* Settings page: the first group is you (opens Profile & Account), then your profile page.
-          The menu keeps the picture block; there your picture opens your profile page. */}
+      {/* Settings page: the first group is you (opens Profile & Account); your profile page is
+          the You tab. The menu keeps the picture block; there your picture opens your profile page. */}
       {page ? (
         <div className="account-menu-section account-profile-group">
           <button type="button" className="account-menu-row account-profile-row" onClick={onEditProfile}>
@@ -153,12 +153,6 @@ export function AccountMenu({
             <span className="account-profile-text"><strong>{username || t('profile')}</strong><small>{t('profileAndAccount')}</small></span>
             <ChevronRight size={15} aria-hidden="true" />
           </button>
-          {profilePath(username) && (
-            <Link className="account-menu-row" href={profilePath(username)}>
-              <span><UserRound size={16} /> {t('viewProfile')}</span>
-              <ChevronRight size={15} aria-hidden="true" />
-            </Link>
-          )}
         </div>
       ) : <div className="account-menu-profile">
         {profilePath(username) ? <Link href={profilePath(username)} className="account-menu-avatar-link" aria-label={t('viewProfile')}><Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} large /></Link> : <Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} large />}

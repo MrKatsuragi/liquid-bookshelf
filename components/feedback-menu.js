@@ -26,7 +26,7 @@ export function useFeedbackAdmin(userId, enabled = true) {
 export default function FeedbackMenu({ isAdmin = false, onOpenFeedback, t }) {
   return (
     <div className="account-menu-section feedback-menu">
-      <small className="feedback-section-label">{t("feedbackMenuLabel")}</small>
+      <span className="menu-section-label">{t("feedbackMenuLabel")}</span>
       <button type="button" className="account-menu-row" role="menuitem" aria-haspopup="dialog" onClick={() => onOpenFeedback("bugs")}>
         <span>
           <Bug size={16} /> {t("feedbackMenuBug")}

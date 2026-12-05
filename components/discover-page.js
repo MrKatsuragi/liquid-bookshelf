@@ -3,7 +3,7 @@
 // asks Open Library). Rows with nothing to show hide themselves; while loading, the rows are
 // soft skeletons of the same size, so nothing jumps.
 import { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronRight, Flame, Search, X } from 'lucide-react';
+import { ChevronRight, Flame, Library, Search, X } from 'lucide-react';
 import { Cover } from '@/components/book-cover';
 import { FullPage } from '@/components/full-page';
 import { discoverQueryString, pickDiscoverSeeds } from '@/lib/discover';
@@ -66,7 +66,7 @@ function ShelfItem({ item, owned, t, onOpenBook, filter }) {
   return (
     <li className="discover-item">
       <button type="button" onClick={open} aria-label={owned ? `${item.title}, ${item.author} (${t('discoverInLibrary')})` : `${item.title}, ${item.author}`}>
-        <span className="discover-cover"><Cover book={book} />{owned && <span className="discover-owned-mark" aria-hidden="true"><Check size={13} strokeWidth={3} /></span>}</span>
+        <span className="discover-cover"><Cover book={book} />{owned && <span className="discover-owned-mark" aria-hidden="true"><Library size={13} />{t('discoverOnShelf')}</span>}</span>
         <span className="discover-item-title">{item.title}</span>
         <span className="discover-item-sub">{owned ? t('discoverInLibrary') : item.author}</span>
       </button>
