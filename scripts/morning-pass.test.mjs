@@ -122,7 +122,7 @@ test('location picks the app language: Türkiye Turkish, German-speaking countri
 
 test('comments have their own ruled section; menus dim the page; the phone bar sits under menus', () => {
   assert.ok(read('app/book-experience.css').includes(".book-detail .book-community > h3::after { content:''; flex:1 1 auto; height:1px;"));
-  assert.ok(consistency.includes('.menu-dismiss-backdrop, .filter-dismiss-backdrop, .book-menu-dismiss-backdrop { background:rgba(17, 33, 43, .22); }'));
+  assert.ok(consistency.includes('.menu-dismiss-backdrop, .filter-dismiss-backdrop, .book-menu-dismiss-backdrop { background:rgba(29, 29, 29, .22); }'));
   assert.ok(consistency.includes('.mobile-tabbar { position:fixed; z-index:calc(var(--z-toolbar) - 2);'));
 });
 
@@ -279,5 +279,5 @@ test('phones: a long profile name ends in … without cutting off y, g or p', ()
 test('the Position step shows the whole photo with an outline of what is kept and the rest dimmed', () => {
   const adjuster = read('components/image-adjuster.js');
   assert.ok(adjuster.includes('className={`image-adjuster-outline ${shape}`}') && adjuster.includes('const containScale = Math.min(stage.width / width, stage.height / height);'));
-  assert.ok(consistency.includes('box-shadow:0 0 0 9999px rgba(8, 11, 14, .58);'));
+  assert.ok(consistency.includes('box-shadow:0 0 0 9999px rgba(0, 0, 0, .58);'));
 });
