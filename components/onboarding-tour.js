@@ -21,16 +21,17 @@ export function OnboardingTour({ step, setStep, onSkip, onFinish, onTargetChange
           ? { target: 'book-card', fallbackTarget: 'controls', title: t('tourBookCardTitle'), body: t('tourBookCard') }
           : { target: 'empty-library', title: t('tourEmptyLibraryTitle'), body: t('tourEmptyLibrary') },
       ];
-      // Computers, in the order the eye meets them: search, Add book, Inbox, your picture, then
-      // the chip row once (sort, Read/Unread, ownership and view together), the feed and the books.
+      // Computers, down the sidebar: search, Discover, Friends, Inbox, You, Add book; then the
+      // chips (with Sort and View) and the books.
       if (!mobileTargets) return [
         welcome,
         search,
-        { target: 'add-book', title: t('tourAddBookTitle'), body: t('tourAddBook') },
-        ...(socialEnabled ? [{ target: 'social-inbox', title: t('tourInboxTitle'), body: t('tourInbox') }] : []),
+        { target: 'desk-discover', title: t('tourDiscoverTabTitle'), body: t('tourDiscoverTab') },
+        ...(socialEnabled ? [{ target: 'desk-friends', title: t('tourFriendsTitle'), body: t('tourFriends') }, { target: 'desk-inbox', title: t('tourInboxTitle'), body: t('tourInbox') }] : []),
         { target: 'profile', title: t('tourProfileTitle'), body: t('tourYou') },
+        { target: 'add-book', title: t('tourAddBookTitle'), body: t('tourAddBook') },
         { target: 'filters-menu', title: t('tourChipsTitle'), body: t('tourChips') },
-        ...library,
+        ...library.filter((step) => step.target !== 'discovery'),
       ];
       // Phones: search and the filter button at the top (the sheet stays shut, so nothing covers
       // it), the Inbox bell, then the bottom bar left to right, and the books.

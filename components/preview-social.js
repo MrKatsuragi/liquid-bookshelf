@@ -148,6 +148,8 @@ export function PreviewSocialPanel({
   const [shareStage, setShareStage] = useState('book');
   const [shareMessage, setShareMessage] = useState('');
   const [choosingInbox, setChoosingInbox] = useState('');
+  // Computers: the Inbox is a mail-style list; this is the request or share shown beside it.
+  const [inboxPick, setInboxPick] = useState('');
   const [friendOrder, setFriendOrder] = useState('recent');
   const [inboxChoices, setInboxChoices] = useState([]);
   const [friendMenu, setFriendMenu] = useState('');
@@ -315,6 +317,8 @@ export function PreviewSocialPanel({
       cover_url: '/demo-books/matilda.svg'
     }]
   }] : state.inbox;
+  const inboxKeys = [...shownRequests.map(id => `req:${id}`), ...shownInbox.map(item => item.id)];
+  const inboxSelected = inboxKeys.includes(inboxPick) ? inboxPick : inboxKeys[0] || '';
   const identity = user => <span className="social-person">
     {renderAvatar(user)}
     <strong>{user?.username}</strong>
@@ -513,6 +517,26 @@ export function PreviewSocialPanel({
             <h3>{social.live ? state.library.error : t('socialPrivateShelf')}</h3>
           </div>}
         </section>}
+        {/* Computers: newest-first list of requests and shares; the chosen one opens on the right.
+            Phones hide this list and show every item in full. */}
+        {panel.kind === 'inbox' && inboxKeys.length > 0 && <nav className="inbox-list" aria-label={t('socialInbox')}>
+          {shownRequests.map(id => {
+            const key = `req:${id}`;
+            const sender = person(id);
+            return <button type="button" key={key} className={inboxSelected === key ? 'inbox-row is-selected' : 'inbox-row'} aria-current={inboxSelected === key || undefined} onClick={() => setInboxPick(key)}>
+              {renderAvatar(sender)}
+              <span className="inbox-row-text"><strong>{sender?.username}</strong><span>{t('socialWantsFriends')}</span></span>
+            </button>;
+          })}
+          {shownInbox.map(item => {
+            const bundle = item.books || [item.book];
+            const sender = person(item.senderId);
+            return <button type="button" key={item.id} className={inboxSelected === item.id ? 'inbox-row is-selected' : 'inbox-row'} aria-current={inboxSelected === item.id || undefined} onClick={() => setInboxPick(item.id)}>
+              {renderAvatar(sender)}
+              <span className="inbox-row-text"><strong>{sender?.username}</strong><span>{bundle.length === 1 ? bundle[0]?.title : t('socialRecommendedMany', { count: bundle.length })}</span>{item.message && <small>“{item.message}”</small>}</span>
+            </button>;
+          })}
+        </nav>}
         {panel.kind === 'inbox' && social.live && state.sentRequests.length > 0 && <details className="social-section social-requests social-sent-requests">
           <summary>
             <Send size={16} aria-hidden="true" />
@@ -535,7 +559,7 @@ export function PreviewSocialPanel({
             {t('socialIncoming')}
             <span>{shownRequests.length}</span>
           </h3>
-          {shownRequests.map(id => <article className="social-friend" key={id} inert={id === EXAMPLE_READER || undefined}>
+          {shownRequests.map(id => <article className={inboxSelected === `req:${id}` ? 'social-friend is-selected' : 'social-friend'} key={id} inert={id === EXAMPLE_READER || undefined}>
             {profileLink(person(id))}
             <span className="social-request-text">{t('socialWantsFriends')}</span>
             <div className="social-row-actions">
@@ -559,7 +583,7 @@ export function PreviewSocialPanel({
             const bundle = item.books || [item.book];
             const choiceOpen = choosingInbox === item.id;
             const sender = person(item.senderId);
-            return <article className="social-recommendation" key={item.id} data-share-id={item.id} inert={item.example || undefined}>
+            return <article className={inboxSelected === item.id ? 'social-recommendation is-selected' : 'social-recommendation'} key={item.id} data-share-id={item.id} inert={item.example || undefined}>
               <div className="social-recommendation-header">
                 {social.live && !item.example && profilePath(sender?.username) ? <a className="social-person-link" href={profilePath(sender.username)} title={t('viewProfile')}>{renderAvatar(sender)}</a> : renderAvatar(sender)}
                 <div>

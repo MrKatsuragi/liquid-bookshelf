@@ -45,16 +45,20 @@ function Row({ id, title, books, renderCover, onOpen }) {
   );
 }
 
-export function HomeTop({ t, books, count, readFilter, activeTab, onChip, renderCover, onOpen, showRows }) {
+// tools: computers only, Sort and View beside the chips (phones have them in the filter sheet).
+export function HomeTop({ t, books, count, readFilter, activeTab, onChip, renderCover, onOpen, showRows, tools = null }) {
   const current = activeHomeChip(readFilter, activeTab);
   const { recent, suggested } = homeRows(books);
   return (
     <div className="home-top">
       <h1 className="home-title">{t('homeTitle')}</h1>
-      <div className="home-chips" role="group" aria-label={t('filtersTitle')}>
-        {HOME_CHIPS.map(([id, key]) => (
-          <button key={id} type="button" className={current === id ? 'active' : ''} aria-pressed={current === id} onClick={() => onChip(id)}>{t(key)}</button>
-        ))}
+      <div className="home-chips-bar" data-tour="filters-menu">
+        <div className="home-chips" role="group" aria-label={t('filtersTitle')}>
+          {HOME_CHIPS.map(([id, key]) => (
+            <button key={id} type="button" className={current === id ? 'active' : ''} aria-pressed={current === id} onClick={() => onChip(id)}>{t(key)}</button>
+          ))}
+        </div>
+        {tools && <div className="home-tools">{tools}</div>}
       </div>
       {showRows && (
         <>

@@ -47,7 +47,7 @@ test('the owner page uses the whole window', async () => {
 test('the tour shows the filters (chips on computers, the sheet on phones) and keeps the desktop card centred', async () => {
   const app = appSource();
   assert.ok(!app.includes('FILTERS_TOUR_STEP') && app.includes("{ target: 'filters-menu', title: t('tourChipsTitle'), body: t('tourChips') },"));
-  assert.ok((await read('components/desktop-shell.js')).includes('data-tour="filters-menu"'));
+  assert.ok((await read('components/home-top.js')).includes('data-tour="filters-menu"'));
   assert.ok(app.includes('const left = (window.innerWidth - cardWidth) / 2;'), 'never pinned to the right edge');
   assert.ok(app.includes("menu.style.setProperty('--menu-room'"), 'filter menu fills the room below it');
 });

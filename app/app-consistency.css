@@ -230,8 +230,8 @@
 .skeleton-nav-label { width:40px; height:9px; border-radius:4px; }
 .skeleton-tab { width:34px; height:34px; border-radius:50%; }
 .skeleton-tabbar { justify-content:space-around; }
-@media (min-width: 801px) { .library-skeleton .skeleton-toolbar { display:none; } .library-skeleton .side-nav-item { cursor:default; } .library-skeleton .side-nav-item:hover { background:transparent; } }
-@media (max-width: 800px) { .skeleton-desk, .skeleton-side { display:none !important; } }
+@media (min-width: 801px) { .library-skeleton .skeleton-toolbar { display:none; } .library-skeleton .desk-nav-item { cursor:default; } .library-skeleton .desk-nav-item:hover { background:transparent; } .library-skeleton .skeleton-desk-search { width:100%; height:36px; } }
+@media (max-width: 800px) { .skeleton-side { display:none !important; } }
 @media (max-width: 600px) {
   .skeleton-pill { display: none; }
   .skeleton-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
@@ -1164,89 +1164,60 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .library-search-text small { opacity:.7; font-size: var(--text-xs); }
 .library-search-suggestions .library-search-all { gap:var(--space-4); min-height:42px; border-top:1px solid color-mix(in srgb, currentColor 10%, transparent); border-radius:0 0 var(--radius-md) var(--radius-md); font-weight:600; }
 
-/* ---- Computers: page header, chip row and side bar instead of the boxed toolbar. ---- */
-.desk-top, .side-nav { display:none; }
+/* ---- Computers (D1 + D3): a sidebar on the left; a book opens in a panel on the right. ---- */
+.desk-sidebar { display:none; }
+.home-tools { display:none; }
 @media (min-width: 801px) {
-  .has-desk { --side-nav-w:76px; width:auto; max-width:none; margin:0 var(--space-8) 0 calc(var(--side-nav-w) + var(--space-8)); padding-top:calc(var(--desk-top-height, 112px) + var(--space-6)); transition:margin-left 200ms ease; }
-  .has-desk.side-nav-open { --side-nav-w:236px; }
+  :root { --desk-side-w:248px; --desk-panel-w:400px; }
+  .has-desk { width:auto; max-width:none; margin:0 0 0 var(--desk-side-w); padding:28px clamp(24px, 3vw, 40px) 48px; }
   .has-desk .toolbar-dock { display:none; }
-  .has-desk .bulk-bar { top:calc(var(--desk-top-height, 112px) + 8px); }
-  /* Only the header row spans the width (with the separator line under it); the chips start after
-     the side bar, so the side bar's first item is never under the header block. */
-  .desk-top { display:block; position:fixed; z-index:var(--z-toolbar); top:0; left:0; right:0; padding-top:env(safe-area-inset-top); background:transparent; pointer-events:none; }
-  .desk-header { background:#e6e6e6; }
-  [data-resolved-theme='dark'] .desk-header { background:#1d1d1d; }
-  .desk-top > * { pointer-events:auto; }
-  .desk-header { border-bottom:1px solid rgba(29, 29, 29, .12); }
-  .desk-chips { background:#e6e6e6; }
-  [data-resolved-theme='dark'] .desk-header { border-color:rgba(242, 242, 242, .08); }
-  [data-resolved-theme='dark'] .desk-chips { background:#1d1d1d; }
-  .desk-header { display:grid; grid-template-columns:minmax(200px, 1fr) minmax(0, 640px) minmax(200px, 1fr); align-items:center; gap:var(--space-9); height:60px; padding:0 var(--space-7) 0 var(--space-5); }
-  .desk-header-start { display:flex; align-items:center; gap:var(--space-6); min-width:0; }
-  .desk-brand { display:inline-flex; align-items:center; gap:var(--space-4); color:inherit; font-size: var(--text-lg); font-weight:700; text-decoration:none; white-space:nowrap; }
-  .desk-brand .app-logo { width:32px; height:32px; }
-  .desk-brand .app-logo img { width:100%; height:100%; border-radius:var(--radius-sm); }
-  .desk-header-end { display:flex; align-items:center; justify-content:flex-end; gap:var(--space-4); }
-  .desk-icon-button { position:relative; display:grid; place-items:center; width:42px; height:42px; padding:0; border:0; border-radius:50%; background:transparent; color:inherit; cursor:pointer; }
-  .desk-icon-button:hover { background:color-mix(in srgb, currentColor 10%, transparent); }
-  .desk-inbox .social-count { position:absolute; top:1px; right:-1px; box-shadow:0 0 0 2px #e6e6e6; }
-  [data-resolved-theme='dark'] .desk-inbox .social-count { box-shadow:0 0 0 2px #1d1d1d; }
-  .desk-add-button { display:inline-flex; align-items:center; gap:var(--space-2); height:40px; padding:0 var(--space-6) 0 var(--space-5); border:0; border-radius:999px; background:#1d1d1d; color:#fff; font:inherit; font-weight:600; white-space:nowrap; cursor:pointer; }
-  [data-resolved-theme='dark'] .desk-add-button { background:#d7d7d7; color:#1d1d1d; }
-  .desk-avatar { display:inline-flex; flex:0 0 40px; width:40px; height:40px; padding:0; border:0; border-radius:50%; background:none; cursor:pointer; }
-  .desk-avatar .avatar { width:40px; height:40px; margin:0; }
-  .desk-avatar .avatar :is(img, svg) { width:100%; height:100%; }
-  /* A round search bar with the magnifier as its own button on the right. */
-  .library-search-desktop { display:flex; align-items:stretch; height:42px; }
-  .library-search-desktop .library-search-box { flex:1 1 auto; min-width:0; height:auto; min-height:0; padding:0 var(--space-3) 0 var(--space-7); border:1px solid rgba(29, 29, 29, .16); border-right:0; border-radius:999px 0 0 999px; background:#f3f3f3; }
-  .library-search-submit { display:grid; place-items:center; flex:0 0 64px; border:1px solid rgba(29, 29, 29, .16); border-radius:0 999px 999px 0; background:#ececec; color:inherit; cursor:pointer; }
-  [data-resolved-theme='dark'] .library-search-desktop .library-search-box { border-color:rgba(242, 242, 242, .14); background:#000000; }
-  [data-resolved-theme='dark'] .library-search-submit { border-color:rgba(242, 242, 242, .14); background:#2d2d2d; }
-  .library-search-submit:hover { filter:brightness(1.08); }
-  .library-search-desktop .library-search-suggestions { right:64px; }
-  /* Chips: groups side by side with a divider; the row scrolls sideways. */
-  .desk-chips { position:relative; display:flex; align-items:center; min-width:0; margin-left:var(--side-nav-w); padding:var(--space-2) var(--space-7) var(--space-4); transition:margin-left 200ms ease; }
-  .desk-chips-row { display:flex; gap:var(--space-6); min-width:0; overflow-x:auto; scrollbar-width:none; overscroll-behavior-x:contain; }
-  .desk-chips-row::-webkit-scrollbar { display:none; }
-  .desk-chip-group { display:flex; flex:0 0 auto; gap:var(--space-3); padding-right:var(--space-6); border-right:1px solid rgba(29, 29, 29, .14); }
-  [data-resolved-theme='dark'] .desk-chip-group { border-color:rgba(242, 242, 242, .12); }
-  .desk-chip-group:last-child { padding-right:0; border-right:0; }
-  /* Light chips are white with an edge so they stand out from the pale bar behind them. */
-  .desk-chip { display:inline-flex; align-items:center; gap:var(--space-2); height:34px; padding:0 var(--space-6); border:1px solid rgba(29, 29, 29, .16); border-radius:var(--radius-md); background:#fff; box-shadow:0 1px 2px rgba(29, 29, 29, .08); color:#1d1d1d; font:inherit; font-size: var(--text-md); font-weight:600; white-space:nowrap; cursor:pointer; }
-  .desk-chip:hover { background:#f4f4f4; border-color:rgba(29, 29, 29, .28); }
-  .desk-chip.active { border-color:#1d1d1d; background:#1d1d1d; color:#fff; }
-  [data-resolved-theme='dark'] .desk-chip { border-color:transparent; background:#2d2d2d; box-shadow:none; color:#f2f2f2; }
-  [data-resolved-theme='dark'] .desk-chip:hover { background:#3f3f3f; }
-  [data-resolved-theme='dark'] .desk-chip.active { background:#f2f2f2; color:#1d1d1d; }
-  .desk-chips-arrow { position:absolute; z-index:1; top:calc(50% - 2px); display:grid; place-items:center; width:36px; height:36px; padding:0; border:0; border-radius:50%; background:#e6e6e6; color:inherit; transform:translateY(-50%); cursor:pointer; box-shadow:0 0 0 8px #e6e6e6; }
-  [data-resolved-theme='dark'] .desk-chips-arrow { background:#1d1d1d; box-shadow:0 0 0 8px #1d1d1d; }
-  .desk-chips-arrow.start { left:12px; }
-  .desk-chips-arrow.end { right:12px; }
-  /* Side bar: narrow (icons with their names under them) or open (rows, friends, kinds). */
-  .side-nav { position:fixed; z-index:calc(var(--z-toolbar) - 1); top:calc(60px + env(safe-area-inset-top)); bottom:0; left:0; display:flex; flex-direction:column; width:var(--side-nav-w, 76px); padding:var(--space-3) var(--space-2) var(--space-5); box-sizing:border-box; background:#e6e6e6; transition:width 200ms ease; }
-  [data-resolved-theme='dark'] .side-nav { background:#1d1d1d; }
-  .side-nav-scroll { display:flex; flex:1 1 auto; flex-direction:column; gap:var(--space-1); min-height:0; overflow-x:hidden; overflow-y:auto; scrollbar-width:thin; }
-  .side-nav-item { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--space-2); width:100%; min-height:68px; padding:var(--space-4) 2px; border:0; border-radius:var(--radius-md); background:transparent; color:inherit; font:inherit; font-size: var(--text-2xs); font-weight:600; text-align:center; text-decoration:none; cursor:pointer; }
-  .side-nav-item span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .side-nav-item:hover, .side-nav-friend:hover, .side-nav-more:hover { background:color-mix(in srgb, currentColor 8%, transparent); }
-  .side-nav-item.is-current { background:color-mix(in srgb, currentColor 12%, transparent); font-weight:600; }
-  .side-nav.is-open .side-nav-item { flex-direction:row; justify-content:flex-start; gap:var(--space-7); min-height:42px; padding:0 var(--space-6); font-size: var(--text-md); text-align:left; }
-  .side-nav-settings { flex:0 0 auto; margin-top:var(--space-3); }
-  .side-nav-section { display:grid; gap:2px; margin-top:var(--space-3); padding-top:var(--space-3); border-top:1px solid color-mix(in srgb, currentColor 12%, transparent); }
-  .side-nav-heading { margin:var(--space-1) var(--space-6) var(--space-2); font-size: var(--text-xs); font-weight:700; letter-spacing:.06em; text-transform:uppercase; opacity:.7; }
-  .side-nav-friend { display:flex; align-items:center; gap:var(--space-6); min-height:40px; padding:0 var(--space-6); border-radius:var(--radius-md); color:inherit; font-size: var(--text-md); text-decoration:none; }
-  .side-nav-friend .avatar { flex:0 0 26px; width:26px; height:26px; margin:0; font-size: var(--text-2xs); }
-  .side-nav-friend .avatar :is(img, svg) { width:100%; height:100%; }
-  .side-nav-friend span:last-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .side-nav-more { min-height:38px; padding:0 var(--space-6); border:0; border-radius:var(--radius-md); background:transparent; color:inherit; font:inherit; font-size: var(--text-md); font-weight:600; text-align:left; cursor:pointer; }
+  .has-desk .bulk-bar { top:12px; }
+  .app-embedded.has-desk { padding:0; }
+  /* The sidebar: brand, search, five places, shelves, friends, then Add a book and Settings. */
+  .desk-sidebar { position:fixed; z-index:var(--z-toolbar); inset:0 auto 0 0; display:flex; flex-direction:column; gap:6px; box-sizing:border-box; width:var(--desk-side-w); padding:18px 14px 16px; background:#fff; box-shadow:inset -1px 0 var(--list-sep); color:var(--list-text); }
+  [data-resolved-theme='dark'] .desk-sidebar { background:#0f0f10; }
+  .desk-brand { display:flex; align-items:center; gap:10px; margin:2px 4px 12px; color:inherit; font:600 17px/1.2 var(--font-display); text-decoration:none; }
+  .desk-brand .app-logo { width:32px; height:32px; flex:none; }
+  .desk-brand .app-logo img { width:100%; height:100%; border-radius:8px; }
+  .desk-sidebar-search { margin-bottom:8px; }
+  .desk-sidebar-search .library-search-desktop { display:block; position:relative; }
+  .desk-sidebar-search .library-search-box { display:flex; align-items:center; gap:8px; height:36px; padding:0 10px; border:0; border-radius:10px; background:var(--list-tile); }
+  .desk-sidebar-search .library-search-box input { flex:1; min-width:0; border:0; background:transparent; color:inherit; font-size:14px; outline:0; }
+  .desk-sidebar-search .library-search-submit { display:none; }
+  .desk-sidebar-search .library-search-suggestions { left:0; right:auto; width:340px; }
+  .desk-nav { display:grid; gap:2px; }
+  .desk-nav-item { display:flex; align-items:center; gap:12px; box-sizing:border-box; width:100%; min-height:34px; padding:0 10px; border:0; border-radius:8px; background:transparent; color:var(--list-muted); font:500 14px/1.2 var(--font-ui); text-align:left; text-decoration:none; cursor:pointer; }
+  .desk-nav-item span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .desk-nav-item:hover { background:color-mix(in srgb, var(--list-text) 6%, transparent); color:var(--list-text); }
+  .desk-nav-item.is-current { background:var(--list-tile); color:var(--list-text); }
+  .desk-nav-item small { margin-left:auto; color:var(--list-muted); font-size:12px; font-variant-numeric:tabular-nums; }
+  .desk-nav-count { display:grid; place-items:center; min-width:18px; height:18px; margin-left:auto; padding:0 5px; box-sizing:border-box; border-radius:9px; background:#d0604f; color:#fff; font-size:11px; font-weight:700; }
+  .desk-friend .avatar { flex:0 0 22px; width:22px; height:22px; margin:0; font-size:10px; }
+  .desk-friend .avatar :is(img, svg) { width:100%; height:100%; }
+  .desk-sidebar-scroll { flex:1 1 auto; min-height:0; overflow-y:auto; scrollbar-width:thin; }
+  .desk-sidebar-label { margin:14px 10px 4px; color:var(--list-muted); font-size:12px; font-weight:600; }
+  .desk-sidebar-end { display:flex; gap:8px; }
+  .desk-add-button { display:flex; flex:1; align-items:center; justify-content:center; gap:8px; height:40px; border:0; border-radius:10px; background:var(--list-text); color:var(--list-page); font:600 14px var(--font-ui); cursor:pointer; }
+  .desk-settings-button { display:grid; place-items:center; width:40px; height:40px; border:0; border-radius:10px; background:var(--list-tile); color:inherit; cursor:pointer; }
+  /* A book: a panel on the right, the library stays usable and scrollable beside it. */
+  .modal-backdrop:has(> .book-detail) { inset:0 0 0 auto; width:var(--desk-panel-w); padding:0; background:none; -webkit-backdrop-filter:none; backdrop-filter:none; pointer-events:none; }
+  .modal-backdrop > .book-modal.book-detail { pointer-events:auto; width:100%; max-width:none; height:100dvh; max-height:none; margin:0; padding:0 22px 22px; border:0; border-radius:0; box-shadow:inset 1px 0 var(--list-sep); background:var(--list-page); overflow-y:auto; overscroll-behavior:contain; }
+  [data-resolved-theme='dark'] .modal-backdrop > .book-modal.book-detail { background:#0f0f10; }
+  .modal-backdrop > .book-modal.book-detail { display:block; }
+  .book-detail .book-experience-layout { grid-template-columns:minmax(0, 1fr); height:auto; overflow:visible; }
+  .book-detail .book-experience-layout > * { max-height:none; overflow:visible; }
+  body:has(.modal-backdrop > .book-detail) .has-desk { margin-right:var(--desk-panel-w); }
+  /* Notes open in the same place as the book. */
+  .notes-page { inset:0 0 0 auto; width:var(--desk-panel-w); padding-inline:22px; box-shadow:inset 1px 0 var(--list-sep); }
+  [data-resolved-theme='dark'] .notes-page { background:#0f0f10; }
+  /* Friends, Inbox, Settings and every See all page fill the space beside the sidebar. */
+  .social-backdrop, .settings-backdrop, .full-page { left:var(--desk-side-w); }
+  .full-page { padding-inline:max(24px, calc((100% - 1100px) / 2)); }
+  .social-backdrop { padding:0; background:var(--list-page); -webkit-backdrop-filter:none; backdrop-filter:none; }
+  .social-backdrop > .social-panel { width:100%; max-width:none; height:100dvh; max-height:none; margin:0; border:0; border-radius:0; box-shadow:none; padding:28px max(32px, calc((100% - 960px) / 2)); }
+  .settings-backdrop { padding:0; background:var(--list-page); -webkit-backdrop-filter:none; backdrop-filter:none; }
+  .settings-backdrop > .settings-page { width:100%; max-width:none; height:100dvh; max-height:none; margin:0; border:0; border-radius:0; box-shadow:none; padding:28px max(32px, calc((100% - 640px) / 2)); }
 }
-@media (min-width: 801px) and (max-width: 1100px) {
-  .desk-header { grid-template-columns:auto minmax(0, 1fr) auto; gap:var(--space-7); }
-  .desk-brand span:last-child { display:none; }
-  .desk-add-button { width:40px; padding:0; justify-content:center; }
-  .desk-add-button span { display:none; }
-}
-@media (min-width: 801px) and (prefers-reduced-motion: reduce) { .has-desk, .desk-chips, .side-nav { transition:none; } }
 
 /* ---- Phones: the filter sheet (top-right button). Chips combine across groups. ---- */
 .arrange-menu-button { position:relative; }
@@ -1620,11 +1591,11 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 }
 
 /* Phone Home (redesign): "Library" title, filter chips, Recently added / Suggested rows, then a
-   three-column cover grid with read / lent / borrowed marks on the covers. Computers keep their own
-   header and grid. */
+   three-column cover grid with read / lent / borrowed marks on the covers. Computers use the same,
+   wider (see the Computers block). */
 .home-top { display:none; }
 .cover-mark-read, .cover-mark-tag { display:none; }
-@media (max-width: 800px) {
+@media all {
   .home-top { --home-muted:#6c6c70; --home-line:rgba(0, 0, 0, .08); --home-fill:#e5e5ea; --home-primary:#000; --home-on-primary:#fff; display:block; }
   [data-resolved-theme='dark'] .home-top { --home-muted:#8e8e93; --home-line:rgba(255, 255, 255, .1); --home-fill:#2c2c2e; --home-primary:#fff; --home-on-primary:#000; }
   .home-title { margin:0; padding:var(--space-3) var(--space-6) var(--space-5); font:600 32px/1.05 var(--font-display); }
@@ -1665,6 +1636,18 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   .cover-mark-tag { position:absolute; left:5px; bottom:5px; display:flex; align-items:center; gap:3px; max-width:calc(100% - 34px); padding:2px 6px 2px 4px; overflow:hidden; border-radius:6px; background:#245f9e; color:#fff; font-size:10px; font-weight:600; white-space:nowrap; text-overflow:ellipsis; }
   .cover-mark-tag.borrowed { padding-left:6px; background:#8a5d0c; }
 }
+@media (min-width: 801px) {
+  /* Library top on computers: the phone's title, chips and rows, with Sort and View on the right. */
+  .home-top { padding:0; }
+  .home-title { padding:0 0 14px; font-size:34px; }
+  .home-chips-bar { display:flex; align-items:center; gap:12px; margin-bottom:20px; }
+  .home-chips { padding:0; }
+  .home-tools { display:flex; gap:8px; margin-left:auto; }
+  .home-row-head, .home-strip { padding-inline:0; }
+  .home-strip { gap:18px; }
+  .home-strip li { width:124px; }
+  .library-view.cover { grid-template-columns:repeat(auto-fill, minmax(132px, 1fr)); gap:24px 18px; padding:0; }
+}
 /* Friends page (phone-first redesign): big serif title with a round QR button, a rounded search,
    a row of round friend pictures (tap = profile, hold = friend sheet), shelf rows, and an Invite
    card. Same iOS page/card colours as the Inbox. Friend requests live only in the Inbox. */
@@ -1683,6 +1666,34 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .social-sent-requests .social-friend > .social-row-actions { grid-column:2; padding-left:0; }
 .social-sent-requests .social-row-actions > button { min-height:36px; padding:0 var(--space-5); }
 .social-panel.is-inbox .social-inbox.is-empty { min-height:min(40vh, 360px); }
+/* Computers: the Inbox reads like Mail. A list on the left (requests and shares, newest first);
+   the chosen one opens on the right with its message, books and buttons. Sent requests sit
+   under the list. Phones hide the list and show every item in full. */
+.inbox-list { display:none; }
+@media (min-width: 801px) {
+  .social-panel.is-inbox .social-content-grid { display:grid; grid-template-columns:340px minmax(0, 1fr); grid-auto-flow:row dense; column-gap:32px; row-gap:0; align-items:start; align-content:start; }
+  .social-panel.is-inbox .social-content-grid > * { grid-column:2; min-width:0; margin-bottom:16px; }
+  /* The list runs down beside whatever the right side shows, instead of pushing it below. */
+  .social-panel.is-inbox .social-content-grid > .inbox-list { grid-row:2 / span 8; }
+  .social-panel.is-inbox .social-content-grid > .social-heading { grid-column:1 / -1; }
+  .social-panel.is-inbox .social-content-grid > :is(.inbox-list, .social-sent-requests) { grid-column:1; }
+  .social-panel.is-inbox .social-content-grid > .social-inbox.is-empty { grid-column:1 / -1; }
+  .inbox-list { display:grid; gap:2px; }
+  .inbox-row { display:flex; align-items:flex-start; gap:12px; width:100%; padding:10px 12px; border:0; border-radius:12px; background:transparent; color:var(--list-text); font:inherit; text-align:left; cursor:pointer; }
+  .inbox-row:hover { background:color-mix(in srgb, var(--list-text) 5%, transparent); }
+  .inbox-row.is-selected { background:var(--list-card); }
+  .inbox-row .avatar { flex:0 0 40px; width:40px; height:40px; margin:0; }
+  .inbox-row .avatar :is(img, svg) { width:100%; height:100%; }
+  .inbox-row-text { display:grid; gap:2px; min-width:0; }
+  .inbox-row-text strong { font-size:15px; }
+  .inbox-row-text > :is(span, small) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .inbox-row-text > span { font-size:14px; }
+  .inbox-row-text small { color:var(--list-muted); font-size:13px; }
+  /* Only the chosen item shows on the right, without its section heading. */
+  .social-panel.is-inbox :is(.social-recommendation, .social-requests:not(.social-sent-requests) .social-friend):not(.is-selected) { display:none; }
+  .social-panel.is-inbox .social-content-grid > .social-section:not(.social-sent-requests):not(.is-empty):not(:has(.is-selected)) { display:none; }
+  .social-panel.is-inbox .social-content-grid > .social-section:not(.social-sent-requests) > h3 { display:none; }
+}
 .social-heading-qr { flex:none; width:44px; min-width:44px; height:44px; border-radius:50%; }
 .social-panel.is-friends .social-search .search-filter { display:flex; align-items:center; gap:8px; height:44px; padding:0 14px; border:0; border-radius:999px; background:var(--list-card); box-shadow:inset 0 0 0 1px var(--list-sep); color:var(--list-muted); }
 .social-panel.is-friends .social-search input { flex:1; min-width:0; border:0; background:transparent; color:var(--list-text); outline:0; }

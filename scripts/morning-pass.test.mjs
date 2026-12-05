@@ -179,19 +179,19 @@ test('friend cards and the profile menu: open profile, Shared/Hidden, View Libra
   assert.ok(consistency.includes('.profile-stats { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); margin:0 16px 14px; border-radius:16px;'));
 });
 
-test('computers: header with round search, chips, side bar; search suggests and filters on Enter', () => {
+test('computers: one sidebar (search, places, shelves, friends, Add book); search suggests and filters on Enter', () => {
   const desk = read('components/desktop-shell.js'), search = read('components/library-search.js');
-  assert.ok(app.includes('<DesktopHeader') && app.includes('<SideNav') && app.includes('chips={<DesktopChips groups={deskChipGroups} t={t} />}'));
-  assert.ok(desk.includes('className="side-nav-item side-nav-settings"') && desk.includes('setShown((count) => count + 5)'));
+  assert.ok(app.includes('<DeskSidebar') && app.includes('search={<LibrarySearch variant="desktop" {...searchProps} />}') && !app.includes('<DesktopHeader'));
+  assert.ok(desk.includes('className="desk-sidebar"') && desk.includes('className="desk-add-button"') && desk.includes('className="desk-settings-button"'));
   assert.ok(search.includes("if (event.key === 'Enter') {") && search.includes('onSubmit(value);'));
   assert.ok(app.includes('onSubmit: (value) => setSearchText(value.trim()),') && search.includes('if (found.length === 6) break;'));
-  assert.ok(consistency.includes('.has-desk .toolbar-dock { display:none; }') && consistency.includes('.desk-top, .side-nav { display:none; }'));
+  assert.ok(consistency.includes('.has-desk .toolbar-dock { display:none; }') && consistency.includes('.desk-sidebar { display:none; }'));
   assert.ok(consistency.includes('.social-friend-menu.dropdown-popover button { display:flex; justify-content:flex-start;'));
 });
 
-test('computer tour: search, Add book, Inbox, picture, the chip row once, feed, books; search ring wraps the magnifier', () => {
+test('computer tour: down the sidebar, then the chip row once and the books; search ring wraps the magnifier', () => {
   const tour = app.slice(app.indexOf('if (!mobileTargets) return ['), app.indexOf('// Phones: the filter menu, search and Sort & View'));
-  const order = ['search,', "'add-book'", "'social-inbox'", "'profile'", "'filters-menu'", '...library'].map((needle) => tour.indexOf(needle));
+  const order = ['search,', "'desk-discover'", "'desk-inbox'", "'profile'", "'add-book'", "'filters-menu'", '...library'].map((needle) => tour.indexOf(needle));
   assert.ok(order.every((index, i) => index > 0 && (i === 0 || index > order[i - 1])));
   assert.ok(!tour.includes("'sort'") && !tour.includes("'view-switcher'"));
   assert.ok(consistency.includes('.library-search-desktop:focus-within { border-radius:999px; box-shadow:'));
@@ -243,10 +243,10 @@ test('View Library in the friend sheet opens their public page, like their pictu
   assert.ok(has(social, '<Link className="social-view-library" href={profilePath(user.username)} onClick={close}>'));
 });
 
-test('the library loading screen has the computer header, chips and side bar, and the phone bars', () => {
+test('the library loading screen has the computer sidebar and the phone bars', () => {
   const skeleton = read('components/loading-skeleton.js');
-  assert.ok(skeleton.includes('className="desk-top skeleton-desk"') && skeleton.includes('className="side-nav skeleton-side"') && skeleton.includes('className="mobile-tabbar skeleton-tabbar"'));
-  assert.ok(app.includes("['loading', 'ready'].includes(hydrationState) ? `app-shell has-desk"));
+  assert.ok(skeleton.includes('className="desk-sidebar skeleton-side"') && skeleton.includes('className="mobile-tabbar skeleton-tabbar"'));
+  assert.ok(app.includes("['loading', 'ready'].includes(hydrationState) ? 'app-shell has-desk'"));
 });
 
 test('password reset: own email box, the reset session opens only the new-password page, then signs out everywhere', () => {

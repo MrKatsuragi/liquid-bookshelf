@@ -32,9 +32,10 @@ import { PreviewSocialPanel, SocialToolbar, socialBadgeText, usePreviewSocial } 
 import { FRIENDSHIP_CHANGED_EVENT, MobileTabBar, SHELL_OPEN_EVENT } from '@/components/mobile-tab-bar';
 import { DiscoverPage, DiscoverSearch } from '@/components/discover-page';
 import { HomeTop } from '@/components/home-top';
+import { activeHomeChip } from '@/lib/home-rows';
 import { LibrarySearch } from '@/components/library-search';
 import { TesterFab } from '@/components/tester-fab';
-import { DesktopChips, DesktopHeader, SideNav } from '@/components/desktop-shell';
+import { DeskSidebar } from '@/components/desktop-shell';
 import { selectedBookMetadata } from '@/lib/book-search/field-adapters';
 import { canonicalBook } from '@/lib/community/model';
 import { changedBookIds, createPrivateLibraryCache, mergeLibraryManifest } from '@/lib/cache/private-library';
@@ -211,7 +212,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const [typeFilter, setTypeFilter] = useState('all');
   // The page is filtered by searchText, set on Enter or the magnifier. The box's own typed text
   // lives in LibrarySearch, so typing doesn't redraw the whole app.
-  const [sideNavOpen, setSideNavOpen] = useState(false);
   const [sortBy, setSortBy] = useState('recent');
   const [searchText, setSearchText] = useState('');
   const [bookLookup, setBookLookup] = useState('');
@@ -3306,9 +3306,11 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
 
   useEffect(() => { recordDismissDebug('app-state', { modal, socialKind:social.state.panel?.kind || null, depth:social.state.panelStack.length, bookSelected:Boolean(draft.id), accountMenuOpen, filterMenuOpen, quickMenuOpen:Boolean(openMenuId), feedbackOpen:Boolean(feedbackModal) }); }, [modal, social.state.panel?.kind, social.state.panelStack.length, draft.id, accountMenuOpen, filterMenuOpen, openMenuId, feedbackModal]);
   useEffect(() => {
-    if (!modal && !feedbackModal && !updateSplashOpen && !tourActive && !lendingRequest && !confirmRequest) return undefined;
+    // Computers: a book is a panel beside the library, which stays scrollable.
+    const bookPanel = modal === 'view' && !mobileTourLayout;
+    if ((!modal || bookPanel) && !feedbackModal && !updateSplashOpen && !tourActive && !lendingRequest && !confirmRequest) return undefined;
     return lockBodyScroll();
-  }, [modal, feedbackModal, updateSplashOpen, tourActive, lendingRequest, confirmRequest]);
+  }, [modal, mobileTourLayout, feedbackModal, updateSplashOpen, tourActive, lendingRequest, confirmRequest]);
   const displayBooks = useMemo(() => [...books, ...social.suggested], [books, social.suggested]);
   // Computers: the chip row under the header (Sort, Read / Unread, ownership, View).
   const deskChipGroups = [
@@ -3332,6 +3334,16 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     return (social.state.users || []).filter((user) => friendIds.has(user.id))
       .sort((a, b) => (social.state.lastActivity?.[b.id] || '').localeCompare(social.state.lastActivity?.[a.id] || '') || (a.username || '').localeCompare(b.username || ''));
   }, [social.active, social.state.friends, social.state.users, social.state.lastActivity]);
+  // Computers: the sidebar's shelves (the same filters as the Home chips) with their counts.
+  const shelfCounts = useMemo(() => {
+    const counts = { all: books.length, unread: 0, lent: 0, borrowed: 0 };
+    for (const book of books) {
+      if (!book.is_read) counts.unread += 1;
+      if (book.status === 'lent') counts.lent += 1;
+      else if (book.status === 'borrowed') counts.borrowed += 1;
+    }
+    return counts;
+  }, [books]);
   const searchProps = {
     books: displayBooks,
     onEmpty: () => setSearchText(''),
@@ -3579,8 +3591,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       t,
     };
   }
-  useEffect(() => { try { setSideNavOpen(localStorage.getItem('liquid-bookshelf:side-nav') === 'open'); } catch { /* Closed by default. */ } }, []);
-  useEffect(() => { try { localStorage.setItem('liquid-bookshelf:side-nav', sideNavOpen ? 'open' : 'closed'); } catch { /* Not remembered. */ } }, [sideNavOpen]);
   // Back (the phone's swipe, or the browser's button) steps out of what is open before it leaves
   // the page: each window, sheet or nested view adds one history entry at the same address, and
   // going back closes the top one (Friends → a friend's library → back → Friends). Closing a
@@ -3669,13 +3679,48 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       </main>
     );
   }
-  const shellClass = embedded ? 'app-embedded' : configured && session && ['loading', 'ready'].includes(hydrationState) ? `app-shell has-desk${sideNavOpen ? ' side-nav-open' : ''}` : 'app-shell';
+  const homeChip = activeHomeChip(readFilter, activeTab);
+  function chooseHomeChip(id) {
+    if (id === 'all') { setReadFilter('all'); setActiveTab('all'); }
+    else if (id === 'read' || id === 'unread') { setActiveTab('all'); setReadFilter(id); }
+    else { setReadFilter('all'); setActiveTab(id); }
+  }
+  function goHome() { setDiscoverOpen(false); closeSettings(); if (social.state.panel) social.close(); setOpenMenuId(null); }
+  const deskReady = configured && session && hydrationState === 'ready';
+  const deskPlace = settingsOpen ? 'settings' : socialPanelKind === 'friends' ? 'friends' : socialPanelKind === 'inbox' ? 'inbox' : embedded ? (profilePath(username) && safeDecodePath(pathname) === profilePath(username) ? 'you' : null) : discoverOpen ? 'discover' : 'home';
+  const deskSidebar = deskReady && (
+    <DeskSidebar
+      search={<LibrarySearch variant="desktop" {...searchProps} />}
+      places={{
+        current: deskPlace,
+        onHome: () => { goHome(); if (embedded) router.push('/'); else window.scrollTo({ top: 0, behavior: 'smooth' }); },
+        onDiscover: () => { goHome(); setDiscoverOpen(true); if (embedded) router.push('/'); else window.scrollTo({ top: 0 }); },
+        onFriends: social.active ? () => openSocialPage('friends') : null,
+        onInbox: social.active ? () => openSocialPage('inbox') : null,
+        inboxCount: social.count,
+        youHref: profilePath(username) || '',
+        onYou: () => { setProfileFromSettings(false); setModal('profile'); },
+      }}
+      shelves={[['all', t('homeAllBooks')], ['unread', t('unread')], ['lent', t('lent')], ['borrowed', t('borrowed')]].map(([id, label]) => ({
+        id, label, count: shelfCounts[id], active: deskPlace === 'home' && homeChip === id,
+        onChoose: () => { goHome(); chooseHomeChip(id); if (embedded) router.push('/'); else window.scrollTo({ top: 0 }); },
+      }))}
+      friends={navFriends}
+      renderAvatar={(person) => <SocialAvatar person={person} />}
+      profileHref={(person) => (social.live ? profilePath(person.username) : '')}
+      onAdd={openAddBook}
+      onSettings={openSettings}
+      t={t}
+    />
+  );
+  const shellClass = embedded ? `app-embedded${deskSidebar ? ' has-desk' : ''}` : configured && session && ['loading', 'ready'].includes(hydrationState) ? 'app-shell has-desk' : 'app-shell';
   return (
     <PrivateCoverCacheContext.Provider value={coverCacheContext}><Shell className={shellClass}>
       {!configured && (
         <section className="setup-banner">{t('supabaseSetup')}</section>
       )}
 
+      {embedded && deskSidebar}
       {embedded && children}
 
       {configured && !session && !embedded && (
@@ -3856,31 +3901,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
 
       {configured && session && hydrationState === 'ready' && !embedded && (
         <>
-          {/* Computers: page header, chips and side bar (hidden on phones by CSS). */}
-          <DesktopHeader
-            navOpen={sideNavOpen}
-            onToggleNav={() => setSideNavOpen((open) => !open)}
-            search={<LibrarySearch variant="desktop" {...searchProps} />}
-            chips={<DesktopChips groups={deskChipGroups} t={t} />}
-            onAdd={openAddBook}
-            inbox={social.active ? { count: social.count, onOpen: () => openSocialPage('inbox') } : null}
-            avatar={profilePath(username)
-              ? <Link href={profilePath(username)} className="desk-avatar" title={t('viewProfile')} aria-label={t('viewProfile')} data-tour="profile"><Avatar email={session.user.email} src={profileImage} avatarId={profileAvatarId} username={username} /></Link>
-              : <button type="button" className="desk-avatar" onClick={() => { setProfileFromSettings(false); setModal('profile'); }} title={t('profile')} data-tour="profile"><Avatar email={session.user.email} src={profileImage} avatarId={profileAvatarId} username={username} /></button>}
-            t={t}
-          />
-          <SideNav
-            open={sideNavOpen}
-            current={settingsOpen ? 'settings' : socialPanelKind === 'friends' ? 'friends' : 'home'}
-            onHome={() => { setDiscoverOpen(false); closeSettings(); if (social.state.panel) social.close(); setOpenMenuId(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-            onFriends={social.active ? () => openSocialPage('friends') : null}
-            friends={navFriends}
-            renderAvatar={(person) => <SocialAvatar person={person} />}
-            profileHref={(person) => (social.live ? profilePath(person.username) : '')}
-            types={{ options: typeOptions, onChoose: chooseType }}
-            onSettings={openSettings}
-            t={t}
-          />
+          {/* Computers: the sidebar (hidden on phones by CSS). */}
+          {deskSidebar}
           <PinnedToolbar><section className="toolbar glass" data-tour="controls">
             <div className="toolbar-group toolbar-left">
             {/* Phones: the logo where the menu was; it takes you to the top of the library (Settings
@@ -4024,11 +4046,11 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             count={visibleBooks.length}
             readFilter={readFilter}
             activeTab={activeTab}
-            onChip={(id) => {
-              if (id === 'all') { setReadFilter('all'); setActiveTab('all'); }
-              else if (id === 'read' || id === 'unread') { setActiveTab('all'); setReadFilter(id); }
-              else { setReadFilter('all'); setActiveTab(id); }
-            }}
+            onChip={chooseHomeChip}
+            tools={<>
+              <Dropdown className="sort-control" value={sortBy} options={sortMenuOptions} displayLabel={sortMenuLabel} onChange={chooseSortMenu} label={t('sort')} leadingIcon={<ArrowDownAZ size={16} />} dismissGuard={dismissInteractionGuardRef.current} />
+              <Dropdown menuSize="view" className="view-control" value={viewMode} options={localizedViewOptions.map(([value, label, Icon]) => ({ value, label, icon:<Icon size={16}/> }))} onChange={value => setViewMode(value)} label={t('libraryViewMode')} leadingIcon={<ActiveViewIcon size={16}/>} dismissGuard={dismissInteractionGuardRef.current} />
+            </>}
             renderCover={(book) => <Cover book={book} large />}
             onOpen={openBookDetail}
             showRows={!searchText.trim() && readFilter === 'all' && activeTab === 'all' && books.length > 0}
