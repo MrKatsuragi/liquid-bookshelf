@@ -167,7 +167,7 @@ test('a broken %-escape in the address cannot crash the app; profile pages respe
 });
 
 test('friend cards and the profile menu: open profile, Shared/Hidden, View Library, share a book, QR image, unfriend; eight favourites', () => {
-  assert.ok(has(social, '<Link className="social-friend-main" href={profilePath(user.username)}'));
+  assert.ok(has(social, "consthref=social.live&&!example?profilePath(user.username):'';") && has(social, '<Link className="social-avatar-link" href={href}'));
   assert.ok(has(social, "act({type:'confirm-remove',id:user.id})") && has(social, "openPanel({kind:'pick-book',friendId:user.id})"));
   const profile = read('components/reader-profile.js');
   const order = ["'profileShareBook'", "'profileShareLinkItem'", "'profileShareQrItem'", "t('profileUnfriend')"].map((needle) => profile.indexOf(needle));
@@ -239,8 +239,8 @@ test('links out of an open window (a friend in Friends, View profile in Settings
   assert.ok(app.includes('history.leaving = overlayLevel > 0; }') && app.includes('if (history.leaving) { if (overlayLevel === 0) history.leaving = false; return; }'));
 });
 
-test('View Library on a friend card opens their public page, like their name', () => {
-  assert.ok(has(social, '<Link className="soft-button social-view-library" href={profilePath(user.username)}>'));
+test('View Library in the friend sheet opens their public page, like their picture', () => {
+  assert.ok(has(social, '<Link className="social-view-library" href={profilePath(user.username)} onClick={close}>'));
 });
 
 test('the library loading screen has the computer header, chips and side bar, and the phone bars', () => {

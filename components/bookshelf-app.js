@@ -4182,7 +4182,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         />
       )}
 
-      {social.active && social.state.panel && createPortal(<PreviewSocialPanel t={t} dismissGuard={dismissInteractionGuardRef.current} social={social} tourExample={['friends', 'inbox'].includes(contextTour) ? contextTour : null} books={displayBooks} renderCover={book => <Cover book={book} large />} renderAvatar={person => <SocialAvatar person={person} />} />, document.body)}
+      {social.active && social.state.panel && createPortal(<PreviewSocialPanel t={t} dismissGuard={dismissInteractionGuardRef.current} social={social} tourExample={['friends', 'inbox'].includes(contextTour) ? contextTour : null} profileHref={social.live ? profilePath(username) : ''} onOpenBook={book => { social.close(); openBookDetail(book); }} books={displayBooks} renderCover={book => <Cover book={book} large />} renderAvatar={person => <SocialAvatar person={person} />} />, document.body)}
       {social.active && social.state.notice && !social.state.panel && <div className="social-toast" role="status">{socialNoticeText(social.state,t)}</div>}
 
       {configured && session && hydrationState === 'ready' && !accountSetupPending && (session.user.app_metadata?.tester === true || isFeedbackAdmin) && !testerButtonHidden && modal !== 'tester' && (
