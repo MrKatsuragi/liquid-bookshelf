@@ -5,7 +5,7 @@ import ConfirmDialog from '@/components/confirm-dialog';
 import { ratingFromPointer } from '@/lib/community/rating-pointer';
 import { summaryAfterRating } from '@/lib/community/model';
 import { memo, useCallback, useEffect, useId, useRef, useState } from 'react';
-import { BookOpen, ChevronRight, Star, Send, Trash2 } from 'lucide-react';
+import { BookOpen, ChevronRight, EyeOff, Heart, Star, Send, Trash2 } from 'lucide-react';
 
 export default function BookCommunity({
   metadata,
@@ -26,6 +26,10 @@ export default function BookCommunity({
   const [pendingDelete, setPendingDelete] = useState(null);
   // Comments show a preview of two until "See all" opens the whole list.
   const [expanded, setExpanded] = useState(false);
+  // Composer "Contains spoilers", and the spoiler comments this reader has tapped open.
+  const [spoiler, setSpoiler] = useState(false);
+  const [revealed, setRevealed] = useState(() => new Set());
+  const likesPending = useRef(new Set());
   const lock = useRef(false);
   const list = useRef(null);
   const composer = useRef(null);
@@ -41,6 +45,9 @@ export default function BookCommunity({
     setBusy(false);
     setPendingDelete(null);
     setExpanded(false);
+    setSpoiler(false);
+    setRevealed(new Set());
+    likesPending.current.clear();
     lock.current = false;
     if (!key) return () => controller.abort();
     if (communityMode === 'demo') {
@@ -85,6 +92,10 @@ export default function BookCommunity({
             id: `local-${current.comments.length}`,
             isOwn: true,
             body: value.body.trim(),
+            spoiler: value.spoiler === true,
+            likes: 0,
+            likedByMe: false,
+            rating,
             created_at: new Date().toISOString(),
             profile: viewerProfile || {
               username: t('communityYou')
@@ -92,6 +103,7 @@ export default function BookCommunity({
           }]
         }));
         setBody('');
+        setSpoiler(false);
         setExpanded(true);
       }
       setMessage('');
@@ -138,6 +150,7 @@ export default function BookCommunity({
           ...current,
           comments: [...current.comments, {
             ...result.comment,
+            rating,
             isOwn: true,
             profile: {
               ...result.comment.profile,
@@ -146,6 +159,7 @@ export default function BookCommunity({
           }]
         }));
         setBody('');
+        setSpoiler(false);
         setExpanded(true);
       }
     } catch {
@@ -163,6 +177,36 @@ export default function BookCommunity({
         lock.current = false;
         setBusy(false);
       }
+    }
+  }
+
+  // Helpful: flips at once; the server reply sets the real count, a failure flips it back.
+  async function toggleHelpful(comment) {
+    if (communityMode === 'demo' || !data?.available || likesPending.current.has(comment.id)) return;
+    const liked = !comment.likedByMe;
+    const patch = values => setData(current => current && ({
+      ...current,
+      comments: current.comments.map(item => item.id === comment.id ? { ...item, ...values } : item)
+    }));
+    likesPending.current.add(comment.id);
+    patch({ likedByMe: liked, likes: Math.max(0, (comment.likes || 0) + (liked ? 1 : -1)) });
+    setMessage('');
+    const likingKey = key;
+    try {
+      const response = await fetch('/api/community', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'like', commentId: comment.id, liked })
+      });
+      if (!response.ok || !(response.headers.get('content-type') || '').includes('application/json')) throw new Error('like');
+      const result = await response.json();
+      if (currentKey.current === likingKey) patch({ likes: Number(result.likes) || 0, likedByMe: Boolean(result.likedByMe) });
+    } catch {
+      if (currentKey.current !== likingKey) return;
+      patch({ likedByMe: comment.likedByMe, likes: comment.likes || 0 });
+      setMessage(t('communityHelpfulFailed'));
+    } finally {
+      likesPending.current.delete(comment.id);
     }
   }
 
@@ -215,9 +259,8 @@ export default function BookCommunity({
   // The API sends the newest 30; more exist when hasOlder is set.
   const commentCount = data?.hasOlder ? `${comments.length}+` : comments.length;
   const hasMore = comments.length > 2;
-  // Preview: friends' comments first, then the usual order. Hook for later (needs DB changes):
-  // rank by helpful likes here once comments carry them.
-  const shownComments = expanded || !hasMore ? comments : [...comments.filter(comment => comment.isFriend), ...comments.filter(comment => !comment.isFriend)].slice(0, 2);
+  // Preview: the best two, friends' comments first, then the most helpful (ties keep the usual order).
+  const shownComments = expanded || !hasMore ? comments : [...comments].sort((a, b) => Number(Boolean(b.isFriend)) - Number(Boolean(a.isFriend)) || (b.likes || 0) - (a.likes || 0)).slice(0, 2);
   return <>
     <div className="book-details-column">
       {metadata}
@@ -261,7 +304,7 @@ export default function BookCommunity({
             <span className="message-identity">
               <strong>{comment.profile.username}</strong>
               {comment.isFriend && <span className="friend-badge">{t('socialFriend')}</span>}
-              {/* Hook for later (needs DB changes): the commenter's own star rating goes here. */}
+              {comment.rating != null && <CommentStars value={comment.rating} t={t} />}
             </span>
             <span className="message-meta">
               <time dateTime={comment.created_at}>{new Date(comment.created_at).toLocaleString([], {
@@ -273,8 +316,11 @@ export default function BookCommunity({
               {comment.isOwn && <button type="button" className="comment-delete" aria-label={t('communityDeleteComment')} title={t('communityDeleteComment')} onClick={() => setPendingDelete(comment.id)}><Trash2 size={15} /></button>}
             </span>
           </header>
-          {/* Hooks for later (need DB changes): spoiler hiding wraps this text, and a "helpful" like row follows it. */}
-          <p>{comment.body}</p>
+          {comment.spoiler && !revealed.has(comment.id) ? <button type="button" className="comment-spoiler" onClick={() => setRevealed(current => new Set(current).add(comment.id))}>
+            <span className="comment-spoiler-text" aria-hidden="true">{comment.body}</span>
+            <span className="comment-spoiler-label"><EyeOff size={15} /> {t('communitySpoilerShow')}</span>
+          </button> : <p>{comment.body}</p>}
+          <button type="button" className="comment-helpful" aria-pressed={Boolean(comment.likedByMe)} disabled={communityMode === 'demo' || !data?.available} onClick={() => toggleHelpful(comment)}><Heart size={14} fill={comment.likedByMe ? 'currentColor' : 'none'} /> {t('communityHelpfulCount', { count: comment.likes || 0 })}</button>
           </div>
         </article>)}
         {data && !comments.length && <p className="community-empty">{t('communityStartConversation')}</p>}
@@ -287,11 +333,15 @@ export default function BookCommunity({
         <div className="community-composer-field">
           <textarea ref={composer} aria-label={t('communityComposerAria')} placeholder={communityMode === 'demo' ? t('communityComposerPlaceholderDemo') : t('communityComposerPlaceholder')} value={body} maxLength={1000} rows={1} onChange={event => setBody(event.target.value)} />
           <button type="button" className="icon-button soft community-send" aria-label={t('communitySendComment')} disabled={busy || !body.trim() || !data?.available} onClick={() => write('comment', {
-            body
+            body,
+            spoiler
           })}><Send size={16} /></button>
         </div>
       </div>
-      <small className="muted">{body.length}/1000</small>
+      <div className="community-composer-foot">
+        <label className="community-spoiler-toggle"><input type="checkbox" checked={spoiler} onChange={event => setSpoiler(event.target.checked)} /> {t('communityContainsSpoilers')}</label>
+        <small className="muted">{body.length}/1000</small>
+      </div>
       {message && <p role="status" className="community-status">{message}</p>}
       {notes}
     </aside>
@@ -303,6 +353,18 @@ export default function BookCommunity({
       onConfirm: () => removeComment(pendingDelete)
     }} />}
   </>;
+}
+
+// A commenter's own rating for the book: five stars, filled to the value (half stars included).
+function CommentStars({
+  value,
+  t
+}) {
+  return <span className="comment-stars" role="img" aria-label={t('communityStarsAria', {
+    rating: value
+  })}><span className="comment-stars-fill" style={{
+      width: `${Math.max(0, Math.min(5, value)) / 5 * 100}%`
+    }}>★★★★★</span>★★★★★</span>;
 }
 
 // Stars are painted straight onto the DOM while hovering/dragging, so pointer movement never re-renders React.

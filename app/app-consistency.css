@@ -1526,6 +1526,20 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 [data-resolved-theme='dark'] .book-detail .community-message .friend-badge { color:#8ec0ee; }
 .book-detail .community-message p, .book-detail .community-message.is-own p, [data-resolved-theme='dark'] .book-detail .community-message p { width:auto; max-width:none; margin:3px 0 0; padding:0; border-radius:0; background:transparent; color:inherit; white-space:pre-wrap; overflow-wrap:anywhere; }
 .book-detail .community-see-all-button { width:100%; min-height:44px; margin:10px 0 0; border:0; border-radius:12px; background:transparent; box-shadow:inset 0 0 0 1px var(--list-outline); color:var(--list-text); font-size:14px; font-weight:600; }
+/* Commenter's stars (gold fill over muted outline), spoiler blur (a filter on the text, no
+   backdrop-filter), the "helpful" toggle and the composer's spoiler checkbox. */
+.book-detail .comment-stars { position:relative; display:inline-block; flex:none; margin-left:auto; color:color-mix(in srgb, var(--list-muted) 40%, transparent); font-size:12px; letter-spacing:1px; line-height:1; white-space:nowrap; }
+.book-detail .comment-stars-fill { position:absolute; inset:0 auto 0 0; overflow:hidden; color:#e3a857; }
+.book-detail .community-message .message-identity { flex:1 1 auto; }
+.book-detail .comment-spoiler { position:relative; display:block; width:100%; margin:3px 0 0; padding:0; border:0; background:transparent; color:inherit; font:inherit; text-align:left; }
+.book-detail .comment-spoiler-text { display:block; filter:blur(5px); user-select:none; white-space:pre-wrap; overflow-wrap:anywhere; }
+.book-detail .comment-spoiler-label { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; gap:6px; font-size:12.5px; font-weight:600; }
+.book-detail .comment-helpful { display:inline-flex; align-items:center; gap:5px; min-height:32px; margin:4px 0 -6px; padding:0; border:0; background:transparent; color:var(--list-muted); font-size:12px; }
+.book-detail .comment-helpful[aria-pressed='true'] { color:#c4554a; }
+.book-detail .comment-helpful:disabled { opacity:.7; }
+.book-detail .community-composer-foot { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:6px; }
+.book-detail .community-spoiler-toggle { display:inline-flex; align-items:center; gap:8px; min-height:32px; color:var(--list-muted); font-size:13px; }
+.book-detail .community-spoiler-toggle input { width:18px; height:18px; margin:0; accent-color:var(--list-text); }
 @media (max-width: 600px) {
   .book-modal.book-detail { padding:0 16px 16px; }
   .book-detail .community-conversation { max-height:none; }
