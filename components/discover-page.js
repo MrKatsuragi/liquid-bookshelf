@@ -2,10 +2,11 @@
 // The Discover tab: Today's Pick, then shelf rows of books to find (from /api/discover, which
 // asks Open Library). Rows with nothing to show hide themselves; while loading, the rows are
 // soft skeletons of the same size, so nothing jumps.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Flame, Library, Search, X } from 'lucide-react';
 import { Cover } from '@/components/book-cover';
 import { FullPage } from '@/components/full-page';
+import { StripArrows } from '@/components/strip-arrows';
 import { discoverQueryString, pickDiscoverSeeds } from '@/lib/discover';
 import { foldSearchText } from '@/lib/search-fold';
 
@@ -76,19 +77,21 @@ function ShelfItem({ item, owned, t, onOpenBook, filter }) {
 
 function ShelfRow({ id, title, items, ownedByTitle, t, onOpenBook, filter }) {
   const [all, setAll] = useState(false);
+  const strip = useRef(null);
   const headingId = `discover-row-${id}`;
   const item = (entry) => <ShelfItem key={entry.key} item={entry} owned={ownedByTitle.get(foldSearchText(entry.title))} t={t} onOpenBook={onOpenBook} filter={filter} />;
   return (
     <section className="discover-row" aria-labelledby={headingId}>
       <div className="discover-row-head">
         <h2 id={headingId}>{title}</h2>
+        <StripArrows target={strip} t={t} />
         {items.length > 3 && (
           <button type="button" className="discover-see-all" aria-haspopup="dialog" onClick={() => setAll(true)}>
             {t('discoverSeeAll')}<ChevronRight size={15} aria-hidden="true" />
           </button>
         )}
       </div>
-      <ul className="discover-strip" aria-labelledby={headingId}>{items.map(item)}</ul>
+      <ul ref={strip} className="discover-strip" aria-labelledby={headingId}>{items.map(item)}</ul>
       {all && <FullPage title={title} count={items.length} backLabel={t('back')} onClose={() => setAll(false)} className="discover-full">
         <ul className="full-page-grid">{items.map(item)}</ul>
       </FullPage>}

@@ -52,3 +52,11 @@ test('computers: Settings has its own section list; the sidebar search has a / s
   assert.ok(css.includes('.settings-nav { display:none; }'), 'phones list every section');
   assert.ok(search.includes("if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;") && search.includes('<kbd className="library-search-key"'));
 });
+
+test('computers: every sideways row has ‹ › buttons, since a mouse cannot scroll sideways', () => {
+  for (const file of ['components/home-top.js', 'components/discover-page.js', 'components/reader-profile.js']) {
+    const source = read(file);
+    assert.ok(source.includes('<StripArrows target={strip} t={t} />') && source.includes('ref={strip}'), file);
+  }
+  assert.ok(css.includes('@media (min-width: 801px) and (hover: hover) {\n  .strip-arrows { display:inline-flex;'), 'touch screens swipe instead');
+});

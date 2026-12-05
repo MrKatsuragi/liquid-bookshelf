@@ -2,9 +2,10 @@
 // Phones: the top of Home — big "Library" title, filter chips, then the "Recently added" and
 // "Suggested by friends" shelf rows above the full cover grid. Computers keep their own header.
 // Each row shows at most 12 books and folds away from its heading; the choice is remembered.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { lightHaptic } from '@/lib/ui/haptic';
+import { StripArrows } from '@/components/strip-arrows';
 
 import { HOME_CHIPS, activeHomeChip, homeRows } from '@/lib/home-rows';
 
@@ -14,8 +15,9 @@ function readFolded() {
   try { return JSON.parse(localStorage.getItem(foldedKey) || '{}') || {}; } catch { return {}; }
 }
 
-function Row({ id, title, books, renderCover, onOpen }) {
+function Row({ id, title, books, renderCover, onOpen, t }) {
   const [folded, setFolded] = useState(false);
+  const strip = useRef(null);
   useEffect(() => { setFolded(Boolean(readFolded()[id])); }, [id]);
   function toggle() {
     const next = !folded;
@@ -26,11 +28,14 @@ function Row({ id, title, books, renderCover, onOpen }) {
   const listId = `home-row-${id}`;
   return (
     <section className={`home-row${folded ? ' is-folded' : ''}`} aria-label={title}>
-      <button type="button" className="home-row-head home-row-toggle" aria-expanded={!folded} aria-controls={listId} onClick={toggle}>
-        <h2>{title}</h2>
-        <span className="home-row-count">{books.length}<ChevronDown size={17} aria-hidden="true" /></span>
-      </button>
-      {!folded && <ul id={listId} className="home-strip">
+      <div className="home-row-bar">
+        <button type="button" className="home-row-head home-row-toggle" aria-expanded={!folded} aria-controls={listId} onClick={toggle}>
+          <h2>{title}</h2>
+          <span className="home-row-count">{books.length}<ChevronDown size={17} aria-hidden="true" /></span>
+        </button>
+        {!folded && <StripArrows target={strip} t={t} />}
+      </div>
+      {!folded && <ul ref={strip} id={listId} className="home-strip">
         {books.map((book) => (
           <li key={book.id}>
             <button type="button" className="home-item" onClick={() => { lightHaptic(); onOpen(book); }}>
@@ -62,8 +67,8 @@ export function HomeTop({ t, books, count, readFilter, activeTab, onChip, render
       </div>
       {showRows && (
         <>
-          <Row id="recent" title={t('homeRecentlyAdded')} books={recent} renderCover={renderCover} onOpen={onOpen} />
-          <Row id="suggested" title={t('homeSuggested')} books={suggested} renderCover={renderCover} onOpen={onOpen} />
+          <Row id="recent" title={t('homeRecentlyAdded')} books={recent} renderCover={renderCover} onOpen={onOpen} t={t} />
+          <Row id="suggested" title={t('homeSuggested')} books={suggested} renderCover={renderCover} onOpen={onOpen} t={t} />
         </>
       )}
       {/* A chip already says what the grid shows, so the "All books" heading is only for All. */}

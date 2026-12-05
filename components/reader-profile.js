@@ -11,6 +11,7 @@ import { BusyLabel } from '@/components/busy-dots';
 import { useReorderAnimation } from '@/lib/ui/reorder-animation';
 import Dropdown from '@/components/dropdown';
 import { FullPage } from '@/components/full-page';
+import { StripArrows } from '@/components/strip-arrows';
 
 // A cover on a profile page: the picture, or a cloth cover with the title when there is none.
 export function ProfileCover({ book, owner }) {
@@ -122,13 +123,15 @@ export function ProfileLibrary({ handle, owner, initialBooks, initialNext, langu
 export function ProfileShelfRow({ title, books, owner, language }) {
   const t = useMemo(() => createTranslator(language), [language]);
   const [all, setAll] = useState(false);
+  const strip = useRef(null);
   return (
     <section className="profile-row">
       <div className="profile-row-head">
         <h2>{title}</h2>
+        <StripArrows target={strip} t={t} />
         {books.length > 3 && <button type="button" className="profile-see-all" aria-haspopup="dialog" onClick={() => setAll(true)}>{t('profileSeeAll')}<ChevronRight size={15} /></button>}
       </div>
-      <ul className="profile-strip">{books.map((book) => <ProfileBook key={book.id} book={book} owner={owner} t={t} />)}</ul>
+      <ul ref={strip} className="profile-strip">{books.map((book) => <ProfileBook key={book.id} book={book} owner={owner} t={t} />)}</ul>
       {all && <ProfileShelfPage title={title} books={books} owner={owner} t={t} onClose={() => setAll(false)} />}
     </section>
   );

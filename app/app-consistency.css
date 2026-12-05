@@ -2066,3 +2066,18 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   .inbox-pane-detail .social-inbox.is-empty .social-empty { display:grid; justify-items:center; gap:8px; }
   .inbox-pane-detail .social-inbox.is-empty .social-empty h3 { font-size:24px; }
 }
+
+/* ‹ › on sideways rows (components/strip-arrows.js): a mouse can't scroll sideways, so computers
+   with a pointer get them; touch screens swipe and never see them. */
+.strip-arrows { display:none; }
+.home-row-bar { display:flex; align-items:center; gap:8px; }
+.home-row-bar > .home-row-toggle { flex:1; min-width:0; }
+@media (min-width: 801px) and (hover: hover) {
+  .strip-arrows { display:inline-flex; flex:none; gap:6px; margin-left:auto; }
+  .strip-arrows button { display:grid; place-items:center; width:34px; height:34px; min-height:0; padding:0; border:0; border-radius:50%; background:var(--list-tile); color:var(--list-text); cursor:pointer; }
+  .strip-arrows button:hover:not(:disabled) { background:color-mix(in srgb, var(--list-tile), var(--list-text) 12%); }
+  .strip-arrows button:disabled { opacity:.35; cursor:default; }
+  .discover-row-head .strip-arrows, .profile-row-head .strip-arrows { margin-left:auto; margin-right:8px; }
+  .home-row-bar > .home-row-toggle { flex:1; }
+  .home-strip, .discover-strip, .profile-strip { scroll-behavior:smooth; }
+}
