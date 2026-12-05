@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom';
 import { observeTitleVisibility } from '@/lib/ui/viewport-observer';
 import { useFloatingMenu } from './use-floating-menu';
 import {
+  ArrowRight,
+  Check,
   CheckCircle2,
   CheckSquare,
   Circle,
@@ -179,6 +181,7 @@ export function BookCard({
       {viewMode !== 'list' && (
         <div className="book-cover-wrap">
           <Cover book={book} large priority={index < 6} />
+          {viewMode === 'cover' && <CoverMarks book={book} t={t} />}
         </div>
       )}
       <div className="book-info" data-interaction-debug="book-card-edit-trigger">
@@ -247,6 +250,17 @@ function BookMenu({ anchorRef, book, open, onToggle, onDelete, onStatus, onReadS
 }
 
 const mediaTypeLabelKeys = { comic: 'mediaComic', graphic_novel: 'mediaGraphicNovel', manga: 'mediaManga' };
+
+// Cover view: read, lent and borrowed as small marks on the cover itself (phones hide the chips).
+function CoverMarks({ book, t }) {
+  return (
+    <>
+      {book.is_read && <span className="cover-mark-read" role="img" aria-label={t('read')}><Check size={14} strokeWidth={3} /></span>}
+      {book.status === 'lent' && <span className="cover-mark-tag lent"><ArrowRight size={12} strokeWidth={2.5} aria-hidden="true" />{book.lent_to || t('lent')}</span>}
+      {book.status === 'borrowed' && <span className="cover-mark-tag borrowed">{t('borrowed')}</span>}
+    </>
+  );
+}
 
 export function Badges({ book, compact = false, detail = false, readOnly = false, t }) {
   const visibleTags = (Array.isArray(book.tags) ? book.tags : []).map(tag => typeof tag === 'string' ? { name: tag } : tag).filter((tag) => tag?.name && !isMetadataTag(tag.name));

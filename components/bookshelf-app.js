@@ -31,6 +31,7 @@ import { useLiveSocial } from '@/components/live-social';
 import { PreviewSocialPanel, SocialToolbar, socialBadgeText, usePreviewSocial } from '@/components/preview-social';
 import { FRIENDSHIP_CHANGED_EVENT, MobileTabBar, SHELL_OPEN_EVENT } from '@/components/mobile-tab-bar';
 import { DiscoverPage } from '@/components/discover-page';
+import { HomeTop } from '@/components/home-top';
 import { LibrarySearch } from '@/components/library-search';
 import { TesterFab } from '@/components/tester-fab';
 import { DesktopChips, DesktopHeader, SideNav } from '@/components/desktop-shell';
@@ -300,6 +301,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     };
   }, [openMenuId]);
   const [viewMode, setViewMode] = useState('medium');
+  // Set while the one-time switch to the phone cover grid is applied, so the save below does not
+  // write the old view back first.
+  const skipViewSaveRef = useRef(false);
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [themePreference, setThemePreference] = useState('system');
   const [appLanguage, setAppLanguage] = useState('en');
@@ -748,7 +752,13 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
 
   useEffect(() => {
     const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
-    if (saved.viewMode) setViewMode(saved.viewMode);
+    // Phones open on the cover grid once after the redesign; later choices are remembered again.
+    const phone = window.matchMedia('(max-width: 800px)').matches;
+    if (phone && !saved.coverGridDefault) {
+      setViewMode('cover');
+      skipViewSaveRef.current = true;
+      localStorage.setItem(preferenceKey, JSON.stringify({ ...saved, viewMode: 'cover', coverGridDefault: true }));
+    } else if (saved.viewMode) setViewMode(saved.viewMode);
     if (!session?.user) {
       setProfileImage('');
       setProfileAvatarId('');
@@ -790,6 +800,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   }, [authReady, countryCode, countryInitializedAt, languageInitializedAt, profileReady, session?.user?.id]);
 
   useEffect(() => {
+    if (skipViewSaveRef.current) { skipViewSaveRef.current = false; return; }
     const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
     localStorage.setItem(preferenceKey, JSON.stringify({ ...saved, viewMode }));
   }, [preferenceKey, viewMode]);
@@ -3972,6 +3983,23 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             languageLabel={code => localizeBookLanguageLabel(code, t)}
             searching={Boolean(searchText.trim())}
             t={t}
+          />
+
+          <HomeTop
+            t={t}
+            books={books}
+            count={visibleBooks.length}
+            readFilter={readFilter}
+            activeTab={activeTab}
+            onChip={(id) => {
+              if (id === 'all') { setReadFilter('all'); setActiveTab('all'); }
+              else if (id === 'read' || id === 'unread') { setActiveTab('all'); setReadFilter(id); }
+              else { setReadFilter('all'); setActiveTab(id); }
+            }}
+            onSeeAllRecent={() => { setSortBy('recent'); libraryViewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
+            renderCover={(book) => <Cover book={book} large />}
+            onOpen={openBookDetail}
+            showRows={!searchText.trim() && readFilter === 'all' && activeTab === 'all' && books.length > 0}
           />
 
           <section ref={libraryViewRef} className={`library-view ${viewMode}`}>
