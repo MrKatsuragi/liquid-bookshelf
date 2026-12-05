@@ -324,7 +324,7 @@ export function BookModal({
         <div className="detail-actions" data-tour="detail-actions">
           {(onAddToLibrary || onToggleRead || onShare) && <div className="detail-action-row">
             {onAddToLibrary && <button type="button" className="detail-primary detail-add" onClick={onAddToLibrary}><BookPlus size={16} /> {t('addToLibrary')}</button>}
-            {onToggleRead && <button type="button" className="detail-primary detail-read" aria-pressed={Boolean(draft.is_read)} onClick={onToggleRead}>{draft.is_read ? <Circle size={16} /> : <CheckCircle2 size={16} />} {draft.is_read ? t('markUnread') : t('markRead')}</button>}
+            {onToggleRead && <button type="button" className="detail-primary detail-read" aria-pressed={Boolean(draft.is_read)} onClick={onToggleRead}>{draft.is_read ? <Circle size={16} /> : <CheckCircle2 size={16} />} {draft.is_read ? t('detailMarkUnread') : t('discoverMarkRead')}</button>}
             {onShare && <button type="button" className="detail-square detail-share" onClick={onShare} aria-label={t('socialShare')} title={t('socialShare')}><Share2 size={18} /></button>}
           </div>}
           {(lendAction || hasNotes) && <div className="detail-action-row">
