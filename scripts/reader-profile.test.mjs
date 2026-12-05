@@ -10,6 +10,28 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 const migration = read('supabase/migrations/20261107000000_reader_profiles.sql');
 const owner = '11111111-1111-4111-8111-111111111111', book = '22222222-2222-4222-8222-222222222222', version = 'a'.repeat(32);
 
+test('every profile shares one layout; only the buttons differ between yours and a friend', () => {
+  const page = read('app/(shell)/u/[username]/page.js');
+  const body = page.slice(page.indexOf('// One layout for every profile'));
+  // Banner, head, counts, buttons, favourites, library: always in this order, never in a branch per relation.
+  const order = ['className="profile-hero"', 'className="profile-head"', 'className="profile-stats"', 'className="profile-actions"', '<ProfileShelfRow', 'className="profile-library-head"'].map((needle) => body.indexOf(needle));
+  assert.ok(order.every((index, i) => index > 0 && (i === 0 || index > order[i - 1])), order.join(','));
+  assert.equal(body.split('className="profile-hero"').length, 2);
+  // Own page: Share + gear on the banner, Edit profile + Share below. Others: Back, Search, ⋯; friend actions below.
+  assert.ok(body.includes('{!self && <ProfileBackButton') && body.includes('{self && <ProfileSettingsButton') && body.includes('<ProfileShareMenu {...menu} icon="more" />'));
+  assert.ok(body.includes('{self && <ProfileEditButton') && body.includes('{friend && <ProfileShareBookButton') && body.includes('<ProfileShareMenu {...menu} trigger="wide" />'));
+  // Privacy is unchanged: favourites, library and bio still need full access; the library still needs libraryVisible.
+  assert.ok(body.includes('{full && profile.favorites?.length > 0 && <ProfileShelfRow') && body.includes('{profile.libraryVisible\n            ? <ProfileLibrary'));
+  const profile = read('components/reader-profile.js');
+  assert.ok(profile.includes('className="profile-read-tick"') && profile.includes("className={all ? 'profile-book-grid' : 'profile-strip'}"));
+  const css = read('app/app-consistency.css');
+  assert.ok(css.includes('background:#1c9a52;') && css.includes('.reader-profile-page:has(> .profile-hero) > .profile-topbar { display:none; }'));
+  for (const language of ['en', 'tr', 'de']) {
+    const t = createTranslator(language);
+    for (const key of ['profileSeeAll', 'profileShowLess', 'profileShare', 'profileMoreActions']) assert.notEqual(t(key), key, `${language} ${key}`);
+  }
+});
+
 test('profile links only accept username characters', () => {
   assert.equal(profilePath('ada.reads'), '/u/ada.reads');
   assert.equal(profilePath('Ömer_1'), `/u/${encodeURIComponent('Ömer_1')}`);

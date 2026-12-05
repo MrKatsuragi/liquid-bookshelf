@@ -773,13 +773,15 @@
 .cover-search-message.warning { color: #a3562f; }
 [data-resolved-theme='dark'] .cover-search-message.warning { color: #f0b48a; }
 
-/* Reader profile page (/u/username), laid out like a film-diary profile: the app's bar,
-   a banner, the avatar overlapping it with name, actions and counts, then favourites and
-   the library under small ruled headings. Names and numbers use the app sans (lining
-   figures), not the serif with old-style figures. */
-.reader-profile-page { --room-surface:#f0f0f0; --room-edge:#d8d8d8; --room-accent:#676767; --room-muted:#717171; width:100%; min-height:100dvh; margin:0; padding:calc(var(--space-6) + env(safe-area-inset-top)) clamp(var(--space-6), 3vw, var(--space-10)) calc(var(--space-11) + env(safe-area-inset-bottom)); display:grid; align-content:start; gap:var(--space-8); box-sizing:border-box; font-variant-numeric:lining-nums; }
-[data-resolved-theme='dark'] .reader-profile-page { --room-surface:#393939; --room-edge:#525252; --room-accent:#adadad; --room-muted:#c1c1c1; }
-/* Same surface, border and backing strip as the library toolbar. */
+/* Reader profile page (/u/username). Every profile has the same layout, yours or a friend's;
+   only the picture, banner and books change. Phones first: the banner starts at the top edge
+   and fades into the page, round buttons sit on it, the picture overlaps its bottom on the
+   left with the name and @handle beside it, then the bio, a counts card, two buttons, the
+   favourites row and the library grid. Colours: the iOS black palette (--list-* at the top of
+   this file). The older --room-* names still feed the QR dialog and share note. */
+.reader-profile-page { --profile-bg:var(--list-page); --profile-card:var(--list-card); --profile-muted:var(--list-muted); --profile-line:var(--list-sep); --room-edge:var(--list-sep); --room-muted:var(--list-muted); --room-accent:var(--list-text); width:100%; min-height:100dvh; margin:0; padding:0 0 calc(var(--space-11) + env(safe-area-inset-bottom)); display:flex; flex-direction:column; box-sizing:border-box; background:var(--profile-bg); color:var(--list-text); font-variant-numeric:lining-nums; }
+/* Same surface, border and backing strip as the library toolbar. Computers only once a profile
+   is shown: on phones the banner's round buttons and the bottom bar replace it. */
 .profile-topbar { position:sticky; top:calc(14px + env(safe-area-inset-top)); z-index:var(--z-toolbar); display:grid; grid-template-columns:minmax(0, 1fr) auto minmax(0, 1fr); align-items:center; gap:var(--space-5); padding:var(--space-4); border:1px solid rgba(29, 29, 29, .14); border-radius:var(--radius-sm); background:#f3f3f3; box-shadow:0 10px 28px rgba(45, 45, 45, .14); }
 .profile-topbar::before { content:''; position:absolute; z-index:-1; left:-50vw; right:-50vw; top:calc(-15px - env(safe-area-inset-top)); height:calc(14px + env(safe-area-inset-top)); background:#e6e6e6; pointer-events:none; }
 [data-resolved-theme='dark'] .profile-topbar::before { background:#1d1d1d; }
@@ -790,54 +792,52 @@
 .profile-topbar-library { display:inline-flex; align-items:center; gap:var(--space-2); min-height:44px; padding:0 var(--space-6) 0 var(--space-3); border-radius:var(--radius-md); font-weight:600; text-decoration:none; white-space:nowrap; }
 .profile-topbar-signin { display:inline-flex; align-items:center; min-height:44px; padding:0 var(--space-6); border-radius:var(--radius-md); text-decoration:none; white-space:nowrap; }
 .profile-brand .app-logo img { width:100%; height:100%; border-radius:var(--radius-md); }
-.profile-topbar-actions { display:flex; align-items:center; gap:var(--space-3); }
-.profile-topbar-actions > a:not(.profile-topbar-avatar) { display:inline-flex; align-items:center; gap:var(--space-3); min-height:44px; padding:0 var(--space-6); border-radius:var(--radius-md); font-size:inherit; font-weight:600; text-decoration:none; }
-.profile-account { position:relative; display:inline-flex; }
-.profile-topbar-avatar { display:inline-flex; padding:0; border:0; border-radius:50%; background:none; cursor:pointer; }
-.profile-topbar-avatar .avatar { width:42px; height:42px; margin:0; }
-.profile-topbar-avatar .avatar svg, .profile-topbar-avatar .avatar img { width:100%; height:100%; }
-/* Full width with a fixed shape: 2.5:1 on phones (as in the Android app), 4.5:1 on computers.
-   bannerRatio() in reader-profile-editor.js uses the same numbers for the picker and the preview. */
-.profile-banner { position:relative; aspect-ratio:2.5; overflow:hidden; border-radius:var(--radius-lg); background:linear-gradient(135deg, #424242, #2d2d2d 55%, #3b3530); }
-@media (min-width: 801px) { .profile-banner { aspect-ratio:4.5; } }
-.profile-banner > img { width:100%; height:100%; object-fit:cover; }
-.profile-banner.collage { display:grid; grid-template-columns:repeat(4, 1fr); }
-.profile-banner.collage .book-cover { width:100%; height:100%; aspect-ratio:auto; border-radius:0; box-shadow:none; filter:blur(14px) saturate(.9); transform:scale(1.25); opacity:.75; }
-/* The bottom of the banner fades dark, so the name and its buttons on it stay readable. */
-.profile-banner::after { content:''; position:absolute; inset:0; background:linear-gradient(to bottom, transparent 38%, rgb(0 0 0 / .28) 62%, rgb(0 0 0 / .66)); pointer-events:none; }
-/* The picture sits half on the banner, half under it. Only the name row (name, Edit profile, ⋯)
-   is on the banner; the bio, date and counts are under it. --avatar-half also pulls the head up
-   by the page gap (22px) so the picture's centre lands on the banner's bottom edge. */
-.profile-head { --avatar:136px; --avatar-half:calc(var(--avatar) / 2); position:relative; z-index:1; display:grid; grid-template-columns:auto minmax(0, 1fr) auto; grid-template-rows:var(--avatar-half) auto; column-gap:var(--space-8); row-gap:var(--space-5); align-items:start; margin-top:calc(-22px - var(--avatar-half)); padding:0 clamp(var(--space-5), 3vw, var(--space-9)); }
-.profile-head-avatar { grid-column:1; grid-row:1 / span 2; width:var(--avatar); height:var(--avatar); margin:0; border:4px solid var(--app-panel-surface); border-radius:50%; box-shadow:0 12px 30px rgb(0 0 0 / .25); font-size: var(--text-4xl); }
-.profile-head-avatar svg, .profile-head-avatar img { width:100%; height:100%; }
-.profile-head-main { grid-column:2; grid-row:2; display:grid; gap:var(--space-3); min-width:0; }
-.profile-name-row { grid-column:2 / -1; grid-row:1; align-self:center; display:flex; flex-wrap:nowrap; align-items:center; gap:var(--space-4); min-width:0; color:#fff; }
-.profile-name-row h1 { text-shadow:0 2px 12px rgb(0 0 0 / .45); }
-.profile-name-row .profile-chip { border-color:rgb(255 255 255 / .45); background:rgb(0 0 0 / .3); color:#fff; }
-.profile-name-row .profile-more-button { background:rgb(0 0 0 / .38); color:#fff; }
-.profile-name-row .profile-more-button:hover { background:rgb(0 0 0 / .55); }
-/* The name's box is trimmed to its capital letters, so Edit profile, ⋯ and the friend chip line up
-   with the middle of the name, not the middle of an empty descender line. */
-.profile-name-row h1 { margin:0; font-family:var(--font-display); font-size:clamp(1.6rem, 4vw, 2.3rem); font-weight:700; line-height:1.1; letter-spacing:-.01em; overflow-wrap:anywhere; text-box:trim-both cap alphabetic; }
-.profile-edit-button { min-height:34px; padding:0 var(--space-6); border-radius:var(--radius-sm); font-size: var(--text-xs); font-weight:600; letter-spacing:.06em; text-transform:uppercase; }
-.profile-add-friend { min-height:36px; padding:0 var(--space-6); border-radius:var(--radius-md); font-size: var(--text-sm); }
-/* At most three lines, but wide enough that a full 280-character bio fits in them. */
-.profile-bio { display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:3; margin:0; max-width:min(100%, 96ch); font-size: var(--text-base); line-height:1.55; white-space:pre-line; overflow-wrap:anywhere; }
-/* Three lines and "…"; tapping the bio opens the rest. */
+
+/* Banner: 158px under the status bar. Without a picture it is the reader's colour fading into
+   the page; a picture gets the same fade at the bottom (and a light shade at the top for the
+   buttons). The picture keeps the shape bannerRatio() in reader-profile-editor.js crops it to
+   (2.5:1 phones, 4.5:1 computers), so the chosen crop is what visitors see; it fades out
+   into the page instead of being stretched to the banner's height. */
+.profile-hero { position:relative; flex:none; height:calc(158px + env(safe-area-inset-top)); --banner-accent:#2f5550; }
+.profile-banner { position:absolute; inset:0; overflow:hidden; background:linear-gradient(180deg, var(--banner-accent) 0%, color-mix(in srgb, var(--banner-accent) 55%, var(--profile-bg)) 55%, var(--profile-bg) 100%); }
+.profile-banner.has-image { background:var(--profile-bg); }
+.profile-banner > img { display:block; width:100%; height:auto; aspect-ratio:2.5; object-fit:cover; -webkit-mask-image:linear-gradient(#000 50%, transparent); mask-image:linear-gradient(#000 50%, transparent); }
+.profile-banner.has-image::after { content:''; position:absolute; inset:0; background:linear-gradient(180deg, rgb(0 0 0 / .18) 0%, transparent 32%); pointer-events:none; }
+.profile-bar { position:relative; z-index:3; display:flex; align-items:center; gap:8px; padding:calc(10px + env(safe-area-inset-top)) 16px 0; }
+.profile-bar-spacer { flex:1; }
+/* Round 44px buttons: frosted white on light pages, smoky on dark ones. */
+.profile-round { display:grid; place-items:center; flex:none; width:44px; height:44px; min-height:0; padding:0; border:0; border-radius:50%; background:rgb(255 255 255 / .55); color:#000; box-shadow:inset 0 0 0 1px rgb(0 0 0 / .06); text-decoration:none; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+[data-resolved-theme='dark'] .profile-round { background:rgb(0 0 0 / .2); color:#fff; box-shadow:inset 0 0 0 1px rgb(255 255 255 / .15); }
+.profile-round:active { transform:scale(.96); }
+
+/* Picture on the left over the banner's bottom edge, ringed in the page colour; name beside it. */
+.profile-head { position:relative; z-index:1; display:flex; align-items:flex-end; gap:14px; margin-top:-56px; padding:0 16px 10px; }
+.profile-head-avatar { flex:none; width:88px; height:88px; margin:0; overflow:hidden; border-radius:50%; box-shadow:0 0 0 4px var(--profile-bg); font-size:28px; }
+.profile-head-avatar :is(svg, img) { width:100%; height:100%; object-fit:cover; }
+.profile-head-text { display:grid; gap:2px; min-width:0; padding-bottom:4px; }
+.profile-head h1 { margin:0; padding-block:.1em .2em; margin-block:-.1em -.2em; overflow:hidden; font-family:var(--font-display); font-size:26px; font-weight:600; line-height:1.1; text-overflow:ellipsis; white-space:nowrap; }
+.profile-handle { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0; color:var(--profile-muted); font-size:13px; }
+.profile-chip { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:24px; padding:0 10px; border-radius:999px; background:var(--profile-card); color:var(--list-text); font-size:12px; font-weight:600; }
+.profile-about { display:grid; gap:4px; padding:0 16px 12px; }
+/* At most three lines; tapping the bio opens the rest. */
+.profile-bio { display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:3; margin:0; font-size:14px; line-height:1.45; white-space:pre-line; overflow-wrap:anywhere; }
 .profile-bio.is-expandable { cursor:pointer; }
 .profile-bio.is-open { display:block; overflow:visible; -webkit-line-clamp:unset; }
-.profile-since { margin:0; color:var(--room-muted); font-size: var(--text-sm); }
-/* The counts sit at the bottom of the header, level with "Reader since". */
-.profile-stats { grid-column:3; grid-row:2; align-self:end; display:flex; margin:0; padding-top:var(--space-1); }
-.profile-stats div { display:grid; justify-items:center; gap:var(--space-2); padding:0 var(--space-8); border-left:1px solid var(--room-edge); }
-.profile-stats div:first-child { border-left:0; }
-.profile-stats dd { margin:0; font-size: var(--text-3xl); font-weight:600; line-height:1; font-variant-numeric:lining-nums tabular-nums; }
-.profile-stats dt { color:var(--room-muted); font-size: var(--text-xs); font-weight:600; letter-spacing:.08em; text-transform:uppercase; white-space:nowrap; }
-.profile-chip { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:32px; padding:0 var(--space-5); border:1px solid var(--room-edge); border-radius:999px; color:var(--room-accent); font-size: var(--text-xs); font-weight:600; }
+.profile-since { margin:0; color:var(--profile-muted); font-size:12px; }
+.profile-stats { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); margin:0 16px 14px; border-radius:16px; background:var(--profile-card); }
+.profile-stats div { display:flex; flex-direction:column-reverse; align-items:center; padding:10px 4px; }
+.profile-stats div + div { box-shadow:inset 1px 0 0 var(--profile-line); }
+.profile-stats dd { margin:0; font-family:var(--font-display); font-size:20px; font-weight:600; line-height:1.2; font-variant-numeric:lining-nums tabular-nums; }
+.profile-stats dt { color:var(--profile-muted); font-size:12px; }
+.profile-actions { display:flex; gap:8px; padding:0 16px 22px; }
+.profile-actions > * { flex:1 1 0; min-width:0; }
+.profile-actions > .profile-share { display:flex; }
+.profile-action { display:inline-flex; align-items:center; justify-content:center; gap:6px; width:100%; min-height:44px; padding:0 14px; border-radius:12px; font-size:14px; font-weight:600; white-space:nowrap; box-sizing:border-box; }
+.reader-profile-page .soft-button.profile-action, .reader-profile-page .profile-chip.profile-action { border:0; background:var(--profile-card); color:var(--list-text); box-shadow:inset 0 0 0 1px var(--profile-line); }
+
+/* Share / ⋯ menu, opening under its button. */
 .profile-share { position:relative; }
-.profile-more-button { width:36px; height:36px; min-height:0; padding:0; border-radius:50%; }
-.profile-share-menu { position:absolute; z-index:30; top:calc(100% + 6px); left:0; display:grid; gap:2px; width:max-content; max-width:min(300px, 80vw); padding:var(--space-2); border-radius:var(--radius-md); background:var(--app-panel-surface); }
+.profile-share-menu { position:absolute; z-index:30; top:calc(100% + 6px); right:0; display:grid; gap:2px; width:max-content; max-width:min(300px, 80vw); padding:var(--space-2); border-radius:var(--radius-md); background:var(--app-panel-surface); color:var(--list-text); }
 .profile-share-menu button { display:flex; align-items:center; gap:var(--space-4); min-height:42px; padding:0 var(--space-5); border:0; border-radius:var(--radius-md); background:transparent; color:inherit; font:inherit; font-size: var(--text-md); font-weight:600; text-align:left; cursor:pointer; }
 .profile-share-menu button:hover { background:color-mix(in srgb, currentColor 8%, transparent); }
 .profile-share-note { margin:var(--space-1) var(--space-3) var(--space-2); color:var(--room-muted); font-size: var(--text-xs); line-height:1.45; }
@@ -846,68 +846,67 @@
 .profile-qr-code { padding:var(--space-6); border-radius:var(--radius-md); background:#fff; line-height:0; }
 .profile-qr-code svg { width:220px; height:220px; }
 .profile-qr p { margin:0; color:var(--room-muted); font-size: var(--text-md); overflow-wrap:anywhere; text-align:center; }
-.reader-profile-page .profile-card { border:1px solid var(--room-edge); border-radius:var(--radius-lg); background:var(--app-panel-surface); padding:clamp(var(--space-7), 4vw, var(--space-9)); }
-.profile-section { display:grid; gap:var(--space-6); }
-.profile-rule { display:flex; justify-content:space-between; align-items:baseline; margin:0; padding-bottom:var(--space-3); border-bottom:1px solid var(--room-edge); color:var(--room-muted); font-family:inherit; font-size: var(--text-xs); font-weight:600; letter-spacing:.1em; text-transform:uppercase; }
-/* Room for eight across without scrolling; four per row on phones. */
-.profile-favorites { display:grid; grid-template-columns:repeat(8, minmax(0, 1fr)); gap:clamp(var(--space-4), 2vw, var(--space-7)); margin:0; padding:0; list-style:none; }
-.reader-profile-page .book-cover.profile-cover { width:100%; border-radius:var(--radius-sm); }
+.reader-profile-page .profile-card { margin:0 16px 22px; padding:20px; border-radius:16px; background:var(--profile-card); }
+
+/* Shelf rows (favourites) and the library: serif headings, covers with the title and author. */
+.profile-row { margin-bottom:22px; }
+.profile-row-head, .profile-library-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:0 16px 10px; }
+.profile-row-head h2, .profile-library-head h2 { margin:0; font-family:var(--font-display); font-size:19px; font-weight:600; line-height:1.2; }
+.profile-library-count { color:var(--profile-muted); font-size:12px; }
+.profile-see-all { display:inline-flex; align-items:center; gap:2px; min-height:32px; padding:0; border:0; background:none; color:var(--profile-muted); font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+.profile-see-all[aria-expanded='true'] svg { transform:rotate(90deg); }
+.profile-strip { display:flex; gap:14px; margin:0; padding:0 16px 4px; list-style:none; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x proximity; scroll-padding-inline:16px; scrollbar-width:none; }
+.profile-strip::-webkit-scrollbar { display:none; }
+.profile-strip > .profile-book { flex:none; width:108px; scroll-snap-align:start; }
+.profile-book-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px 12px; margin:0; padding:0 16px 8px; list-style:none; }
+.profile-book { display:grid; align-content:start; min-width:0; }
+.profile-book-cover { position:relative; display:block; }
+.reader-profile-page .book-cover.profile-cover { display:block; width:100%; height:auto; aspect-ratio:2 / 3; border-radius:4px; }
 .reader-profile-page .book-cover.profile-cover img { width:100%; height:100%; object-fit:cover; }
-.profile-library-bar { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-4); }
-.profile-segment { display:inline-flex; padding:3px; border:1px solid var(--room-edge); border-radius:var(--radius-md); }
-.profile-segment button { min-height:36px; padding:0 var(--space-6); border:0; border-radius:var(--radius-sm); background:transparent; color:inherit; font:inherit; font-size: var(--text-sm); font-weight:600; cursor:pointer; }
-.profile-segment button[aria-pressed='true'] { background:var(--room-accent); color:var(--app-panel-surface); }
-.profile-library-search { flex:1 1 200px; }
+.profile-book strong { display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:2; margin-top:7px; font-family:var(--font-display); font-size:13px; font-weight:600; line-height:1.25; }
+.profile-book > span:not(.profile-book-cover) { overflow:hidden; color:var(--profile-muted); font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
+.profile-read-tick { position:absolute; right:5px; bottom:5px; display:grid; place-items:center; width:22px; height:22px; border-radius:50%; background:#1c9a52; color:#fff; box-shadow:0 1px 3px rgb(0 0 0 / .4); }
+.profile-library-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:0 16px 14px; }
+.profile-chips { display:flex; flex:1 1 auto; gap:6px; min-width:0; overflow-x:auto; scrollbar-width:none; }
+.profile-chips button { flex:none; min-height:36px; padding:0 14px; border:0; border-radius:999px; background:transparent; color:var(--profile-muted); box-shadow:inset 0 0 0 1px var(--list-outline); font:inherit; font-size:13px; font-weight:500; cursor:pointer; }
+.profile-chips button[aria-pressed='true'] { background:var(--list-text); color:var(--profile-bg); box-shadow:none; }
+.profile-library-sort { flex:none; min-width:0; }
+/* Phones: the search box shows after the banner's Search (or while it holds text). */
+.profile-library-search { display:none; order:3; flex:1 1 100%; }
+.profile-library-search.is-open { display:flex; }
 .profile-library-results[aria-busy='true'] { opacity:.6; transition:opacity .2s; }
-.profile-book-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(128px, 1fr)); gap:var(--space-7) var(--space-6); margin:0; padding:0; list-style:none; }
-.profile-book { display:grid; align-content:start; gap:var(--space-1); min-width:0; }
-.profile-book .book-cover { margin-bottom:var(--space-2); }
-.profile-book strong { display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:2; font-size: var(--text-md); line-height:1.3; }
-.profile-book > span { overflow:hidden; color:var(--room-muted); font-size: var(--text-sm); text-overflow:ellipsis; white-space:nowrap; }
-.profile-book .badge { justify-self:start; margin-top:var(--space-1); }
-.profile-more { justify-self:center; min-height:44px; padding:0 var(--space-8); border-radius:var(--radius-md); }
-.profile-empty, .profile-private { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3); margin:0; color:var(--room-muted); }
+.profile-more { align-self:center; min-height:44px; margin:8px auto 0; padding:0 var(--space-8); border-radius:var(--radius-md); }
+.profile-empty, .profile-private { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3); margin:0; color:var(--profile-muted); }
+.profile-section > .profile-empty, .profile-library-results > .profile-empty, .profile-row > .profile-empty { padding:0 16px; }
 .profile-private p { margin:0; }
-.profile-inline-link { padding:0; border:0; background:none; color:var(--room-accent); font:inherit; font-weight:600; text-decoration:underline; cursor:pointer; }
+.profile-inline-link { padding:0; border:0; background:none; color:var(--list-text); font:inherit; font-weight:600; text-decoration:underline; cursor:pointer; }
 .profile-missing { display:grid; justify-items:center; gap:var(--space-3); margin-top:10vh; text-align:center; }
 .profile-missing h1 { margin:0; font-family:var(--font-display); font-size: var(--text-2xl); font-weight:700; }
-.profile-missing p { margin:0; color:var(--room-muted); }
-.profile-signup { margin:0; text-align:center; font-weight:600; }
-.profile-signup a { color:var(--room-accent); }
-@media (max-width: 760px) {
-  .profile-head { --avatar:84px; grid-template-columns:auto minmax(0, 1fr); column-gap:var(--space-5); padding:0 var(--space-1); }
-  .profile-stats { grid-row:3; }
-  /* Counts sit between two rules, so they are set apart from the name above and the shelves below. */
-  .profile-stats { grid-column:1 / -1; justify-content:space-between; padding:var(--space-5) 0; border-top:1px solid var(--room-edge); border-bottom:1px solid var(--room-edge); }
-  /* Name, Edit profile and ⋯ share one row; a long name is shortened instead of wrapping. */
-  .profile-name-row { flex-wrap:nowrap; }
-  /* A long name ends in … ; the box keeps room above and below the letters (its edges are
-     trimmed to the capitals for centring), so y, g and p are never cut off. */
-  .profile-name-row h1 { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size: var(--text-2xl); padding-block:.15em .3em; margin-block:-.15em -.3em; }
-  .profile-name-row > :not(h1) { flex:0 0 auto; }
-  .profile-name-row { gap:var(--space-3); }
-  .profile-name-row h1 { font-size: var(--text-xl); }
-  .profile-name-row .profile-edit-button { min-height:32px; padding:0 var(--space-4); font-size: var(--text-2xs); letter-spacing:.03em; }
-  .profile-name-row .profile-more-button { width:34px; height:34px; }
-  /* Show / Sort on one row, search under them. */
-  .profile-library-search { order:3; flex:1 1 100%; }
-  .profile-library-sort { margin-left:auto; min-width:0; }
-  .profile-stats div { flex:1; padding:0 var(--space-2); }
-  .profile-favorites { grid-template-columns:repeat(4, minmax(0, 1fr)); gap:var(--space-3); }
-  /* Three books per row on phones. */
-  .profile-book-grid { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:var(--space-6) var(--space-4); }
-  .profile-book strong { font-size: var(--text-sm); }
-  .profile-book > span { font-size: var(--text-xs); }
-  .profile-bio { font-size: var(--text-md); }
-  .profile-topbar-actions > a:not(.profile-topbar-avatar) span { display:none; }
-  .profile-topbar-actions > a:not(.profile-topbar-avatar) { width:44px; padding:0; justify-content:center; }
-  /* On phones the share menu opens as a sheet at the bottom, always inside the screen. */
-  /* Phones: the bottom bar's Home replaces Your library, so the logo and name sit on the left. */
-  .profile-topbar { grid-template-columns:minmax(0, 1fr) auto; }
-  .profile-topbar > .profile-topbar-side:first-child { display:none; }
+.profile-missing p { margin:0; color:var(--profile-muted); }
+.profile-signup { margin:16px 0 0; text-align:center; font-weight:600; }
+.profile-signup a { color:var(--list-text); }
+@media (max-width: 800px) {
+  /* The banner starts at the very top; the bar only stays where there is no banner (not found). */
+  .reader-profile-page:has(> .profile-hero) > .profile-topbar { display:none; }
+  .reader-profile-page:not(:has(> .profile-hero)) { padding-top:calc(var(--space-6) + env(safe-area-inset-top)); }
+  .reader-profile-page:not(:has(> .profile-hero)) > .profile-topbar { margin:0 12px; grid-template-columns:minmax(0, 1fr) auto; }
+  .reader-profile-page:not(:has(> .profile-hero)) > .profile-topbar > .profile-topbar-side:first-child { display:none; }
   .profile-topbar .profile-brand { justify-self:start; }
-  /* The ⋯ menu opens from its own button, above the bottom bar. */
-  .profile-share-menu { left:auto; right:0; z-index:calc(var(--z-toolbar) + 2); }
+}
+/* Computers: the same page in a centred column under the top bar, which holds Your library and
+   Settings, so the banner drops its Back and gear. */
+@media (min-width: 801px) {
+  .reader-profile-page { padding:calc(var(--space-6) + env(safe-area-inset-top)) max(clamp(var(--space-6), 3vw, var(--space-10)), calc((100% - 900px) / 2)) calc(var(--space-11) + env(safe-area-inset-bottom)); }
+  .profile-topbar { margin-bottom:var(--space-7); }
+  .profile-hero { height:220px; }
+  .profile-banner { border-radius:var(--radius-lg); }
+  .profile-banner > img { aspect-ratio:4.5; }
+  .profile-bar { padding-top:12px; }
+  .profile-bar :is(.profile-back, .profile-settings-round) { display:none; }
+  .profile-head { margin-top:-64px; }
+  .profile-library-search { display:flex; order:0; flex:1 1 220px; }
+  .profile-strip > .profile-book { width:128px; }
+  .profile-book-grid { grid-template-columns:repeat(auto-fill, minmax(128px, 1fr)); gap:20px 16px; }
 }
 
 /* Edit profile on the profile page: banner, bio, favourites, who can see it. */
@@ -1117,27 +1116,14 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .dropdown-section-label { padding:var(--space-3) var(--space-4) var(--space-1); font-size: var(--text-2xs); font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#6e6e6e; }
 .dropdown-section-label:not(:first-child) { margin-top:var(--space-1); border-top:1px solid color-mix(in srgb, currentColor 12%, transparent); padding-top:var(--space-4); }
 [data-resolved-theme='dark'] .dropdown-section-label { color:#c1c1c1; }
-/* Profile loading screen (app/(shell)/u/[username]/loading.js): the page's own layout classes,
-   with soft blocks for the parts that load. */
-.profile-loading .profile-banner.skeleton-block { background:color-mix(in srgb, currentColor 9%, transparent); }
-.profile-loading .profile-head-avatar { display:block; box-sizing:border-box; background:color-mix(in srgb, currentColor 9%, var(--app-panel-surface)); }
-.profile-loading-button { display:block; width:44px; height:44px; border-radius:var(--radius-md); }
-.profile-loading-button.wide { width:150px; }
-.profile-loading-name { display:block; width:min(180px, 40vw); height:1.6rem; border-radius:var(--radius-sm); background:rgb(255 255 255 / .2); }
-.profile-loading-pill { display:block; width:110px; height:34px; border-radius:var(--radius-md); background:rgb(255 255 255 / .16); }
-.profile-loading-dot { display:block; width:34px; height:34px; border-radius:50%; background:rgb(255 255 255 / .16); }
-.profile-loading .profile-head-main { display:grid; gap:var(--space-3); }
-.profile-loading-count { display:block; width:42px; height:1.6rem; margin:0 auto var(--space-2); }
-.profile-loading-label { display:block; width:64px; height:.7rem; margin:0 auto; }
-.profile-loading .profile-rule .profile-loading-label { margin:0; width:120px; }
-.profile-loading-cover { display:block; aspect-ratio:2 / 3; border-radius:var(--radius-sm); }
-@media (max-width: 760px) {
-  .profile-loading-button.wide { width:44px; }
-  .profile-loading-name { width:min(120px, 34vw); height:1.2rem; }
-  .profile-loading-pill { width:84px; height:32px; }
-  .profile-loading-count { width:32px; height:1.3rem; }
-  .profile-loading-label { width:48px; }
-}
+/* Profile loading screen (app/(shell)/u/[username]/loading.js): the page's own layout, with
+   soft blocks for the parts that load. */
+.profile-loading .profile-banner { background:color-mix(in srgb, currentColor 9%, var(--profile-bg)); }
+.profile-loading .profile-head-avatar { display:block; box-sizing:border-box; background:color-mix(in srgb, currentColor 12%, var(--profile-bg)); }
+.profile-loading-name { display:block; width:min(170px, 44vw); height:22px; border-radius:6px; }
+.profile-loading-line { display:block; width:90px; height:12px; border-radius:6px; }
+.profile-loading .profile-stats { height:62px; }
+.profile-loading-cover { display:block; aspect-ratio:2 / 3; border-radius:4px; }
 
 /* Friends: the left of a card (picture and name) opens the friend's profile; the right keeps its
    controls (Shared/Hidden, View Library, ⋯) apart, so a tap meant for a button never opens the page. */
@@ -1327,12 +1313,9 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 /* Narrow screens (small phones, or Safari zoomed in): rows that held several controls shrink
    their contents instead of breaking apart. */
 @media (max-width: 420px) {
-  .profile-segment button { padding:0 var(--space-4); }
   /* The sort button keeps its icon and arrow (its name is still read out); the chosen order shows in the open list. */
   .profile-library-sort .dropdown-trigger > span { display:none; }
   .profile-library-sort .dropdown-trigger { gap:var(--space-1); padding:0 var(--space-4); }
-  .profile-stats dd { font-size: var(--text-2xl); }
-  .profile-stats dt { font-size: var(--text-2xs); letter-spacing:.06em; }
   .shelf-feed { gap:var(--space-4); padding:var(--space-4) var(--space-5); }
 }
 
