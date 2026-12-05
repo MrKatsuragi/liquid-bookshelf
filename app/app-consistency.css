@@ -1563,3 +1563,49 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 [data-resolved-theme='dark'] .add-result-plus { background:#fff; color:#000; }
 .add-by-hand { display:flex; flex:none; align-items:center; justify-content:center; gap:6px; width:100%; min-height:44px; margin-top:2px; border:0; border-radius:12px; background:transparent; box-shadow:inset 0 0 0 1px var(--list-outline); color:var(--list-text); font-size:14px; font-weight:600; }
 /* ===== End redesign: Book page and Add a book ===== */
+/* Phone Home (redesign): "Library" title, filter chips, Recently added / Suggested rows, then a
+   three-column cover grid with read / lent / borrowed marks on the covers. Computers keep their own
+   header and grid. */
+.home-top { display:none; }
+.cover-mark-read, .cover-mark-tag { display:none; }
+@media (max-width: 800px) {
+  .home-top { --home-muted:#6c6c70; --home-line:rgba(0, 0, 0, .08); --home-fill:#e5e5ea; --home-primary:#000; --home-on-primary:#fff; display:block; }
+  [data-resolved-theme='dark'] .home-top { --home-muted:#8e8e93; --home-line:rgba(255, 255, 255, .1); --home-fill:#2c2c2e; --home-primary:#fff; --home-on-primary:#000; }
+  .home-title { margin:0; padding:var(--space-3) var(--space-6) var(--space-5); font:600 32px/1.05 var(--font-display); }
+  .home-chips { display:flex; gap:var(--space-2); padding:0 var(--space-6) var(--space-6); overflow-x:auto; scrollbar-width:none; }
+  .home-chips::-webkit-scrollbar { display:none; }
+  .home-chips button { position:relative; flex:none; height:32px; padding:0 13px; border:0; border-radius:999px; background:transparent; box-shadow:inset 0 0 0 1px var(--home-line); color:var(--home-muted); font:inherit; font-size:13px; font-weight:500; cursor:pointer; }
+  .home-chips button::after { content:""; position:absolute; inset:-6px 0; }
+  .home-chips button.active { background:var(--home-primary); color:var(--home-on-primary); box-shadow:none; }
+  .home-row { margin-bottom:var(--space-7); }
+  .home-row-head { display:flex; justify-content:space-between; align-items:center; gap:var(--space-5); min-height:44px; padding:0 var(--space-6) var(--space-1); }
+  .home-row-head h2 { margin:0; font:600 19px/1.2 var(--font-display); }
+  .home-see-all { display:inline-flex; align-items:center; gap:2px; min-height:44px; padding:0; border:0; background:none; color:var(--home-muted); font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+  .home-count { color:var(--home-muted); font-size:12px; }
+  .home-strip { display:flex; gap:14px; margin:0; padding:0 var(--space-6) var(--space-1); list-style:none; overflow-x:auto; scroll-snap-type:x proximity; scroll-padding-inline:var(--space-6); scrollbar-width:none; }
+  .home-strip::-webkit-scrollbar { display:none; }
+  .home-strip li { flex:none; width:108px; scroll-snap-align:start; }
+  .home-item { display:block; width:100%; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+  .home-item-cover .book-cover.large { width:100%; height:auto; aspect-ratio:2 / 3; border-radius:3px; background:var(--home-fill); box-shadow:0 1px 3px rgba(0, 0, 0, .25); }
+  .home-item-cover .book-cover img { object-fit:cover; }
+  .home-item-title { display:-webkit-box; margin-top:7px; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:2; font:600 13px/1.25 var(--font-display); hyphens:auto; }
+  .home-item-sub { display:block; overflow:hidden; color:var(--home-muted); font-size:12px; white-space:nowrap; text-overflow:ellipsis; }
+  .home-all-head { padding-bottom:var(--space-3); }
+  /* Today's Pick and the feed live on the Discover tab on phones. */
+  .library-highlights.shelf-feed { display:none; }
+
+  /* The cover grid: no card around each book, covers carry the marks, title and author below. */
+  .library-view.cover { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px 12px; padding:0 var(--space-6); }
+  .library-view.cover .book-card.cover { display:block; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none; }
+  .library-view.cover .book-card.cover .book-cover.large { border-radius:3px; box-shadow:0 1px 3px rgba(0, 0, 0, .25); }
+  .library-view.cover .book-card.cover .book-cover img { object-fit:cover; }
+  .library-view.cover .book-card.cover .book-info { display:block; height:auto; min-height:0; margin-top:7px; padding:0; }
+  .library-view.cover .book-card.cover .book-info h2 { height:auto; margin:0; font:600 13px/1.25 var(--font-display); hyphens:auto; overflow-wrap:break-word; }
+  .library-view.cover .cover-title-marquee > span, .library-view.cover .cover-title-marquee.is-overflowing > span { display:-webkit-box; min-width:0; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:2; white-space:normal; transform:none; animation:none; }
+  .library-view.cover .cover-title-marquee.is-overflowing { mask-image:none; }
+  .library-view.cover .book-card.cover .book-info p { margin:0; font-size:11.5px; }
+  .library-view.cover .book-card.cover .badges { display:none; }
+  .cover-mark-read { position:absolute; right:5px; bottom:5px; display:grid; place-items:center; width:22px; height:22px; border-radius:50%; background:#1c9a52; color:#fff; box-shadow:0 1px 3px rgba(0, 0, 0, .4); }
+  .cover-mark-tag { position:absolute; left:5px; bottom:5px; display:flex; align-items:center; gap:3px; max-width:calc(100% - 34px); padding:2px 6px 2px 4px; overflow:hidden; border-radius:6px; background:#245f9e; color:#fff; font-size:10px; font-weight:600; white-space:nowrap; text-overflow:ellipsis; }
+  .cover-mark-tag.borrowed { padding-left:6px; background:#8a5d0c; }
+}
