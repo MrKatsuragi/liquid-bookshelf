@@ -66,6 +66,9 @@ const bookMediaTypeOptions = [
   ['manga', 'mediaManga'],
 ];
 
+// Add a book shows search results a batch at a time (Show more adds the next batch).
+const RESULT_BATCH = 8;
+
 export function BookModal({
   readOnly = false,
   onShare,
@@ -85,6 +88,7 @@ export function BookModal({
   draft,
   setDraft,
   bookLookup = '',
+  addSearchRequest = 0,
   setBookLookup,
   searchLanguage,
   countryCode,
@@ -114,6 +118,27 @@ export function BookModal({
   const [addStep, setAddStep] = useState(() => (mode === 'add' && !draft.title ? 'search' : 'form'));
   // Discover's search opens Add a book with the typed words already searching.
   const [addQuery, setAddQuery] = useState(() => (mode === 'add' ? bookLookup : ''));
+  const [shownResults, setShownResults] = useState(RESULT_BATCH);
+  useEffect(() => { setShownResults(RESULT_BATCH); }, [addQuery]);
+  const addSearchInput = useRef(null);
+  // Computers (wider than 800px): the search and the form side by side.
+  const [wideAdd, setWideAdd] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 801px)');
+    const update = () => setWideAdd(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  // Add book pressed again while this window is open: back to the search, which keeps what was
+  // typed and its results; nothing is cleared.
+  const seenSearchRequest = useRef(addSearchRequest);
+  useEffect(() => {
+    if (seenSearchRequest.current === addSearchRequest) return;
+    seenSearchRequest.current = addSearchRequest;
+    setAddStep('search');
+    requestAnimationFrame(() => addSearchInput.current?.focus());
+  }, [addSearchRequest]);
   const [identifierMessage, setIdentifierMessage] = useState('');
   const identifierLookupAbortRef = useRef(null);
   const lastScannedIdentifierRef = useRef('');
@@ -365,13 +390,14 @@ export function BookModal({
   // Add a book, step one: one search over every provider (the app's lookup pipeline), shown as a
   // grouped list; tapping a result fills the form with it.
   const addQueryReady = isBookLookupReady(detectIdentifier(addQuery));
-  if (mode === 'add' && addStep === 'search') return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={t('addBookTitle')} data-interaction-debug="add-backdrop"
-    onPointerDown={handleBackdropInteraction} onPointerUp={event => { if (event.target === event.currentTarget) event.stopPropagation(); }} onPointerCancel={clearBackdropInteraction} onClick={handleBackdropInteraction}>
+  // Add a book: the search (one box over every provider, results in batches) and the form.
+  // Phones show one at a time; computers show both side by side, so Add by hand isn't needed.
+  const addSearch = (
     <section className="book-modal glass book-add-search" data-interaction-debug="add-dialog" onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
       <div className="add-search-head"><h2>{t('addBookTitle')}</h2><button type="button" className="detail-round" onClick={dismissOnce} aria-label={t('close')} title={t('close')}><X size={20} /></button></div>
       <div className="add-search-field" role="search">
         <Search size={18} aria-hidden="true" />
-        <input type="search" value={addQuery} enterKeyHint="search" autoComplete="off" aria-label={t('searchBooks')} placeholder={t('addBookSearchPlaceholder')}
+        <input ref={addSearchInput} type="search" value={addQuery} enterKeyHint="search" autoComplete="off" aria-label={t('searchBooks')} placeholder={t('addBookSearchPlaceholder')}
           onChange={event => { setAddQuery(event.target.value); setBookLookup(event.target.value); setSuggestionsOpen(true); }}
           onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }} />
         <button type="button" className="add-search-scan" aria-label={t('scanBarcode')} title={t('scanBarcode')} onClick={() => { lastScannedIdentifierRef.current = ''; setScannerOpen(!scannerOpen); }}><ScanBarcode size={20} /></button>
@@ -384,7 +410,7 @@ export function BookModal({
         : suggestions.length === 0 ? <p className="add-search-status" role="status">{t('fieldNoMatches')}</p>
         : <section className="add-search-results" aria-labelledby="add-results-title">
           <h3 id="add-results-title">{t('addBookResults', { count: suggestions.length })}</h3>
-          <ul className="add-result-list">{suggestions.map((book, index) => {
+          <ul className="add-result-list">{suggestions.slice(0, shownResults).map((book, index) => {
             const found = selectedBookMetadata(book);
             return <li key={book.id || index}><button type="button" className="add-result" aria-label={t('addBookPick', { title: found.title })} onClick={() => { onSelectSuggestion(book); setAddStep('form'); }}>
               <span className="add-result-cover"><Cover book={{ ...book, cover_url: found.cover_url }} /></span>
@@ -392,25 +418,14 @@ export function BookModal({
               <span className="add-result-plus" aria-hidden="true"><Plus size={16} /></span>
             </button></li>;
           })}</ul>
+          {suggestions.length > shownResults && <button type="button" className="add-show-more" onClick={() => setShownResults((count) => count + RESULT_BATCH)}>{t('showMoreEditions')}</button>}
         </section>)}
-      <button type="button" className="add-by-hand" onClick={() => { const typed = addQuery.trim(); if (typed && !draft.title) setDraft((current) => ({ ...current, title: typed })); setAddStep('form'); }}><PenLine size={16} /> {t('addBookByHand')}</button>
+      {!wideAdd && <button type="button" className="add-by-hand" onClick={() => { const typed = addQuery.trim(); if (typed && !draft.title) setDraft((current) => ({ ...current, title: typed })); setAddStep('form'); }}><PenLine size={16} /> {t('addBookByHand')}</button>}
     </section>
-  </div>;
+  );
   const editorBack = mode === 'add' ? () => setAddStep('search') : onBack;
 
-  return (
-    <div
-      className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      data-interaction-debug={mode === 'edit' ? 'edit-backdrop' : 'add-backdrop'}
-      onPointerDown={handleBackdropInteraction}
-      onPointerUp={(event) => {
-        if (event.target === event.currentTarget) event.stopPropagation();
-      }}
-      onPointerCancel={clearBackdropInteraction}
-      onClick={handleBackdropInteraction}
-    >
+  const editorForm = (
       <form
         className="book-modal glass book-editor"
         data-interaction-debug={mode === 'edit' ? 'edit-dialog' : 'add-dialog'}
@@ -441,7 +456,8 @@ export function BookModal({
               <div className="editable-cover" data-tour="add-cover">
                 <Cover book={coverPreviewBook} clothTitle={clothTitle} large priority full />
                 <div className="cover-overlay-actions">
-                  <button type="button" className="cover-overlay-button" title={t('findCover')} aria-label={t('findCover')} aria-busy={coverSearching} disabled={coverSearching} onClick={findCover}><WandSparkles size={16} /><span className="cover-action-label"><BusyLabel busy={coverSearching} label={t('findCover')} busyLabel={t('coverSearching')} /></span></button>
+                  {/* Adding: covers are found with the search, so Find Cover is for editing only. */}
+                  {mode !== 'add' && <button type="button" className="cover-overlay-button" title={t('findCover')} aria-label={t('findCover')} aria-busy={coverSearching} disabled={coverSearching} onClick={findCover}><WandSparkles size={16} /><span className="cover-action-label"><BusyLabel busy={coverSearching} label={t('findCover')} busyLabel={t('coverSearching')} /></span></button>}
                   <label className="cover-overlay-button" title={t('uploadCover')} aria-label={t('uploadCover')}>
                     <Upload size={16} />
                     <span className="cover-action-label">{t('uploadCover')}</span>
@@ -591,8 +607,25 @@ export function BookModal({
           </div>
         </div>
       </form>
-    </div>
   );
+  const shell = (children) => (
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label={mode === 'add' ? t('addBookTitle') : undefined}
+      data-interaction-debug={mode === 'edit' ? 'edit-backdrop' : 'add-backdrop'}
+      onPointerDown={handleBackdropInteraction}
+      onPointerUp={(event) => {
+        if (event.target === event.currentTarget) event.stopPropagation();
+      }}
+      onPointerCancel={clearBackdropInteraction}
+      onClick={handleBackdropInteraction}
+    >{children}</div>
+  );
+  if (mode === 'add' && wideAdd) return shell(<div className="add-split">{addSearch}{editorForm}</div>);
+  if (mode === 'add' && addStep === 'search') return shell(addSearch);
+  return shell(editorForm);
 }
 
 // Private notes for one of the reader's own books, loaded only when the book is opened and

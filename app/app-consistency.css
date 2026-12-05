@@ -2081,3 +2081,23 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   .home-row-bar > .home-row-toggle { flex:1; }
   .home-strip, .discover-strip, .profile-strip { scroll-behavior:smooth; }
 }
+
+/* Add a book: the form in the same black page colour as the search (it was the old grey glass),
+   with fields and the Your copy panel on the card colour. */
+.book-modal.book-editor { --app-panel-surface:var(--list-page); background:var(--list-page); color:var(--list-text); }
+.book-modal.book-editor :is(input:not([type='file']):not([type='checkbox']), textarea, select) { background:var(--list-card); }
+.add-show-more { display:flex; align-items:center; justify-content:center; width:100%; min-height:44px; margin-top:10px; border:0; border-radius:12px; background:var(--list-card); color:var(--list-text); font:600 14px var(--font-ui); cursor:pointer; }
+.add-show-more:hover { background:color-mix(in srgb, var(--list-card), var(--list-text) 6%); }
+
+/* Computers: search on the left, the form on the right, in one wide window. Pick a result and the
+   form fills in beside it; no Add by hand step. */
+@media (min-width: 801px) {
+  .add-split { display:grid; grid-template-columns:clamp(360px, 30vw, 460px) minmax(0, 1fr); width:min(1320px, calc(100vw - var(--desk-side-w, 0px) - 64px)); height:min(900px, calc(100dvh - 48px)); overflow:hidden; border-radius:22px; background:var(--list-page); box-shadow:0 30px 80px rgba(0, 0, 0, .55), 0 0 0 1px var(--list-sep); }
+  .modal-backdrop:has(> .add-split) { left:var(--desk-side-w); }
+  .add-split > .book-modal { width:auto; max-width:none; height:100%; max-height:none; margin:0; border:0; border-radius:0; box-shadow:none; overflow-y:auto; overscroll-behavior:contain; }
+  .add-split > .book-add-search { padding:24px 22px; box-shadow:inset -1px 0 var(--list-sep); }
+  .add-split > .book-add-search .add-search-head .detail-round { display:none; }
+  .add-split > .book-editor { padding:16px 28px 24px; }
+  .add-split > .book-editor .editor-header { border:0; }
+  .add-split > .book-editor :is(.editor-back, .editor-header h2) { visibility:hidden; }
+}

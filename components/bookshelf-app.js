@@ -215,6 +215,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const [sortBy, setSortBy] = useState('recent');
   const [searchText, setSearchText] = useState('');
   const [bookLookup, setBookLookup] = useState('');
+  const [addSearchRequest, setAddSearchRequest] = useState(0);
   const [suggestions, setSuggestions] = useState([]);
   const [coverCandidates, setCoverCandidates] = useState([]);
   const [communityEntity, setCommunityEntity] = useState(null);
@@ -2304,6 +2305,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   }
 
   function openAddBook() {
+    // Already adding: go back to the search and keep it (see BookModal addSearchRequest).
+    if (modal === 'add') { setAddSearchRequest((count) => count + 1); return; }
     const nextDraft = { ...emptyDraft };
     setModal('add');
     setCommunityEntity(null);
@@ -4198,6 +4201,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
           draft={draft}
           setDraft={setDraft}
           bookLookup={bookLookup}
+          addSearchRequest={addSearchRequest}
           setBookLookup={setBookLookup}
           searchLanguage={searchLanguage}
           countryCode={countryCode}

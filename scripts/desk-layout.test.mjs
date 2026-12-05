@@ -60,3 +60,13 @@ test('computers: every sideways row has ‹ › buttons, since a mouse cannot sc
   }
   assert.ok(css.includes('@media (min-width: 801px) and (hover: hover) {\n  .strip-arrows { display:inline-flex;'), 'touch screens swipe instead');
 });
+
+test('Add a book: results in batches, side by side with the form on computers, kept when Add book is pressed again', () => {
+  const modal = read('components/book-modal.js');
+  assert.ok(modal.includes('const RESULT_BATCH = 8;') && modal.includes('suggestions.slice(0, shownResults)') && modal.includes('className="add-show-more"'));
+  assert.ok(modal.includes('if (mode === \'add\' && wideAdd) return shell(<div className="add-split">{addSearch}{editorForm}</div>);'));
+  assert.ok(modal.includes('{!wideAdd && <button type="button" className="add-by-hand"'), 'no Add by hand beside the form');
+  assert.ok(modal.includes("{mode !== 'add' && <button type=\"button\" className=\"cover-overlay-button\" title={t('findCover')}"), 'Find Cover only when editing');
+  assert.ok(app.includes("if (modal === 'add') { setAddSearchRequest((count) => count + 1); return; }"), 'Add book again keeps the search');
+  assert.ok(css.includes('.book-modal.book-editor { --app-panel-surface:var(--list-page); background:var(--list-page);'));
+});
