@@ -9,6 +9,8 @@ import { createRateLimiter } from '@/lib/server/rate-limit';
 export const runtime = 'nodejs';
 // One account can't flood a book's comments: 5 a minute (kept per server instance, a backstop).
 const commentsPerUser = createRateLimiter({ limit: 5, windowMs: 60 * 1000 });
+// Helpful marks: 60 a minute is plenty for a person and stops scripted flooding.
+const likesPerUser = createRateLimiter({ limit: 60, windowMs: 60 * 1000 });
 
 // On wherever the server flag is set, Production included (v3.0.0).
 
@@ -64,7 +66,7 @@ export async function GET(request) {
       comments: [],
       hasOlder: false
     });
-    let query = client.from('public_book_comments').select('id,user_id,body,created_at').eq('public_book_id', entity.id).order('created_at', {
+    let query = client.from('public_book_comments').select('id,user_id,body,spoiler,created_at').eq('public_book_id', entity.id).order('created_at', {
       ascending: false
     }).order('id', {
       ascending: false
@@ -89,7 +91,18 @@ export async function GET(request) {
     };
     if (profiles.error) throw profiles.error;
     const identities = new Map((profiles.data || []).map(profile => [profile.user_id, safePublicProfile(profile)]));
-    const avatars = await communityAvatars(rows.map(row => row.user_id));
+    // Helpful counts, each commenter's own star rating for this book, and which commenters are
+    // the reader's friends (friendships are readable by both people in them).
+    const authorIds = [...new Set(rows.map(row => row.user_id))];
+    const [avatars, likes, ratings, friends] = await Promise.all([
+      communityAvatars(rows.map(row => row.user_id)),
+      rows.length ? client.rpc('community_comment_likes', { comment_ids: rows.map(row => row.id) }) : { data: [] },
+      authorIds.length ? client.from('public_book_ratings').select('user_id,rating').eq('public_book_id', entity.id).in('user_id', authorIds) : { data: [] },
+      authorIds.length ? client.from('friendships').select('requester_user_id,recipient_user_id').eq('status', 'accepted').or(`requester_user_id.eq.${user.id},recipient_user_id.eq.${user.id}`) : { data: [] },
+    ]);
+    const likeMap = new Map((likes.error ? [] : likes.data || []).map(row => [row.comment_id, row]));
+    const ratingMap = new Map((ratings.error ? [] : ratings.data || []).map(row => [row.user_id, Number(row.rating)]));
+    const friendIds = new Set((friends.error ? [] : friends.data || []).map(row => row.requester_user_id === user.id ? row.recipient_user_id : row.requester_user_id));
     return json({
       available: true,
       demo: false,
@@ -104,6 +117,11 @@ export async function GET(request) {
         ...row
       }) => ({
         ...row,
+        spoiler: Boolean(row.spoiler),
+        likes: Number(likeMap.get(row.id)?.likes || 0),
+        likedByMe: Boolean(likeMap.get(row.id)?.mine),
+        rating: ratingMap.get(user_id) ?? null,
+        isFriend: friendIds.has(user_id),
         isOwn: user_id === user.id,
         profile: {
           ...(identities.get(user_id) || safePublicProfile()),
@@ -172,6 +190,24 @@ export async function POST(request) {
   }, 503);
   try {
     const input = await readCommunityBody(request);
+    if (input?.action === 'like') {
+      if (typeof input.commentId !== 'string' || !/^[a-f0-9-]{36}$/i.test(input.commentId) || typeof input.liked !== 'boolean') return json({
+        error: 'Invalid comment.'
+      }, 400);
+      if (likesPerUser.hit(user.id)) return json({
+        error: 'You are marking comments too quickly. Please wait a moment.'
+      }, 429);
+      const change = input.liked
+        ? await client.from('public_book_comment_likes').upsert({ comment_id: input.commentId, user_id: user.id }, { onConflict: 'comment_id,user_id', ignoreDuplicates: true })
+        : await client.from('public_book_comment_likes').delete().eq('comment_id', input.commentId).eq('user_id', user.id);
+      if (change.error) throw change.error;
+      const counts = await client.rpc('community_comment_likes', { comment_ids: [input.commentId] });
+      if (counts.error) throw counts.error;
+      return json({
+        likes: Number(counts.data?.[0]?.likes || 0),
+        likedByMe: Boolean(counts.data?.[0]?.mine)
+      });
+    }
     const entity = canonicalBook({
       ...input?.entity,
       isbn: input?.entity?.isbn13 || input?.entity?.isbn10
@@ -242,8 +278,9 @@ export async function POST(request) {
     const saved = await client.from('public_book_comments').insert({
       public_book_id: found.data.id,
       user_id: user.id,
-      body: input.body.trim()
-    }).select('id,body,created_at').single();
+      body: input.body.trim(),
+      spoiler: input.spoiler === true
+    }).select('id,body,spoiler,created_at').single();
     if (saved.error) throw saved.error;
     const profile = await client.rpc('community_profiles', {
       user_ids: [user.id]
@@ -251,6 +288,10 @@ export async function POST(request) {
     return json({
       comment: {
         ...saved.data,
+        likes: 0,
+        likedByMe: false,
+        rating: null,
+        isFriend: false,
         isOwn: true,
         profile: safePublicProfile(profile.data?.[0])
       }
