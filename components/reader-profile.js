@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDownAZ, Check, QrCode, Search, Send, Share, Share2, UserMinus, UserPlus, X } from 'lucide-react';
+import { ArrowDownAZ, Check, ChevronLeft, ChevronRight, Ellipsis, Pencil, QrCode, Search, Send, Share, Share2, UserMinus, UserPlus, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { FRIENDSHIP_CHANGED_EVENT, requestShellWindow } from '@/components/mobile-tab-bar';
 import { createTranslator } from '@/lib/i18n';
@@ -23,13 +23,19 @@ export function ProfileCover({ book, owner }) {
   );
 }
 
+// The banner's Search button (a friend's page) opens the library's search box.
+const PROFILE_SEARCH_EVENT = 'liquid-bookshelf:profile-search';
+
+// A cover with its title and author under it; read books get a green tick on the cover.
 function ProfileBook({ book, owner, t }) {
   return (
     <li className="profile-book" data-flip-id={book.id}>
-      <ProfileCover book={book} owner={owner} />
+      <span className="profile-book-cover">
+        <ProfileCover book={book} owner={owner} />
+        {book.is_read && <span className="profile-read-tick" role="img" aria-label={t('read')}><Check size={14} strokeWidth={3} /></span>}
+      </span>
       <strong>{book.title}</strong>
       {book.author && <span>{book.author}</span>}
-      <small className={`badge ${book.is_read ? 'read' : 'unread'}`}>{t(book.is_read ? 'read' : 'unread')}</small>
     </li>
   );
 }
@@ -44,6 +50,8 @@ export function ProfileLibrary({ handle, owner, initialBooks, initialNext, langu
   const [next, setNext] = useState(initialNext);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchInput = useRef(null);
   const sequence = useRef(0);
   const first = useRef(true);
   // A new order or filter result shuffles the covers into place.
@@ -73,6 +81,14 @@ export function ProfileLibrary({ handle, owner, initialBooks, initialNext, langu
     return () => window.clearTimeout(timer);
   }, [typed]);
   useEffect(() => {
+    const open = () => {
+      setSearchOpen(true);
+      window.requestAnimationFrame(() => { searchInput.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); searchInput.current?.focus({ preventScroll: true }); });
+    };
+    window.addEventListener(PROFILE_SEARCH_EVENT, open);
+    return () => window.removeEventListener(PROFILE_SEARCH_EVENT, open);
+  }, []);
+  useEffect(() => {
     if (first.current) { first.current = false; return; }
     load(0, filters, false);
   }, [filters]);
@@ -81,10 +97,12 @@ export function ProfileLibrary({ handle, owner, initialBooks, initialNext, langu
   return (
     <>
       <div className="profile-library-bar">
-        <div className="profile-segment" role="group" aria-label={t('profileReadFilter')}>
-          {['all', 'read', 'unread'].map((value) => <button type="button" key={value} aria-pressed={filters.read === value} onClick={() => setFilters((current) => ({ ...current, read: value }))}>{t(value === 'all' ? 'profileAllBooks' : value)}</button>)}
+        {/* Only filters the profile route can answer; Lent, Reading and "You don't have" have no data there yet. */}
+        <div className="profile-chips" role="group" aria-label={t('profileReadFilter')}>
+          {['all', 'unread', 'read'].map((value) => <button type="button" key={value} aria-pressed={filters.read === value} onClick={() => setFilters((current) => ({ ...current, read: value }))}>{t(value === 'all' ? 'profileAllBooks' : value)}</button>)}
         </div>
-        <label className="profile-library-search search-filter"><Search size={18} /><input value={typed} onChange={(event) => setTyped(event.target.value)} placeholder={t('profileSearchBooks')} aria-label={t('profileSearchBooks')} />{typed && <button type="button" className="search-clear" aria-label={t('clearSearch')} onClick={() => setTyped('')}><X size={16} /></button>}</label>
+        {/* Phones show the box after the banner's Search; computers always show it. */}
+        <label className={`profile-library-search search-filter${searchOpen || typed ? ' is-open' : ''}`}><Search size={18} /><input ref={searchInput} value={typed} onChange={(event) => setTyped(event.target.value)} placeholder={t('profileSearchBooks')} aria-label={t('profileSearchBooks')} />{typed && <button type="button" className="search-clear" aria-label={t('clearSearch')} onClick={() => setTyped('')}><X size={16} /></button>}</label>
         <Dropdown className="profile-library-sort" value={filters.sort} label={t('profileSortLabel')} leadingIcon={<ArrowDownAZ size={16} />} onChange={(value) => setFilters((current) => ({ ...current, sort: value }))}
           options={[['recent', 'profileSortRecent'], ['title', 'profileSortTitle'], ['author', 'profileSortAuthor']].map(([value, key]) => ({ value, label: t(key) }))} />
       </div>
@@ -98,14 +116,52 @@ export function ProfileLibrary({ handle, owner, initialBooks, initialNext, langu
   );
 }
 
-export function ProfileFavorites({ books, owner }) {
-  return <ul className="profile-favorites">{books.map((book) => <li key={book.id}><ProfileCover book={book} owner={owner} /></li>)}</ul>;
+// A shelf row (favourites): covers that slide sideways, and See all to show them all as a grid.
+// Built for long lists (up to 64): the covers load lazily as they come into view.
+export function ProfileShelfRow({ title, books, owner, language }) {
+  const t = useMemo(() => createTranslator(language), [language]);
+  const [all, setAll] = useState(false);
+  return (
+    <section className="profile-row">
+      <div className="profile-row-head">
+        <h2>{title}</h2>
+        {books.length > 3 && <button type="button" className="profile-see-all" aria-expanded={all} onClick={() => setAll((value) => !value)}>{t(all ? 'profileShowLess' : 'profileSeeAll')}<ChevronRight size={15} /></button>}
+      </div>
+      <ul className={all ? 'profile-book-grid' : 'profile-strip'}>{books.map((book) => <ProfileBook key={book.id} book={book} owner={owner} t={t} />)}</ul>
+    </section>
+  );
 }
+
+// Round buttons on the banner, and the buttons under the counts.
+export function ProfileBackButton({ language }) {
+  const t = useMemo(() => createTranslator(language), [language]);
+  const router = useRouter();
+  return <button type="button" className="profile-round profile-back" aria-label={t('back')} title={t('back')} onClick={() => { if (window.history.length > 1) router.back(); else router.push('/'); }}><ChevronLeft size={22} /></button>;
+}
+
+export function ProfileSearchButton({ language }) {
+  const t = useMemo(() => createTranslator(language), [language]);
+  return <button type="button" className="profile-round" aria-label={t('profileSearchBooks')} title={t('profileSearchBooks')} onClick={() => window.dispatchEvent(new Event(PROFILE_SEARCH_EVENT))}><Search size={20} /></button>;
+}
+
+export function ProfileEditButton({ language }) {
+  const t = useMemo(() => createTranslator(language), [language]);
+  return <button type="button" className="soft-button profile-action" onClick={openProfileEditor}><Pencil size={16} />{t('profileEdit')}</button>;
+}
+
+export function ProfileShareBookButton({ userId, language }) {
+  const t = useMemo(() => createTranslator(language), [language]);
+  return <button type="button" className="soft-button profile-action" onClick={() => requestShellWindow('pick-book', { friendId: userId })}><Send size={16} />{t('profileShareBook')}</button>;
+}
+
+// Opens Settings -> Profile & Account over the page, or the library's copy of it when the app isn't around.
+function openProfileEditor() { if (!requestShellWindow('profile')) window.location.href = '/?open=profile'; }
 
 // "⋯" beside the name: copy the link, the system share sheet, or a QR code to scan.
 // A profile's ⋯ menu, in this order: Share a book (friends), Share profile link, Share QR code,
 // Add friend (anyone not yet a friend, when the page lets you see them), Unfriend (friends).
-export function ProfileShareMenu({ path, isPublic, self, language, userId = '', username = '', friend = false, canAddFriend = false, signedIn = true }) {
+// trigger: 'round' (on the banner: Share, or ⋯ with icon="more") or 'wide' (Share under the counts).
+export function ProfileShareMenu({ path, isPublic, self, language, userId = '', username = '', friend = false, canAddFriend = false, signedIn = true, trigger = 'round', icon = 'share' }) {
   const t = useMemo(() => createTranslator(language), [language]);
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -154,7 +210,9 @@ export function ProfileShareMenu({ path, isPublic, self, language, userId = '', 
   }
   return (
     <div className="profile-share" ref={root}>
-      <button type="button" className="icon-button soft profile-more-button" aria-label={t('profileShareMenu')} title={t('profileShareMenu')} aria-expanded={open} onClick={() => setOpen((value) => !value)}><Share size={18} /></button>
+      {trigger === 'wide'
+        ? <button type="button" className="soft-button profile-action" aria-expanded={open} onClick={() => setOpen((value) => !value)}><Share size={16} />{t('profileShare')}</button>
+        : <button type="button" className="profile-round" aria-label={t(icon === 'more' ? 'profileMoreActions' : 'profileShareMenu')} title={t(icon === 'more' ? 'profileMoreActions' : 'profileShareMenu')} aria-expanded={open} onClick={() => setOpen((value) => !value)}>{icon === 'more' ? <Ellipsis size={20} /> : <Share size={19} />}</button>}
       {open && (
         <div className="profile-share-menu glass" role="menu">
           {friend && <button type="button" role="menuitem" onClick={() => openInApp('pick-book', { friendId: userId })}><Send size={16} />{t('profileShareBook')}</button>}
@@ -236,20 +294,18 @@ export function AddFriendButton({ userId, language }) {
       setState('failed');
     }
   }
-  if (state === 'sent') return <span className="profile-chip"><Check size={15} />{t('profileRequestSent')}</span>;
+  if (state === 'sent') return <span className="profile-chip profile-action"><Check size={15} />{t('profileRequestSent')}</span>;
   return (
-    <button type="button" className="primary-button profile-add-friend" onClick={send} disabled={state === 'busy'}>
+    <button type="button" className="primary-button profile-action" onClick={send} disabled={state === 'busy'}>
       <BusyLabel busy={state === 'busy'} label={t('profileAddFriend')}><UserPlus size={16} />{t(state === 'failed' ? 'profileTryAgain' : 'profileAddFriend')}</BusyLabel>
     </button>
   );
 }
 
 // Empty favourites on your own page: a nudge that opens the editor.
-// Opens Settings → Profile & Account over the page, or the library's copy of it when the app isn't around.
 export function PickFavoritesPrompt({ language }) {
   const t = useMemo(() => createTranslator(language), [language]);
-  const openEditor = () => { if (!requestShellWindow('profile')) window.location.href = '/?open=profile'; };
-  return <p className="profile-empty">{t('profileFavoritesNudge')} <button type="button" className="profile-inline-link" onClick={openEditor}>{t('profilePickFavorites')}</button></p>;
+  return <p className="profile-empty">{t('profileFavoritesNudge')} <button type="button" className="profile-inline-link" onClick={openProfileEditor}>{t('profilePickFavorites')}</button></p>;
 }
 
 // The bio shows three lines ending in "…"; tapping it opens the rest (and tapping again closes

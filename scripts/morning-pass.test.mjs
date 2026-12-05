@@ -59,22 +59,19 @@ test('re-sorting and filtering shuffle the library, friends and profile books in
   assert.ok(read('components/reader-profile.js').includes("useReorderAnimation(grid, books.map((book) => book.id).join(','))"));
 });
 
-test('phones: profile name row, sort row, counts between rules, share menu inside the screen', () => {
-  const phone = consistency.slice(consistency.indexOf('@media (max-width: 760px) {'));
-  assert.ok(phone.includes('.profile-name-row { flex-wrap:nowrap; }'));
-  assert.ok(phone.includes('.profile-library-search { order:3; flex:1 1 100%; }'));
-  assert.ok(phone.includes('border-bottom:1px solid var(--room-edge); }'));
-  // The ⋯ menu opens from its own button (not a sheet behind the bottom bar).
-  assert.ok(phone.includes('.profile-share-menu { left:auto; right:0; z-index:calc(var(--z-toolbar) + 2); }'));
+test('phones: profile search opens from the banner, share menu opens under its button', () => {
+  assert.ok(consistency.includes('.profile-library-search { display:none; order:3; flex:1 1 100%; }') && consistency.includes('.profile-library-search.is-open { display:flex; }'));
+  assert.ok(consistency.includes('.profile-share-menu { position:absolute; z-index:30; top:calc(100% + 6px); right:0;'));
 });
 
-test('profile header: picture half on the banner, name row on it, three-line bio, eight favourites across', () => {
+test('profile header: 88px picture on the left over the banner, three-line bio, favourites row, three-column grid', () => {
   const page = read('app/(shell)/u/[username]/page.js');
-  assert.ok(page.indexOf('className="profile-name-row"') < page.indexOf('className="profile-head-main"'));
-  assert.ok(consistency.includes('margin-top:calc(-22px - var(--avatar-half))'));
-  assert.ok(consistency.includes('-webkit-line-clamp:3; margin:0; max-width:min(100%, 96ch)'));
-  assert.ok(consistency.includes('.profile-favorites { display:grid; grid-template-columns:repeat(8, minmax(0, 1fr));'));
-  assert.ok(consistency.includes('.profile-book-grid { grid-template-columns:repeat(3, minmax(0, 1fr));'));
+  assert.ok(page.indexOf('className="profile-hero"') < page.indexOf('className="profile-head"'));
+  assert.ok(consistency.includes('.profile-head { position:relative; z-index:1; display:flex; align-items:flex-end; gap:14px; margin-top:-56px;'));
+  assert.ok(consistency.includes('width:88px; height:88px;') && consistency.includes('box-shadow:0 0 0 4px var(--profile-bg);'));
+  assert.ok(consistency.includes('-webkit-line-clamp:3; margin:0; font-size:14px;'));
+  assert.ok(consistency.includes('.profile-strip > .profile-book { flex:none; width:108px;'));
+  assert.ok(consistency.includes('.profile-book-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px 12px;'));
 });
 
 test('one search bar everywhere; profile menu matches the library menu', () => {
@@ -176,7 +173,7 @@ test('friend cards and the profile menu: open profile, Shared/Hidden, View Libra
   assert.ok(app.includes("else if (kind === 'unfriend' && social.active && event.detail.userId) {"));
   assert.ok(read('components/reader-profile-editor.js').includes('export const FAVORITES_LIMIT = 8;'));
   assert.ok(read('supabase/migrations/20261107000400_profile_favorites_eight.sql').includes('check (cardinality(favorite_book_ids) <= 8)'));
-  assert.ok(consistency.includes('text-box:trim-both cap alphabetic;') && consistency.includes('.profile-stats { grid-column:3; grid-row:2; align-self:end;'));
+  assert.ok(consistency.includes('.profile-stats { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); margin:0 16px 14px; border-radius:16px;'));
 });
 
 test('computers: header with round search, chips, side bar; search suggests and filters on Enter', () => {
@@ -276,14 +273,14 @@ test('profile picture and banner: position and zoom before use; big photos are c
   assert.ok(app.includes('<ImageAdjuster') && read('components/reader-profile-editor.js').includes('aspect={bannerRatio}'));
   // The picker and the preview copy the public banner's height rule, so the chosen crop is what visitors see.
   const css = read('app/app-consistency.css');
-  assert.ok(css.includes('.profile-banner { position:relative; aspect-ratio:2.5;'));
-  assert.ok(css.includes('@media (min-width: 801px) { .profile-banner { aspect-ratio:4.5; } }'));
+  assert.ok(css.includes('.profile-banner > img { display:block; width:100%; height:auto; aspect-ratio:2.5;'));
+  assert.ok(css.includes('  .profile-banner > img { aspect-ratio:4.5; }'));
   assert.ok(read('components/reader-profile-editor.js').includes('return window.innerWidth >= 801 ? 4.5 : 2.5;'));
   assert.ok(!app.includes("if (file.size > 8 * 1024 * 1024) throw new Error(t('profileImageTooLarge'));"));
 });
 
 test('phones: a long profile name ends in … without cutting off y, g or p', () => {
-  assert.ok(consistency.includes('padding-block:.15em .3em; margin-block:-.15em -.3em;'));
+  assert.ok(consistency.includes('padding-block:.1em .2em; margin-block:-.1em -.2em; overflow:hidden;') && consistency.includes('text-overflow:ellipsis; white-space:nowrap; }'));
 });
 
 test('the Position step shows the whole photo with an outline of what is kept and the rest dimmed', () => {

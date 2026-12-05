@@ -5,7 +5,8 @@ import { socialSession } from '@/lib/server/social-session';
 import { createTranslator } from '@/lib/i18n';
 import { isProfileHandle, profileImageUrl, profileLanguage, profileLibraryQuery, profileNextOffset, profilePath } from '@/lib/profile/view';
 import { buildDefaultAvatarSvg, defaultAvatarOptions } from '@/lib/ui/default-avatars';
-import { AddFriendButton, PickFavoritesPrompt, ProfileBio, ProfileFriendshipWatcher, ProfileCover, ProfileFavorites, ProfileLibrary, ProfileShareMenu } from '@/components/reader-profile';
+import { clothColor } from '@/lib/ui/cloth-color';
+import { AddFriendButton, PickFavoritesPrompt, ProfileBackButton, ProfileBio, ProfileEditButton, ProfileFriendshipWatcher, ProfileLibrary, ProfileSearchButton, ProfileShareBookButton, ProfileShareMenu, ProfileShelfRow } from '@/components/reader-profile';
 import { PROFILE_LANGUAGE_COOKIE, ProfileSettingsButton } from '@/components/profile-settings-button';
 import { countryAppLanguage } from '@/lib/book-search/country';
 
@@ -58,8 +59,8 @@ function ProfileAvatar({ person, className = '' }) {
   return <span className={`avatar fallback profile-avatar ${className}`}>{person.username?.[0]?.toUpperCase() || 'R'}</span>;
 }
 
-// The page's bar: Your library on the left, the logo in the middle (just the logo on phones)
-// and Settings on the right; signed out, a Sign in button instead.
+// The page's bar (computers, and phones when no profile is shown): Your library on the left,
+// the logo in the middle and Settings on the right; signed out, a Sign in button instead.
 function ProfileTopBar({ viewer, t }) {
   return (
     <header className={viewer ? 'profile-topbar has-viewer' : 'profile-topbar'}>
@@ -74,12 +75,10 @@ function ProfileTopBar({ viewer, t }) {
   );
 }
 
-// No banner: a soft blur of the favourite covers, or the plain reading-room gradient.
+// The reader's colour (from their name) fading into the page, or their banner picture with the same fade.
 function ProfileBanner({ profile }) {
   const src = profile.bannerRevision ? profileImageUrl({ owner: profile.userId, kind: 'banner', version: profile.bannerRevision }) : '';
-  if (src) return <div className="profile-banner"><img src={src} alt="" /></div>;
-  const covers = (profile.favorites || []).slice(0, 4);
-  return <div className={`profile-banner${covers.length ? ' collage' : ''}`} aria-hidden="true">{covers.map((book) => <ProfileCover key={book.id} book={book} owner={profile.userId} />)}</div>;
+  return <div className={`profile-banner${src ? ' has-image' : ''}`} aria-hidden="true">{src && <img src={src} alt="" />}</div>;
 }
 
 export default async function ReaderProfilePage({ params }) {
@@ -101,49 +100,63 @@ export default async function ReaderProfilePage({ params }) {
     </main>
   );
 
+  // One layout for every profile (yours, a friend's, anyone's): only what the buttons do differs.
   const self = profile.relation === 'self', full = profile.access !== 'limited', path = profilePath(profile.username);
+  const friend = profile.relation === 'friend', canAddFriend = !self && profile.relation === 'none';
   const since = profile.memberSince ? new Intl.DateTimeFormat(language, { month: 'long', year: 'numeric' }).format(new Date(profile.memberSince)) : '';
   const relationChip = { friend: 'profileFriendChip', sent: 'profileRequestSent', received: 'profileRequestReceived' }[profile.relation];
-  const stats = full && profile.stats ? [['books', 'profileBooks'], ['thisYear', 'profileThisYear'], ['read', 'profileRead'], ['friends', 'profileFriends']].filter(([key]) => Number.isFinite(profile.stats[key])) : [];
+  const stats = full && profile.stats ? [['books', 'profileBooks'], ['read', 'profileRead'], ['friends', 'profileFriends']].filter(([key]) => Number.isFinite(profile.stats[key])) : [];
+  const canShare = Boolean(path) && (self || full);
+  const menu = { path, isPublic: profile.public, self, language, userId: profile.userId, username: profile.username, friend, canAddFriend, signedIn: Boolean(profile.signedIn) };
   return (
     <main className="reader-profile-page">
       <ProfileTopBar viewer={viewer} t={t} />
-      {profile.relation === 'friend' && <ProfileFriendshipWatcher />}
-      <ProfileBanner profile={profile} />
+      {friend && <ProfileFriendshipWatcher />}
+      <div className="profile-hero" style={{ '--banner-accent': clothColor(profile.username || '') }}>
+        <ProfileBanner profile={profile} />
+        <div className="profile-bar">
+          {!self && <ProfileBackButton language={language} />}
+          <span className="profile-bar-spacer" />
+          {self && canShare && <ProfileShareMenu {...menu} />}
+          {self && <ProfileSettingsButton label={t('settingsTitle')} className="profile-round profile-settings-round" />}
+          {!self && profile.libraryVisible && <ProfileSearchButton language={language} />}
+          {!self && canShare && <ProfileShareMenu {...menu} icon="more" />}
+        </div>
+      </div>
       <header className="profile-head">
         <ProfileAvatar person={profile} className="profile-head-avatar" />
-        {/* The name and its actions sit on the banner; the bio, date and counts sit under it. */}
-        <div className="profile-name-row">
+        <div className="profile-head-text">
           <h1>{profile.username}</h1>
-          {!self && relationChip && <span className="profile-chip">{t(relationChip)}</span>}
-          {!self && profile.signedIn && profile.relation === 'none' && <AddFriendButton userId={profile.userId} language={language} />}
-          {path && (self || full) && <ProfileShareMenu path={path} isPublic={profile.public} self={self} language={language} userId={profile.userId} username={profile.username} friend={profile.relation === 'friend'} canAddFriend={!self && profile.relation === 'none'} signedIn={Boolean(profile.signedIn)} />}
+          <p className="profile-handle">@{profile.username}{!self && relationChip && <span className="profile-chip">{t(relationChip)}</span>}</p>
         </div>
-        <div className="profile-head-main">
+      </header>
+      {((full && profile.bio) || since) && (
+        <div className="profile-about">
           {full && profile.bio && <ProfileBio text={profile.bio} />}
           {since && <p className="profile-since">{t('profileReaderSince', { date: since })}</p>}
         </div>
-        {stats.length > 0 && (
-          <dl className="profile-stats">
-            {stats.map(([key, label]) => <div key={key}><dd>{profile.stats[key]}</dd><dt>{t(label)}</dt></div>)}
-          </dl>
-        )}
-      </header>
+      )}
+      {stats.length > 0 && <dl className="profile-stats">{stats.map(([key, label]) => <div key={key}><dt>{t(label)}</dt><dd>{profile.stats[key]}</dd></div>)}</dl>}
+      <div className="profile-actions">
+        {self && <ProfileEditButton language={language} />}
+        {friend && <ProfileShareBookButton userId={profile.userId} language={language} />}
+        {canAddFriend && profile.signedIn && <AddFriendButton userId={profile.userId} language={language} />}
+        {canShare && <ProfileShareMenu {...menu} trigger="wide" />}
+      </div>
 
       {!full && <section className="profile-card profile-private"><Lock size={22} /><p>{t('profileLimited', { name: profile.username })}</p></section>}
 
-      {full && (profile.favorites?.length > 0 || self) && (
-        <section className="profile-section">
-          <h2 className="profile-rule">{t('profileFavoriteBooks')}</h2>
-          {profile.favorites?.length > 0
-            ? <ProfileFavorites books={profile.favorites} owner={profile.userId} />
-            : <PickFavoritesPrompt language={language} />}
+      {full && profile.favorites?.length > 0 && <ProfileShelfRow title={t('profileFavorites')} books={profile.favorites} owner={profile.userId} language={language} />}
+      {full && !profile.favorites?.length && self && (
+        <section className="profile-row">
+          <div className="profile-row-head"><h2>{t('profileFavorites')}</h2></div>
+          <PickFavoritesPrompt language={language} />
         </section>
       )}
 
       {full && (
         <section className="profile-section">
-          <h2 className="profile-rule">{t('profileLibrary')}{profile.libraryVisible && profile.stats && <span>{profile.stats.books}</span>}</h2>
+          <div className="profile-library-head"><h2>{t('profileLibrary')}</h2>{profile.libraryVisible && profile.stats && <span className="profile-library-count">{profile.stats.books} {t('profileBooks')}</span>}</div>
           {profile.libraryVisible
             ? <ProfileLibrary handle={profile.username} owner={profile.userId} initialBooks={books} initialNext={profileNextOffset(books, 0)} language={language} />
             : <p className="profile-empty"><Lock size={16} />{t('profileLibraryPrivate', { name: profile.username })}</p>}
