@@ -75,7 +75,7 @@ try {
    await check(`${kind} cycle ${cycle+1}, ${count} taps`,value=>!value.social&&!value.book&&!value.add&&!value.account&&!value.locked);await clear();
   }
   for(const count of [1,2,5]){
-   await openFriends();await page.locator('.social-friend button').filter({hasText:'View Library'}).first().tap();await spam('.social-heading button',count);
+   await openFriends();await page.locator('.social-friend button').filter({hasText:'View library'}).first().tap();await spam('.social-heading button',count);
    await check(`Friend Library ${count} taps`,value=>value.social==='Friends'&&value.locked);await clear();
    await openFriends();await page.locator('.social-friend button').filter({hasText:'Share'}).first().tap();await tap('.social-book-choice');await tap('.social-share-footer .primary-button');await page.locator('.social-send-review').waitFor();await spam('.social-heading button',count);
    await check(`Share review ${count} taps`,value=>value.social==='Share a little inspiration'&&value.bookPicker&&!value.review&&value.locked);await clear();

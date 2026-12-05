@@ -50,5 +50,5 @@ test('highlights show the real control (no offset copy) and Reset clears every m
   assert.ok(tour.includes('{!targetRect && <div className="tour-dim" />}'));
   assert.ok(app.includes('localStorage.removeItem(contextTourKey)'));
   assert.ok(app.includes('resetContextTours();'));
-  assert.equal(createTranslator('en')('replayTutorial'), 'Reset Tutorials');
+  assert.equal(createTranslator('en')('replayTutorial'), 'Reset tutorials');
 });

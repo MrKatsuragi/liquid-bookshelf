@@ -12,6 +12,31 @@ import { profilePath } from '@/lib/profile/view';
 import { profileQrSvg, shareInviteLink } from '@/lib/profile/share';
 import { useReorderAnimation } from '@/lib/ui/reorder-animation';
 import { recordDismissDebug } from '@/lib/ui/dismiss-debug';
+import { FullPage } from '@/components/full-page';
+
+// Friends: books you lent or borrowed, as a sideways row; See all opens them all on a page.
+function LentBorrowedRow({ t, books, renderCover, onOpenBook }) {
+  const [all, setAll] = useState(false);
+  const card = (book) => (
+    <button type="button" className="social-shelf-card" key={book.id} onClick={() => onOpenBook?.(book)}>
+      {renderCover(book)}
+      <strong>{book.title}</strong>
+      <small>{book.status === 'lent' ? `→ ${book.lent_to || t('lent')}` : `← ${t('borrowed')}`}</small>
+    </button>
+  );
+  return (
+    <section className="social-shelf-row">
+      <div className="social-shelf-head">
+        <h3>{t('socialLentBorrowed')}</h3>
+        {books.length > 3 && <button type="button" className="social-see-all" aria-haspopup="dialog" onClick={() => setAll(true)}>{t('discoverSeeAll')}<ChevronRight size={15} aria-hidden="true" /></button>}
+      </div>
+      <div className="social-shelf-strip">{books.map(card)}</div>
+      {all && <FullPage title={t('socialLentBorrowed')} count={books.length} backLabel={t('back')} onClose={() => setAll(false)} className="is-over-panel">
+        <div className="full-page-grid">{books.map(card)}</div>
+      </FullPage>}
+    </section>
+  );
+}
 
 export function usePreviewSocial({
   enabled,
@@ -455,14 +480,7 @@ export function PreviewSocialPanel({
                 </button>
               </div>
             </section>
-            {lentBorrowed.length > 0 && <section className="social-shelf-row">
-              <h3>{t('socialLentBorrowed')}</h3>
-              <div className="social-shelf-strip">{lentBorrowed.map(book => <button type="button" className="social-shelf-card" key={book.id} onClick={() => onOpenBook?.(book)}>
-                  {renderCover(book)}
-                  <strong>{book.title}</strong>
-                  <small>{book.status === 'lent' ? `→ ${book.lent_to || t('lent')}` : `← ${t('borrowed')}`}</small>
-                </button>)}</div>
-            </section>}
+            {lentBorrowed.length > 0 && <LentBorrowedRow t={t} books={lentBorrowed} renderCover={renderCover} onOpenBook={onOpenBook} />}
             <section className="social-invite-card">
               <QrCode size={22} aria-hidden="true" />
               <div>

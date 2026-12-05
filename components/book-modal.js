@@ -84,6 +84,7 @@ export function BookModal({
   onBack,
   draft,
   setDraft,
+  bookLookup = '',
   setBookLookup,
   searchLanguage,
   countryCode,
@@ -111,7 +112,8 @@ export function BookModal({
   // Add a book opens on a search page; a result or "Add by hand" opens the form. A draft that
   // arrives filled in (Discover's Add to library) goes straight to the form.
   const [addStep, setAddStep] = useState(() => (mode === 'add' && !draft.title ? 'search' : 'form'));
-  const [addQuery, setAddQuery] = useState('');
+  // Discover's search opens Add a book with the typed words already searching.
+  const [addQuery, setAddQuery] = useState(() => (mode === 'add' ? bookLookup : ''));
   const [identifierMessage, setIdentifierMessage] = useState('');
   const identifierLookupAbortRef = useRef(null);
   const lastScannedIdentifierRef = useRef('');

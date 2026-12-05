@@ -834,16 +834,8 @@
 .profile-strip > .profile-book { flex:none; width:108px; scroll-snap-align:start; }
 .profile-book-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px 12px; margin:0; padding:0 16px 8px; list-style:none; }
 /* Favourites → See all: a page of its own over the profile, with a back button. */
-.reader-profile-page.profile-shelf-page { position:fixed; inset:0; z-index:var(--z-modal); display:block; overflow-y:auto; overscroll-behavior:contain; margin:0; padding:0 0 calc(24px + env(safe-area-inset-bottom)); background:var(--profile-bg); color:var(--list-text); }
-.profile-shelf-bar { position:sticky; top:0; z-index:1; display:grid; grid-template-columns:44px minmax(0, 1fr) 44px; align-items:center; gap:8px; margin-bottom:12px; padding:calc(10px + env(safe-area-inset-top)) 16px 10px; background:var(--profile-bg); }
-.profile-shelf-bar h2 { margin:0; overflow:hidden; font-family:var(--font-display); font-size:22px; font-weight:600; text-align:center; text-overflow:ellipsis; white-space:nowrap; }
-.profile-shelf-count { color:var(--profile-muted); font-size:13px; text-align:right; }
-.profile-shelf-page .profile-round { background:var(--profile-card); box-shadow:none; color:inherit; }
-@media (min-width: 801px) { .reader-profile-page.profile-shelf-page { padding-inline:max(16px, calc((100% - 900px) / 2)); } }
 .profile-book { display:grid; align-content:start; min-width:0; }
 .profile-book-cover { position:relative; display:block; }
-.reader-profile-page .book-cover.profile-cover { display:block; width:100%; height:auto; aspect-ratio:2 / 3; border-radius:4px; }
-.reader-profile-page .book-cover.profile-cover img { width:100%; height:100%; object-fit:cover; }
 .profile-book strong { display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:2; margin-top:7px; font-family:var(--font-display); font-size:13px; font-weight:600; line-height:1.25; }
 .profile-book > span:not(.profile-book-cover) { overflow:hidden; color:var(--profile-muted); font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
 .profile-read-tick { position:absolute; right:5px; bottom:5px; display:grid; place-items:center; width:22px; height:22px; border-radius:50%; background:#1c9a52; color:#fff; box-shadow:0 1px 3px rgb(0 0 0 / .4); }
@@ -1323,13 +1315,12 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 /* Discover tab (components/discover-page.js): big serif title, search field, language chips,
    Today's Pick card and sideways shelf rows of 108 px covers. iOS black palette; phones first,
    and at computer widths the rows simply show more covers. */
-.discover-page { --dc-card:#fff; --dc-fill:#e5e5ea; --dc-muted:#6c6c70; --dc-line:rgba(0, 0, 0, .08); --dc-primary:#000; --dc-on-primary:#fff; display:block; min-height:100dvh; padding-bottom:var(--space-8); }
-[data-resolved-theme='dark'] .discover-page { --dc-card:#1c1c1e; --dc-fill:#2c2c2e; --dc-muted:#8e8e93; --dc-line:rgba(255, 255, 255, .1); --dc-primary:#fff; --dc-on-primary:#000; }
+:is(.discover-page, .discover-full) { --dc-card:#fff; --dc-fill:#e5e5ea; --dc-muted:#6c6c70; --dc-line:rgba(0, 0, 0, .08); --dc-primary:#000; --dc-on-primary:#fff; display:block; min-height:100dvh; padding-bottom:var(--space-8); }
+[data-resolved-theme='dark'] :is(.discover-page, .discover-full) { --dc-card:#1c1c1e; --dc-fill:#2c2c2e; --dc-muted:#8e8e93; --dc-line:rgba(255, 255, 255, .1); --dc-primary:#fff; --dc-on-primary:#000; }
 .discover-page button { font-family:inherit; }
 .discover-head { display:flex; align-items:center; min-height:44px; padding:var(--space-5) var(--space-6); }
 /* Room on the right for the shell's bell. */
 .discover-head h1 { flex:1; margin:0; padding-right:52px; font:600 32px/1.05 var(--font-display); }
-.discover-search { display:flex; align-items:center; gap:var(--space-3); width:calc(100% - 2 * var(--space-6)); height:44px; margin:0 var(--space-6) var(--space-5); padding:0 var(--space-5); border:0; border-radius:999px; background:var(--dc-card); box-shadow:inset 0 0 0 1px var(--dc-line); color:var(--dc-muted); font-size:15px; text-align:left; cursor:pointer; }
 .discover-chips { display:flex; gap:var(--space-2); padding:var(--space-1) var(--space-6) var(--space-6); overflow-x:auto; scrollbar-width:none; }
 .discover-chips::-webkit-scrollbar { display:none; }
 /* 32 px chips with an invisible 44 px touch area. */
@@ -1354,11 +1345,11 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .discover-see-all { display:inline-flex; align-items:center; gap:2px; min-height:44px; padding:0; border:0; background:none; color:var(--dc-muted); font-size:13px; font-weight:600; white-space:nowrap; cursor:pointer; }
 .discover-strip { display:flex; gap:14px; margin:0; padding:0 var(--space-6) var(--space-1); list-style:none; overflow-x:auto; scroll-snap-type:x proximity; scroll-padding-inline:var(--space-6); scrollbar-width:none; }
 .discover-strip::-webkit-scrollbar { display:none; }
-.discover-strip.expanded { display:grid; grid-template-columns:repeat(auto-fill, minmax(108px, 1fr)); overflow:visible; }
 .discover-item { flex:none; width:108px; scroll-snap-align:start; }
-.discover-strip.expanded .discover-item { width:auto; }
 .discover-item button { display:block; width:100%; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
-.discover-cover { display:block; width:100%; aspect-ratio:2 / 3; }
+.discover-cover { position:relative; display:block; width:100%; aspect-ratio:2 / 3; }
+/* A book already on your shelf: a green tick on its cover, like Read on your own covers. */
+.discover-owned-mark { position:absolute; right:5px; bottom:5px; display:grid; place-items:center; width:22px; height:22px; border-radius:50%; background:#1c9a52; color:#fff; box-shadow:0 1px 3px rgb(0 0 0 / .4); }
 .discover-cover .book-cover { width:100%; height:100%; border-radius:3px; background:var(--dc-fill); box-shadow:0 1px 3px rgba(0, 0, 0, .25); }
 .discover-cover .book-cover img { object-fit:cover; }
 .discover-item-title { display:-webkit-box; margin-top:7px; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:2; font:600 13px/1.25 var(--font-display); }
@@ -1366,7 +1357,7 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .discover-skeleton-heading { width:160px; height:19px; }
 .discover-skeleton-line { width:80%; height:12px; margin-top:var(--space-3); }
 @media (min-width: 801px) {
-  .discover-search, .discover-pick { max-width:560px; }
+  .discover-page-search, .discover-pick { max-width:560px; }
 }
 /* Grouped lists (iOS style) for the Inbox, the Settings page and the phone book-actions sheet.
    A group is one rounded card with no border: its rows carry the card colour, the first and last
@@ -1771,13 +1762,13 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 :is(.modal-backdrop, .confirm-backdrop, .social-confirm-backdrop, .filter-sheet-backdrop) { animation:ui-fade-in 180ms ease-out backwards; }
 :is(.modal-backdrop, .confirm-backdrop, .social-confirm-backdrop) > :not(.detail-cover-glow) { animation:ui-rise-in 260ms cubic-bezier(.22, 1, .36, 1) backwards; }
 :is(.dropdown-popover, .account-menu, .detail-more-menu, .profile-share-menu, .menu-popover) { transform-origin:top center; animation:ui-pop-in 160ms cubic-bezier(.22, 1, .36, 1) backwards; }
-:is(.notes-page, .profile-shelf-page) { animation:ui-push-in 260ms cubic-bezier(.22, 1, .36, 1) backwards; }
+:is(.notes-page, .full-page) { animation:ui-push-in 260ms cubic-bezier(.22, 1, .36, 1) backwards; }
 .tour-card { animation:ui-fade-in 200ms ease-out backwards; }
 @media (max-width: 800px) {
   :is(.menu-popover, .social-friend-sheet, .account-menu) { animation:ui-sheet-in 300ms cubic-bezier(.22, 1, .36, 1) backwards; }
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.modal-backdrop, .confirm-backdrop, .social-confirm-backdrop, .filter-sheet-backdrop, .dropdown-popover, .account-menu, .detail-more-menu, .profile-share-menu, .menu-popover, .notes-page, .profile-shelf-page, .tour-card, .social-friend-sheet),
+  :is(.modal-backdrop, .confirm-backdrop, .social-confirm-backdrop, .filter-sheet-backdrop, .dropdown-popover, .account-menu, .detail-more-menu, .profile-share-menu, .menu-popover, .notes-page, .full-page, .tour-card, .social-friend-sheet),
   :is(.modal-backdrop, .confirm-backdrop, .social-confirm-backdrop) > * { animation:none; }
 }
 
@@ -1785,7 +1776,7 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
    Add a book, Notes, Favourites) cover the bottom bar; only the tab pages keep it (Friends included). */
 @media (max-width: 800px) {
   /* (:has can't be nested, so the Friends exception is the panel's own class.) */
-  body:has(.modal-backdrop:not(.social-backdrop), .social-panel:not(.is-friends), .profile-shelf-page, .notes-page) .mobile-tabbar { display:none; }
+  body:has(.modal-backdrop:not(.social-backdrop), .social-panel:not(.is-friends), .full-page, .notes-page) .mobile-tabbar { display:none; }
   .settings-backdrop > .settings-page, .social-backdrop > .social-panel:not(.is-friends), .modal-backdrop > .profile-modal { padding-bottom:calc(var(--space-8) + env(safe-area-inset-bottom)); }
 }
 
@@ -1796,3 +1787,143 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .home-row.is-folded .home-row-count svg { transform:rotate(-90deg); }
 .home-row.is-folded { margin-bottom:var(--space-2); }
 .home-row .home-strip { animation:ui-fade-in 200ms ease-out backwards; }
+
+/* Pages of their own for every See all (components/full-page.js). The bar takes the status-bar
+   room once, then 8 px; the grid fits as many 104 px+ columns as the width allows (three on a
+   phone), and computers keep it to a readable 960 px. One layer under the book window, so a book
+   opened from it shows on top; over the Friends panel when opened from there. */
+.full-page { --profile-bg:var(--list-page); --profile-card:var(--list-card); --profile-muted:var(--list-muted); --profile-line:var(--list-sep); position:fixed; inset:0; z-index:calc(var(--z-modal) - 1); overflow-y:auto; overscroll-behavior:contain; padding:0 0 calc(24px + env(safe-area-inset-bottom)); background:var(--list-page); color:var(--list-text); }
+.full-page.is-over-panel { z-index:1610; }
+.full-page-bar { position:sticky; top:0; z-index:1; display:grid; grid-template-columns:44px minmax(0, 1fr) 44px; align-items:center; gap:8px; margin-bottom:8px; padding:calc(8px + env(safe-area-inset-top)) 16px 8px; background:var(--list-page); }
+.full-page-bar h2 { margin:0; overflow:hidden; font:600 20px/1.2 var(--font-display); text-align:center; text-overflow:ellipsis; white-space:nowrap; }
+.full-page-back { display:grid; place-items:center; width:44px; height:44px; min-height:0; padding:0; border:0; border-radius:50%; background:var(--list-card); color:inherit; cursor:pointer; }
+.full-page-back:active { transform:scale(.96); }
+.full-page-count { color:var(--list-muted); font-size:13px; font-variant-numeric:tabular-nums; text-align:right; }
+.full-page-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:16px 12px; margin:0; padding:0 16px; list-style:none; }
+.full-page-grid > * { width:auto; min-width:0; }
+.full-page-grid .social-shelf-card .book-cover { width:100%; height:auto; aspect-ratio:2 / 3; }
+:is(.reader-profile-page, .full-page) .book-cover.profile-cover { display:block; width:100%; height:auto; aspect-ratio:2 / 3; border-radius:4px; }
+:is(.reader-profile-page, .full-page) .book-cover.profile-cover img { width:100%; height:100%; object-fit:cover; }
+@media (min-width: 801px) {
+  .full-page { padding-inline:max(16px, calc((100% - 960px) / 2)); }
+  .full-page-grid { grid-template-columns:repeat(auto-fill, minmax(128px, 1fr)); gap:20px 16px; }
+}
+/* Friends: See all beside Lent and borrowed. */
+.social-shelf-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.social-shelf-head h3 { margin:0; font:600 19px/1.2 var(--font-display); }
+.social-see-all { display:inline-flex; align-items:center; gap:2px; min-height:44px; padding:0; border:0; background:none; color:var(--list-muted); font-size:13px; font-weight:600; white-space:nowrap; cursor:pointer; }
+/* Discover's search: in the top bar on phones, on the page on computers. */
+.discover-page-search { margin:0 var(--space-6) var(--space-5); }
+.discover-bar-search input[type='search']::-webkit-search-cancel-button { display:none; }
+@media (max-width: 800px) { .discover-page-search { display:none; } }
+
+/* Phone polish (unslop pass, phones only; computers keep their look until their own pass).
+   Section labels read as sentence case at normal spacing instead of shouting in tracked
+   capitals, and nothing is heavier than 600: size and colour carry the hierarchy. */
+@media (max-width: 800px) {
+  .auth-copy span,
+  .bulk-section-label,
+  .daily-book-label,
+  .modal-header span,
+  .update-splash > span,
+  .mobile-menu-label,
+  .menu-section-label,
+  .feedback-section-label,
+  .community-eyebrow,
+  .social-share-footer span,
+  .friend-badge,
+  .tabs .filter-group-label,
+  .account-group h3,
+  .dropdown-section-label,
+  .filter-sheet-group h3 { text-transform:none; letter-spacing:0; }
+  .friend-badge, .book-detail .community-message .friend-badge { font-size:11px; }
+  .brand-button,
+  .account-menu-profile span,
+  .account-menu-row small,
+  .account-menu-profile :is(button, a),
+  .country-picker-current,
+  .country-picker-current strong,
+  .country-options button,
+  .account-menu-row,
+  .account-back-row,
+  .theme-block,
+  .theme-switcher button,
+  .dropdown-popover button,
+  .avatar,
+  .setup-banner,
+  .auth-copy .auth-brand,
+  .auth-copy span,
+  .auth-tabs button,
+  .oauth-button,
+  .oauth-divider,
+  .auth-step-indicator,
+  .oauth-provider-mark,
+  .auth-footer-action,
+  .auth-field,
+  .username-status,
+  .auth-form button,
+  .auth-stack button:not(.auth-footer-action),
+  .category-form button,
+  .primary-button,
+  .secondary-button,
+  .ghost-button,
+  .profile-uploader,
+  .file-picker,
+  .select-mode-button,
+  .export-button,
+  .bulk-progress,
+  .bulk-section-label,
+  .bulk-selection-group strong,
+  .bulk-actions button,
+  .tabs button,
+  .category-manager span,
+  .daily-book-label,
+  .daily-book-author,
+  .book-card.list .book-info h2,
+  .book-card.cover .book-info h2,
+  .modal-header span,
+  .barcode-scanner-header,
+  .barcode-camera-frame > p,
+  .search-language-control,
+  .search-quality-line,
+  .show-more-editions,
+  .cover-upload-picker,
+  .advanced-toggle,
+  .edit-panel label,
+  .profile-modal label,
+  .cover-picker > span,
+  .status-row button,
+  .read-row button,
+  .category-picker label,
+  .tag-chip,
+  .danger-button,
+  .profile-error,
+  .profile-server-state,
+  .update-splash > span,
+  .tour-card > span,
+  .mobile-menu-label,
+  .mobile-menu-view-buttons button,
+  .mobile-menu-select,
+  .community-eyebrow,
+  .rating-clear,
+  .social-library-toggle,
+  .social-count,
+  .social-steps .current,
+  .social-share-footer span,
+  .social-share-footer strong,
+  .social-message-field,
+  .friend-badge,
+  .shelf-status-field legend,
+  .social-confirm-dialog h3,
+  .shelf-feed-title,
+  .social-selected-count,
+  .legal-card h1,
+  .tabs .filter-group-label,
+  .editor-field,
+  .profile-brand,
+  .profile-missing h1,
+  .account-group h3,
+  :where(h1, h2, h3, h4),
+  .dropdown-section-label,
+  .filter-sheet-group h3 { font-weight:600; }
+}

@@ -3,8 +3,9 @@
 // asks Open Library). Rows with nothing to show hide themselves; while loading, the rows are
 // soft skeletons of the same size, so nothing jumps.
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronRight, Flame, Search } from 'lucide-react';
+import { Check, ChevronRight, Flame, Search, X } from 'lucide-react';
 import { Cover } from '@/components/book-cover';
+import { FullPage } from '@/components/full-page';
 import { discoverQueryString, pickDiscoverSeeds } from '@/lib/discover';
 import { foldSearchText } from '@/lib/search-fold';
 
@@ -14,6 +15,29 @@ const chips = [['all', 'discoverForYou'], ['tur', 'discoverTurkish'], ['ger', 'd
 const rowLabels = { popular: 'discoverPopular', because: 'discoverBecauseYouRead', new: 'discoverNewReleases', authors: 'discoverMoreFromAuthors', series: 'discoverContinueSeries', short: 'discoverShortReads', classics: 'discoverClassics', awards: 'discoverAwardWinners', comics: 'discoverComics' };
 const rowOrder = Object.keys(rowLabels);
 const languageOf = { tur: 'tr', ger: 'de', eng: 'en' };
+
+// The top bar's search on Discover: it looks for books to add, so Enter opens Add Book with the
+// search already running. Its text is its own; the library search keeps what you typed there.
+export function DiscoverSearch({ t, onSearch }) {
+  const [value, setValue] = useState('');
+  function submit(event) {
+    event.preventDefault();
+    const query = value.trim();
+    if (!query) return;
+    event.currentTarget.querySelector('input')?.blur();
+    onSearch(query);
+    setValue('');
+  }
+  return (
+    <form className="library-search library-search-mobile discover-bar-search" role="search" onSubmit={submit} data-tour="discover-search">
+      <div className="search-filter library-search-box">
+        <Search size={18} aria-hidden="true" />
+        <input type="search" value={value} onChange={(event) => setValue(event.target.value)} placeholder={t('discoverSearch')} aria-label={t('discoverSearch')} enterKeyHint="search" />
+        {value && <button type="button" className="search-clear" aria-label={t('clearSearch')} title={t('clearSearch')} onClick={() => setValue('')}><X size={16} /></button>}
+      </div>
+    </form>
+  );
+}
 
 // One answer per query for the whole session (the server and CDN cache it for an hour too).
 const responses = new Map();
@@ -42,7 +66,7 @@ function ShelfItem({ item, owned, t, onOpenBook, filter }) {
   return (
     <li className="discover-item">
       <button type="button" onClick={open} aria-label={owned ? `${item.title}, ${item.author} (${t('discoverInLibrary')})` : `${item.title}, ${item.author}`}>
-        <span className="discover-cover"><Cover book={book} /></span>
+        <span className="discover-cover"><Cover book={book} />{owned && <span className="discover-owned-mark" aria-hidden="true"><Check size={13} strokeWidth={3} /></span>}</span>
         <span className="discover-item-title">{item.title}</span>
         <span className="discover-item-sub">{owned ? t('discoverInLibrary') : item.author}</span>
       </button>
@@ -51,21 +75,23 @@ function ShelfItem({ item, owned, t, onOpenBook, filter }) {
 }
 
 function ShelfRow({ id, title, items, ownedByTitle, t, onOpenBook, filter }) {
-  const [expanded, setExpanded] = useState(false);
+  const [all, setAll] = useState(false);
   const headingId = `discover-row-${id}`;
+  const item = (entry) => <ShelfItem key={entry.key} item={entry} owned={ownedByTitle.get(foldSearchText(entry.title))} t={t} onOpenBook={onOpenBook} filter={filter} />;
   return (
     <section className="discover-row" aria-labelledby={headingId}>
       <div className="discover-row-head">
         <h2 id={headingId}>{title}</h2>
         {items.length > 3 && (
-          <button type="button" className="discover-see-all" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
-            {expanded ? t('discoverShowLess') : t('discoverSeeAll')}<ChevronRight size={15} aria-hidden="true" />
+          <button type="button" className="discover-see-all" aria-haspopup="dialog" onClick={() => setAll(true)}>
+            {t('discoverSeeAll')}<ChevronRight size={15} aria-hidden="true" />
           </button>
         )}
       </div>
-      <ul className={`discover-strip${expanded ? ' expanded' : ''}`} aria-labelledby={headingId}>
-        {items.map((item) => <ShelfItem key={item.key} item={item} owned={ownedByTitle.get(foldSearchText(item.title))} t={t} onOpenBook={onOpenBook} filter={filter} />)}
-      </ul>
+      <ul className="discover-strip" aria-labelledby={headingId}>{items.map(item)}</ul>
+      {all && <FullPage title={title} count={items.length} backLabel={t('back')} onClose={() => setAll(false)} className="discover-full">
+        <ul className="full-page-grid">{items.map(item)}</ul>
+      </FullPage>}
     </section>
   );
 }
@@ -81,7 +107,7 @@ function SkeletonRow() {
   );
 }
 
-export function DiscoverPage({ t, books = [], dailyBook = null, onOpenBook, onAddBook, onMarkRead }) {
+export function DiscoverPage({ t, books = [], dailyBook = null, onOpenBook, onMarkRead, onSearch }) {
   const [filter, setFilter] = useState(lastFilter);
   const seeds = useMemo(() => pickDiscoverSeeds(books), [books]);
   // Books already on the reader's shelf open their own page instead of Add Book.
@@ -107,9 +133,8 @@ export function DiscoverPage({ t, books = [], dailyBook = null, onOpenBook, onAd
   return (
     <div className="discover-page">
       <header className="discover-head"><h1>{t('discoverTitle')}</h1></header>
-      <button type="button" className="discover-search" onClick={() => onAddBook?.()}>
-        <Search size={18} aria-hidden="true" /><span>{t('discoverSearch')}</span>
-      </button>
+      {/* Computers: phones have this search in the top bar. */}
+      {onSearch && <div className="discover-page-search"><DiscoverSearch t={t} onSearch={onSearch} /></div>}
       <div className="discover-chips" role="group" aria-label={t('discoverLanguages')}>
         {chips.map(([value, label]) => (
           <button key={value} type="button" className={filter === value ? 'active' : ''} aria-pressed={filter === value} onClick={() => chooseFilter(value)}>{t(label)}</button>

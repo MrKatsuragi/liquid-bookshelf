@@ -13,7 +13,9 @@ test('Friends page: avatar row, Lent and borrowed row, Invite card, no friend re
   assert.ok(friendsPage.length > 500);
   assert.ok(friendsPage.includes('className="social-avatar-row"') && friendsPage.includes("t('socialInvite')"));
   assert.ok(friendsPage.includes('className="social-invite-card"') && friendsPage.includes('onClick={shareProfile}'));
-  assert.ok(has(friendsPage, "book.status==='lent'?`→${book.lent_to||t('lent')}`:`←${t('borrowed')}`"));
+  assert.ok(friendsPage.includes('<LentBorrowedRow t={t} books={lentBorrowed}'));
+  // The row's cards (and its See all page) name who has each book.
+  assert.ok(has(social, "book.status==='lent'?`→${book.lent_to||t('lent')}`:`←${t('borrowed')}`") && social.includes("<FullPage title={t('socialLentBorrowed')}"));
   assert.ok(!friendsPage.includes('shownRequests') && !friendsPage.includes('state.sentRequests.map'), 'request lists only in the Inbox');
 });
 

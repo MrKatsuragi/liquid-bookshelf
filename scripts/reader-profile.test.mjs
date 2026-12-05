@@ -23,7 +23,7 @@ test('every profile shares one layout; only the buttons differ between yours and
   // Privacy is unchanged: favourites, library and bio still need full access; the library still needs libraryVisible.
   assert.ok(body.includes('{full && profile.favorites?.length > 0 && <ProfileShelfRow') && body.includes('{profile.libraryVisible\n            ? <ProfileLibrary'));
   const profile = read('components/reader-profile.js');
-  assert.ok(profile.includes('className="profile-read-tick"') && profile.includes('<ul className="profile-strip">') && profile.includes('className="profile-shelf-page reader-profile-page"'));
+  assert.ok(profile.includes('className="profile-read-tick"') && profile.includes('<ul className="profile-strip">') && profile.includes('<FullPage title={title} count={books.length}'));
   const css = read('app/app-consistency.css');
   assert.ok(css.includes('background:#1c9a52;') && css.includes('.reader-profile-page:has(> .profile-hero) > .profile-topbar { display:none; }'));
   for (const language of ['en', 'tr', 'de']) {

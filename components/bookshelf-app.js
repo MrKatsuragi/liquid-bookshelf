@@ -30,7 +30,7 @@ import { socialNoticeText } from '@/lib/social/messages';
 import { useLiveSocial } from '@/components/live-social';
 import { PreviewSocialPanel, SocialToolbar, socialBadgeText, usePreviewSocial } from '@/components/preview-social';
 import { FRIENDSHIP_CHANGED_EVENT, MobileTabBar, SHELL_OPEN_EVENT } from '@/components/mobile-tab-bar';
-import { DiscoverPage } from '@/components/discover-page';
+import { DiscoverPage, DiscoverSearch } from '@/components/discover-page';
 import { HomeTop } from '@/components/home-top';
 import { LibrarySearch } from '@/components/library-search';
 import { TesterFab } from '@/components/tester-fab';
@@ -2368,6 +2368,13 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     initializeBookModal(book, 'view');
   }
 
+  // Discover's search: Add Book with the typed words already searching.
+  function searchToAdd(query) {
+    openAddBook();
+    setBookLookup(query);
+    setSuggestionsOpen(true);
+  }
+
   // A book found online (Hot Topic): open Add Book with its details, one Save away from the shelf.
   function addExternalBook(book) {
     openAddBook();
@@ -3881,7 +3888,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             <Link href="/" className="toolbar-logo" aria-label="Liquid Bookshelf" data-tour="filters" onClick={() => { setDiscoverOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
               <span className="app-logo"><img src="/liquid-bookshelf-icon.png" alt="" /></span>
             </Link>
-            {!discoverOpen && <LibrarySearch variant="mobile" {...searchProps} />}
+            {discoverOpen ? <DiscoverSearch t={t} onSearch={searchToAdd} /> : <LibrarySearch variant="mobile" {...searchProps} />}
             {/* Phones: the filter sheet (sort, Read/Unread, ownership, kind, view) opens from the
                 button at the right end of the bar; a dot shows when a filter is on. */}
             {!discoverOpen && <div className="filter-popover-root arrange-popover-root" data-tour="arrange">
@@ -3995,7 +4002,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
           )}
 
           {discoverOpen ? (
-            <DiscoverPage t={t} books={books} dailyBook={dailyBook} onOpenBook={openBookDetail} onAddBook={(book) => (book ? addExternalBook(book) : openAddBook())} onMarkRead={(book) => updateReadStatus(book, true)} />
+            <DiscoverPage t={t} books={books} dailyBook={dailyBook} onOpenBook={openBookDetail} onMarkRead={(book) => updateReadStatus(book, true)} onSearch={searchToAdd} />
           ) : (<>
           <LibraryHighlights
             discoveryDemo={discoveryDemo}

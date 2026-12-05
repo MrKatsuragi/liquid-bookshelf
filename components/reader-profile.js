@@ -10,7 +10,7 @@ import { clothColor } from '@/lib/ui/cloth-color';
 import { BusyLabel } from '@/components/busy-dots';
 import { useReorderAnimation } from '@/lib/ui/reorder-animation';
 import Dropdown from '@/components/dropdown';
-import { lockBodyScroll } from '@/lib/ui/body-scroll-lock';
+import { FullPage } from '@/components/full-page';
 
 // A cover on a profile page: the picture, or a cloth cover with the title when there is none.
 export function ProfileCover({ book, owner }) {
@@ -129,29 +129,16 @@ export function ProfileShelfRow({ title, books, owner, language }) {
         {books.length > 3 && <button type="button" className="profile-see-all" aria-haspopup="dialog" onClick={() => setAll(true)}>{t('profileSeeAll')}<ChevronRight size={15} /></button>}
       </div>
       <ul className="profile-strip">{books.map((book) => <ProfileBook key={book.id} book={book} owner={owner} t={t} />)}</ul>
-      {all && createPortal(<ProfileShelfPage title={title} books={books} owner={owner} t={t} onClose={() => setAll(false)} />, document.body)}
+      {all && <ProfileShelfPage title={title} books={books} owner={owner} t={t} onClose={() => setAll(false)} />}
     </section>
   );
 }
 
 function ProfileShelfPage({ title, books, owner, t, onClose }) {
-  const close = useRef(null);
-  useEffect(() => {
-    const unlock = lockBodyScroll();
-    close.current?.focus({ preventScroll: true });
-    const onKey = (event) => { if (event.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => { window.removeEventListener('keydown', onKey); unlock(); };
-  }, [onClose]);
   return (
-    <div className="profile-shelf-page reader-profile-page" role="dialog" aria-modal="true" aria-labelledby="profile-shelf-title">
-      <div className="profile-shelf-bar">
-        <button ref={close} type="button" className="profile-round" aria-label={t('back')} title={t('back')} onClick={onClose}><ChevronLeft size={22} /></button>
-        <h2 id="profile-shelf-title">{title}</h2>
-        <span className="profile-shelf-count">{books.length}</span>
-      </div>
+    <FullPage title={title} count={books.length} backLabel={t('back')} onClose={onClose}>
       <ul className="profile-book-grid">{books.map((book) => <ProfileBook key={book.id} book={book} owner={owner} t={t} />)}</ul>
-    </div>
+    </FullPage>
   );
 }
 
