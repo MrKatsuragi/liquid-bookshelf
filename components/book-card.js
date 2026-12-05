@@ -178,6 +178,8 @@ export function BookCard({
         disabled={selectionMode}
         t={t}
       />}
+      {/* Phones: the List view shows the cover as a thin spine on the left. */}
+      {viewMode === 'list' && <span className="list-spine" aria-hidden="true"><Cover book={book} /></span>}
       {viewMode !== 'list' && (
         <div className="book-cover-wrap">
           <Cover book={book} large priority={index < 6} />
@@ -189,14 +191,18 @@ export function BookCard({
           <>
             <div className="list-title-line">
               <h2 lang={inferEditionLanguage(book) || undefined}>{book.title}</h2>
-              <span className="list-author">- {book.author}</span>
+              <span className="list-author"><span className="list-dash">- </span>{book.author}</span>
             </div>
             <Badges book={book} compact t={t} />
+            {book.is_read
+              ? <span className="list-read-tick" role="img" aria-label={t('read')}><Check size={13} strokeWidth={3} /></span>
+              : <span className="list-unread-dot" role="img" aria-label={t('unread')} />}
           </>
         ) : (
           <>
             {viewMode === 'cover' ? <MarqueeBookTitle title={book.title} /> : <h2 lang={inferEditionLanguage(book) || undefined}>{book.title}</h2>}
             <p>{book.author}</p>
+            {viewMode === 'medium' && <StatusLine book={book} t={t} />}
             <Badges book={book} t={t} />
           </>
         )}
@@ -277,6 +283,20 @@ function BookMenu({ anchorRef, book, open, onToggle, onDelete, onStatus, onReadS
         </div>, document.body
       )}
     </>
+  );
+}
+
+// Phones, Grid view: one coloured line instead of the chips: Read or Unread, then lent,
+// borrowed or suggested after a dot.
+function StatusLine({ book, t }) {
+  const extra = book.status === 'lent' ? `${t('lentTo')} ${book.lent_to || ''}`.trim()
+    : book.status === 'borrowed' ? t('borrowed')
+      : (book.preview_suggested || book.status === 'suggested') ? t('socialSuggested') : '';
+  return (
+    <span className={`card-status ${book.is_read ? 'is-read' : 'is-unread'}`}>
+      <i aria-hidden="true" />{book.is_read ? t('read') : t('unread')}
+      {extra && <span className="card-status-extra"> · {extra}</span>}
+    </span>
   );
 }
 

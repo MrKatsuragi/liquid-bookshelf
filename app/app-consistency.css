@@ -1576,6 +1576,47 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 [data-resolved-theme='dark'] .add-result-plus { background:#fff; color:#000; }
 .add-by-hand { display:flex; flex:none; align-items:center; justify-content:center; gap:6px; width:100%; min-height:44px; margin-top:2px; border:0; border-radius:12px; background:transparent; box-shadow:inset 0 0 0 1px var(--list-outline); color:var(--list-text); font-size:14px; font-weight:600; }
 /* ===== End redesign: Book page and Add a book ===== */
+/* Phones, Grid and List views (redesign). Grid: two soft cards per row, a small cover beside the
+   serif title, author and one coloured status line (no chips). List: thin rows with the cover as a
+   book spine on the left, title and author, and a green tick for read books (magenta dot unread).
+   Computers keep their own Grid and List for now, so the new parts are hidden there. */
+.card-status, .list-spine, .list-read-tick, .list-unread-dot { display:none; }
+@media (max-width: 800px) {
+  .library-view.medium { grid-template-columns:repeat(2, minmax(0, 1fr)); grid-auto-rows:auto; gap:10px; padding:0 var(--space-6); }
+  .library-view.medium .book-card.medium { display:flex; align-items:flex-start; gap:10px; height:auto; min-height:0; padding:10px; border:0; border-radius:14px; background:var(--list-card); box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none; }
+  .library-view.medium .book-card.medium .book-cover-wrap { flex:0 0 48px; width:48px; padding:0; }
+  .library-view.medium .book-card.medium .book-cover.large { width:48px; height:72px; border-radius:3px; box-shadow:0 1px 3px rgba(0, 0, 0, .25); }
+  .library-view.medium .book-card.medium .book-cover img { object-fit:cover; }
+  .library-view.medium .book-card.medium .book-info { display:block; flex:1 1 auto; min-width:0; height:auto; min-height:0; padding:0; }
+  .library-view.medium .book-card.medium .book-info h2 { display:-webkit-box; margin:0; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:2; font:600 14px/1.2 var(--font-display); hyphens:auto; overflow-wrap:break-word; }
+  .library-view.medium .book-card.medium .book-info > p { display:block; max-height:none; margin:3px 0 6px; overflow:hidden; color:var(--list-muted); font-size:12px; line-height:1.3; white-space:nowrap; text-overflow:ellipsis; }
+  .library-view.medium .book-card.medium .badges { display:none; }
+  .card-status { display:block; font-size:12px; font-weight:600; line-height:1.3; }
+  .card-status > i { display:inline-block; width:7px; height:7px; margin-right:5px; border-radius:50%; background:currentColor; vertical-align:1px; }
+  .card-status.is-read { color:#08642c; }
+  .card-status.is-unread { color:#8f1f78; }
+  [data-resolved-theme='dark'] .card-status.is-read { color:#8ee6a3; }
+  [data-resolved-theme='dark'] .card-status.is-unread { color:#f59ae3; }
+  .card-status-extra { color:var(--list-muted); font-weight:500; }
+
+  .library-view.list { display:grid; grid-template-columns:minmax(0, 1fr); gap:0; padding:0 var(--space-6); }
+  .library-view.list .book-card.list { position:relative; display:flex; align-items:center; gap:12px; min-height:58px; height:auto; padding:6px 0; border:0; border-bottom:1px solid var(--list-sep); border-radius:0; background:transparent; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none; }
+  .list-spine { position:relative; display:block; flex:0 0 16px; width:16px; height:46px; overflow:hidden; border-radius:2px; }
+  .list-spine .book-cover { width:100% !important; height:100% !important; margin:0; border-radius:0; box-shadow:none; }
+  .list-spine .book-cover img { width:100%; height:100%; object-fit:cover; object-position:left center; }
+  .list-spine::after { content:''; position:absolute; inset:0; box-shadow:inset -3px 0 4px rgba(0, 0, 0, .45); pointer-events:none; }
+  .library-view.list .book-card.list .book-info { display:block; flex:1 1 auto; min-width:0; height:auto; padding:0 34px 0 0; }
+  .library-view.list .book-card.list .list-title-line { display:block; min-width:0; }
+  .library-view.list .book-card.list h2 { display:block; margin:0; overflow:hidden; font:600 15px/1.25 var(--font-display); white-space:nowrap; text-overflow:ellipsis; }
+  .library-view.list .book-card.list .list-author { display:block; overflow:hidden; color:var(--list-muted); font-size:12px; line-height:1.3; white-space:nowrap; text-overflow:ellipsis; }
+  .library-view.list .book-card.list .list-dash, .library-view.list .book-card.list .badges { display:none; }
+  /* Right edge of the row, level with its middle. */
+  .list-read-tick, .list-unread-dot { position:absolute; top:50%; right:2px; transform:translateY(-50%); }
+  .list-read-tick { display:grid; flex:none; place-items:center; width:22px; height:22px; border-radius:50%; background:#34c759; color:#fff; }
+  .list-unread-dot { display:block; flex:none; width:8px; height:8px; margin:0 7px; border-radius:50%; background:#8f1f78; }
+  [data-resolved-theme='dark'] .list-unread-dot { background:#f59ae3; }
+}
+
 /* Phone Home (redesign): "Library" title, filter chips, Recently added / Suggested rows, then a
    three-column cover grid with read / lent / borrowed marks on the covers. Computers keep their own
    header and grid. */
