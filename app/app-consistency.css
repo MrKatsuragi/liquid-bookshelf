@@ -12,12 +12,27 @@
   --scrollbar-track: #ebebeb;
   --app-panel-surface: #f0f0f0;
   --app-header-surface: #dedede;
+  /* Grouped lists (Inbox, Settings, the phone book-actions sheet): iOS black palette. */
+  --list-page: #f2f2f7;
+  --list-card: #fff;
+  --list-tile: #e5e5ea;
+  --list-muted: #6c6c70;
+  --list-text: #000;
+  --list-sep: rgba(0, 0, 0, .07);
+  --list-outline: rgba(0, 0, 0, .14);
 }
 [data-resolved-theme='dark'] {
   --scrollbar-thumb: #7a7a7a;
   --scrollbar-track: #2d2d2d;
   --app-panel-surface: #2d2d2d;
   --app-header-surface: #474747;
+  --list-page: #000;
+  --list-card: #1c1c1e;
+  --list-tile: #2c2c2e;
+  --list-muted: #8e8e93;
+  --list-text: #fff;
+  --list-sep: rgba(255, 255, 255, .08);
+  --list-outline: rgba(255, 255, 255, .18);
 }
 .modal-backdrop {
   padding: var(--app-panel-edge);
@@ -460,8 +475,6 @@
   :is(.library-view, .tour-target-clone) .book-card.medium .book-info > p { font-size: var(--text-xs); }
 
   :is(.library-view, .tour-target-clone) .book-card.medium .select-book-button { bottom: 8px; left: 7px; }
-  .menu-popover { top: auto !important; left: 12px !important; right: 12px; bottom: calc(8px + env(safe-area-inset-bottom)); width: auto; max-height: min(70dvh, 580px); }
-  .menu-popover .menu-popover-book { display: flex; align-items: center; gap: var(--space-5); margin: 2px var(--space-1) var(--space-2); padding: var(--space-1) var(--space-1) var(--space-5); border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
   .account-menu { left: 12px; right: 12px; bottom: calc(8px + env(safe-area-inset-bottom)); width: auto; border-radius: var(--radius-lg); }
   .social-share-footer { gap: .625rem; }
   .social-share-footer button { min-width: 104px; }
@@ -1069,7 +1082,7 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 
 /* Settings: a page on phones, a panel on computers, with the account menu's rows inside. */
 .settings-backdrop { z-index:var(--z-modal); }
-.settings-page { display:flex; flex-direction:column; box-sizing:border-box; width:min(560px, 100%); max-height:var(--app-panel-height, calc(100dvh - 36px)); padding:var(--space-7); border:1px solid rgba(29, 29, 29, .14); border-radius:var(--radius-lg); background:var(--app-panel-surface); box-shadow:0 24px 70px rgba(45, 45, 45, .25); overflow:hidden; }
+.settings-page { display:flex; flex-direction:column; box-sizing:border-box; width:min(560px, 100%); max-height:var(--app-panel-height, calc(100dvh - 36px)); padding:var(--space-7); border:1px solid rgba(29, 29, 29, .14); border-radius:var(--radius-lg); background:var(--list-page); box-shadow:0 24px 70px rgba(45, 45, 45, .25); overflow:hidden; }
 [data-resolved-theme='dark'] .settings-page { border-color:rgba(242, 242, 242, .12); }
 .settings-heading { display:flex; align-items:center; justify-content:space-between; gap:var(--space-5); margin:0 0 var(--space-4); }
 /* Settings and Account sub-pages: Back on the left of the header, then that page's title. */
@@ -1089,7 +1102,7 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .settings-page .account-country-section .country-options { max-height:none; }
 /* One row holds the setting and its control: a three-way switch or a dropdown. */
 .account-setting-row { display:flex; align-items:center; justify-content:space-between; gap:var(--space-4); cursor:default; }
-.account-setting-row:hover { background:transparent !important; }
+.account-menu:not(.account-menu-page) .account-setting-row:hover { background:transparent !important; }
 .theme-switch { display:inline-flex; flex:0 0 auto; gap:2px; padding:3px; border:1px solid color-mix(in srgb, currentColor 16%, transparent); border-radius:999px; }
 .account-menu .theme-switch button, .theme-switch button { display:grid; place-items:center; width:36px; min-width:36px; height:30px; min-height:30px; margin:0; padding:0; border:0; border-radius:999px; background:transparent; color:inherit; opacity:.6; cursor:pointer; }
 .account-menu .theme-switch button.selected, .theme-switch button.selected { background:#1d1d1d; color:#fff; opacity:1; }
@@ -1388,4 +1401,97 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .discover-skeleton-line { width:80%; height:12px; margin-top:var(--space-3); }
 @media (min-width: 801px) {
   .discover-search, .discover-pick { max-width:560px; }
+}
+/* Grouped lists (iOS style) for the Inbox, the Settings page and the phone book-actions sheet.
+   A group is one rounded card with no border: its rows carry the card colour, the first and last
+   round the corners, and rows are split by a soft hairline that starts after the icon tile or
+   avatar (--sep-inset) and fades out to the right. Icon tiles are the row's own lucide svg,
+   padded into a 30px rounded square, so the markup stays as it is. */
+:is(.social-requests .social-friend, .social-inbox .social-recommendation, .account-menu-page .account-menu-section > .account-menu-row) {
+  position:relative; box-sizing:border-box; min-height:52px; margin:0; padding:10px 14px; border:0; border-radius:0; background:var(--list-card); box-shadow:none; color:var(--list-text);
+}
+:is(.social-requests .social-friend + .social-friend, .social-inbox .social-recommendation + .social-recommendation, .account-menu-page .account-menu-row + .account-menu-row)::before {
+  content:''; position:absolute; top:0; left:var(--sep-inset, 56px); right:0; height:1px; background:linear-gradient(90deg, var(--list-sep), var(--list-sep) 70%, transparent); pointer-events:none;
+}
+:is(.social-requests .social-friend, .social-inbox .social-recommendation):first-of-type,
+.account-menu-page .account-menu-section > .account-menu-row:first-child,
+.account-menu-page :is(.menu-section-label, .feedback-section-label) + .account-menu-row { border-top-left-radius:16px; border-top-right-radius:16px; }
+:is(.social-requests .social-friend, .social-inbox .social-recommendation):last-of-type,
+.account-menu-page .account-menu-section > .account-menu-row:last-child { border-bottom-left-radius:16px; border-bottom-right-radius:16px; }
+/* Section titles above each group: serif, like the rest of the redesign. */
+:is(.social-requests, .social-inbox) > h3,
+.account-menu-page :is(.menu-section-label, .feedback-section-label) { margin:0; padding:var(--space-6) var(--space-1) var(--space-3); font:600 19px/1.2 var(--font-display); letter-spacing:0; text-transform:none; color:var(--list-text); }
+:is(.social-requests, .social-inbox) > h3 > span { font-family:var(--font-ui); font-size:var(--text-sm); font-weight:500; color:var(--list-muted); }
+
+/* Settings page (computers get the same page as a panel). */
+.settings-page .account-menu.account-menu-page { gap:0; }
+.account-menu-page .account-menu-section, [data-resolved-theme] .account-menu-page .account-menu-section { display:grid; gap:0; margin:0; padding:0; border:0; }
+.account-menu-page .account-menu-section > .account-menu-row { gap:12px; font-size:15px; font-weight:500; text-align:left; }
+.account-menu-page .account-menu-row > span { gap:12px; }
+.account-menu-page .account-menu-row > span:not(.avatar) > svg:first-child { box-sizing:content-box; width:16px; height:16px; padding:7px; border-radius:8px; background:var(--list-tile); }
+.account-menu-page .account-menu-row > :is(small, svg) { color:var(--list-muted); }
+.account-menu-page .account-menu-row > small { font-size:15px; font-weight:400; }
+.account-menu-page .account-menu-row:is(:hover, :focus-visible):not(.account-setting-row) { background:color-mix(in srgb, var(--list-card), var(--list-text) 6%); }
+.account-menu-page .account-menu-row.danger { color:#9a3324; }
+[data-resolved-theme='dark'] .account-menu-page .account-menu-row.danger { color:#f4a690; }
+.account-menu-page .account-profile-row { min-height:60px; }
+.account-profile-row .avatar { display:inline-grid; flex:0 0 40px; place-items:center; width:40px; height:40px; margin:0; }
+.account-profile-row .avatar :is(img, svg) { width:100%; height:100%; }
+.account-menu-page .account-profile-row > .account-profile-text { display:grid; flex:1 1 auto; gap:2px; min-width:0; }
+.account-profile-text strong { overflow:hidden; font-size:16px; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
+.account-profile-text small { color:var(--list-muted); font-size:13px; font-weight:400; }
+
+/* Inbox: avatar rows. Friend requests read "Name wants to be friends" with Accept (primary) and
+   Decline (outlined) under the text; a recommendation reads "Name recommended a book", then the
+   note, then each book as title and author with its small cover on the right. */
+:is(.social-requests, .social-inbox) { --sep-inset:66px; }
+/* The Inbox page is the grouped-list page colour, so its cards stand out (its header follows). */
+.social-panel:has(.social-inbox) { --app-panel-surface:var(--list-page); }
+.social-requests .social-friend { display:grid; grid-template-columns:auto minmax(0, 1fr); align-items:center; gap:var(--space-3) var(--space-2); padding:12px 14px; }
+.social-requests .social-person { gap:12px; }
+:is(.social-requests .social-person, .social-inbox .social-recommendation-header) .avatar { flex:0 0 40px; width:40px; height:40px; margin:0; }
+:is(.social-requests .social-person, .social-inbox .social-recommendation-header) strong { font-size:15px; font-weight:600; }
+.social-request-text { min-width:0; overflow:hidden; font-size:15px; text-overflow:ellipsis; white-space:nowrap; }
+.social-requests .social-friend > .social-row-actions,
+.social-inbox .social-recommendation > .social-row-actions { grid-column:1 / -1; flex-wrap:wrap; justify-content:flex-start; gap:var(--space-3); width:auto; margin:0; padding-left:52px; }
+.social-inbox .social-recommendation > .social-row-actions { grid-column:2; padding-left:0; }
+:is(.social-requests, .social-inbox) .social-row-actions > button { flex:0 0 auto; min-height:44px; padding:0 var(--space-6); border:0; border-radius:12px; background:transparent; box-shadow:inset 0 0 0 1px var(--list-outline); color:var(--list-text); font-size:14px; font-weight:600; }
+:is(.social-requests, .social-inbox) .social-row-actions > .social-accept { background:var(--list-text); box-shadow:none; color:var(--list-card); }
+[data-resolved-theme='dark'] :is(.social-requests, .social-inbox) .social-row-actions > .social-accept { background:#fff; color:#000; }
+.social-inbox .social-recommendation { display:grid; grid-template-columns:40px minmax(0, 1fr); align-items:start; gap:var(--space-3) 12px; padding:12px 14px; }
+.social-inbox .social-recommendation-header { display:contents; }
+.social-inbox .social-recommendation-header > :first-child { grid-column:1; grid-row:1 / span 2; }
+.social-inbox .social-recommendation > :not(.social-recommendation-header) { grid-column:2; }
+.social-inbox .social-recommendation-header > div { display:block; min-width:0; font-size:15px; line-height:1.35; }
+.social-inbox .social-recommended-label { display:inline; margin:0 0 0 .25em; color:inherit; font-size:inherit; }
+.social-inbox .social-share-message { margin:0; padding:0; border-radius:0; background:transparent; color:var(--list-muted); font:italic 13px/1.4 var(--font-ui); }
+.social-inbox .social-inbox-books { display:grid; grid-template-columns:minmax(0, 1fr); gap:var(--space-3); }
+.social-inbox .social-inbox-books .social-book-summary { display:grid; grid-template-columns:minmax(0, 1fr) 36px; align-items:center; gap:var(--space-4); min-height:0; margin:0; padding:0; border:0; border-radius:0; background:transparent; }
+.social-inbox .social-inbox-books .social-book-summary:has(.social-choice-check) { grid-template-columns:30px minmax(0, 1fr) 36px; }
+.social-inbox .social-inbox-books .social-choice-check { position:static; }
+.social-inbox .social-inbox-books .social-book-summary > :is(img, .book-cover) { order:1; width:36px; min-width:36px; height:54px; margin:0; border-radius:4px; box-shadow:none; object-fit:cover; }
+.social-inbox .social-inbox-books .social-book-summary > .book-cover img { width:100%; height:100%; object-fit:cover; }
+.social-inbox .social-inbox-books .social-book-summary > div { min-width:0; padding:0; }
+.social-inbox .social-inbox-books .social-book-summary h3 { margin:0; font:italic 600 15px/1.3 var(--font-display); overflow-wrap:normal; }
+.social-inbox .social-inbox-books .social-book-summary :is(p, small) { display:block; margin:2px 0 0; color:var(--list-muted); font-size:12.5px; line-height:1.35; }
+
+/* Phones: the book quick menu is a bottom sheet over the bottom bar: a grab handle, the book
+   (small cover, serif title, author), then its actions as one group with icon tiles. Delete keeps
+   the brick red. It floats 8px in from the edges (every panel stays 7px inside the screen; see
+   scripts/ui-consistency.browser.mjs). No backdrop blur (Mobile Safari). */
+@media (max-width: 800px) {
+  .menu-popover, [data-resolved-theme] .menu-popover { top:auto !important; left:8px !important; right:8px; bottom:calc(8px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; width:auto; max-width:none; max-height:min(80dvh, 640px); gap:0; padding:var(--space-3) 0 var(--space-6); border:0; border-radius:24px; background:var(--list-page); box-shadow:0 -10px 30px rgba(0, 0, 0, .25); -webkit-backdrop-filter:none; backdrop-filter:none; }
+  .menu-popover::before { content:''; flex:none; width:36px; height:5px; margin:0 auto var(--space-5); border-radius:3px; background:color-mix(in srgb, var(--list-muted) 50%, transparent); }
+  .menu-popover .menu-popover-book { display:flex; flex:none; align-items:center; gap:12px; margin:0; padding:0 20px 14px; border:0; }
+  .menu-popover-book .book-cover { flex:0 0 36px; width:36px; }
+  .menu-popover-book strong { font:600 17px/1.2 var(--font-display); }
+  .menu-popover-book small { color:var(--list-muted); font-size:13px; opacity:1; }
+  [data-resolved-theme] .menu-popover button, [data-resolved-theme] .menu-popover button:hover { position:relative; flex:none; gap:12px; min-height:52px; margin:0 16px; padding:10px 14px; border:0; border-radius:0; background:var(--list-card); color:var(--list-text); font-size:15px; font-weight:500; }
+  [data-resolved-theme] .menu-popover button:active { background:color-mix(in srgb, var(--list-card), var(--list-text) 8%); }
+  [data-resolved-theme] .menu-popover button.danger { background:var(--list-card); color:#9a3324; }
+  [data-resolved-theme='dark'] .menu-popover button.danger { color:#f4a690; }
+  .menu-popover button > svg { box-sizing:content-box; flex:none; width:16px; height:16px; padding:7px; border-radius:8px; background:var(--list-tile); }
+  .menu-popover button + button::before { content:''; position:absolute; top:0; left:56px; right:0; height:1px; background:linear-gradient(90deg, var(--list-sep), var(--list-sep) 70%, transparent); pointer-events:none; }
+  [data-resolved-theme] .menu-popover .menu-popover-book + button { border-top-left-radius:16px; border-top-right-radius:16px; }
+  [data-resolved-theme] .menu-popover button:last-child { border-bottom-left-radius:16px; border-bottom-right-radius:16px; }
 }

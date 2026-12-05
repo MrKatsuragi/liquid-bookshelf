@@ -488,6 +488,7 @@ export function PreviewSocialPanel({
           </h3>
           {shownRequests.map(id => <article className="social-friend" key={id} inert={id === EXAMPLE_READER || undefined}>
             {profileLink(person(id))}
+            <span className="social-request-text">{t('socialWantsFriends')}</span>
             <div className="social-row-actions">
               <button className="soft-button social-accept" disabled={Boolean(pending)} onClick={() => run(`accept-request:${id}`, {
                 type: 'accept-request',
