@@ -215,7 +215,6 @@
 .skeleton-nav-icon { width:24px; height:24px; border-radius:7px; }
 .skeleton-nav-label { width:40px; height:9px; border-radius:4px; }
 .skeleton-tab { width:34px; height:34px; border-radius:50%; }
-.skeleton-tab-add { width:58px; height:58px; margin-top:-22px; border-radius:50%; }
 .skeleton-tabbar { justify-content:space-around; }
 @media (min-width: 801px) { .library-skeleton .skeleton-toolbar { display:none; } .library-skeleton .side-nav-item { cursor:default; } .library-skeleton .side-nav-item:hover { background:transparent; } }
 @media (max-width: 800px) { .skeleton-desk, .skeleton-side { display:none !important; } }
@@ -1024,30 +1023,27 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .profile-favorite-slots li > .book-cover { width:100%; height:100%; margin:0; border-radius:6px; }
 .profile-favorite-slots li > .book-cover img { width:100%; height:100%; object-fit:cover; }
 
-/* Phones: one bottom bar on every signed-in page (library and profiles): Home, Friends, a round
-   Add Book button, Inbox and your picture. The top bar keeps the menu, search and Sort & View. */
-.mobile-tabbar, .arrange-popover-root { display:none; }
+/* Phones: one floating glass bar on every signed-in page (library and profiles): Home, Discover,
+   Add Book, Friends and your picture. It shrinks while the page scrolls down (.is-small). The top
+   bar keeps search, Sort & View and the Inbox bell. */
+.mobile-tabbar, .arrange-popover-root, .toolbar-bell { display:none; }
 @media (max-width: 800px) {
-  :root { --tabbar-height:64px; --tabbar-room:calc(var(--tabbar-height) + 22px + env(safe-area-inset-bottom)); }
+  :root { --tabbar-height:55px; --tabbar-room:calc(var(--tabbar-height) + 32px + env(safe-area-inset-bottom)); }
   .toolbar-left .arrange-popover-root { display:flex; flex:0 0 44px; }
+  .toolbar-left .toolbar-bell { position:relative; display:inline-flex; flex:0 0 44px; margin-left:auto; }
+  .toolbar-bell .social-count { position:absolute; top:-5px; right:-5px; }
   .arrange-menu { left:auto; right:0; }
   .arrange-menu .mobile-menu-dropdown { width:100%; }
-  .mobile-tabbar { position:fixed; z-index:calc(var(--z-toolbar) - 2); justify-content:space-around; left:max(12px, env(safe-area-inset-left)); right:max(12px, env(safe-area-inset-right)); bottom:calc(10px + env(safe-area-inset-bottom)); display:flex; align-items:center; max-width:520px; height:var(--tabbar-height); margin:0 auto; padding:0 6px; border:1px solid rgba(19, 40, 56, .14); border-radius:999px; background:#f2f5f3; box-shadow:0 14px 34px rgba(33, 61, 74, .2); box-sizing:border-box; }
-  [data-resolved-theme='dark'] .mobile-tabbar { border-color:rgba(235, 246, 248, .12); background:#1e242a; box-shadow:0 16px 40px rgba(0, 0, 0, .45); }
-  .mobile-tab { flex:0 0 auto; width:60px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-width:0; height:54px; padding:0; border:0; border-radius:27px; background:transparent; color:#60737b; font:inherit; font-size:11px; font-weight:700; line-height:1.1; text-decoration:none; cursor:pointer; -webkit-tap-highlight-color:transparent; }
-  [data-resolved-theme='dark'] .mobile-tab { color:#a9bcbf; }
+  .mobile-tabbar { position:fixed; z-index:calc(var(--z-toolbar) - 2); left:max(19px, env(safe-area-inset-left)); right:max(19px, env(safe-area-inset-right)); bottom:calc(20px + env(safe-area-inset-bottom)); display:flex; max-width:520px; height:var(--tabbar-height); margin:0 auto; padding:4px; border-radius:999px; background:rgba(249, 249, 249, .72); color:#111; -webkit-backdrop-filter:blur(20px) saturate(1.6); backdrop-filter:blur(20px) saturate(1.6); box-shadow:inset 0 0 0 1px rgba(0, 0, 0, .05), inset 0 1px 0 #fff, 0 4px 18px rgba(0, 0, 0, .1); box-sizing:border-box; transition:left 200ms ease, right 200ms ease, height 200ms ease, padding 200ms ease; }
+  [data-resolved-theme='dark'] .mobile-tabbar { background:rgba(44, 44, 46, .72); color:#fff; box-shadow:inset 0 0 0 1px rgba(255, 255, 255, .12), inset 0 1px 0 rgba(255, 255, 255, .1), 0 4px 18px rgba(0, 0, 0, .25); }
+  /* Shrunk: narrower and lower, names hidden; the tabs stay 44px tall. */
+  .mobile-tabbar.is-small { left:max(50px, env(safe-area-inset-left)); right:max(50px, env(safe-area-inset-right)); height:46px; padding:1px; }
+  .mobile-tabbar.is-small .mobile-tab > span:last-child { display:none; }
+  .mobile-tab { flex:1 1 0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; min-width:0; min-height:44px; padding:0; border:0; border-radius:999px; background:transparent; color:inherit; font:inherit; font-size:10px; font-weight:500; line-height:1.2; text-decoration:none; cursor:pointer; -webkit-tap-highlight-color:transparent; }
   .mobile-tab > span:last-child { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .mobile-tab:is(.is-current, .is-open), [data-resolved-theme='dark'] .mobile-tab:is(.is-current, .is-open) { color:inherit; }
+  .mobile-tab.is-current { background:rgba(0, 0, 0, .06); font-weight:600; }
+  [data-resolved-theme='dark'] .mobile-tab.is-current { background:rgba(0, 0, 0, .5); }
   .mobile-tab:active { background:color-mix(in srgb, currentColor 8%, transparent); }
-  .mobile-tab-icon { position:relative; display:inline-flex; }
-  .mobile-tab-icon .social-count { position:absolute; top:-6px; right:-10px; min-width:18px; height:18px; font-size:10px; box-shadow:0 0 0 2px #f2f5f3; }
-  [data-resolved-theme='dark'] .mobile-tab-icon .social-count { box-shadow:0 0 0 2px #1e242a; }
-  /* The middle button is a larger disc that rises out of the bar. */
-  .mobile-tab-add { width:64px; overflow:visible; }
-  .mobile-tab-add:active { background:transparent; }
-  .mobile-tab-add-disc { display:grid; place-items:center; width:58px; height:58px; margin-top:-22px; border-radius:50%; background:#132838; color:#fff; box-shadow:0 0 0 5px #f2f5f3, 0 10px 22px rgba(19, 40, 56, .3); transition:transform 140ms ease; }
-  [data-resolved-theme='dark'] .mobile-tab-add-disc { background:#cddce0; color:#142027; box-shadow:0 0 0 5px #1e242a, 0 10px 24px rgba(0, 0, 0, .5); }
-  .mobile-tab-add:active .mobile-tab-add-disc { transform:scale(.94); }
   .mobile-tab-avatar { display:inline-flex; width:24px; height:24px; border-radius:50%; }
   .mobile-tab-avatar .avatar { width:24px; height:24px; margin:0; font-size:.7rem; }
   .mobile-tab-avatar .avatar :is(img, svg) { width:100%; height:100%; }
@@ -1063,7 +1059,7 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   /* The account menu opens as a sheet just above the bar. */
   .account-menu, [data-resolved-theme] .account-menu { top:auto !important; bottom:var(--tabbar-room); left:12px !important; right:12px; width:auto; max-height:calc(100dvh - var(--tabbar-room) - 24px - env(safe-area-inset-top)); }
 }
-@media (max-width: 800px) and (prefers-reduced-motion: reduce) { .mobile-tab-add-disc { transition:none; } }
+@media (max-width: 800px) and (prefers-reduced-motion: reduce) { .mobile-tabbar { transition:none; } }
 
 /* Menus dim the page behind them so the menu stands out (dropdowns inside a menu do not dim twice). */
 .menu-dismiss-backdrop, .filter-dismiss-backdrop, .book-menu-dismiss-backdrop { background:rgba(17, 33, 43, .22); }

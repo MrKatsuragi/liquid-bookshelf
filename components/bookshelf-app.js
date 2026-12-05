@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   ArrowDownAZ,
+  Bell,
   LoaderCircle,
   BookMarked,
   BookPlus,
@@ -27,8 +28,9 @@ import TesterTools from '@/components/tester-tools';
 import LibraryHighlights from '@/components/library-highlights';
 import { socialNoticeText } from '@/lib/social/messages';
 import { useLiveSocial } from '@/components/live-social';
-import { PreviewSocialPanel, SocialToolbar, usePreviewSocial } from '@/components/preview-social';
+import { PreviewSocialPanel, SocialToolbar, socialBadgeText, usePreviewSocial } from '@/components/preview-social';
 import { FRIENDSHIP_CHANGED_EVENT, MobileTabBar, SHELL_OPEN_EVENT } from '@/components/mobile-tab-bar';
+import { DiscoverPage } from '@/components/discover-page';
 import { LibrarySearch } from '@/components/library-search';
 import { TesterFab } from '@/components/tester-fab';
 import { DesktopChips, DesktopHeader, SideNav } from '@/components/desktop-shell';
@@ -196,6 +198,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const [arrangeMenuOpen, setArrangeMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsView, setSettingsView] = useState('main');
+  // Phones: the Discover tab shows its page in place of the library; Home brings the library back.
+  const [discoverOpen, setDiscoverOpen] = useState(false);
   const [profileFromSettings, setProfileFromSettings] = useState(false);
   const authWelcomeRef = useRef(null);
   const [books, setBooks] = useState([]);
@@ -3824,7 +3828,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
           <SideNav
             open={sideNavOpen}
             current={settingsOpen ? 'settings' : socialPanelKind === 'friends' ? 'friends' : 'home'}
-            onHome={() => { closeSettings(); if (social.state.panel) social.close(); setOpenMenuId(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            onHome={() => { setDiscoverOpen(false); closeSettings(); if (social.state.panel) social.close(); setOpenMenuId(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
             onFriends={social.active ? () => openSocialPage('friends') : null}
             friends={navFriends}
             renderAvatar={(person) => <SocialAvatar person={person} />}
@@ -3837,13 +3841,13 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             <div className="toolbar-group toolbar-left">
             {/* Phones: the logo where the menu was; it takes you to the top of the library (Settings
                 are on your profile page). */}
-            <Link href="/" className="toolbar-logo" aria-label="Liquid Bookshelf" data-tour="filters" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+            <Link href="/" className="toolbar-logo" aria-label="Liquid Bookshelf" data-tour="filters" onClick={() => { setDiscoverOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
               <span className="app-logo"><img src="/liquid-bookshelf-icon.png" alt="" /></span>
             </Link>
-            <LibrarySearch variant="mobile" {...searchProps} />
+            {!discoverOpen && <LibrarySearch variant="mobile" {...searchProps} />}
             {/* Phones: the filter sheet (sort, Read/Unread, ownership, kind, view) opens from the
                 button at the right end of the bar; a dot shows when a filter is on. */}
-            <div className="filter-popover-root arrange-popover-root" data-tour="arrange">
+            {!discoverOpen && <div className="filter-popover-root arrange-popover-root" data-tour="arrange">
               <button
                 type="button"
                 className={arrangeMenuOpen ? 'filter-menu-button arrange-menu-button active' : 'filter-menu-button arrange-menu-button'}
@@ -3867,7 +3871,21 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
                 />,
                 document.body,
               )}
-            </div>
+            </div>}
+            {/* Phones: the Inbox opens from the bell at the right end of the header. */}
+            {social.active && (
+              <button
+                type="button"
+                className="filter-menu-button toolbar-bell"
+                data-tour="tab-inbox"
+                aria-label={social.count > 0 ? t(social.count === 1 ? 'socialNotificationsOne' : 'socialNotifications', { count: social.count }) : t('socialInbox')}
+                title={t('socialInbox')}
+                onClick={() => openSocialPage('inbox')}
+              >
+                <Bell size={18} />
+                {social.count > 0 && <span className="social-count" aria-hidden="true">{socialBadgeText(social.count)}</span>}
+              </button>
+            )}
             </div>
             <div className="toolbar-group toolbar-center">
             <div className="toolbar-sort-wrapper" data-tour="sort">
@@ -3939,6 +3957,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             />
           )}
 
+          {discoverOpen ? (
+            <DiscoverPage t={t} books={books} dailyBook={dailyBook} onOpenBook={openBookDetail} onAddBook={openAddBook} />
+          ) : (<>
           <LibraryHighlights
             discoveryDemo={discoveryDemo}
             dailyBook={dailyBook}
@@ -4000,6 +4021,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
               <button type="button" className="soft-button" onClick={() => setBookLimit((limit) => limit + bookPageSize())}>{t('showMoreBooks', { count: visibleBooks.length - bookLimit })}</button>
             </div>
           )}
+          </>)}
           <footer className="app-footer">
             <a href="/terms" target="_blank" rel="noopener">{t('termsOfService')}</a>
             <a href="/privacy" target="_blank" rel="noopener">{t('privacyPolicy')}</a>
@@ -4012,10 +4034,15 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       {configured && session && hydrationState === 'ready' && !accountSetupPending && !selectionMode && (
         <MobileTabBar
           embedded={embedded}
-          current={settingsOpen ? 'settings' : ['friends', 'inbox'].includes(socialPanelKind) ? socialPanelKind : embedded ? (profilePath(username) && safeDecodePath(pathname) === profilePath(username) ? 'you' : null) : 'home'}
-          onHome={() => { setFilterMenuOpen(false); setArrangeMenuOpen(false); closeAccountMenu(); closeSettings(); setOpenMenuId(null); if (social.state.panel) social.close(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+          current={settingsOpen ? 'settings' : ['friends', 'inbox'].includes(socialPanelKind) ? socialPanelKind : embedded ? (profilePath(username) && safeDecodePath(pathname) === profilePath(username) ? 'you' : null) : discoverOpen ? 'discover' : 'home'}
+          onHome={() => { setDiscoverOpen(false); setFilterMenuOpen(false); setArrangeMenuOpen(false); closeAccountMenu(); closeSettings(); setOpenMenuId(null); if (social.state.panel) social.close(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+          onDiscover={() => {
+            setFilterMenuOpen(false); setArrangeMenuOpen(false); closeAccountMenu(); closeSettings(); setOpenMenuId(null);
+            if (social.state.panel) social.close();
+            setDiscoverOpen(true);
+            if (embedded) router.push('/'); else window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
           onFriends={social.active ? () => openSocialPage('friends') : null}
-          onInbox={social.active ? () => openSocialPage('inbox') : null}
           onAdd={() => { setArrangeMenuOpen(false); closeSettings(); if (social.state.panel) social.close(); openAddBook(); }}
           profileHref={profilePath(username)}
           // Already on your profile (say with Inbox open over it): the link has nowhere to go, so
@@ -4029,7 +4056,6 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           onAccount={() => { setFilterMenuOpen(false); setArrangeMenuOpen(false); setOpenMenuId(null); closeSettings(); setProfileFromSettings(false); setModal('profile'); }}
-          count={social.active ? social.count : 0}
           avatar={<Avatar email={session.user.email} src={profileImage} avatarId={profileAvatarId} username={username} />}
           t={t}
         />

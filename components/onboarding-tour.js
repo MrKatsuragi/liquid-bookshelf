@@ -38,9 +38,10 @@ export function OnboardingTour({ step, setStep, onSkip, onFinish, onTargetChange
         welcome,
         search,
         { target: 'arrange-menu', fallbackTarget: 'arrange', title: t('tourChipsTitle'), body: t('tourChips') },
-        ...(socialEnabled ? [{ target: 'tab-friends', title: t('tourFriendsTitle'), body: t('tourFriends') }] : []),
-        { target: 'tab-add', title: t('tourAddBookTitle'), body: t('tourAddBook') },
+        // The Inbox bell sits in the header; then the bottom bar from left to right.
         ...(socialEnabled ? [{ target: 'tab-inbox', title: t('tourInboxTitle'), body: t('tourInbox') }] : []),
+        { target: 'tab-add', title: t('tourAddBookTitle'), body: t('tourAddBook') },
+        ...(socialEnabled ? [{ target: 'tab-friends', title: t('tourFriendsTitle'), body: t('tourFriends') }] : []),
         { target: 'tab-profile', title: t('tourProfileTitle'), body: t('tourYou') },
         ...library,
         ...(socialEnabled ? [{ target: hasBooks ? 'book-card' : 'tab-friends', title: t('tourShareTitle'), body: t('tourShare') }] : []),

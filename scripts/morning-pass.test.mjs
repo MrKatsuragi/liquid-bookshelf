@@ -87,7 +87,7 @@ test('one search bar everywhere; profile menu matches the library menu', () => {
 
 test('phones: bottom bar on every signed-in page, profile pages open the app windows in place', () => {
   const bar = read('components/mobile-tab-bar.js'), page = read('app/(shell)/u/[username]/page.js');
-  assert.ok(bar.includes('className="mobile-tab mobile-tab-add"') && bar.includes('className="mobile-tab-avatar"'));
+  assert.ok(bar.includes('data-tour="tab-add" onClick={tap(onAdd)}') && bar.includes('className="mobile-tab-avatar"'));
   assert.ok(app.includes('{embedded && children}') && app.includes('<MobileTabBar'));
   // One app stays loaded across the library and profiles, so switching pages never reloads.
   const layout = read('app/(shell)/layout.js');
@@ -100,6 +100,16 @@ test('phones: bottom bar on every signed-in page, profile pages open the app win
   assert.ok(consistency.includes('@media (max-width: 800px) { .library-view.medium { grid-auto-rows: auto; } }'));
   assert.ok(consistency.includes('.profile-modal label.account-row-field { display:flex;'));
   assert.ok(consistency.includes('.profile-bio.is-open { display:block; overflow:visible; -webkit-line-clamp:unset; }'));
+});
+
+test('phones: glass bar is Home, Discover, Add, Friends, You and shrinks while scrolling down', () => {
+  const bar = read('components/mobile-tab-bar.js');
+  const order = ['tab-home', 'tab-discover', 'tab-add', 'tab-friends', 'tab-profile'].map((target) => bar.indexOf(`data-tour="${target}"`));
+  assert.ok(order.every((index, i) => index > 0 && (i === 0 || index > order[i - 1])), order.join());
+  assert.ok(bar.includes("className={small ? 'mobile-tabbar is-small' : 'mobile-tabbar'}") && bar.includes("{ passive: true }") && bar.includes('requestAnimationFrame'));
+  assert.ok(consistency.includes('.mobile-tabbar.is-small { left:max(50px, env(safe-area-inset-left)); right:max(50px, env(safe-area-inset-right)); height:46px;'));
+  assert.ok(consistency.includes('backdrop-filter:blur(20px) saturate(1.6);') && consistency.includes('{ .mobile-tabbar { transition:none; } }'));
+  assert.ok(app.includes("discoverOpen ? 'discover' : 'home'") && app.includes('<DiscoverPage t={t} books={books} dailyBook={dailyBook}'));
 });
 
 test('Settings page: three-way appearance switch, language dropdown, from the gear and the menu', () => {
