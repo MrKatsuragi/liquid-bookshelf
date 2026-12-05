@@ -5,7 +5,7 @@ import ConfirmDialog from '@/components/confirm-dialog';
 import { ratingFromPointer } from '@/lib/community/rating-pointer';
 import { summaryAfterRating } from '@/lib/community/model';
 import { memo, useCallback, useEffect, useId, useRef, useState } from 'react';
-import { BookOpen, Star, Send, Trash2 } from 'lucide-react';
+import { BookOpen, ChevronRight, Star, Send, Trash2 } from 'lucide-react';
 
 export default function BookCommunity({
   metadata,
@@ -24,6 +24,8 @@ export default function BookCommunity({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
+  // Comments show a preview of two until "See all" opens the whole list.
+  const [expanded, setExpanded] = useState(false);
   const lock = useRef(false);
   const list = useRef(null);
   const composer = useRef(null);
@@ -38,6 +40,7 @@ export default function BookCommunity({
     setRating(null);
     setBusy(false);
     setPendingDelete(null);
+    setExpanded(false);
     lock.current = false;
     if (!key) return () => controller.abort();
     if (communityMode === 'demo') {
@@ -89,6 +92,7 @@ export default function BookCommunity({
           }]
         }));
         setBody('');
+        setExpanded(true);
       }
       setMessage('');
       return;
@@ -142,6 +146,7 @@ export default function BookCommunity({
           }]
         }));
         setBody('');
+        setExpanded(true);
       }
     } catch {
       if (currentKey.current !== writingKey) return;
@@ -206,6 +211,13 @@ export default function BookCommunity({
     rating: value
   }), [communityMode, data?.available, rating, key]);
   const summary = data?.summary;
+  const comments = data?.comments || [];
+  // The API sends the newest 30; more exist when hasOlder is set.
+  const commentCount = data?.hasOlder ? `${comments.length}+` : comments.length;
+  const hasMore = comments.length > 2;
+  // Preview: friends' comments first, then the usual order. Hook for later (needs DB changes):
+  // rank by helpful likes here once comments carry them.
+  const shownComments = expanded || !hasMore ? comments : [...comments.filter(comment => comment.isFriend), ...comments.filter(comment => !comment.isFriend)].slice(0, 2);
   return <>
     <div className="book-details-column">
       {metadata}
@@ -236,15 +248,20 @@ export default function BookCommunity({
       </section>
     </div>
     <aside className="book-community" data-tour="detail-community" aria-label={t('communityLabel')} data-community-mode={communityMode}>
-      <h3>{t('communityCommentsTitle')}</h3>
+      <div className="community-heading">
+        <h3>{t('communityCommentsTitle')}{comments.length > 0 && ` · ${commentCount}`}</h3>
+        {hasMore && <button type="button" className="community-see-all" aria-expanded={expanded} onClick={() => setExpanded(open => !open)}>{expanded ? t('communityShowFewer') : t('communitySeeAll')} <ChevronRight size={15} /></button>}
+      </div>
       <p className="muted">{t('communityCommentsPublic')}</p>
       <div className="community-conversation" ref={list}>
-        {data?.comments?.map(comment => <article className={`community-message${comment.isOwn ? ' is-own' : comment.isFriend ? ' is-friend' : ''}`} key={comment.id}>
+        {shownComments.map(comment => <article className={`community-message${comment.isOwn ? ' is-own' : comment.isFriend ? ' is-friend' : ''}`} key={comment.id}>
+          {renderAvatar?.(comment.profile) || <span className="avatar fallback">{comment.profile.username[0]}</span>}
+          <div className="message-body">
           <header className="message-byline">
             <span className="message-identity">
-              {renderAvatar?.(comment.profile) || <span className="avatar fallback">{comment.profile.username[0]}</span>}
               <strong>{comment.profile.username}</strong>
               {comment.isFriend && <span className="friend-badge">{t('socialFriend')}</span>}
+              {/* Hook for later (needs DB changes): the commenter's own star rating goes here. */}
             </span>
             <span className="message-meta">
               <time dateTime={comment.created_at}>{new Date(comment.created_at).toLocaleString([], {
@@ -256,10 +273,13 @@ export default function BookCommunity({
               {comment.isOwn && <button type="button" className="comment-delete" aria-label={t('communityDeleteComment')} title={t('communityDeleteComment')} onClick={() => setPendingDelete(comment.id)}><Trash2 size={15} /></button>}
             </span>
           </header>
+          {/* Hooks for later (need DB changes): spoiler hiding wraps this text, and a "helpful" like row follows it. */}
           <p>{comment.body}</p>
+          </div>
         </article>)}
-        {data && !data.comments.length && <p className="community-empty">{t('communityStartConversation')}</p>}
+        {data && !comments.length && <p className="community-empty">{t('communityStartConversation')}</p>}
       </div>
+      {hasMore && !expanded && <button type="button" className="community-see-all-button" onClick={() => setExpanded(true)}>{t('communitySeeAllCount', { count: commentCount })}</button>}
       <div className="community-composer">
         {renderAvatar?.(viewerProfile || {
           username: t('communityYou')

@@ -32,9 +32,10 @@ test('the feed clips sideways without becoming a scroll box', () => {
   assert.ok(preview.includes('.library-highlights{max-width:100%;overflow-x:clip;overflow-y:visible}'));
 });
 
-test('Book Detail facts sit beside the cover and grow with it; Send is inside the comment box', () => {
-  assert.ok(consistency.includes('--detail-fact-size:clamp(15px, calc(var(--detail-cover-w) * .066), 23px)'));
-  assert.ok(consistency.includes('column-gap:clamp(var(--space-5), 1.1vw, var(--space-6));'));
+test('Book page: centred 150px cover, grouped Details list; Send is inside the comment box', () => {
+  assert.ok(consistency.includes('.book-detail .book-detail-hero .book-detail-cover .book-cover.large { width:150px; height:225px;'));
+  assert.ok(consistency.includes('.book-detail .detail-group { margin:0; overflow:hidden; border-radius:16px; background:var(--list-card); }'));
+  assert.ok(!consistency.includes('--detail-fact-size'), 'the old cover-beside-facts grid is gone');
   const book = read('app/book-experience.css');
   assert.ok(book.includes('.community-composer .community-send { position:absolute; right:5px; bottom:5px;'));
   assert.ok(book.includes('.community-composer-field textarea { padding-right:48px; }'));
@@ -131,7 +132,8 @@ test('location picks the app language: Türkiye Turkish, German-speaking countri
 });
 
 test('comments have their own ruled section; menus dim the page; the phone bar sits under menus', () => {
-  assert.ok(read('app/book-experience.css').includes(".book-detail .book-community > h3::after { content:''; flex:1 1 auto; height:1px;"));
+  // Comments heading: serif "Comments · N" with a muted See all (redesign), no ruled eyebrow.
+  assert.ok(consistency.includes('.book-detail :is(.detail-group-section > h3, .community-heading > h3) { margin:0; padding:22px 4px 8px; font:600 19px/1.2 var(--font-display);'));
   assert.ok(consistency.includes('.menu-dismiss-backdrop, .filter-dismiss-backdrop, .book-menu-dismiss-backdrop { background:rgba(29, 29, 29, .22); }'));
   assert.ok(consistency.includes('.mobile-tabbar { position:fixed; z-index:calc(var(--z-toolbar) - 2);'));
 });

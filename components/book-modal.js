@@ -10,13 +10,21 @@ import {
   CheckCircle2,
   ChevronLeft,
   Circle,
+  Ellipsis,
+  Handshake,
   Library,
+  NotebookPen,
+  PenLine,
   Pencil,
+  Plus,
+  ScanBarcode,
+  Search,
   Share2,
   Sparkles,
   Star,
   Tag,
   Trash2,
+  Undo2,
   Upload,
   UserRound,
   WandSparkles,
@@ -33,6 +41,7 @@ import { coverPickerCandidates, createLocalImagePreview, isBookLookupReady, loca
 import { Avatar, Cover } from '@/components/book-cover';
 import { Badges } from '@/components/book-card';
 import { foldSearchText as normalizeSearchText } from '@/lib/search-fold';
+import { selectedBookMetadata } from '@/lib/book-search/field-adapters';
 
 const searchLanguageOptions = [
   ['all', 'All Languages', 'All'],
@@ -61,6 +70,7 @@ export function BookModal({
   onShare,
   onToggleRead,
   onDelete,
+  onSetStatus,
   onAddToLibrary,
   notesStore,
   mode,
@@ -97,6 +107,10 @@ export function BookModal({
   const titleMissing = triedSave && !draft.title?.trim();
   const authorMissing = triedSave && !draft.author?.trim();
   const [scannerOpen, setScannerOpen] = useState(false);
+  // Add a book opens on a search page; a result or "Add by hand" opens the form. A draft that
+  // arrives filled in (Discover's Add to library) goes straight to the form.
+  const [addStep, setAddStep] = useState(() => (mode === 'add' && !draft.title ? 'search' : 'form'));
+  const [addQuery, setAddQuery] = useState('');
   const [identifierMessage, setIdentifierMessage] = useState('');
   const identifierLookupAbortRef = useRef(null);
   const lastScannedIdentifierRef = useRef('');
@@ -211,6 +225,7 @@ export function BookModal({
     if (lastScannedIdentifierRef.current === scanKey) return;
     lastScannedIdentifierRef.current = scanKey;
     setScannerOpen(false);
+    setAddStep('form');
     setBookLookup(detected.value);
     setSuggestionsOpen(false);
     setDraft((current) => ({
@@ -286,23 +301,99 @@ export function BookModal({
                 </div>
   );
   const externalRating = mode === 'view' ? <ExternalRating isbn={draft.isbn} t={t} /> : null;
-  // Title and author live in the header; the body shows the cover, facts and one row of actions.
-  const detailValues = [[t('publisher'), draft.publisher], [t('language'), draft.language ? localizeBookLanguageLabel(draft.language, t) : ''], [t('year'), draft.publication_year],
+  // Book page: cover, title, "Author · Year" and chips centred over the cover's blurred colours,
+  // then the actions (read + share, lend/return + note) and a grouped Details list.
+  const detailValues = [[t('lentTo'), draft.status === 'lent' ? draft.lent_to : ''], [t('publisher'), draft.publisher], [t('language'), draft.language ? localizeBookLanguageLabel(draft.language, t) : ''], [t('year'), draft.publication_year],
     [t('series'), draft.series ? [draft.series, draft.issue_number && `#${draft.issue_number}`].filter(Boolean).join(' ') : ''], ['ISBN', draft.isbn]].filter(([, value]) => value);
-  const detailMetadata = <div className="book-detail-metadata">
+  const hasNotes = Boolean(notesStore && draft.id);
+  // Lend for an owned copy, Returned for a lent one; borrowed and suggested books have neither.
+  const lendAction = !onSetStatus ? null : draft.status === 'lent' ? { status: 'owned', icon: <Undo2 size={16} />, label: t('markReturned') }
+    : draft.status === 'owned' ? { status: 'lent', icon: <Handshake size={16} />, label: t('markLent') } : null;
+  const detailRef = useRef(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  function openNotes() {
+    const notes = detailRef.current?.querySelector('.book-notes textarea');
+    notes?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    notes?.focus({ preventScroll: true });
+  }
+  const detailMetadata = <div className="book-detail-hero">
         <div className="book-detail-cover"><Cover book={coverPreviewBook} clothTitle={clothTitle} large priority full /></div>
+        <h2 className="book-detail-title">{draft.title}</h2>
+        {(draft.author || draft.publication_year) && <p className="book-detail-byline">{[draft.author, draft.publication_year].filter(Boolean).join(' · ')}</p>}
         <Badges detail book={{ ...draft, tags: draft.tags.map(name => ({ id: name, name })) }} t={t} />
-        <dl className="detail-values">{detailValues.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-        <div className="detail-actions" data-tour="detail-actions">{onAddToLibrary && <button type="button" className="soft-button detail-edit detail-add" onClick={onAddToLibrary}><BookPlus size={16} /> {t('addToLibrary')}</button>}{!readOnly && <button type="button" className="soft-button detail-edit" onClick={onEditMode}><Pencil size={16} /> {t('edit')}</button>}{onShare && <button type="button" className="soft-button detail-share" onClick={onShare}><Share2 size={16} /> {t('socialShare')}</button>}{onToggleRead && <button type="button" className="soft-button detail-read" aria-pressed={Boolean(draft.is_read)} onClick={onToggleRead}>{draft.is_read ? <Circle size={16} /> : <CheckCircle2 size={16} />} {draft.is_read ? t('markUnread') : t('markRead')}</button>}{onDelete && <button type="button" className="soft-button detail-delete danger" onClick={onDelete}><Trash2 size={16} /> {t('delete')}</button>}</div>
+        <div className="detail-actions" data-tour="detail-actions">
+          {(onAddToLibrary || onToggleRead || onShare) && <div className="detail-action-row">
+            {onAddToLibrary && <button type="button" className="detail-primary detail-add" onClick={onAddToLibrary}><BookPlus size={16} /> {t('addToLibrary')}</button>}
+            {onToggleRead && <button type="button" className="detail-primary detail-read" aria-pressed={Boolean(draft.is_read)} onClick={onToggleRead}>{draft.is_read ? <Circle size={16} /> : <CheckCircle2 size={16} />} {draft.is_read ? t('markUnread') : t('markRead')}</button>}
+            {onShare && <button type="button" className="detail-square detail-share" onClick={onShare} aria-label={t('socialShare')} title={t('socialShare')}><Share2 size={18} /></button>}
+          </div>}
+          {(lendAction || hasNotes) && <div className="detail-action-row">
+            {lendAction && <button type="button" className="detail-outline detail-lend" onClick={() => onSetStatus(lendAction.status)}>{lendAction.icon} {lendAction.label}</button>}
+            {hasNotes && <button type="button" className="detail-outline detail-note" onClick={openNotes}><NotebookPen size={16} /> {t('bookNote')}</button>}
+          </div>}
+        </div>
+        {detailValues.length > 0 && <section className="detail-group-section" aria-labelledby="detail-group-title">
+          <h3 id="detail-group-title">{t('bookDetailsTitle')}</h3>
+          <dl className="detail-group">{detailValues.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+        </section>}
+        {/* TODO "Friends who own it": needs a lookup of friends' libraries by canonical key; no cheap client data for it yet. */}
       </div>;
+  const coverGlow = coverPreviewBook.cover_url;
 
   if (mode === 'view') return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={draft.title}
     onPointerDown={handleBackdropInteraction} onPointerUp={event => { if (event.target === event.currentTarget) event.stopPropagation(); }} onPointerCancel={clearBackdropInteraction} onClick={handleBackdropInteraction}>
-    <section className="book-modal glass book-detail" onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
-      <div className="modal-header detail-featured-header"><SlidingTitle title={draft.title} author={draft.author} /><button type="button" className="icon-button soft" onClick={dismissOnce} aria-label={t('close')}><X size={18} /></button></div>
-      <div className="modal-layout book-experience-layout">{readOnly ? <><div className="book-details-column">{detailMetadata}{externalRating}</div>{onAddToLibrary ? <aside className="preview-recommendation-note detail-about"><h3>{t('aboutThisBook')}</h3><p>{draft.description || t('noDescription')}</p></aside> : <aside className="preview-recommendation-note"><h3>{t('socialSuggestionTitle')}</h3><p>{t('socialSuggestionBody')}</p><p>{t('socialSuggestionFooter')}</p></aside>}</> : <BookCommunity metadata={detailMetadata} ratingExtra={externalRating} notes={notesStore && draft.id ? <BookNotes key={draft.id} bookId={draft.id} store={notesStore} t={t} /> : null} t={t} communityMode={communityMode} entity={communityEntity} viewerProfile={viewerProfile} renderAvatar={profile => <Avatar username={profile.username} avatarId={profile.avatarId} src={profile.avatarUrl} />} />}</div>
+    <section ref={detailRef} className={`book-modal glass book-detail${coverGlow ? ' has-cover-glow' : ''}`} onPointerDown={event => { event.stopPropagation(); if (!event.target.closest?.('.detail-more')) setMoreOpen(false); }} onClick={event => event.stopPropagation()}>
+      {/* The cover's colours, blurred as an image layer (no backdrop-filter), fading into the page. */}
+      {coverGlow && <div className="detail-cover-glow" aria-hidden="true" style={{ backgroundImage: `url(${JSON.stringify(coverGlow)})` }} />}
+      <div className="detail-topbar">
+        <button type="button" className="detail-round" onClick={dismissOnce} aria-label={t('close')} title={t('close')}><X size={20} /></button>
+        {(onEditMode || onDelete) && <div className="detail-more" onKeyDown={event => { if (event.key === 'Escape' && moreOpen) { event.stopPropagation(); setMoreOpen(false); } }}>
+          <button type="button" className="detail-round" aria-haspopup="menu" aria-expanded={moreOpen} aria-label={t('bookMoreActions')} title={t('bookMoreActions')} onClick={() => setMoreOpen(open => !open)}><Ellipsis size={20} /></button>
+          {moreOpen && <div className="detail-more-menu" role="menu">
+            {onEditMode && <button type="button" role="menuitem" onClick={() => { setMoreOpen(false); onEditMode(); }}><Pencil size={16} /> {t('edit')}</button>}
+            {onDelete && <button type="button" role="menuitem" className="detail-delete danger" onClick={() => { setMoreOpen(false); onDelete(); }}><Trash2 size={16} /> {t('delete')}</button>}
+          </div>}
+        </div>}
+      </div>
+      <div className="modal-layout book-experience-layout">{readOnly ? <><div className="book-details-column">{detailMetadata}{externalRating}</div>{onAddToLibrary ? <aside className="preview-recommendation-note detail-about"><h3>{t('aboutThisBook')}</h3><p>{draft.description || t('noDescription')}</p></aside> : <aside className="preview-recommendation-note"><h3>{t('socialSuggestionTitle')}</h3><p>{t('socialSuggestionBody')}</p><p>{t('socialSuggestionFooter')}</p></aside>}</> : <BookCommunity metadata={detailMetadata} ratingExtra={externalRating} notes={hasNotes ? <BookNotes key={draft.id} bookId={draft.id} store={notesStore} t={t} /> : null} t={t} communityMode={communityMode} entity={communityEntity} viewerProfile={viewerProfile} renderAvatar={profile => <Avatar username={profile.username} avatarId={profile.avatarId} src={profile.avatarUrl} />} />}</div>
     </section>
   </div>;
+
+  // Add a book, step one: one search over every provider (the app's lookup pipeline), shown as a
+  // grouped list; tapping a result fills the form with it.
+  const addQueryReady = isBookLookupReady(detectIdentifier(addQuery));
+  if (mode === 'add' && addStep === 'search') return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={t('addBookTitle')} data-interaction-debug="add-backdrop"
+    onPointerDown={handleBackdropInteraction} onPointerUp={event => { if (event.target === event.currentTarget) event.stopPropagation(); }} onPointerCancel={clearBackdropInteraction} onClick={handleBackdropInteraction}>
+    <section className="book-modal glass book-add-search" data-interaction-debug="add-dialog" onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
+      <div className="add-search-head"><h2>{t('addBookTitle')}</h2><button type="button" className="detail-round" onClick={dismissOnce} aria-label={t('close')} title={t('close')}><X size={20} /></button></div>
+      <div className="add-search-field" role="search">
+        <Search size={18} aria-hidden="true" />
+        <input type="search" value={addQuery} enterKeyHint="search" autoComplete="off" aria-label={t('searchBooks')} placeholder={t('addBookSearchPlaceholder')}
+          onChange={event => { setAddQuery(event.target.value); setBookLookup(event.target.value); setSuggestionsOpen(true); }}
+          onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }} />
+        <button type="button" className="add-search-scan" aria-label={t('scanBarcode')} title={t('scanBarcode')} onClick={() => { lastScannedIdentifierRef.current = ''; setScannerOpen(!scannerOpen); }}><ScanBarcode size={20} /></button>
+      </div>
+      {scannerOpen && <BarcodeScanner onDetected={handleScannedIdentifier} onClose={() => setScannerOpen(false)} t={t} />}
+      {onSearchLanguageChange && <div className="add-search-languages" role="group" aria-label={t('bookSearchLanguage')}>
+        {searchLanguageDropdownOptions.map(option => <button type="button" key={option.value} aria-pressed={searchLanguage === option.value} onClick={() => onSearchLanguageChange(option.value)}>{option.label}</button>)}
+      </div>}
+      {addQueryReady && (lookupLoading ? <p className="add-search-status" role="status">{t('fieldSearching')}</p>
+        : suggestions.length === 0 ? <p className="add-search-status" role="status">{t('fieldNoMatches')}</p>
+        : <section className="add-search-results" aria-labelledby="add-results-title">
+          <h3 id="add-results-title">{t('addBookResults', { count: suggestions.length })}</h3>
+          <ul className="add-result-list">{suggestions.map((book, index) => {
+            const found = selectedBookMetadata(book);
+            return <li key={book.id || index}><button type="button" className="add-result" aria-label={t('addBookPick', { title: found.title })} onClick={() => { onSelectSuggestion(book); setAddStep('form'); }}>
+              <span className="add-result-cover"><Cover book={{ ...book, cover_url: found.cover_url }} /></span>
+              <span className="add-result-copy"><strong>{found.title}</strong><small>{[found.author, found.publication_year].filter(Boolean).join(' · ')}</small></span>
+              <span className="add-result-plus" aria-hidden="true"><Plus size={16} /></span>
+            </button></li>;
+          })}</ul>
+        </section>)}
+      <button type="button" className="add-by-hand" onClick={() => setAddStep('form')}><PenLine size={16} /> {t('addBookByHand')}</button>
+    </section>
+  </div>;
+  const editorBack = mode === 'add' ? () => setAddStep('search') : onBack;
 
   return (
     <div
@@ -332,7 +423,7 @@ export function BookModal({
         onPointerDown={(event) => event.stopPropagation()}
       >
         <div className="modal-header editor-header">
-          {onBack && <button type="button" className="icon-button soft editor-back" onClick={onBack} aria-label={t('back')} title={t('back')}><ChevronLeft size={18} /></button>}
+          {editorBack && <button type="button" className="icon-button soft editor-back" onClick={editorBack} aria-label={t('back')} title={t('back')}><ChevronLeft size={18} /></button>}
           <h2>{mode === 'add' ? t('addBook') : t('editBook')}</h2>
           <button type="button" className="icon-button soft" onClick={dismissOnce} title={t('close')}>
             <X size={18} />
@@ -499,33 +590,6 @@ export function BookModal({
       </form>
     </div>
   );
-}
-
-// One-line "Title – Author" header. When it doesn't fit, it slides slowly to the end and back,
-// pausing at both ends (CSS keyframes in book-experience.css); reduced motion shows an ellipsis.
-function SlidingTitle({ title, author }) {
-  const frameRef = useRef(null);
-  const textRef = useRef(null);
-  useEffect(() => {
-    const frame = frameRef.current, text = textRef.current;
-    if (!frame || !text || typeof ResizeObserver === 'undefined') return undefined;
-    const measure = () => {
-      // scrollWidth includes the span's 22px end padding (see .sliding-title in CSS): a title
-      // that only reaches into the padding still fits and doesn't slide.
-      const travel = Math.ceil(text.scrollWidth - frame.clientWidth);
-      frame.classList.toggle('is-sliding', travel > 22);
-      frame.style.setProperty('--slide-travel', `${Math.max(0, travel)}px`);
-      // About 28px per second each way, plus the pauses at both ends.
-      frame.style.setProperty('--slide-duration', `${(2 * Math.max(0, travel)) / 28 + 4}s`);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(frame);
-    return () => observer.disconnect();
-  }, [title, author]);
-  return <h2 ref={frameRef} className="sliding-title" title={author ? `${title} – ${author}` : title}>
-    <span ref={textRef}>{title}{author && <span className="sliding-title-author"> – {author}</span>}</span>
-  </h2>;
 }
 
 // Private notes for one of the reader's own books, loaded only when the book is opened and
