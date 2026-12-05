@@ -2804,6 +2804,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     setOpenMenuId(null);
     showNotice(status === 'lent' ? t('bookMarkedLent') : t('bookStatusUpdated'), 'success');
     updateBookInState(book.id, { status, lent_to: null, updated_at: versions?.[0]?.updated_at || book.updated_at });
+    // An open Book page shows the new state (its Lend / Returned button).
+    setDraft((current) => (current.id === book.id ? { ...current, status, lent_to: '' } : current));
   }
 
   // Flips at once (the chip on a card is tapped often); a failed save flips it back.
@@ -2922,6 +2924,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
           : book,
       ),
     );
+    setDraft((current) => (lendingRequest.books.some((lentBook) => lentBook.id === current.id) ? { ...current, status: 'lent', lent_to: name } : current));
     setLendingRequest(null);
   }
 
@@ -4177,6 +4180,10 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             if (!await updateReadStatus(original, !original.is_read)) setDraft(current => ({ ...current, is_read: original.is_read }));
           }}
           onDelete={draft.preview_suggested || draft.external ? undefined : () => deleteBook(draft.id)}
+          onSetStatus={draft.preview_suggested || draft.external ? undefined : (status) => {
+            const original = books.find(book => book.id === draft.id);
+            if (original) updateBookStatus(original, status);
+          }}
           notesStore={draft.preview_suggested || draft.external ? null : notesStore}
           communityMode={social.active && !social.live ? 'demo' : 'live'}
           onShare={social.active && !draft.external ? () => social.open({ kind: 'share', book: draft }) : undefined}

@@ -53,15 +53,6 @@
 .community-composer-field textarea { padding-right:48px; }
 .community-composer .community-send { position:absolute; right:5px; bottom:5px; width:32px; height:32px; min-height:0; padding:0; border-radius:var(--radius-sm); }
 .community-status,.community-empty { font-size: var(--text-sm); line-height:1.6; color:#707070; }
-.book-detail-cover { position:relative; width:220px; margin:0 auto var(--space-7); }
-.book-detail-cover .book-cover.large { width:220px; }
-.detail-edit { position:absolute; display:flex; align-items:center; gap:var(--space-2); right:8px; top:8px; min-height:40px; padding:var(--space-3) var(--space-5); border:1px solid rgba(255,255,255,.4); border-radius:var(--radius-md); background:rgba(29, 29, 29,.82); color:#fff; backdrop-filter:blur(8px); }
-.book-detail-metadata > h2,.detail-author { text-align:center; overflow-wrap:anywhere; }
-.book-detail-metadata > h2 { font-family: var(--font-display); margin-bottom:var(--space-3); }
-.book-detail-metadata > .badges { justify-content:center; }
-.detail-values { display:grid; gap:0; margin:var(--space-7) 0 0; }
-.detail-values > div { display:grid; grid-template-columns:110px minmax(0,1fr); gap:var(--space-4); padding:var(--space-4) 0; border-bottom:1px solid rgba(98, 98, 98,.13); }
-.detail-values dt { color:#7c7c7c; font-size: var(--text-xs); }.detail-values dd { margin:0; overflow-wrap:anywhere; font-size: var(--text-sm); }
 [data-resolved-theme='dark'] .book-community { background:#2d2d2d; border-color:#484848; }
 [data-resolved-theme='dark'] .community-message p { background:#3d3d3d; }
 [data-resolved-theme='dark'] .community-composer textarea,[data-resolved-theme='dark'] .field-suggestions { background:#2d2d2d; border-color:#565656; }
@@ -72,7 +63,6 @@
  .book-experience-layout { grid-template-columns:minmax(0,1fr); gap:var(--space-8); }
  .book-community { padding:var(--space-6); }.book-experience-layout .selected-book-editor { grid-template-columns:88px minmax(0,1fr); }
  .book-experience-layout .editable-cover .book-cover.large { width:88px; }
- .book-detail-cover,.book-detail-cover .book-cover.large { width:180px; }
  .community-conversation { max-height:280px; }
  .community-composer > .avatar { display:none; }
 }
@@ -145,12 +135,6 @@
    the largest 2:3 box that fits in it, so a shorter window gives a smaller cover, not a
    scrollbar. Right column: comments above personal notes, which take about a third of it. */
 @media(min-width:701px) {
- .book-detail .book-details-column { display:flex; flex-direction:column; gap:var(--app-space); overflow:hidden; }
- .book-detail .book-details-column > .book-detail-metadata { flex:1 1 auto; min-height:0; grid-template-rows:auto minmax(0,1fr) auto; }
- .book-detail .book-details-column > :not(.book-detail-metadata) { flex:none; }
- .book-detail .book-detail-metadata > .book-detail-cover { align-self:stretch; min-height:0; container-type:size; }
- .book-detail .book-detail-metadata .book-detail-cover .book-cover.large { width:min(100cqw,100cqh * 2 / 3); }
- .book-detail .book-detail-metadata > .detail-values { min-height:0; overflow-y:auto; }
  .book-detail .book-notes { flex:0 0 33%; min-height:150px; }
 }
 .book-notes { display:flex; flex-direction:column; gap:var(--space-3); margin-top:var(--space-6); padding-top:var(--space-6); border-top:1px solid color-mix(in srgb,currentColor 12%,transparent); }
@@ -168,8 +152,6 @@
 /* Comments panel: header on top, list takes the free space, composer pinned at the bottom. */
 /* Comments get their own section: a ruled heading like the profile page, then the note that
    they are public to signed-in readers. */
-.book-detail .book-community > h3 { display:flex; align-items:center; gap:var(--space-5); margin:0 0 var(--space-2); font-size: var(--text-xs); font-weight:700; letter-spacing:.12em; text-transform:uppercase; opacity:.85; }
-.book-detail .book-community > h3::after { content:''; flex:1 1 auto; height:1px; background:currentColor; opacity:.25; }
 .book-detail .book-community > .muted { margin:0 0 var(--space-5); font-size: var(--text-sm); }
 .book-detail .community-conversation { display:flex; flex-direction:column; gap:var(--space-6); }
 .book-detail .community-conversation .community-empty { margin:auto; text-align:center; }

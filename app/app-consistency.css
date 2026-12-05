@@ -80,7 +80,6 @@
 :is(.book-modal, .profile-modal) .modal-header > div { min-width: 0; }
 /* Same title as the Add Book bar everywhere (Friends, Inbox, Book Detail). */
 .social-panel .social-heading h2,
-.book-detail .detail-featured-header h2 { margin: 0; font-family: var(--font-display); font-size: clamp(1.15rem, 2vw, 1.35rem); font-weight: 700; line-height: 1.25; }
 /* Sticky selection bar: solid, so scrolled cards never show through it. A transparent spacer
    fills the 7px gap up to the toolbar, so a tap there can't open or select the card behind. */
 .bulk-bar.glass, [data-resolved-theme] .bulk-bar.glass { background: var(--app-panel-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -282,18 +281,6 @@
 .search-filter .search-clear { flex: 0 0 auto; display: grid; place-items: center; width: 30px; height: 30px; margin-right: calc(var(--space-1) * -1); padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; opacity: .7; cursor: pointer; }
 .search-filter .search-clear:hover, .search-filter .search-clear:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
 @media (pointer: coarse) { .search-filter .search-clear { width: 36px; height: 36px; } }
-/* Book Detail: "Title – Author" on one line; a title too long for it slides (see .is-sliding). */
-.book-detail .detail-featured-header .sliding-title { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; overflow-wrap: normal; }
-/* The trailing padding is the width of the right-edge fade, so at the end of its slide the
-   last letters stop clear of the fade (and the close button) instead of under it. */
-.sliding-title > span { display: inline-block; padding-right: var(--space-8); }
-/* Not the small uppercase eyebrow that .modal-header span gives other headers. */
-.modal-header .sliding-title span { color: inherit; font-size: inherit; font-weight: inherit; text-transform: none; }
-.modal-header .sliding-title .sliding-title-author { font-weight: 500; color: #5a5a5a; }
-[data-resolved-theme='dark'] .modal-header .sliding-title .sliding-title-author { color: #c3c3c3; }
-.sliding-title.is-sliding { mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); }
-.sliding-title.is-sliding > span { animation: sliding-title var(--slide-duration) ease-in-out infinite; }
-@keyframes sliding-title { 0%, 18% { transform: translateX(0); } 50%, 68% { transform: translateX(calc(-1 * var(--slide-travel))); } 100% { transform: translateX(0); } }
 :is(.book-modal, .profile-modal) .modal-header h2 { overflow-wrap: anywhere; }
 :is(.modal-header, .social-heading) .icon-button {
   flex: 0 0 44px;
@@ -570,21 +557,6 @@
 
 /* Compact cards and tutorial clones use the same cover, text and action placements. */
 :is(.library-view, .tour-target-clone) .book-card.medium .book-info { min-height:0; }
-@media(min-width:601px) {
- /* Book Detail: a large cover beside the facts, then one row of actions. */
- /* The cover is as large as the panel height allows, so the column has no empty band above the rating. */
- /* The facts sit right beside the cover and grow with it (one size variable for both), never below 15px. */
- .book-detail-metadata { --detail-cover-w:clamp(9rem,min(64%,calc((min(760px,var(--app-panel-height)) - 250px) * .66)),22rem); --detail-fact-size:clamp(15px, calc(var(--detail-cover-w) * .066), 23px); display:grid; grid-template-columns:var(--detail-cover-w) minmax(0,1fr); grid-template-rows:auto 1fr auto; align-items:start; column-gap:clamp(var(--space-5), 1.1vw, var(--space-6)); row-gap:var(--space-4); }
- .book-detail-metadata > .book-detail-cover { grid-column:1; grid-row:1/span 2; width:100%; margin:0; }
- .book-detail-metadata .book-detail-cover .book-cover.large { width:100%; }
- .book-detail-metadata > :is(.badges,.detail-values) { grid-column:2; margin:0; min-width:0; text-align:left; }
- .book-detail-metadata > .badges { justify-content:flex-start; }
- .book-detail-metadata .detail-values > div { grid-template-columns:minmax(76px, 5.2em) minmax(0,1fr); padding:.65em 0; font-size:var(--detail-fact-size); }
- .book-detail-metadata .detail-values :is(dt, dd) { font-size:inherit; }
- .book-detail-metadata .detail-values dt { font-size:.9em; }
- .book-detail-metadata > .detail-actions { grid-column:1/-1; grid-row:3; display:flex; flex-wrap:nowrap; gap:var(--space-3); margin:var(--space-2) 0 0; }
- .book-detail-metadata > .detail-actions button { flex:1 1 0; min-width:0; min-height:44px; justify-content:center; white-space:nowrap; }
-}
 /* Compact popovers stay attached to their triggers, including the avatar on phones. */
 .account-menu { --app-menu-width:clamp(17rem,22vw,21rem); bottom:auto; max-height:min(65dvh,calc(100dvh - var(--app-menu-top,80px) - 12px)); }
 .dropdown-view-menu { --app-menu-width:10rem; }
@@ -1479,6 +1451,115 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   [data-resolved-theme] .menu-popover button:last-child { border-bottom-left-radius:16px; border-bottom-right-radius:16px; }
 }
 
+/* ===== Redesign: Book page (Book Detail view) and Add a book =====================================
+   Phone first; computers keep the two columns (book left, comments right). The cover's colours are
+   a blurred background IMAGE layer (filter, never backdrop-filter) that fades into the page about
+   55% down; light mode uses a lighter, softer version. Colours: iOS black palette (--list-*). */
+.book-modal:is(.book-detail, .book-add-search) { --app-panel-surface:var(--list-page); position:relative; color:var(--list-text); }
+.book-detail .detail-cover-glow { position:absolute; inset:0 0 auto; z-index:0; height:520px; background-size:cover; background-position:center; filter:blur(36px) brightness(1.15) saturate(1.1); transform:scale(1.3); opacity:.55; pointer-events:none; -webkit-mask-image:linear-gradient(#000 55%, transparent); mask-image:linear-gradient(#000 55%, transparent); }
+[data-resolved-theme='dark'] .book-detail .detail-cover-glow { filter:blur(36px) brightness(.55) saturate(1.2); opacity:.9; }
+.book-detail > :not(.detail-cover-glow) { position:relative; z-index:1; }
+.book-detail .detail-topbar { position:sticky; top:0; z-index:3; display:flex; flex:none; align-items:center; justify-content:space-between; padding:10px 0 6px; }
+.detail-round { display:grid; flex:none; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:50%; background:rgba(255, 255, 255, .55); box-shadow:inset 0 0 0 1px rgba(0, 0, 0, .05); color:var(--list-text); }
+[data-resolved-theme='dark'] .detail-round { background:rgba(0, 0, 0, .2); box-shadow:inset 0 0 0 1px rgba(255, 255, 255, .15); color:#fff; }
+.book-add-search .detail-round, [data-resolved-theme='dark'] .book-add-search .detail-round { background:var(--list-card); box-shadow:inset 0 0 0 1px var(--list-sep); color:var(--list-text); }
+.detail-more { position:relative; }
+.detail-more-menu { position:absolute; top:calc(100% + 6px); right:0; z-index:4; display:grid; min-width:190px; overflow:hidden; border-radius:16px; background:var(--list-card); box-shadow:0 10px 30px rgba(0, 0, 0, .25); }
+.detail-more-menu button { position:relative; display:flex; align-items:center; gap:12px; min-height:48px; padding:0 16px; border:0; background:transparent; color:var(--list-text); font-size:15px; font-weight:500; text-align:left; }
+.detail-more-menu button + button::before { content:''; position:absolute; top:0; left:44px; right:0; height:1px; background:linear-gradient(90deg, var(--list-sep), var(--list-sep) 70%, transparent); }
+.detail-more-menu button:is(:hover, :focus-visible) { background:color-mix(in srgb, var(--list-card), var(--list-text) 6%); }
+.detail-more-menu .danger { color:#9a3324; }
+[data-resolved-theme='dark'] .detail-more-menu .danger { color:#f4a690; }
+/* Centred cover, serif title, "Author · Year", chips. */
+.book-detail .book-detail-hero { display:grid; justify-items:center; min-width:0; text-align:center; }
+.book-detail .book-detail-hero .book-detail-cover { width:150px; margin:4px 0 14px; }
+.book-detail .book-detail-hero .book-detail-cover .book-cover.large { width:150px; height:225px; border-radius:4px; box-shadow:0 12px 28px rgba(0, 0, 0, .5); }
+.book-detail .book-detail-title { margin:0; padding:0 8px; font:600 26px/1.15 var(--font-display); overflow-wrap:anywhere; text-wrap:balance; }
+.book-detail .book-detail-byline { margin:4px 0 10px; color:var(--list-muted); font-size:15px; }
+.book-detail .book-detail-hero > .badges { justify-content:center; margin:0 0 16px; }
+/* Buttons: primary (read/unread, add) + square share; then outlined lend/return + note. */
+.book-detail .detail-actions { display:grid; gap:8px; width:100%; margin:0; }
+.book-detail .detail-action-row { display:flex; gap:8px; }
+.book-detail .detail-actions button { display:inline-flex; flex:1 1 0; align-items:center; justify-content:center; gap:6px; min-width:0; min-height:44px; margin:0; padding:0 16px; border:0; border-radius:12px; background:transparent; box-shadow:inset 0 0 0 1px var(--list-outline); color:var(--list-text); font-size:14px; font-weight:600; white-space:nowrap; }
+.book-detail .detail-actions .detail-primary { background:#000; box-shadow:none; color:#fff; }
+[data-resolved-theme='dark'] .book-detail .detail-actions .detail-primary { background:#fff; color:#000; }
+.book-detail .detail-actions .detail-square { flex:0 0 48px; padding:0; }
+/* Details: a grouped soft list, label left and value right. */
+.book-detail .detail-group-section { width:100%; text-align:left; }
+.book-detail :is(.detail-group-section > h3, .community-heading > h3) { margin:0; padding:22px 4px 8px; font:600 19px/1.2 var(--font-display); letter-spacing:0; text-transform:none; opacity:1; }
+.book-detail .detail-group { margin:0; overflow:hidden; border-radius:16px; background:var(--list-card); }
+.book-detail .detail-group > div { position:relative; display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:48px; padding:10px 14px; }
+.book-detail .detail-group > div + div::before { content:''; position:absolute; top:0; left:14px; right:0; height:1px; background:linear-gradient(90deg, var(--list-sep), var(--list-sep) 70%, transparent); }
+.book-detail .detail-group dt { flex:none; color:var(--list-text); font-size:15px; }
+.book-detail .detail-group dd { min-width:0; margin:0; color:var(--list-muted); font-size:15px; text-align:right; overflow-wrap:anywhere; }
+/* Comments: heading with "See all", a preview of two cards, then the full-width "See all N". */
+.book-detail .book-community, [data-resolved-theme='dark'] .book-detail .book-community { margin:0; padding:0; border:0; background:transparent; }
+.book-detail .community-heading { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+.book-detail .community-see-all { display:inline-flex; align-items:center; gap:2px; padding:0; border:0; background:transparent; color:var(--list-muted); font-size:13px; font-weight:600; }
+.book-detail .book-community > .muted { margin:0 4px 10px; color:var(--list-muted); font-size:12.5px; }
+.book-detail .community-conversation { display:grid; align-content:start; gap:10px; }
+.book-detail .community-message, .book-detail .community-message.is-own { display:grid; grid-template-columns:32px minmax(0, 1fr); align-items:start; gap:10px; padding:12px; border-radius:16px; background:var(--list-card); font-size:14px; }
+.book-detail .community-message > .avatar { width:32px; height:32px; }
+.book-detail .community-message .message-body { min-width:0; }
+.book-detail .community-message .message-byline, .book-detail .community-message.is-own .message-byline, .book-detail .community-message.is-own .message-identity { flex-direction:row; text-align:left; }
+.book-detail .community-message .message-identity { gap:6px; max-width:none; }
+.book-detail .community-message .message-identity strong { font-size:14px; }
+.book-detail .community-message time { color:var(--list-muted); }
+.book-detail .community-message .friend-badge { padding:1px 6px; border-radius:999px; background:rgba(74, 144, 216, .15); color:#245f9e; font-size:10.5px; font-weight:600; }
+[data-resolved-theme='dark'] .book-detail .community-message .friend-badge { color:#8ec0ee; }
+.book-detail .community-message p, .book-detail .community-message.is-own p, [data-resolved-theme='dark'] .book-detail .community-message p { width:auto; max-width:none; margin:3px 0 0; padding:0; border-radius:0; background:transparent; color:inherit; white-space:pre-wrap; overflow-wrap:anywhere; }
+.book-detail .community-see-all-button { width:100%; min-height:44px; margin:10px 0 0; border:0; border-radius:12px; background:transparent; box-shadow:inset 0 0 0 1px var(--list-outline); color:var(--list-text); font-size:14px; font-weight:600; }
+/* Commenter's stars (gold fill over muted outline), spoiler blur (a filter on the text, no
+   backdrop-filter), the "helpful" toggle and the composer's spoiler checkbox. */
+.book-detail .comment-stars { position:relative; display:inline-block; flex:none; margin-left:auto; color:color-mix(in srgb, var(--list-muted) 40%, transparent); font-size:12px; letter-spacing:1px; line-height:1; white-space:nowrap; }
+.book-detail .comment-stars-fill { position:absolute; inset:0 auto 0 0; overflow:hidden; color:#e3a857; }
+.book-detail .community-message .message-identity { flex:1 1 auto; }
+.book-detail .comment-spoiler { position:relative; display:block; width:100%; margin:3px 0 0; padding:0; border:0; background:transparent; color:inherit; font:inherit; text-align:left; }
+.book-detail .comment-spoiler-text { display:block; filter:blur(5px); user-select:none; white-space:pre-wrap; overflow-wrap:anywhere; }
+.book-detail .comment-spoiler-label { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; gap:6px; font-size:12.5px; font-weight:600; }
+.book-detail .comment-helpful { display:inline-flex; align-items:center; gap:5px; min-height:32px; margin:4px 0 -6px; padding:0; border:0; background:transparent; color:var(--list-muted); font-size:12px; }
+.book-detail .comment-helpful[aria-pressed='true'] { color:#c4554a; }
+.book-detail .comment-helpful:disabled { opacity:.7; }
+.book-detail .community-composer-foot { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:6px; }
+.book-detail .community-spoiler-toggle { display:inline-flex; align-items:center; gap:8px; min-height:32px; color:var(--list-muted); font-size:13px; }
+.book-detail .community-spoiler-toggle input { width:18px; height:18px; margin:0; accent-color:var(--list-text); }
+@media (max-width: 600px) {
+  .book-modal.book-detail { padding:0 16px 16px; }
+  .book-detail .community-conversation { max-height:none; }
+}
+@media (min-width: 601px) {
+  .book-modal.book-detail { padding-top:0; }
+}
+/* Add a book: big serif title, pill search with the scan button inside, language chips, one grouped list. */
+.book-modal.book-add-search { display:flex; flex-direction:column; gap:14px; width:min(560px, 100%); }
+.add-search-head { display:flex; align-items:center; gap:10px; padding-top:6px; }
+.add-search-head h2 { flex:1; margin:0; font:600 32px/1.05 var(--font-display); }
+.add-search-field { display:flex; flex:none; align-items:center; gap:8px; height:44px; padding:0 4px 0 14px; border-radius:999px; background:var(--list-card); box-shadow:inset 0 0 0 1px var(--list-sep); color:var(--list-muted); }
+.add-search-field:focus-within { box-shadow:inset 0 0 0 2px var(--list-outline); }
+.add-search-field input, .add-search-field input:focus { flex:1; min-width:0; height:100%; padding:0; border:0; outline:0; box-shadow:none; background:transparent; color:var(--list-text); font-size:16px; }
+.add-search-field input::-webkit-search-cancel-button { display:none; }
+.add-search-scan { display:grid; flex:none; place-items:center; width:36px; height:36px; padding:0; border:0; border-radius:50%; background:transparent; color:var(--list-text); }
+.add-search-languages { display:flex; flex:none; gap:6px; overflow-x:auto; scrollbar-width:none; }
+.add-search-languages button { flex:none; min-height:32px; padding:0 13px; border:0; border-radius:999px; background:transparent; box-shadow:inset 0 0 0 1px var(--list-outline); color:var(--list-muted); font-size:13px; font-weight:500; }
+.add-search-languages button[aria-pressed='true'] { background:#000; box-shadow:none; color:#fff; }
+[data-resolved-theme='dark'] .add-search-languages button[aria-pressed='true'] { background:#fff; color:#000; }
+.add-search-status { margin:0; padding:0 4px; color:var(--list-muted); font-size:14px; }
+.add-search-results > h3 { margin:0; padding:4px 4px 8px; font:600 19px/1.2 var(--font-display); }
+.add-result-list { margin:0; padding:0; overflow:hidden; list-style:none; border-radius:16px; background:var(--list-card); }
+.add-result-list > li { position:relative; }
+.add-result-list > li + li::before { content:''; position:absolute; top:0; left:62px; right:0; height:1px; background:linear-gradient(90deg, var(--list-sep), var(--list-sep) 70%, transparent); }
+.add-result { display:flex; align-items:center; gap:12px; width:100%; min-height:52px; padding:10px 14px; border:0; border-radius:0; background:transparent; color:var(--list-text); text-align:left; }
+.add-result:is(:hover, :focus-visible) { background:color-mix(in srgb, var(--list-card), var(--list-text) 6%); }
+.add-result-cover { flex:0 0 36px; width:36px; height:54px; overflow:hidden; border-radius:3px; background:var(--list-tile); box-shadow:0 1px 3px rgba(0, 0, 0, .25); }
+.add-result-cover .book-cover { width:100%; height:100%; margin:0; border-radius:0; }
+.add-result-cover .book-cover img { width:100%; height:100%; object-fit:cover; }
+.add-result-copy { display:grid; flex:1; gap:2px; min-width:0; }
+.add-result-copy strong { overflow:hidden; font-size:15px; font-weight:500; text-overflow:ellipsis; white-space:nowrap; }
+.add-result-copy small { overflow:hidden; color:var(--list-muted); font-size:12.5px; text-overflow:ellipsis; white-space:nowrap; }
+.add-result-plus { display:grid; flex:none; place-items:center; width:30px; height:30px; border-radius:50%; background:#000; color:#fff; }
+[data-resolved-theme='dark'] .add-result-plus { background:#fff; color:#000; }
+.add-by-hand { display:flex; flex:none; align-items:center; justify-content:center; gap:6px; width:100%; min-height:44px; margin-top:2px; border:0; border-radius:12px; background:transparent; box-shadow:inset 0 0 0 1px var(--list-outline); color:var(--list-text); font-size:14px; font-weight:600; }
+/* ===== End redesign: Book page and Add a book ===== */
 /* Phone Home (redesign): "Library" title, filter chips, Recently added / Suggested rows, then a
    three-column cover grid with read / lent / borrowed marks on the covers. Computers keep their own
    header and grid. */
