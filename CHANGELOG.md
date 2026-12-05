@@ -4,6 +4,42 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
+## v4.2.0 — Phone Redesign
+
+### Added
+
+- A bar at the bottom of phones: Home, Discover, Add, Friends and You; the Inbox
+  opens from the bell at the top.
+- Discover: Today's Pick and rows of books to find (Open Library), in the
+  language you choose; books on your shelf carry an "On shelf" tag, every book
+  opens a book page, and the search at the top adds books.
+- Friends page: your friends as pictures, Lent and borrowed, and invite links
+  that make whoever opens them your friend (valid for 14 days).
+- Comments: spoiler warnings, helpful marks, the commenter's stars, friends
+  first.
+- Notes open on their own page; every See all opens its own page.
+
+### Changed
+
+- New look on phones: black dark mode, Newsreader headings and Public Sans text,
+  soft grouped lists in Settings and the Inbox.
+- Home: Library title, filter chips, Recently added and Suggested by friends rows
+  that fold away, Grid as soft cards and List as shelf-spine rows.
+- A new book page and Add a book; Mark as read / unread on the main button.
+- Profiles share one layout; up to 64 favourites.
+- The barcode scanner uses the back camera at full HD, keeps focusing and starts
+  at 2× zoom where the phone allows it.
+- Text boxes no longer zoom the page on iPhone; menus open with short
+  animations; the page stays still behind a book's menu, which you can drag down
+  to close.
+- English buttons and labels use sentence case.
+
+### Security
+
+- cross-spawn 7.1.2 (eslint) fixes the critical and two high audit findings.
+
+---
+
 ## v4.1.1 — Speed & Security
 
 ### Changed
