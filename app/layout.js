@@ -10,6 +10,10 @@ import { Newsreader, Public_Sans } from 'next/font/google';
 const displayFont = Newsreader({ subsets: ['latin', 'latin-ext'], axes: ['opsz'], style: ['normal', 'italic'], variable: '--font-newsreader', display: 'swap' });
 const uiFont = Public_Sans({ subsets: ['latin', 'latin-ext'], variable: '--font-public-sans', display: 'swap' });
 
+// Pages may draw behind the iPhone status bar and home indicator; layouts already pad with
+// env(safe-area-inset-*), which is only non-zero with viewport-fit=cover.
+export const viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover' };
+
 export const metadata = {
   title: 'Liquid Bookshelf',
   description: 'A private personal library powered by Supabase.',
