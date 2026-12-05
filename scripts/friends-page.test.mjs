@@ -22,7 +22,7 @@ test('Friends page: avatar row, Lent and borrowed row, Invite card, no friend re
 test('sent requests moved to the Inbox; incoming requests stay there', () => {
   // A row at the top of the Inbox that opens the list.
   const sent = social.indexOf('social-sent-requests'), incoming = social.indexOf("panel.kind === 'inbox' && shownRequests.length > 0");
-  assert.ok(has(social, "panel.kind==='inbox'&&social.live&&state.sentRequests.length>0&&<detailsclassName=\"social-sectionsocial-requestssocial-sent-requests\">"));
+  assert.ok(has(social, "panel.kind==='inbox'&&social.live&&state.sentRequests.length>0&&<detailsclassName=\"social-sectionsocial-requestssocial-sent-requests\"open={wideInbox||undefined}>"));
   assert.ok(sent > 0 && incoming > sent, 'sent requests come first');
   assert.ok(has(social, "panel.kind==='inbox'&&shownRequests.length>0"));
 });

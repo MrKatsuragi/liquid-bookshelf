@@ -12,7 +12,7 @@ import { socialBadgeText } from '@/components/preview-social';
 export function DeskSidebar({ search, places, shelves, friends = [], renderAvatar, profileHref, onAdd, onSettings, me, t }) {
   const place = (id, Icon, label, onClick, extra = null) => (
     <button type="button" className={places.current === id ? 'desk-nav-item is-current' : 'desk-nav-item'} aria-current={places.current === id ? 'page' : undefined} onClick={onClick} data-tour={`desk-${id}`}>
-      <Icon size={18} aria-hidden="true" /><span>{label}</span>{extra}
+      <Icon size={20} aria-hidden="true" /><span>{label}</span>{extra}
     </button>
   );
   const shelfIcon = { all: BookOpen, unread: BookMarked, lent: ArrowRight, borrowed: ArrowLeft };
@@ -31,7 +31,7 @@ export function DeskSidebar({ search, places, shelves, friends = [], renderAvata
         <nav className="desk-nav">
           {shelves.map((shelf) => {
             const Icon = shelfIcon[shelf.id] || BookOpen;
-            return <button key={shelf.id} type="button" className={shelf.active ? 'desk-nav-item is-current' : 'desk-nav-item'} aria-pressed={shelf.active} onClick={shelf.onChoose}><Icon size={18} aria-hidden="true" /><span>{shelf.label}</span><small>{shelf.count}</small></button>;
+            return <button key={shelf.id} type="button" className={shelf.active ? 'desk-nav-item is-current' : 'desk-nav-item'} aria-pressed={shelf.active} onClick={shelf.onChoose}><Icon size={20} aria-hidden="true" /><span>{shelf.label}</span><small>{shelf.count}</small></button>;
           })}
         </nav>
         {friends.length > 0 && <>
@@ -45,13 +45,13 @@ export function DeskSidebar({ search, places, shelves, friends = [], renderAvata
           </nav>
         </>}
       </div>
-      <button type="button" className="desk-add-button" onClick={onAdd} data-tour="add-book"><Plus size={18} aria-hidden="true" /><span>{t('addBook')}</span></button>
+      <button type="button" className="desk-add-button" onClick={onAdd} data-tour="add-book"><Plus size={20} aria-hidden="true" /><span>{t('addBook')}</span></button>
       {/* You: your picture and name at the very bottom; Settings beside them. */}
       <div className={places.current === 'you' ? 'desk-me is-current' : 'desk-me'}>
         {places.youHref
           ? <Link href={places.youHref} className="desk-me-link" data-tour="profile" title={t('viewProfile')}>{me.avatar}<span><strong>{me.name}</strong><small>{t('viewProfile')}</small></span></Link>
           : <button type="button" className="desk-me-link" data-tour="profile" onClick={places.onYou}>{me.avatar}<span><strong>{me.name}</strong><small>{t('profile')}</small></span></button>}
-        <button type="button" className="desk-settings-button" onClick={onSettings} aria-label={t('settingsTitle')} title={t('settingsTitle')}><Settings size={18} aria-hidden="true" /></button>
+        <button type="button" className="desk-settings-button" onClick={onSettings} aria-label={t('settingsTitle')} title={t('settingsTitle')}><Settings size={20} aria-hidden="true" /></button>
       </div>
     </aside>
   );

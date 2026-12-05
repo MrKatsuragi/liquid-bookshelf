@@ -44,3 +44,11 @@ test('computers: you (picture and name) at the bottom of the sidebar; pages use 
   assert.ok(css.includes('grid-template-areas:"hero hero" "head actions" "about stats";'), 'profile beside the sidebar');
   assert.ok(css.includes('.inbox-mail { display:grid; flex:1; grid-template-columns:clamp(300px, 26vw, 420px) minmax(0, 1fr); min-height:0; }'));
 });
+
+test('computers: Settings has its own section list; the sidebar search has a / shortcut', () => {
+  const menu = read('components/account-menu.js'), search = read('components/library-search.js');
+  assert.ok(menu.includes('<nav className="settings-nav"') && menu.includes("const [section, setSection] = useState('settings');"));
+  assert.ok(css.includes('.settings-backdrop .account-menu-page > [data-settings-section]:not(.is-current) { display:none; }'));
+  assert.ok(css.includes('.settings-nav { display:none; }'), 'phones list every section');
+  assert.ok(search.includes("if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;") && search.includes('<kbd className="library-search-key"'));
+});

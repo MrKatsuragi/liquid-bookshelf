@@ -11,6 +11,8 @@ import {
   Globe2,
   ArrowUpRight,
   Shield,
+  MessageSquare,
+  Settings2,
   LockKeyhole,
   LogOut,
   Monitor,
@@ -106,6 +108,9 @@ export function AccountMenu({
   // The menu (computers, from the toolbar picture) and the Settings page share these rows;
   // the page is a full screen on phones and a panel on computers.
   const page = variant === 'page';
+  // Settings page on computers: a list of sections on the left; only the chosen one shows.
+  const [section, setSection] = useState('settings');
+  const shown = (id) => (section === id ? ' is-current' : '');
   const frame = (children) => page ? (
     <div className="modal-backdrop settings-backdrop" onClick={(event) => { if (event.target === event.currentTarget) onClose?.(); }}>
       <section className="settings-page" role="dialog" aria-modal="true" aria-labelledby="settings-title" data-interaction-debug="settings-page">
@@ -146,8 +151,26 @@ export function AccountMenu({
     <>
       {/* Settings page: the first group is you (opens Profile & Account); your profile page is
           the You tab. The menu keeps the picture block; there your picture opens your profile page. */}
+      {page && (
+        <nav className="settings-nav" aria-label={t('settingsTitle')}>
+          <button type="button" className="settings-nav-me" onClick={onEditProfile}>
+            <Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} />
+            <span><strong>{username || t('profile')}</strong><small>{t('profileAndAccount')}</small></span>
+            <ChevronRight size={16} aria-hidden="true" />
+          </button>
+          {[
+            ['settings', Settings2, t('menuSettings')],
+            ...(onOpenTesterTools ? [['admin', Shield, t('menuAdmin')]] : []),
+            ['feedback', MessageSquare, t('feedbackMenuLabel')],
+            ['legal', FileText, t('legalMenuLabel')],
+            ['account', LogOut, t('menuAccount')],
+          ].map(([id, Icon, label]) => (
+            <button key={id} type="button" className={section === id ? 'settings-nav-item is-current' : 'settings-nav-item'} aria-current={section === id ? 'page' : undefined} onClick={() => setSection(id)}><Icon size={18} aria-hidden="true" />{label}</button>
+          ))}
+        </nav>
+      )}
       {page ? (
-        <div className="account-menu-section account-profile-group">
+        <div className="account-menu-section account-profile-group" data-settings-section="profile">
           <button type="button" className="account-menu-row account-profile-row" onClick={onEditProfile}>
             <Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} />
             <span className="account-profile-text"><strong>{username || t('profile')}</strong><small>{t('profileAndAccount')}</small></span>
@@ -162,7 +185,7 @@ export function AccountMenu({
           {profilePath(username) ? <Link href={profilePath(username)}>{t('viewProfile')}</Link> : <button type="button" onClick={onEditProfile}>{t('editYourProfile')}</button>}
         </div>
       </div>}
-      <div className="account-menu-section">
+      <div className={`account-menu-section${shown('settings')}`} data-settings-section="settings">
         <span className="menu-section-label">{t('menuSettings')}</span>
         {!page && <button type="button" className="account-menu-row" onClick={onEditProfile} role="menuitem">
           <span><UserRound size={16} /> {t('profileAndAccount')}</span>
@@ -195,7 +218,7 @@ export function AccountMenu({
       {/* Testers and the owner only: the round Tester tools button on or off; the owner also gets
           the admin page. */}
       {onOpenTesterTools && (
-        <div className="account-menu-section">
+        <div className={`account-menu-section${shown('admin')}`} data-settings-section="admin">
           <span className="menu-section-label">{t('menuAdmin')}</span>
           {onToggleTesterButton && (
             <div className="account-menu-row account-setting-row">
@@ -211,13 +234,13 @@ export function AccountMenu({
           )}
         </div>
       )}
-      <FeedbackMenu onOpenFeedback={onOpenFeedback} t={t} />
+      <div className={`settings-section-wrap${shown('feedback')}`} data-settings-section="feedback"><FeedbackMenu onOpenFeedback={onOpenFeedback} t={t} /></div>
       {/* Always within reach, however long the library is. */}
-      <div className="account-menu-section"><span className="menu-section-label">{t('legalMenuLabel')}</span>
+      <div className={`account-menu-section${shown('legal')}`} data-settings-section="legal"><span className="menu-section-label">{t('legalMenuLabel')}</span>
         <a className="account-menu-row" role="menuitem" href="/terms" target="_blank" rel="noopener"><span><FileText size={16} /> {t('termsOfService')}</span></a>
         <a className="account-menu-row" role="menuitem" href="/privacy" target="_blank" rel="noopener"><span><LockKeyhole size={16} /> {t('privacyPolicy')}</span></a>
       </div>
-      <div className="account-menu-section danger-section">
+      <div className={`account-menu-section danger-section${shown('account')}`} data-settings-section="account">
         <span className="menu-section-label">{t('menuAccount')}</span>
         <button type="button" className="account-menu-row danger" onClick={onSignOut} role="menuitem">
           <span><LogOut size={16} /> {t('signOut')}</span>

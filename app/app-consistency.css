@@ -1190,35 +1190,41 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .home-tools { display:none; }
 @media (min-width: 801px) {
   /* Both grow a little on big screens (1440p and up) so the page keeps its proportions. */
-  :root { --desk-side-w:clamp(248px, 12vw, 320px); --desk-panel-w:clamp(400px, 24vw, 560px); }
+  :root { --desk-side-w:clamp(272px, 14vw, 340px); --desk-panel-w:clamp(400px, 24vw, 560px); }
   .has-desk { width:auto; max-width:none; margin:0 0 0 var(--desk-side-w); padding:28px clamp(24px, 3vw, 40px) 48px; }
   .has-desk .toolbar-dock { display:none; }
   .has-desk .bulk-bar { top:12px; }
   .app-embedded.has-desk { padding:0; }
   /* The sidebar: brand, search, five places, shelves, friends, then Add a book and Settings. */
-  .desk-sidebar { position:fixed; z-index:1605; inset:0 auto 0 0; display:flex; flex-direction:column; gap:6px; box-sizing:border-box; width:var(--desk-side-w); padding:18px 14px 16px; background:#fff; box-shadow:inset -1px 0 var(--list-sep); color:var(--list-text); }
+  .desk-sidebar { position:fixed; z-index:1605; inset:0 auto 0 0; display:flex; flex-direction:column; gap:6px; box-sizing:border-box; width:var(--desk-side-w); padding:20px 16px 16px; background:#fff; box-shadow:inset -1px 0 var(--list-sep); color:var(--list-text); }
   [data-resolved-theme='dark'] .desk-sidebar { background:#0f0f10; }
-  .desk-brand { display:flex; align-items:center; gap:10px; margin:2px 4px 12px; color:inherit; font:600 17px/1.2 var(--font-display); text-decoration:none; }
-  .desk-brand .app-logo { width:32px; height:32px; flex:none; }
+  .desk-brand { display:flex; align-items:center; gap:12px; margin:2px 6px 16px; color:inherit; font:600 20px/1.2 var(--font-display); text-decoration:none; }
+  .desk-brand .app-logo { width:36px; height:36px; flex:none; }
   .desk-brand .app-logo img { width:100%; height:100%; border-radius:8px; }
   .desk-sidebar-search { margin-bottom:8px; }
-  .desk-sidebar-search .library-search-desktop { display:block; position:relative; }
-  .desk-sidebar-search .library-search-box { display:flex; align-items:center; gap:8px; height:36px; padding:0 10px; border:0; border-radius:10px; background:var(--list-tile); }
-  .desk-sidebar-search .library-search-box input { flex:1; min-width:0; border:0; background:transparent; color:inherit; font-size:14px; outline:0; }
+  /* Search like the mockup: magnifier, "Search your library", the / key; a quiet ring on focus. */
+  .desk-sidebar-search .library-search-desktop { display:block; position:relative; height:auto; border-radius:12px; }
+  .desk-sidebar-search .library-search-desktop:focus-within { border-radius:12px; box-shadow:0 0 0 2px color-mix(in srgb, var(--list-text) 22%, transparent); }
+  .desk-sidebar-search .library-search-box { display:flex; align-items:center; gap:10px; height:42px; min-height:0; padding:0 10px 0 12px; border:0; border-radius:12px; background:var(--list-tile); color:var(--list-muted); box-shadow:none; }
+  .desk-sidebar-search .library-search-box input { flex:1; min-width:0; height:auto; min-height:0; margin:0; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; color:var(--list-text); font:400 15px/1.2 var(--font-ui); outline:0; }
+  .desk-sidebar-search .library-search-box input::placeholder { color:var(--list-muted); opacity:1; }
+  .desk-sidebar-search .library-search-box input:focus { box-shadow:none; outline:0; }
+  .library-search-key { display:grid; place-items:center; min-width:22px; height:22px; padding:0 6px; box-sizing:border-box; border-radius:6px; background:color-mix(in srgb, var(--list-text) 10%, transparent); color:var(--list-muted); font:500 12px var(--font-ui); }
+  .desk-sidebar-search .search-clear { width:24px; height:24px; min-height:0; padding:0; }
   .desk-sidebar-search .library-search-submit { display:none; }
   .desk-sidebar-search .library-search-suggestions { left:0; right:auto; width:340px; }
   .desk-nav { display:grid; gap:2px; }
-  .desk-nav-item { display:flex; align-items:center; gap:12px; box-sizing:border-box; width:100%; min-height:34px; padding:0 10px; border:0; border-radius:8px; background:transparent; color:var(--list-muted); font:500 14px/1.2 var(--font-ui); text-align:left; text-decoration:none; cursor:pointer; }
+  .desk-nav-item { display:flex; align-items:center; gap:14px; box-sizing:border-box; width:100%; min-height:42px; padding:0 12px; border:0; border-radius:10px; background:transparent; color:var(--list-muted); font:500 15px/1.2 var(--font-ui); text-align:left; text-decoration:none; cursor:pointer; }
   .desk-nav-item span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .desk-nav-item:hover { background:color-mix(in srgb, var(--list-text) 6%, transparent); color:var(--list-text); }
   .desk-nav-item.is-current { background:var(--list-tile); color:var(--list-text); }
-  .desk-nav-item small { margin-left:auto; color:var(--list-muted); font-size:12px; font-variant-numeric:tabular-nums; }
+  .desk-nav-item small { margin-left:auto; color:var(--list-muted); font-size:13px; font-variant-numeric:tabular-nums; }
   .desk-nav-count { display:grid; place-items:center; min-width:18px; height:18px; margin-left:auto; padding:0 5px; box-sizing:border-box; border-radius:9px; background:#d0604f; color:#fff; font-size:11px; font-weight:700; }
-  .desk-friend .avatar { flex:0 0 22px; width:22px; height:22px; margin:0; font-size:10px; }
+  .desk-friend .avatar { flex:0 0 26px; width:26px; height:26px; margin:0; font-size:11px; }
   .desk-friend .avatar :is(img, svg) { width:100%; height:100%; }
   .desk-sidebar-scroll { flex:1 1 auto; min-height:0; overflow-y:auto; scrollbar-width:thin; }
-  .desk-sidebar-label { margin:14px 10px 4px; color:var(--list-muted); font-size:12px; font-weight:600; }
-  .desk-add-button { display:flex; flex:none; margin-top:8px; align-items:center; justify-content:center; gap:8px; height:40px; border:0; border-radius:10px; background:var(--list-text); color:var(--list-page); font:600 14px var(--font-ui); cursor:pointer; }
+  .desk-sidebar-label { margin:18px 12px 6px; color:var(--list-muted); font-size:13px; font-weight:600; }
+  .desk-add-button { display:flex; flex:none; margin-top:8px; align-items:center; justify-content:center; gap:8px; height:46px; border:0; border-radius:12px; background:var(--list-text); color:var(--list-page); font:600 15px var(--font-ui); cursor:pointer; }
   .desk-settings-button { display:grid; place-items:center; flex:none; width:40px; height:40px; border:0; border-radius:10px; background:transparent; color:var(--list-muted); cursor:pointer; }
   .desk-settings-button:hover { background:var(--list-tile); color:var(--list-text); }
   /* You, at the very bottom: picture and name, Settings beside them. */
@@ -1226,14 +1232,28 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   .desk-me.is-current { background:var(--list-tile); }
   .desk-me-link { display:flex; flex:1; align-items:center; gap:10px; min-width:0; padding:4px; border:0; border-radius:10px; background:transparent; color:inherit; font:inherit; text-align:left; text-decoration:none; cursor:pointer; }
   .desk-me-link:hover { background:color-mix(in srgb, var(--list-text) 6%, transparent); }
-  .desk-me-link .avatar { flex:0 0 40px; width:40px; height:40px; margin:0; }
+  .desk-me-link .avatar { flex:0 0 44px; width:44px; height:44px; margin:0; }
   .desk-me-link .avatar :is(img, svg) { width:100%; height:100%; }
   .desk-me-link > span { display:grid; min-width:0; }
-  .desk-me-link strong { overflow:hidden; font-size:14px; text-overflow:ellipsis; white-space:nowrap; }
+  .desk-me-link strong { overflow:hidden; font-size:15px; text-overflow:ellipsis; white-space:nowrap; }
   .desk-me-link small { color:var(--list-muted); font-size:12px; }
-  /* Settings: the groups sit side by side when the screen is wide. */
-  .settings-backdrop .account-menu.account-menu-page { grid-template-columns:repeat(auto-fill, minmax(max(min(100%, 460px), calc((100% - 32px) / 2)), 1fr)); column-gap:32px; align-items:start; }
-  .settings-backdrop .account-menu.account-menu-page > :first-child { grid-column:1 / -1; }
+  /* Settings: a second sidebar of sections; only the chosen section shows beside it. */
+  .settings-backdrop .account-menu.account-menu-page { grid-template-columns:clamp(240px, 18vw, 320px) minmax(0, 820px); grid-auto-flow:row dense; column-gap:clamp(32px, 4vw, 72px); align-items:start; align-content:start; }
+  .settings-backdrop .account-menu-page > *, .settings-backdrop .account-menu-page > .settings-section-wrap > * { grid-column:2; }
+  .settings-backdrop .account-menu-page > .settings-nav { display:grid; grid-column:1; grid-row:1 / span 8; position:sticky; top:0; gap:4px; }
+  .settings-backdrop .account-menu-page > [data-settings-section]:not(.is-current) { display:none; }
+  .settings-backdrop .account-menu-page > [data-settings-section] .menu-section-label { padding-top:0; font-size:26px; }
+  .settings-nav-me { display:flex; align-items:center; gap:12px; margin-bottom:12px; padding:12px; border:0; border-radius:16px; background:var(--list-card); color:var(--list-text); font:inherit; text-align:left; cursor:pointer; }
+  .settings-nav-me .avatar { flex:0 0 48px; width:48px; height:48px; margin:0; }
+  .settings-nav-me .avatar :is(img, svg) { width:100%; height:100%; }
+  .settings-nav-me > span { display:grid; flex:1; min-width:0; }
+  .settings-nav-me strong { overflow:hidden; font-size:16px; text-overflow:ellipsis; white-space:nowrap; }
+  .settings-nav-me small { color:var(--list-muted); font-size:13px; }
+  .settings-nav-me > svg { color:var(--list-muted); }
+  .settings-nav-item { display:flex; align-items:center; gap:14px; min-height:46px; padding:0 14px; border:0; border-radius:12px; background:transparent; color:var(--list-muted); font:500 16px var(--font-ui); text-align:left; cursor:pointer; }
+  .settings-nav-item:hover { background:color-mix(in srgb, var(--list-text) 6%, transparent); color:var(--list-text); }
+  .settings-nav-item.is-current { background:var(--list-tile); color:var(--list-text); }
+  .settings-backdrop .account-menu-page .account-menu-section > .account-menu-row { min-height:60px; font-size:16px; }
   /* A book: a panel on the right, the library stays usable and scrollable beside it. */
   .modal-backdrop:has(> .book-detail) { inset:0 0 0 auto; width:var(--desk-panel-w); padding:0; background:none; -webkit-backdrop-filter:none; backdrop-filter:none; pointer-events:none; }
   .modal-backdrop > .book-modal.book-detail { pointer-events:auto; width:100%; max-width:none; height:100dvh; max-height:none; margin:0; padding:0 22px 22px; border:0; border-radius:0; box-shadow:inset 1px 0 var(--list-sep); background:var(--list-page); overflow-y:auto; overscroll-behavior:contain; }
@@ -1704,6 +1724,10 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .social-sent-requests .social-friend > .social-row-actions { grid-column:2; padding-left:0; }
 .social-sent-requests .social-row-actions > button { min-height:36px; padding:0 var(--space-5); }
 .social-panel.is-inbox .social-inbox.is-empty { min-height:min(40vh, 360px); }
+/* Settings section list: computers only; phones and the menu list every section. */
+.settings-nav { display:none; }
+.settings-section-wrap { display:contents; }
+
 /* The Inbox in two panes (Mail): phones see through both panes and show every item in full;
    computers get a list pane and a reading pane, each scrolling on its own, filling the screen. */
 .inbox-mail, .inbox-pane-list, .inbox-pane-detail { display:contents; }
@@ -1749,7 +1773,8 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   .inbox-pane-detail .social-requests .social-friend { display:flex; flex-wrap:wrap; align-items:center; gap:16px; max-width:720px; padding:24px; border-radius:18px; background:var(--list-card); }
   .inbox-pane-detail .social-requests .social-friend .avatar { width:56px; height:56px; }
   .inbox-pane-detail .social-requests .social-friend { justify-content:flex-start; }
-  .inbox-pane-detail .social-request-text { flex:1; margin:0; font-size:17px; }
+  .inbox-pane-detail .social-requests .social-friend > :first-child { flex:none; width:auto; }
+  .inbox-pane-detail .social-request-text { flex:1; margin:0; font-size:17px; text-align:left; }
   .inbox-pane-detail .social-requests .social-friend .social-row-actions { flex-basis:100%; margin:0; }
 }
 .social-heading-qr { flex:none; width:44px; min-width:44px; height:44px; border-radius:50%; }
@@ -2006,4 +2031,38 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   :where(h1, h2, h3, h4),
   .dropdown-section-label,
   .filter-sheet-group h3 { font-weight:600; }
+}
+
+/* Empty Inbox: two things to do instead of a blank page. */
+.inbox-empty-actions { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; width:100%; max-width:640px; margin-top:20px; }
+.inbox-action { display:grid; justify-items:start; gap:6px; padding:18px; border:0; border-radius:16px; background:var(--list-card); color:var(--list-text); font:inherit; text-align:left; cursor:pointer; }
+.inbox-action:hover { background:color-mix(in srgb, var(--list-card), var(--list-text) 6%); }
+.inbox-action strong { font-size:16px; }
+.inbox-action span { color:var(--list-muted); font-size:13px; line-height:1.4; }
+
+/* Computers: Friends at a size that suits a big screen (bigger pictures, Lent and borrowed as a
+   cover grid that runs down the page), and Sent requests open in the Inbox's list pane. */
+@media (min-width: 801px) {
+  .social-panel:is(.is-friends, .is-inbox) .social-heading h2 { font-size:clamp(34px, 2.4vw, 44px); }
+  .social-panel.is-friends .social-content-grid { gap:clamp(24px, 2vw, 36px); }
+  .social-panel.is-friends .social-search .search-filter { height:52px; max-width:720px; font-size:16px; }
+  .social-friend-avatars > h3, .social-shelf-head h3 { font-size:clamp(22px, 1.6vw, 28px); }
+  .social-avatar-row { gap:clamp(20px, 2vw, 32px); margin:0; padding:var(--space-5) 0 0; overflow:visible; flex-wrap:wrap; }
+  .social-avatar-item, .social-avatar-link { width:clamp(92px, 7vw, 128px); }
+  .social-avatar-link .avatar, .social-avatar-add { width:clamp(88px, 6.5vw, 120px); height:clamp(88px, 6.5vw, 120px); font-size:32px; }
+  .social-avatar-link small { max-width:100%; font-size:15px; }
+  .social-shelf-strip { display:grid; grid-template-columns:repeat(auto-fill, minmax(clamp(132px, 8.5vw, 200px), 1fr)); gap:28px 20px; margin:0; padding:0; overflow:visible; }
+  .social-shelf-card { width:auto; }
+  .social-shelf-card .book-cover { width:100%; height:auto; aspect-ratio:2 / 3; }
+  .social-shelf-card strong { font-size:15px; }
+  .social-shelf-card small { font-size:13px; }
+  .social-shelf-head .social-see-all { display:none; }
+  .social-invite-card { max-width:880px; padding:22px 24px; font-size:15px; }
+  /* Inbox list pane: Sent requests as a list under its own heading, always open. */
+  .inbox-pane-list > .social-sent-requests { margin-top:auto; padding-top:8px; }
+  .inbox-pane-list > .social-sent-requests > summary { pointer-events:none; background:transparent; padding:0 12px; min-height:36px; }
+  .inbox-pane-list > .social-sent-requests > summary > svg:last-child { display:none; }
+  .inbox-pane-list .social-sent-requests .social-friend { border-radius:12px; }
+  .inbox-pane-detail .social-inbox.is-empty .social-empty { display:grid; justify-items:center; gap:8px; }
+  .inbox-pane-detail .social-inbox.is-empty .social-empty h3 { font-size:24px; }
 }

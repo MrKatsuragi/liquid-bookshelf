@@ -150,6 +150,15 @@ export function PreviewSocialPanel({
   const [choosingInbox, setChoosingInbox] = useState('');
   // Computers: the Inbox is a mail-style list; this is the request or share shown beside it.
   const [inboxPick, setInboxPick] = useState('');
+  // Computers keep Sent requests open in the Inbox's list pane; phones fold it into one row.
+  const [wideInbox, setWideInbox] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 801px)');
+    const update = () => setWideInbox(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
   const [friendOrder, setFriendOrder] = useState('recent');
   const [inboxChoices, setInboxChoices] = useState([]);
   const [friendMenu, setFriendMenu] = useState('');
@@ -542,7 +551,7 @@ export function PreviewSocialPanel({
             </button>;
           })}
         </nav>}
-        {panel.kind === 'inbox' && social.live && state.sentRequests.length > 0 && <details className="social-section social-requests social-sent-requests">
+        {panel.kind === 'inbox' && social.live && state.sentRequests.length > 0 && <details className="social-section social-requests social-sent-requests" open={wideInbox || undefined}>
           <summary>
             <Send size={16} aria-hidden="true" />
             <span>{t('socialSentRequests')}</span>
@@ -656,6 +665,11 @@ export function PreviewSocialPanel({
           {!shownInbox.length && !state.inboxLoading && (!social.live || !state.inboxNext) && <div className="social-empty">
             <Inbox size={32} />
             <h3>{t('socialCaughtUp')}</h3>
+            {/* Something to do while nothing is waiting: share a book, or invite someone. */}
+            <div className="inbox-empty-actions">
+              <button type="button" className="inbox-action" onClick={() => social.open({ kind: 'share' })}><Send size={20} aria-hidden="true" /><strong>{t('socialShareBooks')}</strong><span>{t('socialShareTitle')}</span></button>
+              <button type="button" className="inbox-action" onClick={shareProfile}><QrCode size={20} aria-hidden="true" /><strong>{t('socialInviteTitle')}</strong><span>{t('socialInviteBody')}</span></button>
+            </div>
           </div>}
         </section>}
         </div>

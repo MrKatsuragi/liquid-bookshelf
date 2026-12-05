@@ -181,7 +181,7 @@ test('friend cards and the profile menu: open profile, Shared/Hidden, View Libra
 
 test('computers: one sidebar (search, places, shelves, friends, Add book); search suggests and filters on Enter', () => {
   const desk = read('components/desktop-shell.js'), search = read('components/library-search.js');
-  assert.ok(app.includes('<DeskSidebar') && app.includes('search={<LibrarySearch variant="desktop" {...searchProps} />}') && !app.includes('<DesktopHeader'));
+  assert.ok(app.includes('<DeskSidebar') && app.includes("search={<LibrarySearch variant=\"desktop\" {...searchProps} placeholder={t('deskSearchLibrary')} />}") && !app.includes('<DesktopHeader'));
   assert.ok(desk.includes('className="desk-sidebar"') && desk.includes('className="desk-add-button"') && desk.includes('className="desk-settings-button"'));
   assert.ok(search.includes("if (event.key === 'Enter') {") && search.includes('onSubmit(value);'));
   assert.ok(app.includes('onSubmit: (value) => setSearchText(value.trim()),') && search.includes('if (found.length === 6) break;'));

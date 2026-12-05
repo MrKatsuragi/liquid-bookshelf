@@ -3708,7 +3708,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const deskPlace = settingsOpen ? 'settings' : socialPanelKind === 'friends' ? 'friends' : socialPanelKind === 'inbox' ? 'inbox' : embedded ? (profilePath(username) && safeDecodePath(pathname) === profilePath(username) ? 'you' : null) : discoverOpen ? 'discover' : 'home';
   const deskSidebar = deskReady && (
     <DeskSidebar
-      search={<LibrarySearch variant="desktop" {...searchProps} />}
+      search={<LibrarySearch variant="desktop" {...searchProps} placeholder={t('deskSearchLibrary')} />}
       places={{
         current: deskPlace,
         onHome: () => deskGo(() => {}),

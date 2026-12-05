@@ -47,6 +47,20 @@ export function LibrarySearch({ variant = 'mobile', books = [], onEmpty, onSubmi
     return found;
   }, [books, shown, value]);
   useEffect(() => { setActive(-1); }, [value]);
+  // Computers: "/" anywhere (outside a text box) jumps to the sidebar search, as the key hint says.
+  useEffect(() => {
+    if (variant !== 'desktop') return undefined;
+    const onKey = (event) => {
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target;
+      if (target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      if (!input.current?.offsetParent) return;
+      event.preventDefault();
+      input.current.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [variant]);
   useEffect(() => {
     if (!shown) return undefined;
     const close = (event) => { if (!root.current?.contains(event.target)) setOpen(false); };
@@ -96,10 +110,7 @@ export function LibrarySearch({ variant = 'mobile', books = [], onEmpty, onSubmi
   return (
     <div className={`library-search library-search-${variant}`} ref={root} data-tour={tour}>
       {variant === 'desktop' ? (
-        <>
-          <div className="search-filter library-search-box">{field}{clear}</div>
-          <button type="button" className="library-search-submit" aria-label={t('searchSubmit')} title={t('searchSubmit')} onClick={submit}><Search size={20} /></button>
-        </>
+        <div className="search-filter library-search-box"><Search size={17} aria-hidden="true" />{field}{value ? clear : <kbd className="library-search-key" aria-hidden="true">/</kbd>}</div>
       ) : (
         <div className="search-filter library-search-box"><Search size={18} />{field}{clear}</div>
       )}
