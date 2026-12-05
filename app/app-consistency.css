@@ -891,6 +891,27 @@
   .profile-book-grid { grid-template-columns:repeat(auto-fill, minmax(128px, 1fr)); gap:20px 16px; }
 }
 
+/* Computers, signed in (the sidebar is there): the profile fills the space beside it. Banner
+   across the top, then picture and name with the buttons on the right, bio beside the counts,
+   then favourites and the library at full width. The top bar is the sidebar's job here. */
+@media (min-width: 801px) {
+  .app-embedded.has-desk .reader-profile-page { --pad:clamp(24px, 3vw, 48px); display:grid; grid-template-columns:minmax(0, 1fr) auto; grid-template-areas:"hero hero" "head actions" "about stats"; column-gap:32px; align-items:end; width:auto; max-width:none; margin:0; padding:0 var(--pad) 56px; }
+  .app-embedded.has-desk .reader-profile-page > * { grid-column:1 / -1; }
+  .app-embedded.has-desk .reader-profile-page > .profile-topbar { display:none; }
+  .app-embedded.has-desk .reader-profile-page > .profile-hero { grid-area:hero; height:clamp(200px, 20vw, 360px); margin:0 calc(-1 * var(--pad)); }
+  .app-embedded.has-desk .reader-profile-page .profile-banner { height:100%; border-radius:0; }
+  .app-embedded.has-desk .reader-profile-page .profile-banner > img, .app-embedded.has-desk .reader-profile-page .profile-banner.has-image::after { width:100%; height:100%; aspect-ratio:auto; object-fit:cover; }
+  .app-embedded.has-desk .reader-profile-page > .profile-head { grid-area:head; margin-top:-56px; }
+  .app-embedded.has-desk .reader-profile-page .profile-head-avatar { width:128px; height:128px; }
+  .app-embedded.has-desk .reader-profile-page .profile-head h1 { font-size:clamp(30px, 2.4vw, 42px); }
+  .app-embedded.has-desk .reader-profile-page > .profile-actions { grid-area:actions; display:flex; gap:10px; margin:0 0 8px; }
+  .app-embedded.has-desk .reader-profile-page > .profile-about { grid-area:about; align-self:start; margin-top:12px; }
+  .app-embedded.has-desk .reader-profile-page > .profile-stats { grid-area:stats; align-self:start; min-width:min(420px, 40vw); margin-top:12px; }
+  .app-embedded.has-desk .reader-profile-page > :is(.profile-row, .profile-section, .profile-card) { margin-top:28px; }
+  .app-embedded.has-desk .profile-strip > .profile-book { width:clamp(124px, 8vw, 180px); }
+  .app-embedded.has-desk .profile-book-grid { grid-template-columns:repeat(auto-fill, minmax(clamp(132px, 8.5vw, 200px), 1fr)); gap:28px 20px; padding:0; }
+}
+
 /* Edit profile on the profile page: banner, bio, favourites, who can see it. */
 .profile-editor { width:min(560px, 100%); }
 .profile-banner-field { display:grid; gap:var(--space-3); }
@@ -1168,13 +1189,14 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .desk-sidebar { display:none; }
 .home-tools { display:none; }
 @media (min-width: 801px) {
-  :root { --desk-side-w:248px; --desk-panel-w:400px; }
+  /* Both grow a little on big screens (1440p and up) so the page keeps its proportions. */
+  :root { --desk-side-w:clamp(248px, 12vw, 320px); --desk-panel-w:clamp(400px, 24vw, 560px); }
   .has-desk { width:auto; max-width:none; margin:0 0 0 var(--desk-side-w); padding:28px clamp(24px, 3vw, 40px) 48px; }
   .has-desk .toolbar-dock { display:none; }
   .has-desk .bulk-bar { top:12px; }
   .app-embedded.has-desk { padding:0; }
   /* The sidebar: brand, search, five places, shelves, friends, then Add a book and Settings. */
-  .desk-sidebar { position:fixed; z-index:var(--z-toolbar); inset:0 auto 0 0; display:flex; flex-direction:column; gap:6px; box-sizing:border-box; width:var(--desk-side-w); padding:18px 14px 16px; background:#fff; box-shadow:inset -1px 0 var(--list-sep); color:var(--list-text); }
+  .desk-sidebar { position:fixed; z-index:1605; inset:0 auto 0 0; display:flex; flex-direction:column; gap:6px; box-sizing:border-box; width:var(--desk-side-w); padding:18px 14px 16px; background:#fff; box-shadow:inset -1px 0 var(--list-sep); color:var(--list-text); }
   [data-resolved-theme='dark'] .desk-sidebar { background:#0f0f10; }
   .desk-brand { display:flex; align-items:center; gap:10px; margin:2px 4px 12px; color:inherit; font:600 17px/1.2 var(--font-display); text-decoration:none; }
   .desk-brand .app-logo { width:32px; height:32px; flex:none; }
@@ -1196,9 +1218,22 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   .desk-friend .avatar :is(img, svg) { width:100%; height:100%; }
   .desk-sidebar-scroll { flex:1 1 auto; min-height:0; overflow-y:auto; scrollbar-width:thin; }
   .desk-sidebar-label { margin:14px 10px 4px; color:var(--list-muted); font-size:12px; font-weight:600; }
-  .desk-sidebar-end { display:flex; gap:8px; }
-  .desk-add-button { display:flex; flex:1; align-items:center; justify-content:center; gap:8px; height:40px; border:0; border-radius:10px; background:var(--list-text); color:var(--list-page); font:600 14px var(--font-ui); cursor:pointer; }
-  .desk-settings-button { display:grid; place-items:center; width:40px; height:40px; border:0; border-radius:10px; background:var(--list-tile); color:inherit; cursor:pointer; }
+  .desk-add-button { display:flex; flex:none; margin-top:8px; align-items:center; justify-content:center; gap:8px; height:40px; border:0; border-radius:10px; background:var(--list-text); color:var(--list-page); font:600 14px var(--font-ui); cursor:pointer; }
+  .desk-settings-button { display:grid; place-items:center; flex:none; width:40px; height:40px; border:0; border-radius:10px; background:transparent; color:var(--list-muted); cursor:pointer; }
+  .desk-settings-button:hover { background:var(--list-tile); color:var(--list-text); }
+  /* You, at the very bottom: picture and name, Settings beside them. */
+  .desk-me { display:flex; align-items:center; gap:4px; margin:8px -6px 0; padding:6px; border-radius:12px; box-shadow:0 -1px 0 var(--list-sep); }
+  .desk-me.is-current { background:var(--list-tile); }
+  .desk-me-link { display:flex; flex:1; align-items:center; gap:10px; min-width:0; padding:4px; border:0; border-radius:10px; background:transparent; color:inherit; font:inherit; text-align:left; text-decoration:none; cursor:pointer; }
+  .desk-me-link:hover { background:color-mix(in srgb, var(--list-text) 6%, transparent); }
+  .desk-me-link .avatar { flex:0 0 40px; width:40px; height:40px; margin:0; }
+  .desk-me-link .avatar :is(img, svg) { width:100%; height:100%; }
+  .desk-me-link > span { display:grid; min-width:0; }
+  .desk-me-link strong { overflow:hidden; font-size:14px; text-overflow:ellipsis; white-space:nowrap; }
+  .desk-me-link small { color:var(--list-muted); font-size:12px; }
+  /* Settings: the groups sit side by side when the screen is wide. */
+  .settings-backdrop .account-menu.account-menu-page { grid-template-columns:repeat(auto-fill, minmax(max(min(100%, 460px), calc((100% - 32px) / 2)), 1fr)); column-gap:32px; align-items:start; }
+  .settings-backdrop .account-menu.account-menu-page > :first-child { grid-column:1 / -1; }
   /* A book: a panel on the right, the library stays usable and scrollable beside it. */
   .modal-backdrop:has(> .book-detail) { inset:0 0 0 auto; width:var(--desk-panel-w); padding:0; background:none; -webkit-backdrop-filter:none; backdrop-filter:none; pointer-events:none; }
   .modal-backdrop > .book-modal.book-detail { pointer-events:auto; width:100%; max-width:none; height:100dvh; max-height:none; margin:0; padding:0 22px 22px; border:0; border-radius:0; box-shadow:inset 1px 0 var(--list-sep); background:var(--list-page); overflow-y:auto; overscroll-behavior:contain; }
@@ -1212,11 +1247,10 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   [data-resolved-theme='dark'] .notes-page { background:#0f0f10; }
   /* Friends, Inbox, Settings and every See all page fill the space beside the sidebar. */
   .social-backdrop, .settings-backdrop, .full-page { left:var(--desk-side-w); }
-  .full-page { padding-inline:max(24px, calc((100% - 1100px) / 2)); }
   .social-backdrop { padding:0; background:var(--list-page); -webkit-backdrop-filter:none; backdrop-filter:none; }
-  .social-backdrop > .social-panel { width:100%; max-width:none; height:100dvh; max-height:none; margin:0; border:0; border-radius:0; box-shadow:none; padding:28px max(32px, calc((100% - 960px) / 2)); }
+  .social-backdrop > .social-panel { width:100%; max-width:none; height:100dvh; max-height:none; margin:0; border:0; border-radius:0; box-shadow:none; padding:28px clamp(24px, 3vw, 48px); }
   .settings-backdrop { padding:0; background:var(--list-page); -webkit-backdrop-filter:none; backdrop-filter:none; }
-  .settings-backdrop > .settings-page { width:100%; max-width:none; height:100dvh; max-height:none; margin:0; border:0; border-radius:0; box-shadow:none; padding:28px max(32px, calc((100% - 640px) / 2)); }
+  .settings-backdrop > .settings-page { width:100%; max-width:none; height:100dvh; max-height:none; margin:0; border:0; border-radius:0; box-shadow:none; padding:28px clamp(24px, 3vw, 48px); }
 }
 
 /* ---- Phones: the filter sheet (top-right button). Chips combine across groups. ---- */
@@ -1339,7 +1373,8 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .discover-skeleton-heading { width:160px; height:19px; }
 .discover-skeleton-line { width:80%; height:12px; margin-top:var(--space-3); }
 @media (min-width: 801px) {
-  .discover-page-search, .discover-pick { max-width:560px; }
+  .discover-page-search { max-width:720px; }
+  .discover-pick { max-width:960px; }
 }
 /* Grouped lists (iOS style) for the Inbox, the Settings page and the phone book-actions sheet.
    A group is one rounded card with no border: its rows carry the card colour, the first and last
@@ -1645,8 +1680,11 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   .home-tools { display:flex; gap:8px; margin-left:auto; }
   .home-row-head, .home-strip { padding-inline:0; }
   .home-strip { gap:18px; }
-  .home-strip li { width:124px; }
-  .library-view.cover { grid-template-columns:repeat(auto-fill, minmax(132px, 1fr)); gap:24px 18px; padding:0; }
+  .home-strip li { width:clamp(124px, 8vw, 180px); }
+  .discover-item { width:clamp(108px, 8vw, 180px); }
+  .discover-head, .discover-chips, .discover-row-head, .discover-strip { padding-inline:0; }
+  .discover-page-search, .discover-pick, .discover-empty { margin-inline:0; }
+  .library-view.cover { grid-template-columns:repeat(auto-fill, minmax(clamp(132px, 8.5vw, 200px), 1fr)); gap:28px 20px; padding:0; }
 }
 /* Friends page (phone-first redesign): big serif title with a round QR button, a rounded search,
    a row of round friend pictures (tap = profile, hold = friend sheet), shelf rows, and an Invite
@@ -1666,33 +1704,53 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .social-sent-requests .social-friend > .social-row-actions { grid-column:2; padding-left:0; }
 .social-sent-requests .social-row-actions > button { min-height:36px; padding:0 var(--space-5); }
 .social-panel.is-inbox .social-inbox.is-empty { min-height:min(40vh, 360px); }
-/* Computers: the Inbox reads like Mail. A list on the left (requests and shares, newest first);
-   the chosen one opens on the right with its message, books and buttons. Sent requests sit
-   under the list. Phones hide the list and show every item in full. */
+/* The Inbox in two panes (Mail): phones see through both panes and show every item in full;
+   computers get a list pane and a reading pane, each scrolling on its own, filling the screen. */
+.inbox-mail, .inbox-pane-list, .inbox-pane-detail { display:contents; }
 .inbox-list { display:none; }
 @media (min-width: 801px) {
-  .social-panel.is-inbox .social-content-grid { display:grid; grid-template-columns:340px minmax(0, 1fr); grid-auto-flow:row dense; column-gap:32px; row-gap:0; align-items:start; align-content:start; }
-  .social-panel.is-inbox .social-content-grid > * { grid-column:2; min-width:0; margin-bottom:16px; }
-  /* The list runs down beside whatever the right side shows, instead of pushing it below. */
-  .social-panel.is-inbox .social-content-grid > .inbox-list { grid-row:2 / span 8; }
-  .social-panel.is-inbox .social-content-grid > .social-heading { grid-column:1 / -1; }
-  .social-panel.is-inbox .social-content-grid > :is(.inbox-list, .social-sent-requests) { grid-column:1; }
-  .social-panel.is-inbox .social-content-grid > .social-inbox.is-empty { grid-column:1 / -1; }
+  .social-backdrop > .social-panel.is-inbox { display:flex; flex-direction:column; padding:0; overflow:hidden; }
+  .social-panel.is-inbox .social-content-grid { display:flex; flex-direction:column; flex:1; min-height:0; gap:0; }
+  .social-panel.is-inbox .social-heading { flex:none; padding:24px clamp(24px, 3vw, 40px) 18px; box-shadow:inset 0 -1px var(--list-sep); }
+  .inbox-mail { display:grid; flex:1; grid-template-columns:clamp(300px, 26vw, 420px) minmax(0, 1fr); min-height:0; }
+  .inbox-pane-list { display:flex; flex-direction:column; gap:12px; min-height:0; padding:12px; overflow-y:auto; background:color-mix(in srgb, var(--list-card) 45%, var(--list-page)); box-shadow:inset -1px 0 var(--list-sep); }
+  .inbox-pane-detail { display:block; min-width:0; min-height:0; padding:32px clamp(28px, 4vw, 72px) 48px; overflow-y:auto; }
+  .inbox-pane-list > .social-sent-requests { margin-top:auto; }
   .inbox-list { display:grid; gap:2px; }
-  .inbox-row { display:flex; align-items:flex-start; gap:12px; width:100%; padding:10px 12px; border:0; border-radius:12px; background:transparent; color:var(--list-text); font:inherit; text-align:left; cursor:pointer; }
+  .inbox-list-empty { margin:8px 12px; color:var(--list-muted); font-size:14px; }
+  .inbox-row { display:flex; align-items:flex-start; gap:12px; width:100%; padding:12px; border:0; border-radius:12px; background:transparent; color:var(--list-text); font:inherit; text-align:left; cursor:pointer; }
   .inbox-row:hover { background:color-mix(in srgb, var(--list-text) 5%, transparent); }
   .inbox-row.is-selected { background:var(--list-card); }
-  .inbox-row .avatar { flex:0 0 40px; width:40px; height:40px; margin:0; }
+  .inbox-row .avatar { flex:0 0 42px; width:42px; height:42px; margin:0; }
   .inbox-row .avatar :is(img, svg) { width:100%; height:100%; }
   .inbox-row-text { display:grid; gap:2px; min-width:0; }
   .inbox-row-text strong { font-size:15px; }
   .inbox-row-text > :is(span, small) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .inbox-row-text > span { font-size:14px; }
   .inbox-row-text small { color:var(--list-muted); font-size:13px; }
-  /* Only the chosen item shows on the right, without its section heading. */
-  .social-panel.is-inbox :is(.social-recommendation, .social-requests:not(.social-sent-requests) .social-friend):not(.is-selected) { display:none; }
-  .social-panel.is-inbox .social-content-grid > .social-section:not(.social-sent-requests):not(.is-empty):not(:has(.is-selected)) { display:none; }
-  .social-panel.is-inbox .social-content-grid > .social-section:not(.social-sent-requests) > h3 { display:none; }
+  /* Reading pane: only the chosen item, without its section heading, at reading size. */
+  .inbox-pane-detail :is(.social-recommendation, .social-requests .social-friend):not(.is-selected) { display:none; }
+  .inbox-pane-detail > .social-section:not(.is-empty):not(:has(.is-selected)) { display:none; }
+  .inbox-pane-detail > .social-section > h3 { display:none; }
+  .inbox-pane-detail > .social-section { margin:0; padding:0; background:none; }
+  .inbox-pane-detail .social-inbox.is-empty { display:grid; place-content:center; min-height:60vh; }
+  .inbox-pane-detail .social-inbox .social-recommendation { display:grid; grid-template-columns:56px minmax(0, 1fr); gap:16px 16px; max-width:1100px; padding:0; border:0; border-radius:0; background:none; box-shadow:none; }
+  .inbox-pane-detail .social-inbox .social-recommendation::before { content:none; }
+  .inbox-pane-detail .social-recommendation-header > :first-child .avatar, .inbox-pane-detail .social-recommendation-header > .avatar { width:56px; height:56px; }
+  .inbox-pane-detail .social-recommendation-header > div { font-size:18px; }
+  .inbox-pane-detail .social-share-message { justify-self:start; max-width:560px; padding:14px 18px; border-radius:20px 20px 20px 6px; background:var(--list-card); color:var(--list-text); font:400 17px/1.45 var(--font-ui); }
+  .inbox-pane-detail .social-inbox-books { grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:28px 22px; margin-top:8px; }
+  .inbox-pane-detail .social-inbox-books .social-book-summary, .inbox-pane-detail .social-inbox-books .social-book-summary:has(.social-choice-check) { position:relative; display:flex; flex-direction:column; align-items:stretch; gap:10px; }
+  .inbox-pane-detail .social-inbox-books .social-book-summary > :is(img, .book-cover) { order:0; width:100%; min-width:0; height:auto; aspect-ratio:2 / 3; border-radius:4px; box-shadow:0 4px 14px rgba(0, 0, 0, .35); }
+  .inbox-pane-detail .social-inbox-books .social-choice-check { position:absolute; top:8px; left:8px; z-index:1; }
+  .inbox-pane-detail .social-inbox-books .social-book-summary h3 { font-size:17px; font-style:normal; }
+  .inbox-pane-detail .social-row-actions { display:flex; gap:10px; margin-top:8px; }
+  .inbox-pane-detail .social-row-actions > button { min-height:44px; padding:0 20px; }
+  .inbox-pane-detail .social-requests .social-friend { display:flex; flex-wrap:wrap; align-items:center; gap:16px; max-width:720px; padding:24px; border-radius:18px; background:var(--list-card); }
+  .inbox-pane-detail .social-requests .social-friend .avatar { width:56px; height:56px; }
+  .inbox-pane-detail .social-requests .social-friend { justify-content:flex-start; }
+  .inbox-pane-detail .social-request-text { flex:1; margin:0; font-size:17px; }
+  .inbox-pane-detail .social-requests .social-friend .social-row-actions { flex-basis:100%; margin:0; }
 }
 .social-heading-qr { flex:none; width:44px; min-width:44px; height:44px; border-radius:50%; }
 .social-panel.is-friends .social-search .search-filter { display:flex; align-items:center; gap:8px; height:44px; padding:0 14px; border:0; border-radius:999px; background:var(--list-card); box-shadow:inset 0 0 0 1px var(--list-sep); color:var(--list-muted); }
@@ -1827,8 +1885,8 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 :is(.reader-profile-page, .full-page) .book-cover.profile-cover { display:block; width:100%; height:auto; aspect-ratio:2 / 3; border-radius:4px; }
 :is(.reader-profile-page, .full-page) .book-cover.profile-cover img { width:100%; height:100%; object-fit:cover; }
 @media (min-width: 801px) {
-  .full-page { padding-inline:max(16px, calc((100% - 960px) / 2)); }
-  .full-page-grid { grid-template-columns:repeat(auto-fill, minmax(128px, 1fr)); gap:20px 16px; }
+  .full-page { padding-inline:clamp(24px, 3vw, 48px); }
+  .full-page-grid { grid-template-columns:repeat(auto-fill, minmax(clamp(132px, 8.5vw, 200px), 1fr)); gap:28px 20px; padding:0; }
 }
 /* Friends: See all beside Lent and borrowed. */
 .social-shelf-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }

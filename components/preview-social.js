@@ -517,9 +517,14 @@ export function PreviewSocialPanel({
             <h3>{social.live ? state.library.error : t('socialPrivateShelf')}</h3>
           </div>}
         </section>}
+        {/* The Inbox in two panes: on computers a Mail-style list (with Sent requests under it) and
+            the chosen item beside it; on phones both panes are see-through (display: contents) and
+            every item shows in full, as before. */}
+        {panel.kind === 'inbox' && <div className="inbox-mail">
+        <div className="inbox-pane-list">
         {/* Computers: newest-first list of requests and shares; the chosen one opens on the right.
             Phones hide this list and show every item in full. */}
-        {panel.kind === 'inbox' && inboxKeys.length > 0 && <nav className="inbox-list" aria-label={t('socialInbox')}>
+        {panel.kind === 'inbox' && <nav className="inbox-list" aria-label={t('socialInbox')}>
           {shownRequests.map(id => {
             const key = `req:${id}`;
             const sender = person(id);
@@ -554,6 +559,8 @@ export function PreviewSocialPanel({
             </div>
           </article>)}
         </details>}
+        </div>
+        <div className="inbox-pane-detail">
         {panel.kind === 'inbox' && shownRequests.length > 0 && <section className="social-section social-requests" data-tour="inbox-requests">
           <h3>
             {t('socialIncoming')}
@@ -651,6 +658,8 @@ export function PreviewSocialPanel({
             <h3>{t('socialCaughtUp')}</h3>
           </div>}
         </section>}
+        </div>
+        </div>}
         {isShare && <section className="social-section social-share-flow">
           <ol className="social-steps">{['book', 'friend', 'message'].map((stage, index) => {
               const current = shareStage === stage;

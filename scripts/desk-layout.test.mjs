@@ -23,7 +23,24 @@ test('computers: the sidebar shelves filter Home and light up only there', () =>
 test('computers: the Inbox is a mail-style list with the chosen item beside it', () => {
   const social = read('components/preview-social.js');
   assert.ok(social.includes("const inboxSelected = inboxKeys.includes(inboxPick) ? inboxPick : inboxKeys[0] || '';"));
-  assert.ok(social.includes('<nav className="inbox-list"'));
+  assert.ok(social.includes('<nav className="inbox-list"') && social.includes('<div className="inbox-pane-detail">'));
   assert.ok(css.includes('.inbox-list { display:none; }'), 'phones show every item in full');
-  assert.ok(css.includes(':not(.is-selected) { display:none; }'));
+  assert.ok(css.includes('.inbox-mail, .inbox-pane-list, .inbox-pane-detail { display:contents; }'), 'phones see through the panes');
+});
+
+test('sidebar from a profile page: windows are stepped back over before the page changes', () => {
+  // Closing Inbox and changing page together let the late history step undo the new page.
+  const leave = app.slice(app.indexOf('function leaveForLibrary(then) {'), app.indexOf('function deskGo(action) {'));
+  assert.ok(leave.includes('history.ignoreNextPop = true;') && leave.includes("window.addEventListener('popstate', arrived);") && leave.includes('window.history.go(-steps);'));
+  assert.ok(app.includes("leaveForLibrary(() => { goHome(); action(); router.push('/'); });"));
+  assert.ok(app.includes('onHome: () => deskGo(() => {}),') && app.includes('onDiscover: () => deskGo(() => setDiscoverOpen(true)),'));
+});
+
+test('computers: you (picture and name) at the bottom of the sidebar; pages use the full width', () => {
+  const desk = read('components/desktop-shell.js');
+  assert.ok(desk.includes('className="desk-me-link"') && desk.includes('{me.avatar}<span><strong>{me.name}</strong>'));
+  assert.ok(!desk.includes("t('navYou')"), 'You moved from the list to the bottom');
+  assert.ok(!css.includes('calc((100% - 960px) / 2)') && !css.includes('calc((100% - 640px) / 2)') && !css.includes('calc((100% - 1100px) / 2)'));
+  assert.ok(css.includes('grid-template-areas:"hero hero" "head actions" "about stats";'), 'profile beside the sidebar');
+  assert.ok(css.includes('.inbox-mail { display:grid; flex:1; grid-template-columns:clamp(300px, 26vw, 420px) minmax(0, 1fr); min-height:0; }'));
 });

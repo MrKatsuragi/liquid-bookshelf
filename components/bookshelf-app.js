@@ -3686,6 +3686,24 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     else { setReadFilter('all'); setActiveTab(id); }
   }
   function goHome() { setDiscoverOpen(false); closeSettings(); if (social.state.panel) social.close(); setOpenMenuId(null); }
+  // Sidebar on a profile page: open windows (Inbox, Friends, Settings) have history entries. Step
+  // back over them first and only then change page; closing them in the same moment as the page
+  // change made the late step back undo the new page (one click went back, a second was needed).
+  function leaveForLibrary(then) {
+    const history = historyRef.current;
+    if (history.pushed > 0) {
+      const steps = history.pushed;
+      history.pushed = 0;
+      history.ignoreNextPop = true;
+      const arrived = () => { window.removeEventListener('popstate', arrived); then(); };
+      window.addEventListener('popstate', arrived);
+      window.history.go(-steps);
+    } else then();
+  }
+  function deskGo(action) {
+    if (!embedded) { goHome(); action(); window.scrollTo({ top: 0 }); return; }
+    leaveForLibrary(() => { goHome(); action(); router.push('/'); });
+  }
   const deskReady = configured && session && hydrationState === 'ready';
   const deskPlace = settingsOpen ? 'settings' : socialPanelKind === 'friends' ? 'friends' : socialPanelKind === 'inbox' ? 'inbox' : embedded ? (profilePath(username) && safeDecodePath(pathname) === profilePath(username) ? 'you' : null) : discoverOpen ? 'discover' : 'home';
   const deskSidebar = deskReady && (
@@ -3693,8 +3711,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       search={<LibrarySearch variant="desktop" {...searchProps} />}
       places={{
         current: deskPlace,
-        onHome: () => { goHome(); if (embedded) router.push('/'); else window.scrollTo({ top: 0, behavior: 'smooth' }); },
-        onDiscover: () => { goHome(); setDiscoverOpen(true); if (embedded) router.push('/'); else window.scrollTo({ top: 0 }); },
+        onHome: () => deskGo(() => {}),
+        onDiscover: () => deskGo(() => setDiscoverOpen(true)),
         onFriends: social.active ? () => openSocialPage('friends') : null,
         onInbox: social.active ? () => openSocialPage('inbox') : null,
         inboxCount: social.count,
@@ -3703,13 +3721,14 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       }}
       shelves={[['all', t('homeAllBooks')], ['unread', t('unread')], ['lent', t('lent')], ['borrowed', t('borrowed')]].map(([id, label]) => ({
         id, label, count: shelfCounts[id], active: deskPlace === 'home' && homeChip === id,
-        onChoose: () => { goHome(); chooseHomeChip(id); if (embedded) router.push('/'); else window.scrollTo({ top: 0 }); },
+        onChoose: () => deskGo(() => chooseHomeChip(id)),
       }))}
       friends={navFriends}
       renderAvatar={(person) => <SocialAvatar person={person} />}
       profileHref={(person) => (social.live ? profilePath(person.username) : '')}
       onAdd={openAddBook}
       onSettings={openSettings}
+      me={{ name: username || t('profile'), avatar: <Avatar email={session?.user?.email} src={profileImage} avatarId={profileAvatarId} username={username} /> }}
       t={t}
     />
   );
