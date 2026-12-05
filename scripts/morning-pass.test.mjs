@@ -47,7 +47,7 @@ test('list view keeps Read/Unread on the right; Share keeps Previous beside Cont
 });
 
 test('readers in Inbox and Friends search link to their profiles', () => {
-  assert.ok(has(social, "{profileLink(person(id))}<div className=\"social-row-actions\"><button className=\"soft-button social-accept\""));
+  assert.ok(has(social, "{profileLink(person(id))}<span className=\"social-request-text\">{t('socialWantsFriends')}</span><div className=\"social-row-actions\"><button className=\"soft-button social-accept\""));
   assert.ok(has(social, '{results.map(user=><article className="social-friend" key={user.id}>{profileLink(user)}'));
 });
 

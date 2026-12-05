@@ -144,21 +144,36 @@ export function AccountMenu({
 
   return frame(
     <>
-      {/* Your picture and name open your profile page; account details are a row below. */}
-      <div className="account-menu-profile">
+      {/* Settings page: the first group is you (opens Profile & Account), then your profile page.
+          The menu keeps the picture block; there your picture opens your profile page. */}
+      {page ? (
+        <div className="account-menu-section account-profile-group">
+          <button type="button" className="account-menu-row account-profile-row" onClick={onEditProfile}>
+            <Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} />
+            <span className="account-profile-text"><strong>{username || t('profile')}</strong><small>{t('profileAndAccount')}</small></span>
+            <ChevronRight size={15} aria-hidden="true" />
+          </button>
+          {profilePath(username) && (
+            <Link className="account-menu-row" href={profilePath(username)}>
+              <span><UserRound size={16} /> {t('viewProfile')}</span>
+              <ChevronRight size={15} aria-hidden="true" />
+            </Link>
+          )}
+        </div>
+      ) : <div className="account-menu-profile">
         {profilePath(username) ? <Link href={profilePath(username)} className="account-menu-avatar-link" aria-label={t('viewProfile')}><Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} large /></Link> : <Avatar email={email} username={username} src={profileImage} avatarId={profileAvatarId} large />}
         <div>
           <strong>{username || t('profile')}</strong>
           <span>{email}</span>
           {profilePath(username) ? <Link href={profilePath(username)}>{t('viewProfile')}</Link> : <button type="button" onClick={onEditProfile}>{t('editYourProfile')}</button>}
         </div>
-      </div>
+      </div>}
       <div className="account-menu-section">
         <span className="menu-section-label">{t('menuSettings')}</span>
-        <button type="button" className="account-menu-row" onClick={onEditProfile} role="menuitem">
+        {!page && <button type="button" className="account-menu-row" onClick={onEditProfile} role="menuitem">
           <span><UserRound size={16} /> {t('profileAndAccount')}</span>
           <ChevronRight size={15} />
-        </button>
+        </button>}
         {/* Appearance is a three-way switch and Language a dropdown, right in the row. */}
         <div className="account-menu-row account-setting-row">
           <span><Palette size={16} /> {t('appearance')}</span>
