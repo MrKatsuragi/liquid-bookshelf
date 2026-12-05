@@ -3958,7 +3958,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
           )}
 
           {discoverOpen ? (
-            <DiscoverPage t={t} books={books} dailyBook={dailyBook} onOpenBook={openBookDetail} onAddBook={openAddBook} />
+            <DiscoverPage t={t} books={books} dailyBook={dailyBook} onOpenBook={openBookDetail} onAddBook={(book) => (book ? addExternalBook(book) : openAddBook())} onMarkRead={(book) => updateReadStatus(book, true)} />
           ) : (<>
           <LibraryHighlights
             discoveryDemo={discoveryDemo}
