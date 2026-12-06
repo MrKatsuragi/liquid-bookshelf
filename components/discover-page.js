@@ -84,14 +84,13 @@ function ShelfRow({ id, title, items, ownedByTitle, t, onOpenBook, filter }) {
     <section className="discover-row" aria-labelledby={headingId}>
       <div className="discover-row-head">
         <h2 id={headingId}>{title}</h2>
-        <StripArrows target={strip} t={t} />
         {items.length > 3 && (
           <button type="button" className="discover-see-all" aria-haspopup="dialog" onClick={() => setAll(true)}>
             {t('discoverSeeAll')}<ChevronRight size={15} aria-hidden="true" />
           </button>
         )}
       </div>
-      <ul ref={strip} className="discover-strip" aria-labelledby={headingId}>{items.map(item)}</ul>
+      <div className="strip-wrap"><StripArrows target={strip} t={t} /><ul ref={strip} className="discover-strip" aria-labelledby={headingId}>{items.map(item)}</ul></div>
       {all && <FullPage title={title} count={items.length} backLabel={t('back')} onClose={() => setAll(false)} className="discover-full">
         <ul className="full-page-grid">{items.map(item)}</ul>
       </FullPage>}

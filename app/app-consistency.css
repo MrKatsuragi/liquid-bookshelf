@@ -1888,9 +1888,10 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 
 /* Home rows fold from their heading (chevron turns; the strip hides). */
 .home-row-toggle { width:100%; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
-.home-row-count { display:inline-flex; align-items:center; gap:4px; color:var(--home-muted, var(--list-muted)); font-size:13px; font-weight:600; }
-.home-row-count svg { transition:transform 200ms ease; }
-.home-row.is-folded .home-row-count svg { transform:rotate(-90deg); }
+/* The count is part of the title ("Recently added 36"), so it doesn't read as a number to pick. */
+.home-row-count { margin-left:8px; color:var(--home-muted, var(--list-muted)); font:500 14px var(--font-ui); vertical-align:middle; }
+.home-row-chevron { flex:none; color:var(--home-muted, var(--list-muted)); transition:transform 200ms ease; }
+.home-row.is-folded .home-row-chevron { transform:rotate(-90deg); }
 .home-row.is-folded { margin-bottom:var(--space-2); }
 .home-row .home-strip { animation:ui-fade-in 200ms ease-out backwards; }
 
@@ -2068,18 +2069,20 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   .inbox-pane-detail .social-inbox.is-empty .social-empty h3 { font-size:24px; }
 }
 
-/* ‹ › on sideways rows (components/strip-arrows.js): a mouse can't scroll sideways, so computers
-   with a pointer get them; touch screens swipe and never see them. */
+/* ‹ › on sideways rows (components/strip-arrows.js), over the covers at their middle: a mouse
+   can't scroll sideways, so computers with a pointer get them; touch screens swipe instead. A
+   button disappears at its end of the row. */
 .strip-arrows { display:none; }
+.strip-wrap { position:relative; }
 .home-row-bar { display:flex; align-items:center; gap:8px; }
 .home-row-bar > .home-row-toggle { flex:1; min-width:0; }
 @media (min-width: 801px) and (hover: hover) {
-  .strip-arrows { display:inline-flex; flex:none; gap:6px; margin-left:auto; }
-  .strip-arrows button { display:grid; place-items:center; width:34px; height:34px; min-height:0; padding:0; border:0; border-radius:50%; background:var(--list-tile); color:var(--list-text); cursor:pointer; }
-  .strip-arrows button:hover:not(:disabled) { background:color-mix(in srgb, var(--list-tile), var(--list-text) 12%); }
-  .strip-arrows button:disabled { opacity:.35; cursor:default; }
-  .discover-row-head .strip-arrows, .profile-row-head .strip-arrows { margin-left:auto; margin-right:8px; }
-  .home-row-bar > .home-row-toggle { flex:1; }
+  .home-row .strip-wrap, .profile-row .strip-wrap { --strip-item-w:clamp(124px, 8vw, 180px); }
+  .discover-row .strip-wrap { --strip-item-w:clamp(108px, 8vw, 180px); }
+  .strip-arrows { position:absolute; z-index:2; inset:calc(var(--strip-item-w, 124px) * .75 - 24px) -14px auto; display:flex; justify-content:space-between; pointer-events:none; }
+  .strip-arrows button { display:grid; place-items:center; width:48px; height:48px; min-height:0; padding:0; border:0; border-radius:50%; background:rgb(0 0 0 / .72); box-shadow:0 4px 16px rgb(0 0 0 / .45), inset 0 0 0 1px rgb(255 255 255 / .16); color:#fff; pointer-events:auto; cursor:pointer; transition:transform 120ms ease, background 120ms ease; }
+  .strip-arrows button:hover { background:rgb(0 0 0 / .88); transform:scale(1.06); }
+  .strip-arrows button:disabled { visibility:hidden; }
   .home-strip, .discover-strip, .profile-strip { scroll-behavior:smooth; }
 }
 
@@ -2102,3 +2105,9 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   .add-split > .book-editor .editor-header { border:0; }
   .add-split > .book-editor :is(.editor-back, .editor-header h2) { visibility:hidden; }
 }
+
+/* Sign in on big screens (1440p, 4K): the whole page scales up in steps so it doesn't sit small in
+   the middle. min-height is divided by the same factor so it still fills exactly one screen. */
+@media (min-width: 1700px) { .auth-welcome { zoom:1.2; min-height:calc((100dvh - 56px) / 1.2); } }
+@media (min-width: 2200px) { .auth-welcome { zoom:1.4; min-height:calc((100dvh - 56px) / 1.4); } }
+@media (min-width: 3000px) { .auth-welcome { zoom:1.7; min-height:calc((100dvh - 56px) / 1.7); } }

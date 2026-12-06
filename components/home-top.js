@@ -7,7 +7,7 @@ import { ChevronDown } from 'lucide-react';
 import { lightHaptic } from '@/lib/ui/haptic';
 import { StripArrows } from '@/components/strip-arrows';
 
-import { HOME_CHIPS, activeHomeChip, homeRows } from '@/lib/home-rows';
+import { DESK_ROW_SIZE, HOME_CHIPS, ROW_SIZE, activeHomeChip, homeRows } from '@/lib/home-rows';
 
 const foldedKey = 'liquid-bookshelf:home-rows-folded';
 
@@ -29,13 +29,15 @@ function Row({ id, title, books, renderCover, onOpen, t }) {
   return (
     <section className={`home-row${folded ? ' is-folded' : ''}`} aria-label={title}>
       <div className="home-row-bar">
-        <button type="button" className="home-row-head home-row-toggle" aria-expanded={!folded} aria-controls={listId} onClick={toggle}>
-          <h2>{title}</h2>
-          <span className="home-row-count">{books.length}<ChevronDown size={17} aria-hidden="true" /></span>
+        {/* The heading folds the row: the count sits by the title, the arrow says fold / unfold. */}
+        <button type="button" className="home-row-head home-row-toggle" aria-expanded={!folded} aria-controls={listId} onClick={toggle} title={folded ? t('homeRowShow') : t('homeRowHide')}>
+          <h2>{title}<span className="home-row-count">{books.length}</span></h2>
+          <ChevronDown className="home-row-chevron" size={18} aria-hidden="true" />
         </button>
-        {!folded && <StripArrows target={strip} t={t} />}
       </div>
-      {!folded && <ul ref={strip} id={listId} className="home-strip">
+      {!folded && <div className="strip-wrap">
+      <StripArrows target={strip} t={t} />
+      <ul ref={strip} id={listId} className="home-strip">
         {books.map((book) => (
           <li key={book.id}>
             <button type="button" className="home-item" onClick={() => { lightHaptic(); onOpen(book); }}>
@@ -45,7 +47,8 @@ function Row({ id, title, books, renderCover, onOpen, t }) {
             </button>
           </li>
         ))}
-      </ul>}
+      </ul>
+      </div>}
     </section>
   );
 }
@@ -53,7 +56,16 @@ function Row({ id, title, books, renderCover, onOpen, t }) {
 // tools: computers only, Sort and View beside the chips (phones have them in the filter sheet).
 export function HomeTop({ t, books, count, readFilter, activeTab, onChip, renderCover, onOpen, showRows, tools = null }) {
   const current = activeHomeChip(readFilter, activeTab);
-  const { recent, suggested } = homeRows(books);
+  // Computers have room for longer rows (scrolled with the ‹ › on the covers).
+  const [rowLimit, setRowLimit] = useState(ROW_SIZE);
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 801px)');
+    const update = () => setRowLimit(media.matches ? DESK_ROW_SIZE : ROW_SIZE);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  const { recent, suggested } = homeRows(books, rowLimit);
   return (
     <div className="home-top">
       <h1 className="home-title">{t('homeTitle')}</h1>

@@ -128,10 +128,9 @@ export function ProfileShelfRow({ title, books, owner, language }) {
     <section className="profile-row">
       <div className="profile-row-head">
         <h2>{title}</h2>
-        <StripArrows target={strip} t={t} />
         {books.length > 3 && <button type="button" className="profile-see-all" aria-haspopup="dialog" onClick={() => setAll(true)}>{t('profileSeeAll')}<ChevronRight size={15} /></button>}
       </div>
-      <ul ref={strip} className="profile-strip">{books.map((book) => <ProfileBook key={book.id} book={book} owner={owner} t={t} />)}</ul>
+      <div className="strip-wrap"><StripArrows target={strip} t={t} /><ul ref={strip} className="profile-strip">{books.map((book) => <ProfileBook key={book.id} book={book} owner={owner} t={t} />)}</ul></div>
       {all && <ProfileShelfPage title={title} books={books} owner={owner} t={t} onClose={() => setAll(false)} />}
     </section>
   );

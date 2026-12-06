@@ -58,9 +58,10 @@ test('computers: Settings has its own section list; the sidebar search has a / s
 test('computers: every sideways row has ‹ › buttons, since a mouse cannot scroll sideways', () => {
   for (const file of ['components/home-top.js', 'components/discover-page.js', 'components/reader-profile.js']) {
     const source = read(file);
-    assert.ok(source.includes('<StripArrows target={strip} t={t} />') && source.includes('ref={strip}'), file);
+    assert.ok(source.includes('<StripArrows target={strip} t={t} />') && source.includes('ref={strip}') && source.includes('className="strip-wrap"'), file);
   }
-  assert.ok(css.includes('@media (min-width: 801px) and (hover: hover) {\n  .strip-arrows { display:inline-flex;'), 'touch screens swipe instead');
+  assert.ok(css.includes('.strip-arrows { position:absolute; z-index:2; inset:calc(var(--strip-item-w, 124px) * .75 - 24px) -14px auto;'), 'over the covers, at their middle');
+  assert.ok(css.includes('@media (min-width: 801px) and (hover: hover) {\n  .home-row .strip-wrap'), 'touch screens swipe instead');
 });
 
 test('Add a book: results in batches, side by side with the form on computers, kept when Add book is pressed again', () => {
@@ -71,4 +72,15 @@ test('Add a book: results in batches, side by side with the form on computers, k
   assert.ok(modal.includes("{mode !== 'add' && <button type=\"button\" className=\"cover-overlay-button\" title={t('findCover')}"), 'Find Cover only when editing');
   assert.ok(app.includes("if (modal === 'add') { setAddSearchRequest((count) => count + 1); return; }"), 'Add book again keeps the search');
   assert.ok(css.includes('.book-modal.book-editor { --app-panel-surface:var(--list-page); background:var(--list-page);'));
+});
+
+test('computers: longer rows (36 on Home, 24 per Discover row); the count is part of the title', async () => {
+  const { homeRows, DESK_ROW_SIZE } = await import('../lib/home-rows.js');
+  const { discoverItemLimit } = await import('../lib/discover.js');
+  const books = Array.from({ length: 50 }, (_, i) => ({ id: String(i), created_at: `2026-02-${String((i % 28) + 1).padStart(2, '0')}T${String(i % 24).padStart(2, '0')}`, status: 'owned' }));
+  assert.equal(homeRows(books, DESK_ROW_SIZE).recent.length, 36);
+  assert.equal(homeRows(books).recent.length, 12, 'phones keep 12');
+  assert.equal(discoverItemLimit, 24);
+  assert.ok(read('components/home-top.js').includes('<h2>{title}<span className="home-row-count">{books.length}</span></h2>'));
+  assert.ok(css.includes('@media (min-width: 2200px) { .auth-welcome { zoom:1.4;'), 'sign in scales up on big screens');
 });
