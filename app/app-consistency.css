@@ -2130,6 +2130,10 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   /* Language in the screen's top-right corner and the About / Terms / Privacy links on its bottom
      edge, not in the corners of the centred content. */
   .auth-language-control-page { position:fixed; top:24px; right:24px; }
+}
+/* Pinned to the bottom edge only when the card (about 1,040px with its padding) fits above it;
+   on shorter laptop screens the links stay under the card instead of covering the form. */
+@media (min-width: 801px) and (min-height: 1040px) {
   .auth-welcome .app-footer { position:fixed; left:0; right:0; bottom:20px; margin:0; }
 }
 @media (min-width: 1700px) { .auth-welcome { zoom:1.05; min-height:calc((100dvh - 56px) / 1.05); } }

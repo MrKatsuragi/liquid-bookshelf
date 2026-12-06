@@ -85,7 +85,7 @@ test('computers: longer rows (36 on Home, 24 per Discover row); the count is par
   assert.ok(css.includes('@media (min-width: 2200px) { .auth-welcome { zoom:1.1;'), 'sign in scales up on big screens');
   // The pinned language menu used to cover the card's corner once the page was scaled up.
   assert.ok(css.includes('  .auth-welcome { padding-top:96px; padding-bottom:72px; }'));
-  assert.ok(css.includes('.auth-language-control-page { position:fixed; top:24px; right:24px; }') && css.includes('.auth-welcome .app-footer { position:fixed; left:0; right:0; bottom:20px; margin:0; }'), 'language in the corner, links at the bottom');
+  assert.ok(css.includes('.auth-language-control-page { position:fixed; top:24px; right:24px; }') && css.includes('@media (min-width: 801px) and (min-height: 1040px) {\n  .auth-welcome .app-footer { position:fixed; left:0; right:0; bottom:20px; margin:0; }'), 'language in the corner; links pinned to the bottom only where the card fits above them');
 });
 
 test('computers: shelves replace the chips, a book panel closes on a page change, Share a book has search and a cover grid', () => {
