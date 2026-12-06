@@ -2110,6 +2110,6 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
    the middle. min-height is divided by the same factor so it still fills exactly one screen. */
 /* The language menu is pinned top-right; keep the content below it so the card can never slide under it. */
 @media (min-width: 801px) { .auth-welcome { padding-top:96px; } }
-@media (min-width: 1700px) { .auth-welcome { zoom:1.2; min-height:calc((100dvh - 56px) / 1.2); } }
-@media (min-width: 2200px) { .auth-welcome { zoom:1.4; min-height:calc((100dvh - 56px) / 1.4); } }
-@media (min-width: 3000px) { .auth-welcome { zoom:1.7; min-height:calc((100dvh - 56px) / 1.7); } }
+@media (min-width: 1700px) { .auth-welcome { zoom:1.1; min-height:calc((100dvh - 56px) / 1.1); } }
+@media (min-width: 2200px) { .auth-welcome { zoom:1.2; min-height:calc((100dvh - 56px) / 1.2); } }
+@media (min-width: 3000px) { .auth-welcome { zoom:1.5; min-height:calc((100dvh - 56px) / 1.5); } }
