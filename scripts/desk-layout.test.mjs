@@ -115,16 +115,8 @@ test('tours: pinned bars are not scrolled to, and sidebar steps sit beside the s
   assert.ok(tour.includes("const inSidebar = wide && Boolean(target.closest('.desk-sidebar'));"));
 });
 
-test('Discover: Today\'s pick leads a line of picks (unread next, then read), turning daily', async () => {
-  const { pickLine } = await import('../lib/discover.js');
+test('Discover has no pick card; clicking the open book again closes its side panel', () => {
   const source = read('components/discover-page.js');
-  assert.ok(source.includes('<ul className="discover-picks" ref={pickStrip}>') && source.includes('<StripArrows target={pickStrip} t={t} />'));
-  assert.ok(css.includes('.discover-picks { display:flex;') && css.includes('scroll-snap-type:x mandatory;'), 'swipes on phones');
-  assert.ok(css.includes('.discover-pick { width:calc((100% - 2 * var(--space-4)) / 3);'), 'three across on computers');
-  {
-    const books = [{ id: 'd', title: 'D' }, { id: 'a', title: 'A' }, { id: 'b', title: 'B', is_read: true }, { id: 'c', title: 'C' }];
-    const line = pickLine(books, books[0], 'Sat Dec 05 2026');
-    assert.equal(line[0].book.id, 'd');
-    assert.deepEqual(line.map((pick) => pick.label), ['todaysPick', 'discoverUpNext', 'discoverUpNext', 'discoverReadAgain']);
-  }
+  assert.ok(!source.includes('discover-pick') && !css.includes('.discover-pick'));
+  assert.ok(app.includes("if (modal === 'view' && !mobileTourLayout && book?.id && draft.id === book.id) { closeBookModal(true); return; }"));
 });

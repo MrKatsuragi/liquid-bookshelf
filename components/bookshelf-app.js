@@ -2370,6 +2370,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   }
 
   function openBookDetail(book) {
+    // Computers: clicking the book that is already open in the side panel closes the panel.
+    if (modal === 'view' && !mobileTourLayout && book?.id && draft.id === book.id) { closeBookModal(true); return; }
     noteChecklist('opened');
     initializeBookModal(book, 'view');
   }
