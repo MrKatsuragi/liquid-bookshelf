@@ -3,11 +3,11 @@
 // asks Open Library). Rows with nothing to show hide themselves; while loading, the rows are
 // soft skeletons of the same size, so nothing jumps.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronRight, Flame, Library, Search, X } from 'lucide-react';
+import { BookCheck, BookMarked, ChevronRight, Flame, Library, Search, X } from 'lucide-react';
 import { Cover } from '@/components/book-cover';
 import { FullPage } from '@/components/full-page';
 import { StripArrows } from '@/components/strip-arrows';
-import { discoverQueryString, pickDiscoverSeeds } from '@/lib/discover';
+import { discoverQueryString, pickDiscoverSeeds, pickLine } from '@/lib/discover';
 import { foldSearchText } from '@/lib/search-fold';
 
 const chips = [['all', 'discoverForYou'], ['tur', 'discoverTurkish'], ['ger', 'discoverGerman'], ['eng', 'discoverEnglish'], ['comics', 'discoverComicsChip']];
@@ -109,6 +109,8 @@ function SkeletonRow() {
   );
 }
 
+const pickIcons = { todaysPick: Flame, discoverUpNext: BookMarked, discoverReadAgain: BookCheck };
+
 export function DiscoverPage({ t, books = [], dailyBook = null, onOpenBook, onMarkRead, onSearch }) {
   const [filter, setFilter] = useState(lastFilter);
   const seeds = useMemo(() => pickDiscoverSeeds(books), [books]);
@@ -127,6 +129,9 @@ export function DiscoverPage({ t, books = [], dailyBook = null, onOpenBook, onMa
   const loading = loaded.query !== query;
   const sections = loading ? [] : rowOrder.map((id) => loaded.sections.find((section) => section.id === id)).filter(Boolean);
 
+  const pickStrip = useRef(null);
+  const picks = useMemo(() => pickLine(books, dailyBook), [books, dailyBook]);
+
   function chooseFilter(next) {
     lastFilter = next;
     setFilter(next);
@@ -143,19 +148,26 @@ export function DiscoverPage({ t, books = [], dailyBook = null, onOpenBook, onMa
         ))}
       </div>
 
-      {dailyBook && (
-        <section className="discover-pick" aria-labelledby="discover-pick-title">
-          <button type="button" className="discover-pick-cover" onClick={() => onOpenBook?.(dailyBook)} tabIndex={-1} aria-hidden="true"><Cover book={dailyBook} large priority /></button>
-          <div className="discover-pick-copy">
-            <p className="discover-eyebrow"><Flame size={15} aria-hidden="true" />{t('todaysPick')}</p>
-            <h2 id="discover-pick-title">{dailyBook.title}</h2>
-            {dailyBook.author && <p className="discover-pick-author">{dailyBook.author}</p>}
-            <div className="discover-pick-actions">
-              {onMarkRead && !dailyBook.is_read && <button type="button" className="discover-button primary" onClick={() => onMarkRead(dailyBook)}>{t('discoverMarkRead')}</button>}
-              <button type="button" className="discover-button" onClick={() => onOpenBook?.(dailyBook)}>{t('discoverOpen')}</button>
-            </div>
-          </div>
-        </section>
+      {picks.length > 0 && (
+        <div className="strip-wrap discover-picks-wrap">
+          <StripArrows target={pickStrip} t={t} />
+          <ul className="discover-picks" ref={pickStrip}>
+            {picks.map(({ book, label }, index) => { const Icon = pickIcons[label]; return (
+              <li key={book.id || index} className="discover-pick" aria-label={`${t(label)}: ${book.title}`}>
+                <button type="button" className="discover-pick-cover" onClick={() => onOpenBook?.(book)} tabIndex={-1} aria-hidden="true"><Cover book={book} large priority={index === 0} /></button>
+                <div className="discover-pick-copy">
+                  <p className="discover-eyebrow"><Icon size={15} aria-hidden="true" />{t(label)}</p>
+                  <h2>{book.title}</h2>
+                  {book.author && <p className="discover-pick-author">{book.author}</p>}
+                  <div className="discover-pick-actions">
+                    {onMarkRead && !book.is_read && <button type="button" className="discover-button primary" onClick={() => onMarkRead(book)}>{t('discoverMarkRead')}</button>}
+                    <button type="button" className="discover-button" onClick={() => onOpenBook?.(book)}>{t('discoverOpen')}</button>
+                  </div>
+                </div>
+              </li>
+            ); })}
+          </ul>
+        </div>
       )}
 
       {!loading && !sections.length && (

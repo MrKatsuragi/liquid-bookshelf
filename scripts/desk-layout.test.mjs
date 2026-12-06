@@ -92,6 +92,8 @@ test('computers: shelves replace the chips, a book panel closes on a page change
   assert.ok(css.includes("  /* The sidebar's shelves are the filters on computers, so the chips stay on phones only. */\n  .home-chips { display:none; }"));
   assert.ok(app.includes("['read', t('read')]") && app.includes('if (book.is_read) counts.read += 1; else counts.unread += 1;'));
   assert.ok(app.includes("function closeBookPanel() { if (modal === 'view') closeBookModal(true); }") && app.includes('function goHome() { closeBookPanel();'));
+  const pageChange = app.slice(app.indexOf('lastPathRef.current = pathname;'), app.indexOf('window.scrollTo(0, 0);', app.indexOf('lastPathRef.current = pathname;')));
+  assert.ok(pageChange.includes("if (modal === 'view') closeBookModal(true);"), 'links to a profile close the book too');
   const social = read('components/preview-social.js');
   assert.ok(social.includes('className="inbox-list-empty"') && social.includes("isShare ? ' is-share' : ''"));
   assert.ok(social.includes('className="social-share-search"') && social.includes('foldSearchText(shareQuery.trim())'));
@@ -111,4 +113,18 @@ test('tours: pinned bars are not scrolled to, and sidebar steps sit beside the s
   const tour = read('components/onboarding-tour.js');
   assert.ok(tour.includes('if (shouldScroll && !pinned(target)) {'));
   assert.ok(tour.includes("const inSidebar = wide && Boolean(target.closest('.desk-sidebar'));"));
+});
+
+test('Discover: Today\'s pick leads a line of picks (unread next, then read), turning daily', async () => {
+  const { pickLine } = await import('../lib/discover.js');
+  const source = read('components/discover-page.js');
+  assert.ok(source.includes('<ul className="discover-picks" ref={pickStrip}>') && source.includes('<StripArrows target={pickStrip} t={t} />'));
+  assert.ok(css.includes('.discover-picks { display:flex;') && css.includes('scroll-snap-type:x mandatory;'), 'swipes on phones');
+  assert.ok(css.includes('.discover-pick { width:calc((100% - 2 * var(--space-4)) / 3);'), 'three across on computers');
+  {
+    const books = [{ id: 'd', title: 'D' }, { id: 'a', title: 'A' }, { id: 'b', title: 'B', is_read: true }, { id: 'c', title: 'C' }];
+    const line = pickLine(books, books[0], 'Sat Dec 05 2026');
+    assert.equal(line[0].book.id, 'd');
+    assert.deepEqual(line.map((pick) => pick.label), ['todaysPick', 'discoverUpNext', 'discoverUpNext', 'discoverReadAgain']);
+  }
 });

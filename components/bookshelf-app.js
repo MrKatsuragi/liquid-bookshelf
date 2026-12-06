@@ -3677,6 +3677,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     setFilterMenuOpen(false); setArrangeMenuOpen(false); setOpenMenuId(null); closeAccountMenu(); closeSettings();
     setProfileFromSettings(false);
     if (modal === 'profile') setModal(null);
+    // An open book (the side panel on computers) belongs to the page it was opened on; this covers
+    // links too (friends and You in the sidebar), not only the sidebar's own buttons.
+    if (modal === 'view') closeBookModal(true);
     if (social.state.panel) social.close();
     window.scrollTo(0, 0);
   });
