@@ -4,6 +4,16 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
+## v4.3.1 — Sign-in Fix
+
+### Fixed
+
+- Sign in: on laptop screens shorter than about 1,040px the About, Terms and
+  Privacy links sit under the card again instead of covering the form; they
+  stay pinned to the bottom edge only where the whole card fits above them.
+
+---
+
 ## v4.3.0 — Computer Redesign
 
 ### Added
