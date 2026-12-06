@@ -7,6 +7,7 @@ import { createSocialDemo, demoBooks, demoUsers, sameCanonicalBook, socialDemoAl
 import { socialNoticeText } from '@/lib/social/messages';
 import { lockBodyScroll } from '@/lib/ui/body-scroll-lock';
 import { lightHaptic } from '@/lib/ui/haptic';
+import { foldSearchText } from '@/lib/search-fold';
 import { BusyLabel } from '@/components/busy-dots';
 import { profilePath } from '@/lib/profile/view';
 import { profileQrSvg, shareInviteLink } from '@/lib/profile/share';
@@ -150,6 +151,8 @@ export function PreviewSocialPanel({
   const [choosingInbox, setChoosingInbox] = useState('');
   // Computers: the Inbox is a mail-style list; this is the request or share shown beside it.
   const [inboxPick, setInboxPick] = useState('');
+  // Share a book: find a book by title or author instead of scrolling the whole library.
+  const [shareQuery, setShareQuery] = useState('');
   // Computers keep Sent requests open in the Inbox's list pane; phones fold it into one row.
   const [wideInbox, setWideInbox] = useState(false);
   useEffect(() => {
@@ -413,7 +416,7 @@ export function PreviewSocialPanel({
   return <div className="modal-backdrop social-backdrop" onWheel={event => event.target === event.currentTarget && event.preventDefault()} onTouchMove={event => event.target === event.currentTarget && event.preventDefault()} onClick={event => {
     if (event.target !== event.currentTarget) return;
     nested ? goBack(event) : closePanel(event);
-  }}><section ref={dialog} className={'social-panel glass' + (panel.kind === 'friends' ? ' is-friends' : panel.kind === 'inbox' ? ' is-inbox' : '')} role="dialog" aria-modal="true" aria-labelledby="social-panel-title"><div className="social-content-grid" aria-busy={state.busy || state.loading}>
+  }}><section ref={dialog} className={'social-panel glass' + (panel.kind === 'friends' ? ' is-friends' : panel.kind === 'inbox' ? ' is-inbox' : isShare ? ' is-share' : '')} role="dialog" aria-modal="true" aria-labelledby="social-panel-title"><div className="social-content-grid" aria-busy={state.busy || state.loading}>
         <header className="social-heading">
           {nested && <button type="button" className="icon-button soft social-heading-back" aria-label={t('back')} onClick={goBack}><ChevronLeft size={20} /></button>}
           <div className="social-heading-identity">
@@ -534,6 +537,8 @@ export function PreviewSocialPanel({
         {/* Computers: newest-first list of requests and shares; the chosen one opens on the right.
             Phones hide this list and show every item in full. */}
         {panel.kind === 'inbox' && <nav className="inbox-list" aria-label={t('socialInbox')}>
+          {/* Computers: says the empty list is the Inbox and not a broken page. */}
+          {!inboxKeys.length && <p className="inbox-list-empty"><strong>{t('socialCaughtUp')}</strong><span>{t('inboxListEmpty')}</span></p>}
           {shownRequests.map(id => {
             const key = `req:${id}`;
             const sender = person(id);
@@ -689,7 +694,8 @@ export function PreviewSocialPanel({
               <p className="social-selected-count">{t(selectedBooks.length === 1 ? 'socialSelectedOne' : 'socialSelectedCount', {
                   count: selectedBooks.length
                 })}</p>
-              <div className="social-book-list">{books.map(book => {
+              <label className="social-share-search"><Search size={18} aria-hidden="true" /><input type="search" value={shareQuery} onChange={event => setShareQuery(event.target.value)} placeholder={t('deskSearchLibrary')} aria-label={t('deskSearchLibrary')} enterKeyHint="search" autoComplete="off" />{shareQuery && <button type="button" className="search-clear" aria-label={t('clearSearch')} onClick={() => setShareQuery('')}><X size={16} /></button>}</label>
+              <div className="social-book-list">{books.filter(book => !shareQuery.trim() || foldSearchText(`${book.title} ${book.author || ''}`).includes(foldSearchText(shareQuery.trim()))).map(book => {
                   const selected = selectedBooks.some(item => item.id === book.id);
                   return <button type="button" aria-pressed={selected} className={'social-book-choice' + (selected ? ' is-selected' : '')} key={book.id} onClick={() => toggleBook(book)}>
                     {renderCover(book)}

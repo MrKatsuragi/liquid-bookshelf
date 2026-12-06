@@ -3339,9 +3339,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   }, [social.active, social.state.friends, social.state.users, social.state.lastActivity]);
   // Computers: the sidebar's shelves (the same filters as the Home chips) with their counts.
   const shelfCounts = useMemo(() => {
-    const counts = { all: books.length, unread: 0, lent: 0, borrowed: 0 };
+    const counts = { all: books.length, unread: 0, read: 0, lent: 0, borrowed: 0 };
     for (const book of books) {
-      if (!book.is_read) counts.unread += 1;
+      if (book.is_read) counts.read += 1; else counts.unread += 1;
       if (book.status === 'lent') counts.lent += 1;
       else if (book.status === 'borrowed') counts.borrowed += 1;
     }
@@ -3551,12 +3551,14 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   // Phones: Friends and Inbox are pages; switching from one to the other replaces it, so
   // there is no Back step between them.
   function openSocialPage(kind) {
+    if (modal === 'view') closeBookModal(true);
     setFilterMenuOpen(false); setArrangeMenuOpen(false); setOpenMenuId(null); closeAccountMenu(); closeSettings();
     if (socialPanelKind === kind && !social.state.panelStack?.length) return;
     if (social.state.panel) social.close();
     social.open({ kind });
   }
   function openSettings() {
+    if (modal === 'view') closeBookModal(true);
     setFilterMenuOpen(false); setArrangeMenuOpen(false); setOpenMenuId(null); closeAccountMenu();
     if (social.state.panel) social.close();
     setSettingsView('main'); setSettingsOpen(true);
@@ -3688,7 +3690,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     else if (id === 'read' || id === 'unread') { setActiveTab('all'); setReadFilter(id); }
     else { setReadFilter('all'); setActiveTab(id); }
   }
-  function goHome() { setDiscoverOpen(false); closeSettings(); if (social.state.panel) social.close(); setOpenMenuId(null); }
+  // Computers: a book open in the side panel belongs to the page it was opened on; going elsewhere closes it.
+  function closeBookPanel() { if (modal === 'view') closeBookModal(true); }
+  function goHome() { closeBookPanel(); setDiscoverOpen(false); closeSettings(); if (social.state.panel) social.close(); setOpenMenuId(null); }
   // Sidebar on a profile page: open windows (Inbox, Friends, Settings) have history entries. Step
   // back over them first and only then change page; closing them in the same moment as the page
   // change made the late step back undo the new page (one click went back, a second was needed).
@@ -3722,7 +3726,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
         youHref: profilePath(username) || '',
         onYou: () => { setProfileFromSettings(false); setModal('profile'); },
       }}
-      shelves={[['all', t('homeAllBooks')], ['unread', t('unread')], ['lent', t('lent')], ['borrowed', t('borrowed')]].map(([id, label]) => ({
+      shelves={[['all', t('homeAllBooks')], ['unread', t('unread')], ['read', t('read')], ['lent', t('lent')], ['borrowed', t('borrowed')]].map(([id, label]) => ({
         id, label, count: shelfCounts[id], active: deskPlace === 'home' && homeChip === id,
         onChoose: () => deskGo(() => chooseHomeChip(id)),
       }))}

@@ -16,7 +16,7 @@ test('computers: a book opens as a panel beside the library, which stays scrolla
 
 test('computers: the sidebar shelves filter Home and light up only there', () => {
   assert.ok(app.includes("active: deskPlace === 'home' && homeChip === id,"));
-  assert.ok(app.includes("shelves={[['all', t('homeAllBooks')], ['unread', t('unread')], ['lent', t('lent')], ['borrowed', t('borrowed')]]"));
+  assert.ok(app.includes("shelves={[['all', t('homeAllBooks')], ['unread', t('unread')], ['read', t('read')], ['lent', t('lent')], ['borrowed', t('borrowed')]]"));
   assert.ok(app.includes('{embedded && deskSidebar}'), 'profile pages keep the sidebar');
 });
 
@@ -86,4 +86,14 @@ test('computers: longer rows (36 on Home, 24 per Discover row); the count is par
   // The pinned language menu used to cover the card's corner once the page was scaled up.
   assert.ok(css.includes('  .auth-welcome { padding-top:96px; padding-bottom:72px; }'));
   assert.ok(css.includes('.auth-language-control-page { position:fixed; top:24px; right:24px; }') && css.includes('.auth-welcome .app-footer { position:fixed; left:0; right:0; bottom:20px; margin:0; }'), 'language in the corner, links at the bottom');
+});
+
+test('computers: shelves replace the chips, a book panel closes on a page change, Share a book has search and a cover grid', () => {
+  assert.ok(css.includes("  /* The sidebar's shelves are the filters on computers, so the chips stay on phones only. */\n  .home-chips { display:none; }"));
+  assert.ok(app.includes("['read', t('read')]") && app.includes('if (book.is_read) counts.read += 1; else counts.unread += 1;'));
+  assert.ok(app.includes("function closeBookPanel() { if (modal === 'view') closeBookModal(true); }") && app.includes('function goHome() { closeBookPanel();'));
+  const social = read('components/preview-social.js');
+  assert.ok(social.includes('className="inbox-list-empty"') && social.includes("isShare ? ' is-share' : ''"));
+  assert.ok(social.includes('className="social-share-search"') && social.includes('foldSearchText(shareQuery.trim())'));
+  assert.ok(css.includes('.social-panel.is-share .social-book-list { display:grid;'));
 });

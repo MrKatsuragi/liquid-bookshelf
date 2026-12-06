@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { ArrowRight, ArrowLeft, Bell, BookOpen, BookMarked, Compass, House, Plus, Settings, Users } from 'lucide-react';
+import { ArrowRight, ArrowLeft, Bell, BookCheck, BookOpen, BookMarked, Compass, House, Plus, Settings, Users } from 'lucide-react';
 import { socialBadgeText } from '@/components/preview-social';
 
 // Computers (wider than 800px): one sidebar on the left (the D1 layout) with the brand, the
@@ -15,7 +15,7 @@ export function DeskSidebar({ search, places, shelves, friends = [], renderAvata
       <Icon size={20} aria-hidden="true" /><span>{label}</span>{extra}
     </button>
   );
-  const shelfIcon = { all: BookOpen, unread: BookMarked, lent: ArrowRight, borrowed: ArrowLeft };
+  const shelfIcon = { all: BookOpen, unread: BookMarked, read: BookCheck, lent: ArrowRight, borrowed: ArrowLeft };
   return (
     <aside className="desk-sidebar" aria-label={t('mobileNavigation')}>
       <Link href="/" className="desk-brand" onClick={(event) => { event.preventDefault(); places.onHome(); }}><span className="app-logo"><img src="/liquid-bookshelf-icon.png" alt="" /></span><span>Liquid Bookshelf</span></Link>
