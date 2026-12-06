@@ -120,3 +120,16 @@ test('Discover has no pick card; clicking the open book again closes its side pa
   assert.ok(!source.includes('discover-pick') && !css.includes('.discover-pick'));
   assert.ok(app.includes("if (modal === 'view' && !mobileTourLayout && book?.id && draft.id === book.id) { closeBookModal(true); return; }"));
 });
+
+test('unslop pass: quiet status text, no all-caps labels, no sparkles, one title place on computers', () => {
+  const card = read('components/book-card.js');
+  assert.ok(card.includes("{book.is_read && <span className=\"badge read\">{t('read')}</span>}") && !card.includes("'badge unread'"), 'Unread carries no chip');
+  assert.ok(card.includes('className="badge quiet borrowed"') && css.includes('.badges > .badge.quiet.quiet {'));
+  for (const file of ['app/globals.css', 'app/app-consistency.css', 'app/book-experience.css', 'app/feedback.css', 'app/social-preview.css']) {
+    const sheet = read(file).replace(/\.titled-cover-text small \{[^}]*\}/, '');
+    assert.ok(!sheet.includes('uppercase'), `${file}: sentence case labels`);
+  }
+  for (const file of ['components/book-modal.js', 'components/getting-started.js', 'components/library-highlights.js', 'components/library-panels.js']) assert.ok(!read(file).includes('Sparkles'), file);
+  assert.ok(css.includes('.social-panel:is(.is-friends, .is-inbox) .social-heading h2 { margin:0; font-size:34px; line-height:1.05; }') && css.includes('.discover-head h1 { padding-right:0; font-size:34px; }'));
+  assert.ok(css.includes('.settings-backdrop .settings-heading > .icon-button:last-child { display:none; }'), 'the sidebar replaces ✕ on computers');
+});

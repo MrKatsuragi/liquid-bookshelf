@@ -29,9 +29,9 @@ test('Discover: the top bar searches for books to add, and owned books carry a t
   assert.ok(app.includes('{discoverOpen ? <DiscoverSearch t={t} onSearch={searchToAdd} /> : <LibrarySearch'));
   const search = app.slice(app.indexOf('function searchToAdd('), app.indexOf('function searchToAdd(') + 200);
   assert.ok(search.includes('openAddBook();') && search.includes('setBookLookup(query);') && search.includes('setSuggestionsOpen(true);'));
-  assert.ok(read('components/discover-page.js').includes('{owned && <span className="discover-owned-mark" aria-hidden="true"><Library size={13} />'));
-  // Not the green round Read tick: a dark tag at the top.
-  assert.ok(rule('.discover-owned-mark').includes('top:5px; left:5px') && !rule('.discover-owned-mark').includes('#1c9a52'));
+  assert.ok(read('components/discover-page.js').includes('{owned && <span className="discover-owned-mark" aria-hidden="true"><Check size={13} strokeWidth={3} /></span>}'));
+  // A grey round tick at the Read tick's corner (user choice 2026-12-05), never the green one.
+  assert.ok(rule('.discover-owned-mark').includes('right:5px; bottom:5px;') && !rule('.discover-owned-mark').includes('#1c9a52'));
   assert.ok(!read('components/account-menu.js').includes("<span><UserRound size={16} /> {t('viewProfile')}</span>"), 'Settings page has no View profile row');
   assert.ok(read('components/feedback-menu.js').includes('<span className="menu-section-label">'), 'Feedback heading like every other section');
 });

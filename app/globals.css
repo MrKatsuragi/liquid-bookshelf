@@ -732,8 +732,7 @@ select {
 .auth-copy span {
   color: #606060;
   font-size: var(--text-xs);
-  font-weight: 700;
-  text-transform: uppercase;
+  font-weight:600;
 }
 
 .auth-copy h1 {
@@ -1265,7 +1264,7 @@ select {
 .bulk-action-group:first-child { padding-left: 0; border-left: 0; }
 .bulk-action-group:last-child { padding-right: 0; }
 .bulk-action-group > div { display: flex; flex-wrap: nowrap; gap: var(--space-3); }
-.bulk-section-label { color:#6e6e6e; font-size: var(--text-2xs); font-weight:700; letter-spacing:.1em; text-transform:uppercase; }
+.bulk-section-label { color:#6e6e6e; font-size: var(--text-2xs); font-weight:600; }
 .bulk-selection-group strong { font-size: var(--text-base); line-height:1.15; font-weight:700; }
 .bulk-actions button {
   display: inline-flex;
@@ -1514,9 +1513,7 @@ select {
   gap: var(--space-2);
   color: #8a4f34;
   font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
+  font-weight:600;
 }
 
 .daily-book-copy > strong {
@@ -1984,8 +1981,7 @@ html.no-text-select * {
 .modal-header span {
   color: #606060;
   font-size: var(--text-xs);
-  font-weight: 700;
-  text-transform: uppercase;
+  font-weight:600;
 }
 
 .modal-header h2 {
@@ -2902,8 +2898,7 @@ html.no-text-select * {
 .update-splash > span {
   color: #606060;
   font-size: var(--text-xs);
-  font-weight: 700;
-  text-transform: uppercase;
+  font-weight:600;
 }
 
 .update-splash h2,
@@ -3941,8 +3936,7 @@ html.no-text-select * {
     padding: var(--space-1) var(--space-3) 2px;
     color: #6e6e6e;
     font-size: var(--text-xs);
-    font-weight: 700;
-    text-transform: uppercase;
+    font-weight:600;
   }
 
   .mobile-menu-controls {
@@ -4558,7 +4552,7 @@ html.no-text-select * {
 /* Three cohesive toolbar groups prevent the profile control from wrapping alone. */
 .toolbar{display:grid;grid-template-columns:minmax(220px,1fr) auto auto;gap:var(--space-4);align-items:center}
 .toolbar-group{display:flex;align-items:center;gap:var(--space-3);min-width:0;min-height:44px}.toolbar-left{min-width:0}.toolbar-left .search-filter{flex:1 1 220px;min-width:120px}.search-filter{gap:var(--space-3);padding:0 var(--space-5)}.search-filter input{padding:0}.toolbar-center{justify-content:center}.toolbar-right{justify-content:flex-end;white-space:nowrap}.toolbar-right .account-popover-root{flex:0 0 44px}.toolbar :is(button,.search-filter,.sort-control){min-height:44px}
-.account-menu{gap:0}.account-menu-profile{margin-bottom:2px;padding-bottom:var(--space-5)}.account-menu-section{gap:var(--space-1);padding:var(--space-4) 0;border-top:1px solid rgba(29, 29, 29,.1)}.account-menu-section+.danger-section{padding-top:var(--space-4)}.menu-section-label,.feedback-section-label{display:block;padding:0 var(--space-4) var(--space-2);color:#6e6e6e;font-size: var(--text-2xs);font-weight:600;letter-spacing:.09em;text-transform:uppercase}
+.account-menu{gap:0}.account-menu-profile{margin-bottom:2px;padding-bottom:var(--space-5)}.account-menu-section{gap:var(--space-1);padding:var(--space-4) 0;border-top:1px solid rgba(29, 29, 29,.1)}.account-menu-section+.danger-section{padding-top:var(--space-4)}.menu-section-label,.feedback-section-label{display:block;padding:0 var(--space-4) var(--space-2);color:#6e6e6e;font-size: var(--text-2xs);font-weight:600;}
 [data-resolved-theme='dark'] .account-menu-section{border-color:rgba(242, 242, 242,.12)}
 @media(max-width:1100px){.toolbar{grid-template-columns:minmax(180px,1fr) auto auto}.toolbar-center .select-mode-button span,.toolbar-right .toolbar-add-button span{display:none}.toolbar-center .select-mode-button,.toolbar-right .toolbar-add-button{width:44px;min-width:44px;padding:0}.social-toolbar-friends span,.social-toolbar-inbox>span:not(.social-count){display:none}}
 @media(max-width:800px){.toolbar{grid-template-columns:minmax(0,1fr)}.toolbar-center,.toolbar-right{display:none}.toolbar-left{grid-column:1}.toolbar-left .filter-popover-root{flex:0 0 44px}.toolbar-left .search-filter{min-width:0}}

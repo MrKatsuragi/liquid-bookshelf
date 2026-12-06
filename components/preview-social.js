@@ -538,7 +538,7 @@ export function PreviewSocialPanel({
             Phones hide this list and show every item in full. */}
         {panel.kind === 'inbox' && <nav className="inbox-list" aria-label={t('socialInbox')}>
           {/* Computers: says the empty list is the Inbox and not a broken page. */}
-          {!inboxKeys.length && <p className="inbox-list-empty"><strong>{t('socialCaughtUp')}</strong><span>{t('inboxListEmpty')}</span></p>}
+          {!inboxKeys.length && <p className="inbox-list-empty"><span>{t('inboxListEmpty')}</span></p>}
           {shownRequests.map(id => {
             const key = `req:${id}`;
             const sender = person(id);

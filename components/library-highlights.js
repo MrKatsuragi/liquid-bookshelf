@@ -1,13 +1,13 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Sparkles, BookCheck, Flame } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, BookCheck, Flame } from 'lucide-react';
 import { discoveryModules, shelfFillers } from '@/lib/discovery-modules';
 import { localDateKey } from '@/lib/daily-book';
 import { coverTone } from '@/lib/ui/cover-tone';
 import { recordDismissDebug } from '@/lib/ui/dismiss-debug';
 
 const moduleCopy = {
-  today: { label: 'todaysPick', copy: 'discoveryDailyCopy', Icon: Sparkles },
+  today: { label: 'todaysPick', copy: 'discoveryDailyCopy', Icon: CalendarDays },
   again: { label: 'discoveryReadAgain', copy: 'discoveryAgainCopy', Icon: BookCheck },
   hot: { label: 'hotTopicLabel', copy: 'hotTopicCopy', Icon: Flame },
 };

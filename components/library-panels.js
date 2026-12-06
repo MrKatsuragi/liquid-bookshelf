@@ -11,7 +11,7 @@ import {
   Share2,
   Trash2,
   UserRound,
-  WandSparkles,
+  BookImage,
   X,
 } from 'lucide-react';
 import { lockBodyScroll } from '@/lib/ui/body-scroll-lock';
@@ -113,7 +113,7 @@ export function BulkActionBar({
         <button type="button" className="bulk-more-button" aria-label={t('bulkActions')} aria-expanded={moreOpen} aria-controls="bulk-more-panel" onClick={() => setMoreOpen((open) => !open)}><MoreVertical size={18} /></button>
         <div id="bulk-more-panel" data-tour="bulk-more" className={`bulk-more-panel ${moreOpen ? 'open' : ''}`} onClick={(event) => { if (event.target.closest('button')) setMoreOpen(false); }}>
           <div className="bulk-action-group"><span className="bulk-section-label">{t('bulkReadingStatus')}</span><div><button type="button" onClick={onMarkRead} disabled={disabled}><CheckCircle2 size={15} /> {t('markRead')}</button><button type="button" onClick={onMarkUnread} disabled={disabled}><Circle size={15} /> {t('markUnread')}</button></div></div>
-          <div className="bulk-action-group"><span className="bulk-section-label">{t('bulkActionsGroup')}</span><div><button type="button" onClick={onShare} disabled={disabled}><Share2 size={15} /> {t('socialShare')}</button><button type="button" onClick={onFindCovers} disabled={disabled}><WandSparkles size={15} /> {t('autoFindCovers')}</button><button type="button" onClick={onMarkLent} disabled={disabled}><UserRound size={15} /> {t('markLent')}</button></div></div>
+          <div className="bulk-action-group"><span className="bulk-section-label">{t('bulkActionsGroup')}</span><div><button type="button" onClick={onShare} disabled={disabled}><Share2 size={15} /> {t('socialShare')}</button><button type="button" onClick={onFindCovers} disabled={disabled}><BookImage size={15} /> {t('autoFindCovers')}</button><button type="button" onClick={onMarkLent} disabled={disabled}><UserRound size={15} /> {t('markLent')}</button></div></div>
           <div className="bulk-action-group bulk-danger-group"><div><button type="button" className="danger" onClick={onDelete} disabled={disabled}><Trash2 size={16} /> {t('delete')}</button></div></div>
         </div>
       </div>

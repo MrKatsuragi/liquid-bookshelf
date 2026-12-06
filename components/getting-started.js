@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, ListChecks } from 'lucide-react';
 
 // The checklist card; its state and rules live in lib/getting-started.js.
 import { readChecklistState, storageKey } from '@/lib/getting-started';
@@ -48,7 +48,7 @@ export default function GettingStarted({ userId, model, actions, t, suspended = 
   const celebrating = !show && leaving?.finished;
   if (minimized && !celebrating) {
     return <button type="button" className={`getting-started is-minimized${leavingClass}`} onClick={toggle} aria-expanded="false" inert={!show || undefined}>
-      <Sparkles size={16} aria-hidden="true" /><span>{t('checklistTitle')}</span><small>{progress}</small><ChevronUp size={16} aria-hidden="true" />
+      <ListChecks size={16} aria-hidden="true" /><span>{t('checklistTitle')}</span><small>{progress}</small><ChevronUp size={16} aria-hidden="true" />
     </button>;
   }
   return <section className={`getting-started${leavingClass}`} aria-label={t('checklistTitle')} inert={(!show && !celebrating) || undefined}>

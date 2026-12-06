@@ -21,14 +21,14 @@ import {
   ScanBarcode,
   Search,
   Share2,
-  Sparkles,
+  Gift,
   Star,
   Tag,
   Trash2,
   Undo2,
   Upload,
   UserRound,
-  WandSparkles,
+  BookImage,
   X,
 } from 'lucide-react';
 import BookCommunity from '@/components/book-community';
@@ -461,7 +461,7 @@ export function BookModal({
                 <Cover book={coverPreviewBook} clothTitle={clothTitle} large priority full />
                 <div className="cover-overlay-actions">
                   {/* Adding: covers are found with the search, so Find Cover is for editing only. */}
-                  {mode !== 'add' && <button type="button" className="cover-overlay-button" title={t('findCover')} aria-label={t('findCover')} aria-busy={coverSearching} disabled={coverSearching} onClick={findCover}><WandSparkles size={16} /><span className="cover-action-label"><BusyLabel busy={coverSearching} label={t('findCover')} busyLabel={t('coverSearching')} /></span></button>}
+                  {mode !== 'add' && <button type="button" className="cover-overlay-button" title={t('findCover')} aria-label={t('findCover')} aria-busy={coverSearching} disabled={coverSearching} onClick={findCover}><BookImage size={16} /><span className="cover-action-label"><BusyLabel busy={coverSearching} label={t('findCover')} busyLabel={t('coverSearching')} /></span></button>}
                   <label className="cover-overlay-button" title={t('uploadCover')} aria-label={t('uploadCover')}>
                     <Upload size={16} />
                     <span className="cover-action-label">{t('uploadCover')}</span>
@@ -559,7 +559,7 @@ export function BookModal({
               <StatusChoice draft={draft} setDraft={setDraft} value="owned" icon={<Library size={17} />} label={t('owned')} />
               <StatusChoice draft={draft} setDraft={setDraft} value="borrowed" icon={<BookOpen size={17} />} label={t('borrowed')} />
               <StatusChoice draft={draft} setDraft={setDraft} value="lent" icon={<UserRound size={17} />} label={t('lent')} />
-              <StatusChoice draft={draft} setDraft={setDraft} value="suggested" icon={<Sparkles size={17} />} label={t('socialSuggested')} />
+              <StatusChoice draft={draft} setDraft={setDraft} value="suggested" icon={<Gift size={17} />} label={t('socialSuggested')} />
             </div><small className="editor-status-hint">{t({ owned: 'statusHintOwned', borrowed: 'statusHintBorrowed', lent: 'statusHintLent', suggested: 'statusHintSuggested' }[draft.status] || 'statusHintOwned')}</small>
             {draft.status === 'lent' && (
               <input

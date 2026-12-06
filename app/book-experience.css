@@ -18,7 +18,7 @@
 .editor-actions { justify-content:flex-end; }
 .editor-actions .primary-button { flex:1; }
 .book-community { min-width:0; border:1px solid rgba(93, 93, 93,.16); background:rgba(244, 244, 244,.8); border-radius:var(--radius-lg); padding:var(--space-7); }
-.community-eyebrow { color:#707070; font-size: var(--text-2xs); font-weight:700; text-transform:uppercase; letter-spacing:.15em; }
+.community-eyebrow { color:#707070; font-size: var(--text-2xs); font-weight:600; }
 .book-community h3 { margin:var(--space-6) 0 var(--space-3); font-size: var(--text-xl); }
 .community-demo { padding:var(--space-3) var(--space-4); border-radius:var(--radius-sm); background:#f1e5c8; color:#725126; font-size: var(--text-xs); line-height:1.5; }
 .rating-summary { color:#656565; font-size: var(--text-sm); }

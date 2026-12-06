@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { FlaskConical } from 'lucide-react';
 
-const POSITION_KEY = 'liquid-bookshelf:tester-button';
+// v2: the default moved from mid-right (it covered the book counts) to the bottom-right corner.
+const POSITION_KEY = 'liquid-bookshelf:tester-button-v2';
 const SIZE = 52;
 const EDGE = 12;
 
@@ -17,7 +18,7 @@ export function TesterFab({ onOpen, label }) {
   useEffect(() => {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(POSITION_KEY) || 'null'); } catch { /* Default corner. */ }
-    setPosition(saved && Number.isFinite(saved.x) && Number.isFinite(saved.y) ? saved : { x: 1, y: 0.62 });
+    setPosition(saved && Number.isFinite(saved.x) && Number.isFinite(saved.y) ? saved : { x: 1, y: 0.86 });
   }, []);
 
   // Keep it on screen when the window changes size (the saved share stays the same).

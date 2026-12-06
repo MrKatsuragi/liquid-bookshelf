@@ -6,11 +6,13 @@ import { createPortal } from 'react-dom';
 import { observeTitleVisibility } from '@/lib/ui/viewport-observer';
 import { useFloatingMenu } from './use-floating-menu';
 import {
+  ArrowLeft,
   ArrowRight,
   Check,
   CheckCircle2,
   CheckSquare,
   Circle,
+  Gift,
   Library,
   Pencil,
   Share2,
@@ -320,26 +322,17 @@ export function Badges({ book, compact = false, detail = false, readOnly = false
   const visibleTags = (Array.isArray(book.tags) ? book.tags : []).map(tag => typeof tag === 'string' ? { name: tag } : tag).filter((tag) => tag?.name && !isMetadataTag(tag.name));
   const shownTags = compact ? [] : visibleTags.slice(0, 3);
   const extraTagCount = compact ? 0 : visibleTags.length - shownTags.length;
-  const readLabel = book.is_read ? t('read') : t('unread');
   const mediaLabelKey = mediaTypeLabelKeys[book.media_type];
+  // Only Read gets a coloured chip; Unread is the normal state and carries none. Ownership and
+  // type are quiet grey text with an icon, so the covers stay the colourful part of a card.
   return (
     <div className="badges">
-      {/* A label only: tapping it used to switch Read/Unread, which was too easy to hit by
-          accident on phones. Read/Unread lives in the hold menu and Book Detail. */}
-      <span className={book.is_read ? 'badge read' : 'badge unread'}>{readLabel}</span>
+      {book.is_read && <span className="badge read">{t('read')}</span>}
       {readOnly ? null : <>
-      {mediaLabelKey && <span className="badge media">{t(mediaLabelKey)}</span>}
-      {(book.preview_suggested || book.status === 'suggested') && <span className="badge suggested">{t('socialSuggested')}</span>}
-      {book.status === 'borrowed' && (
-        <span className="badge borrowed">
-          {t('borrowed')}
-        </span>
-      )}
-      {book.status === 'lent' && (
-        <span className="badge lent">
-          {detail ? t('lent') : t('lentTo')} {!detail && book.lent_to}
-        </span>
-      )}
+      {mediaLabelKey && <span className="badge quiet media">{t(mediaLabelKey)}</span>}
+      {(book.preview_suggested || book.status === 'suggested') && <span className="badge quiet suggested"><Gift size={12} aria-hidden="true" />{t('socialSuggested')}</span>}
+      {book.status === 'borrowed' && <span className="badge quiet borrowed"><ArrowLeft size={12} aria-hidden="true" />{t('borrowed')}</span>}
+      {book.status === 'lent' && <span className="badge quiet lent"><ArrowRight size={12} aria-hidden="true" />{detail ? t('lent') : t('lentTo')} {!detail && book.lent_to}</span>}
       {shownTags.map((tag) => (
         <span className="badge tag" key={tag.id}>
           {tag.name}
