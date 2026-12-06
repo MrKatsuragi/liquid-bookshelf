@@ -33,6 +33,7 @@ import { FRIENDSHIP_CHANGED_EVENT, MobileTabBar, SHELL_OPEN_EVENT } from '@/comp
 import { DiscoverPage, DiscoverSearch } from '@/components/discover-page';
 import { HomeTop } from '@/components/home-top';
 import { activeHomeChip } from '@/lib/home-rows';
+import { FAVORITES_LIMIT } from '@/components/reader-profile-editor';
 import { LibrarySearch } from '@/components/library-search';
 import { TesterFab } from '@/components/tester-fab';
 import { DeskSidebar } from '@/components/desktop-shell';
@@ -216,6 +217,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   const [searchText, setSearchText] = useState('');
   const [bookLookup, setBookLookup] = useState('');
   const [addSearchRequest, setAddSearchRequest] = useState(0);
+  // Favourite books on your profile (ids, in order), toggled with the star on a book's page.
+  const [favoriteIds, setFavoriteIds] = useState([]);
   const [suggestions, setSuggestions] = useState([]);
   const [coverCandidates, setCoverCandidates] = useState([]);
   const [communityEntity, setCommunityEntity] = useState(null);
@@ -3179,6 +3182,9 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
       else if (kind === 'settings') openSettings();
       else if (kind === 'profile') { setProfileFromSettings(false); setModal('profile'); }
       else if (kind === 'add') openAddBook();
+      // From a profile: your own book opens its page; someone else's opens the Discover-style preview.
+      else if (kind === 'book') { const found = books.find((book) => book.id === event.detail.bookId); if (!found) return; openBookDetail(found); }
+      else if (kind === 'external-book' && event.detail.book?.title) openBookDetail({ external: true, ...event.detail.book });
       else if (['friends', 'inbox'].includes(kind) && social.active) social.open({ kind });
       // From a friend's profile: share one of your books with them, or end the friendship.
       else if (kind === 'pick-book' && social.active && event.detail.friendId) social.open({ kind: 'pick-book', friendId: event.detail.friendId });
@@ -3337,6 +3343,26 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
     return (social.state.users || []).filter((user) => friendIds.has(user.id))
       .sort((a, b) => (social.state.lastActivity?.[b.id] || '').localeCompare(social.state.lastActivity?.[a.id] || '') || (a.username || '').localeCompare(b.username || ''));
   }, [social.active, social.state.friends, social.state.users, social.state.lastActivity]);
+  useEffect(() => {
+    const userId = session?.user?.id;
+    if (!supabase || !userId || hydrationState !== 'ready') return undefined;
+    let cancelled = false;
+    supabase.from('profiles').select('favorite_book_ids').eq('user_id', userId).maybeSingle()
+      .then(({ data }) => { if (!cancelled && Array.isArray(data?.favorite_book_ids)) setFavoriteIds(data.favorite_book_ids); }, () => {});
+    return () => { cancelled = true; };
+  }, [supabase, session?.user?.id, hydrationState]);
+  async function toggleFavorite(book) {
+    const userId = session?.user?.id;
+    if (!supabase || !userId || !book?.id) return;
+    const before = favoriteIds;
+    const on = before.includes(book.id);
+    if (!on && before.length >= FAVORITES_LIMIT) { showNotice(t('profileFavoritesFull'), 'warning'); return; }
+    const next = on ? before.filter((id) => id !== book.id) : [...before, book.id];
+    setFavoriteIds(next);
+    const { error } = await supabase.from('profiles').update({ favorite_book_ids: next }).eq('user_id', userId);
+    if (error) { setFavoriteIds(before); showNotice(t('favoriteSaveFailed'), 'warning'); return; }
+    showNotice(t(on ? 'favoriteRemoved' : 'favoriteAdded'), 'success');
+  }
   // Computers: the sidebar's shelves (the same filters as the Home chips) with their counts.
   const shelfCounts = useMemo(() => {
     const counts = { all: books.length, unread: 0, read: 0, lent: 0, borrowed: 0 };
@@ -4251,6 +4277,8 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
           onBack={modal === 'edit' && editFromDetail ? backToBookDetail : undefined}
           readOnly={Boolean(draft.preview_suggested || draft.external)}
           onAddToLibrary={draft.external ? () => addExternalBook(draft) : undefined}
+          favorite={favoriteIds.includes(draft.id)}
+          onToggleFavorite={modal === 'view' && draft.id && !draft.preview_suggested && !draft.external ? () => toggleFavorite(draft) : undefined}
           onToggleRead={draft.preview_suggested || draft.external ? undefined : async () => {
             const original = books.find(book => book.id === draft.id);
             if (!original) return;

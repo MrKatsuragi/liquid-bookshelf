@@ -846,7 +846,9 @@
 .profile-book { display:grid; align-content:start; min-width:0; }
 .profile-book-cover { position:relative; display:block; }
 .profile-book strong { display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:2; margin-top:7px; font-family:var(--font-display); font-size:13px; font-weight:600; line-height:1.25; }
-.profile-book > span:not(.profile-book-cover) { overflow:hidden; color:var(--profile-muted); font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
+/* The whole book is one button (opens its page in the app); it lays out like the li did. */
+.profile-book-open { display:grid; align-content:start; min-width:0; width:100%; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.profile-book-open > span:not(.profile-book-cover) { overflow:hidden; color:var(--profile-muted); font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
 .profile-read-tick { position:absolute; right:5px; bottom:5px; display:grid; place-items:center; width:22px; height:22px; border-radius:50%; background:#1c9a52; color:#fff; box-shadow:0 1px 3px rgb(0 0 0 / .4); }
 .profile-library-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:0 16px 14px; }
 .profile-chips { display:flex; flex:1 1 auto; gap:6px; min-width:0; overflow-x:auto; scrollbar-width:none; }
@@ -1394,8 +1396,12 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 .discover-skeleton-heading { width:160px; height:19px; }
 .discover-skeleton-line { width:80%; height:12px; margin-top:var(--space-3); }
 @media (min-width: 801px) {
-  .discover-page-search { max-width:720px; }
-  .discover-pick { max-width:960px; }
+  /* The search and Today's pick span the page, so the top has no empty right half. */
+  .discover-page-search, .discover-pick { max-width:none; }
+  .discover-pick { grid-template-columns:clamp(110px, 8vw, 150px) minmax(0, 1fr); padding:clamp(20px, 1.6vw, 28px); }
+  .discover-pick-cover .book-cover.large { width:100%; }
+  .discover-pick h2 { font-size:clamp(22px, 1.8vw, 30px); }
+  .discover-page-search .library-search-box { height:52px; font-size:16px; }
 }
 /* Grouped lists (iOS style) for the Inbox, the Settings page and the phone book-actions sheet.
    A group is one rounded card with no border: its rows carry the card colour, the first and last
@@ -1758,6 +1764,8 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   .inbox-pane-detail > .social-section:not(.is-empty):not(:has(.is-selected)) { display:none; }
   .inbox-pane-detail > .social-section > h3 { display:none; }
   .inbox-pane-detail > .social-section { margin:0; padding:0; background:none; }
+  /* A request is one card: the section is as wide as it, so the tour's highlight hugs the card. */
+  .inbox-pane-detail > .social-requests { width:fit-content; max-width:100%; }
   .inbox-pane-detail .social-inbox.is-empty { display:grid; place-content:center; min-height:60vh; }
   .inbox-pane-detail .social-inbox .social-recommendation { display:grid; grid-template-columns:56px minmax(0, 1fr); gap:16px 16px; max-width:1100px; padding:0; border:0; border-radius:0; background:none; box-shadow:none; }
   .inbox-pane-detail .social-inbox .social-recommendation::before { content:none; }
@@ -2146,3 +2154,7 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   .social-panel.is-share .social-picker { min-height:64px; border-radius:14px; background:var(--list-card); }
   .social-panel.is-share .social-share-footer { background:color-mix(in srgb, var(--list-page) 92%, transparent); border-color:var(--list-sep); }
 }
+
+/* The favourite star on a book's page: gold when the book is on your profile's favourites. */
+.book-detail .detail-favorite { margin-left:auto; margin-right:8px; }
+.book-detail .detail-favorite.is-on { color:#f0c674; }

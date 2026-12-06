@@ -114,8 +114,11 @@ export function OnboardingTour({ step, setStep, onSkip, onFinish, onTargetChange
       const besideTop = Math.min(Math.max(12, spotlight.top + spotlight.height / 2 - estimatedCardHeight / 2), window.innerHeight - estimatedCardHeight - 12);
       const sideLeft = spotlight.left + spotlight.width / 2 > window.innerWidth / 2 ? 12 : window.innerWidth - cardWidth - 12;
       const beside = overlapsVertically && wide;
-      const finalLeft = beside ? (fitsBeside ? besideLeft : sideLeft) : left;
-      const finalTop = beside && fitsBeside ? besideTop : top;
+      // Computers: something in the sidebar gets the card right beside it, level with it, instead
+      // of a card in the middle of the page far from what it describes.
+      const inSidebar = wide && Boolean(target.closest('.desk-sidebar'));
+      const finalLeft = inSidebar ? spotlight.left + spotlight.width + 16 : beside ? (fitsBeside ? besideLeft : sideLeft) : left;
+      const finalTop = inSidebar ? besideTop : beside && fitsBeside ? besideTop : top;
 
       setTargetRect(spotlight);
       setCardStyle({ top: finalTop, left: finalLeft, width: cardWidth, transform: 'none' });
@@ -141,7 +144,10 @@ export function OnboardingTour({ step, setStep, onSkip, onFinish, onTargetChange
         return;
       }
 
-      if (shouldScroll) {
+      // Pinned bars (the phone's top bar and tab bar, the computer sidebar) are always on screen:
+      // scrolling the page for them only pushed the page under the bar.
+      const pinned = (node) => { for (let el = node; el && el !== document.body; el = el.parentElement) { const position = getComputedStyle(el).position; if (position === 'fixed' || position === 'sticky') return true; } return false; };
+      if (shouldScroll && !pinned(target)) {
         // Centre, not start: at the top the pinned toolbar would cover the target.
         // A target taller than most of the screen (the editor's fields) is shown from its top.
         const tall = target.getBoundingClientRect().height > window.innerHeight * 0.6;

@@ -146,7 +146,7 @@ export default async function ReaderProfilePage({ params }) {
 
       {!full && <section className="profile-card profile-private"><Lock size={22} /><p>{t('profileLimited', { name: profile.username })}</p></section>}
 
-      {full && profile.favorites?.length > 0 && <ProfileShelfRow title={t('profileFavorites')} books={profile.favorites} owner={profile.userId} language={language} />}
+      {full && profile.favorites?.length > 0 && <ProfileShelfRow title={t('profileFavorites')} books={profile.favorites} owner={profile.userId} language={language} self={self} />}
       {full && !profile.favorites?.length && self && (
         <section className="profile-row">
           <div className="profile-row-head"><h2>{t('profileFavorites')}</h2></div>
@@ -158,7 +158,7 @@ export default async function ReaderProfilePage({ params }) {
         <section className="profile-section">
           <div className="profile-library-head"><h2>{t('profileLibrary')}</h2>{profile.libraryVisible && profile.stats && <span className="profile-library-count">{profile.stats.books} {t('profileBooks')}</span>}</div>
           {profile.libraryVisible
-            ? <ProfileLibrary handle={profile.username} owner={profile.userId} initialBooks={books} initialNext={profileNextOffset(books, 0)} language={language} />
+            ? <ProfileLibrary handle={profile.username} owner={profile.userId} initialBooks={books} initialNext={profileNextOffset(books, 0)} language={language} self={self} />
             : <p className="profile-empty"><Lock size={16} />{t('profileLibraryPrivate', { name: profile.username })}</p>}
         </section>
       )}

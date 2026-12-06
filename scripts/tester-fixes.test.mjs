@@ -76,7 +76,7 @@ test('owner detail window uses the app flat header', async () => {
 
 test('tour card sits beside a tall target', async () => {
   const app = appSource();
-  assert.match(app, /const finalTop = beside && fitsBeside \? besideTop : top;/);
+  assert.match(app, /const finalTop = inSidebar \? besideTop : beside && fitsBeside \? besideTop : top;/);
 });
 
 test('startup: Supabase preconnect, cached profile, country loaded in parallel', async () => {

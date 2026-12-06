@@ -28,23 +28,31 @@ export function ProfileCover({ book, owner }) {
 // The banner's Search button (a friend's page) opens the library's search box.
 const PROFILE_SEARCH_EVENT = 'liquid-bookshelf:profile-search';
 
-// A cover with its title and author under it; read books get a green tick on the cover.
-function ProfileBook({ book, owner, t }) {
+// A cover with its title and author under it; read books get a green tick on the cover. Tapping
+// it opens the book's page in the app: your own copy on your profile, or (someone else's) the
+// same preview Discover shows, with Add to library. Signed out, there is no app to open it in.
+function ProfileBook({ book, owner, self = false, t }) {
+  const open = () => {
+    if (self) requestShellWindow('book', { bookId: book.id });
+    else requestShellWindow('external-book', { book: { title: book.title || '', author: book.author || '', cover_url: profileCoverSrc(book, owner), publication_year: book.publication_year ? String(book.publication_year) : '', language: book.language || '', isbn: book.isbn || '', publisher: book.publisher || '' } });
+  };
   return (
     <li className="profile-book" data-flip-id={book.id}>
-      <span className="profile-book-cover">
-        <ProfileCover book={book} owner={owner} />
-        {book.is_read && <span className="profile-read-tick" role="img" aria-label={t('read')}><Check size={14} strokeWidth={3} /></span>}
-      </span>
-      <strong>{book.title}</strong>
-      {book.author && <span>{book.author}</span>}
+      <button type="button" className="profile-book-open" onClick={open} aria-label={book.author ? `${book.title}, ${book.author}` : book.title}>
+        <span className="profile-book-cover">
+          <ProfileCover book={book} owner={owner} />
+          {book.is_read && <span className="profile-read-tick" role="img" aria-label={t('read')}><Check size={14} strokeWidth={3} /></span>}
+        </span>
+        <strong>{book.title}</strong>
+        {book.author && <span>{book.author}</span>}
+      </button>
     </li>
   );
 }
 
 // The library: read-state chips, a search box and a sort, then the cover grid. Each change
 // asks the server for the first page; more pages load on request, never by polling.
-export function ProfileLibrary({ handle, owner, initialBooks, initialNext, language }) {
+export function ProfileLibrary({ handle, owner, initialBooks, initialNext, language, self = false }) {
   const t = useMemo(() => createTranslator(language), [language]);
   const [filters, setFilters] = useState({ read: 'all', q: '', sort: 'recent' });
   const [typed, setTyped] = useState('');
@@ -109,7 +117,7 @@ export function ProfileLibrary({ handle, owner, initialBooks, initialNext, langu
           options={[['recent', 'profileSortRecent'], ['title', 'profileSortTitle'], ['author', 'profileSortAuthor']].map(([value, key]) => ({ value, label: t(key) }))} />
       </div>
       <div className="profile-library-results" aria-busy={loading}>
-        {books.length ? <ul ref={grid} className="profile-book-grid">{books.map((book) => <ProfileBook key={book.id} book={book} owner={owner} t={t} />)}</ul>
+        {books.length ? <ul ref={grid} className="profile-book-grid">{books.map((book) => <ProfileBook key={book.id} book={book} owner={owner} self={self} t={t} />)}</ul>
           : !loading && <p className="profile-empty">{t(filtered ? 'profileNoMatches' : 'profileEmptyLibrary')}</p>}
       </div>
       {failed && <p className="profile-empty" role="status">{t('profileBooksLoadFailed')}</p>}
@@ -120,7 +128,7 @@ export function ProfileLibrary({ handle, owner, initialBooks, initialNext, langu
 
 // A shelf row (favourites): covers that slide sideways, and See all to open them all as a grid
 // on a page of their own. Built for long lists (up to 64): the covers load lazily.
-export function ProfileShelfRow({ title, books, owner, language }) {
+export function ProfileShelfRow({ title, books, owner, language, self = false }) {
   const t = useMemo(() => createTranslator(language), [language]);
   const [all, setAll] = useState(false);
   const strip = useRef(null);
@@ -130,16 +138,16 @@ export function ProfileShelfRow({ title, books, owner, language }) {
         <h2>{title}</h2>
         {books.length > 3 && <button type="button" className="profile-see-all" aria-haspopup="dialog" onClick={() => setAll(true)}>{t('profileSeeAll')}<ChevronRight size={15} /></button>}
       </div>
-      <div className="strip-wrap"><StripArrows target={strip} t={t} /><ul ref={strip} className="profile-strip">{books.map((book) => <ProfileBook key={book.id} book={book} owner={owner} t={t} />)}</ul></div>
-      {all && <ProfileShelfPage title={title} books={books} owner={owner} t={t} onClose={() => setAll(false)} />}
+      <div className="strip-wrap"><StripArrows target={strip} t={t} /><ul ref={strip} className="profile-strip">{books.map((book) => <ProfileBook key={book.id} book={book} owner={owner} self={self} t={t} />)}</ul></div>
+      {all && <ProfileShelfPage title={title} books={books} owner={owner} self={self} t={t} onClose={() => setAll(false)} />}
     </section>
   );
 }
 
-function ProfileShelfPage({ title, books, owner, t, onClose }) {
+function ProfileShelfPage({ title, books, owner, self, t, onClose }) {
   return (
     <FullPage title={title} count={books.length} backLabel={t('back')} onClose={onClose}>
-      <ul className="profile-book-grid">{books.map((book) => <ProfileBook key={book.id} book={book} owner={owner} t={t} />)}</ul>
+      <ul className="profile-book-grid">{books.map((book) => <ProfileBook key={book.id} book={book} owner={owner} self={self} t={t} />)}</ul>
     </FullPage>
   );
 }

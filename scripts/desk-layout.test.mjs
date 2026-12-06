@@ -97,3 +97,18 @@ test('computers: shelves replace the chips, a book panel closes on a page change
   assert.ok(social.includes('className="social-share-search"') && social.includes('foldSearchText(shareQuery.trim())'));
   assert.ok(css.includes('.social-panel.is-share .social-book-list { display:grid;'));
 });
+
+test('favourites: a star on your book page; profile books open the book page (yours, or a preview)', () => {
+  const modal = read('components/book-modal.js'), profile = read('components/reader-profile.js');
+  assert.ok(modal.includes("{onToggleFavorite && <button type=\"button\" className={favorite ? 'detail-round detail-favorite is-on' : 'detail-round detail-favorite'}"));
+  assert.ok(app.includes("onToggleFavorite={modal === 'view' && draft.id && !draft.preview_suggested && !draft.external ? () => toggleFavorite(draft) : undefined}"));
+  assert.ok(app.includes("supabase.from('profiles').update({ favorite_book_ids: next }).eq('user_id', userId)") && app.includes('if (!on && before.length >= FAVORITES_LIMIT)'));
+  assert.ok(profile.includes("if (self) requestShellWindow('book', { bookId: book.id });") && profile.includes("requestShellWindow('external-book'"));
+  assert.ok(app.includes("else if (kind === 'external-book' && event.detail.book?.title) openBookDetail({ external: true, ...event.detail.book });"));
+});
+
+test('tours: pinned bars are not scrolled to, and sidebar steps sit beside the sidebar', () => {
+  const tour = read('components/onboarding-tour.js');
+  assert.ok(tour.includes('if (shouldScroll && !pinned(target)) {'));
+  assert.ok(tour.includes("const inSidebar = wide && Boolean(target.closest('.desk-sidebar'));"));
+});

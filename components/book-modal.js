@@ -73,6 +73,8 @@ export function BookModal({
   readOnly = false,
   onShare,
   onToggleRead,
+  favorite = false,
+  onToggleFavorite,
   onDelete,
   onSetStatus,
   onAddToLibrary,
@@ -374,6 +376,8 @@ export function BookModal({
       {coverGlow && <div className="detail-cover-glow" aria-hidden="true" style={{ backgroundImage: `url(${JSON.stringify(coverGlow)})` }} />}
       <div className="detail-topbar">
         <button type="button" className="detail-round" onClick={dismissOnce} aria-label={t('close')} title={t('close')}><X size={20} /></button>
+        {/* Your own books: the star puts the book among the favourites on your profile. */}
+        {onToggleFavorite && <button type="button" className={favorite ? 'detail-round detail-favorite is-on' : 'detail-round detail-favorite'} aria-pressed={favorite} aria-label={t(favorite ? 'favoriteRemove' : 'favoriteAdd')} title={t(favorite ? 'favoriteRemove' : 'favoriteAdd')} onClick={onToggleFavorite}><Star size={20} fill={favorite ? 'currentColor' : 'none'} /></button>}
         {(onEditMode || onDelete) && <div className="detail-more" onKeyDown={event => { if (event.key === 'Escape' && moreOpen) { event.stopPropagation(); setMoreOpen(false); } }}>
           <button type="button" className="detail-round" aria-haspopup="menu" aria-expanded={moreOpen} aria-label={t('bookMoreActions')} title={t('bookMoreActions')} onClick={() => setMoreOpen(open => !open)}><Ellipsis size={20} /></button>
           {moreOpen && <div className="detail-more-menu" role="menu">
