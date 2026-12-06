@@ -83,4 +83,6 @@ test('computers: longer rows (36 on Home, 24 per Discover row); the count is par
   assert.equal(discoverItemLimit, 24);
   assert.ok(read('components/home-top.js').includes('<h2>{title}<span className="home-row-count">{books.length}</span></h2>'));
   assert.ok(css.includes('@media (min-width: 2200px) { .auth-welcome { zoom:1.4;'), 'sign in scales up on big screens');
+  // The pinned language menu used to cover the card's corner once the page was scaled up.
+  assert.ok(css.includes('@media (min-width: 801px) { .auth-welcome { padding-top:96px; } }'));
 });
