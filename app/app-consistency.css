@@ -2109,7 +2109,13 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
 /* Sign in on big screens (1440p, 4K): the whole page scales up in steps so it doesn't sit small in
    the middle. min-height is divided by the same factor so it still fills exactly one screen. */
 /* The language menu is pinned top-right; keep the content below it so the card can never slide under it. */
-@media (min-width: 801px) { .auth-welcome { padding-top:96px; } }
+@media (min-width: 801px) {
+  .auth-welcome { padding-top:96px; padding-bottom:72px; }
+  /* Language in the screen's top-right corner and the About / Terms / Privacy links on its bottom
+     edge, not in the corners of the centred content. */
+  .auth-language-control-page { position:fixed; top:24px; right:24px; }
+  .auth-welcome .app-footer { position:fixed; left:0; right:0; bottom:20px; margin:0; }
+}
 @media (min-width: 1700px) { .auth-welcome { zoom:1.05; min-height:calc((100dvh - 56px) / 1.05); } }
 @media (min-width: 2200px) { .auth-welcome { zoom:1.1; min-height:calc((100dvh - 56px) / 1.1); } }
 @media (min-width: 3000px) { .auth-welcome { zoom:1.3; min-height:calc((100dvh - 56px) / 1.3); } }
