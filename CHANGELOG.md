@@ -4,6 +4,37 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
+## v4.3.0 — Computer Redesign
+
+### Added
+
+- Computers: a sidebar with Home, Discover, Friends, Inbox, your shelves (All
+  books, Unread, Read, Lent, Borrowed), Add book and you at the bottom; / jumps
+  to the search.
+- The book page opens as a panel beside the library, which stays scrollable;
+  clicking the same book again or changing page closes it.
+- A mail-style Inbox (list and the chosen item side by side) and Settings with
+  a section list.
+- Add a book: search and form side by side, results in batches of 8 with Show
+  more; pressing Add book again keeps the search.
+- Arrow buttons on every sideways row; Home rows hold 36 books and Discover rows
+  24; Share a book has a search and a cover grid.
+- A favourite star on your book page; books on profiles open the book page.
+
+### Changed
+
+- Suggested by friends shows only books you haven't read.
+- Calmer labels: only Read keeps a coloured chip; Lent, Borrowed, Suggested and
+  comic types are quiet text; no all-caps labels; books you own on Discover get
+  a small grey tick.
+- Every page title on computers starts in the same place; the sidebar replaces
+  the close buttons there; a bigger cover on the book page.
+- Sign in scales up on big screens, with the language in the top-right corner.
+- The Settings section is now called General; the tester button starts in the
+  bottom-right corner.
+
+---
+
 ## v4.2.0 — Phone Redesign
 
 ### Added
