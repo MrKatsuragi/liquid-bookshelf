@@ -17,4 +17,6 @@ test('home rows: newest first, suggested books only, twelve at most', () => {
   assert.equal(recent.length, 12);
   assert.equal(recent[0].id, '14');
   assert.deepEqual(suggested.map((book) => book.id), ['0', '5', '10']);
+  books[5].is_read = true;
+  assert.deepEqual(homeRows(books).suggested.map((book) => book.id), ['0', '10'], 'read suggestions leave the row');
 });
