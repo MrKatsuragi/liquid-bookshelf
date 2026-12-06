@@ -1238,7 +1238,8 @@ a.account-menu-row, a.account-menu-row:hover { text-decoration:none; }
   .desk-me-link strong { overflow:hidden; font-size:15px; text-overflow:ellipsis; white-space:nowrap; }
   .desk-me-link small { color:var(--list-muted); font-size:12px; }
   /* Settings: a second sidebar of sections; only the chosen section shows beside it. */
-  .settings-backdrop .account-menu.account-menu-page { grid-template-columns:clamp(240px, 18vw, 320px) minmax(0, 820px); grid-auto-flow:row dense; column-gap:clamp(32px, 4vw, 72px); align-items:start; align-content:start; }
+  /* More specific than the grouped-list "gap:0" further down, which used to remove this gap. */
+  .settings-backdrop .settings-page .account-menu.account-menu-page { grid-template-columns:clamp(260px, 17vw, 320px) minmax(0, 880px); grid-auto-flow:row dense; column-gap:clamp(48px, 5vw, 96px); row-gap:0; align-items:start; align-content:start; padding-top:8px; }
   .settings-backdrop .account-menu-page > *, .settings-backdrop .account-menu-page > .settings-section-wrap > * { grid-column:2; }
   .settings-backdrop .account-menu-page > .settings-nav { display:grid; grid-column:1; grid-row:1 / span 8; position:sticky; top:0; gap:4px; }
   .settings-backdrop .account-menu-page > [data-settings-section]:not(.is-current) { display:none; }

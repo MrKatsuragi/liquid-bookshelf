@@ -50,6 +50,8 @@ test('computers: Settings has its own section list; the sidebar search has a / s
   assert.ok(menu.includes('<nav className="settings-nav"') && menu.includes("const [section, setSection] = useState('settings');"));
   assert.ok(css.includes('.settings-backdrop .account-menu-page > [data-settings-section]:not(.is-current) { display:none; }'));
   assert.ok(css.includes('.settings-nav { display:none; }'), 'phones list every section');
+  // Stronger than the grouped-list gap:0 rule, which removed the space between the two columns.
+  assert.ok(css.includes('.settings-backdrop .settings-page .account-menu.account-menu-page { grid-template-columns:clamp(260px, 17vw, 320px) minmax(0, 880px);') && css.includes('column-gap:clamp(48px, 5vw, 96px);'));
   assert.ok(search.includes("if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;") && search.includes('<kbd className="library-search-key"'));
 });
 
