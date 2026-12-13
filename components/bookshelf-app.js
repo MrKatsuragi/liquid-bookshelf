@@ -29,7 +29,7 @@ import LibraryHighlights from '@/components/library-highlights';
 import { socialNoticeText } from '@/lib/social/messages';
 import { useLiveSocial } from '@/components/live-social';
 import { PreviewSocialPanel, SocialToolbar, socialBadgeText, usePreviewSocial } from '@/components/preview-social';
-import { FRIENDSHIP_CHANGED_EVENT, MobileTabBar, SHELL_OPEN_EVENT } from '@/components/mobile-tab-bar';
+import { FAVORITES_CHANGED_EVENT, FRIENDSHIP_CHANGED_EVENT, MobileTabBar, SHELL_OPEN_EVENT } from '@/components/mobile-tab-bar';
 import { DiscoverPage, DiscoverSearch } from '@/components/discover-page';
 import { HomeTop } from '@/components/home-top';
 import { activeHomeChip } from '@/lib/home-rows';
@@ -3356,14 +3356,21 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
   async function toggleFavorite(book) {
     const userId = session?.user?.id;
     if (!supabase || !userId || !book?.id) return;
-    const before = favoriteIds;
-    const on = before.includes(book.id);
+    // Read the saved list first: Profile & Account or another device may have changed it since this
+    // app loaded it, and writing our old copy back would drop their picks.
+    const { data: saved, error: readError } = await supabase.from('profiles').select('favorite_book_ids').eq('user_id', userId).maybeSingle();
+    if (readError) { showNotice(t('favoriteSaveFailed'), 'warning'); return; }
+    const before = saved?.favorite_book_ids || [];
+    // What the star showed decides the action, so a tap never does the opposite of what it says.
+    const on = favoriteIds.includes(book.id);
+    if (on !== before.includes(book.id)) { setFavoriteIds(before); return; }
     if (!on && before.length >= FAVORITES_LIMIT) { showNotice(t('profileFavoritesFull'), 'warning'); return; }
     const next = on ? before.filter((id) => id !== book.id) : [...before, book.id];
     setFavoriteIds(next);
     const { error } = await supabase.from('profiles').update({ favorite_book_ids: next }).eq('user_id', userId);
     if (error) { setFavoriteIds(before); showNotice(t('favoriteSaveFailed'), 'warning'); return; }
     showNotice(t(on ? 'favoriteRemoved' : 'favoriteAdded'), 'success');
+    window.dispatchEvent(new Event(FAVORITES_CHANGED_EVENT));
   }
   // Computers: the sidebar's shelves (the same filters as the Home chips) with their counts.
   const shelfCounts = useMemo(() => {
@@ -4110,6 +4117,7 @@ export default function BookshelfApp({ discoveryDemo = false, liveSocialEnabled 
             </>}
             renderCover={(book) => <Cover book={book} large />}
             onOpen={openBookDetail}
+            recentInGrid={sortBy === 'recent'}
             showRows={!searchText.trim() && readFilter === 'all' && activeTab === 'all' && books.length > 0}
           />
 

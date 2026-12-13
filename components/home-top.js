@@ -54,7 +54,7 @@ function Row({ id, title, books, renderCover, onOpen, t }) {
 }
 
 // tools: computers only, Sort and View beside the chips (phones have them in the filter sheet).
-export function HomeTop({ t, books, count, readFilter, activeTab, onChip, renderCover, onOpen, showRows, tools = null }) {
+export function HomeTop({ t, books, count, readFilter, activeTab, onChip, renderCover, onOpen, showRows, recentInGrid = false, tools = null }) {
   const current = activeHomeChip(readFilter, activeTab);
   // Computers have room for longer rows (scrolled with the ‹ › on the covers).
   const [rowLimit, setRowLimit] = useState(ROW_SIZE);
@@ -79,7 +79,8 @@ export function HomeTop({ t, books, count, readFilter, activeTab, onChip, render
       </div>
       {showRows && (
         <>
-          <Row id="recent" title={t('homeRecentlyAdded')} books={recent} renderCover={renderCover} onOpen={onOpen} t={t} />
+          {/* The grid's default order is already newest first, so the row would repeat it. */}
+          {!recentInGrid && <Row id="recent" title={t('homeRecentlyAdded')} books={recent} renderCover={renderCover} onOpen={onOpen} t={t} />}
           <Row id="suggested" title={t('homeSuggested')} books={suggested} renderCover={renderCover} onOpen={onOpen} t={t} />
         </>
       )}

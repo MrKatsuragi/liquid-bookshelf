@@ -4,6 +4,25 @@ All notable Liquid Bookshelf updates are documented here.
 
 ---
 
+## v4.3.2 — Fixes From Your Reports
+
+### Fixed
+
+- Computers: "See all" pages (Favourites and others) start beside the sidebar
+  instead of sliding under it.
+- Phones: the empty Inbox cards stack instead of running off the screen, and
+  "You're all caught up" no longer shows while a friend request is waiting.
+- Phones: Profile & Account no longer shows a gap above its top bar.
+- Starring a book updates your profile's favourites, and no longer overwrites
+  favourites picked in Profile & Account or on another device.
+
+### Changed
+
+- Home no longer shows the "Recently added" row while the books are already
+  sorted by newest.
+
+---
+
 ## v4.3.1 — Sign-in Fix
 
 ### Fixed

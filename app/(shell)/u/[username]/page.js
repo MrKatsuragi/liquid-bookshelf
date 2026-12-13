@@ -6,7 +6,7 @@ import { createTranslator } from '@/lib/i18n';
 import { isProfileHandle, profileImageUrl, profileLanguage, profileLibraryQuery, profileNextOffset, profilePath } from '@/lib/profile/view';
 import { buildDefaultAvatarSvg, defaultAvatarOptions } from '@/lib/ui/default-avatars';
 import { clothColor } from '@/lib/ui/cloth-color';
-import { AddFriendButton, PickFavoritesPrompt, ProfileBackButton, ProfileBio, ProfileEditButton, ProfileFriendshipWatcher, ProfileLibrary, ProfileSearchButton, ProfileShareBookButton, ProfileShareMenu, ProfileShelfRow } from '@/components/reader-profile';
+import { AddFriendButton, PickFavoritesPrompt, ProfileBackButton, ProfileBio, ProfileEditButton, ProfileRefreshWatcher, ProfileLibrary, ProfileSearchButton, ProfileShareBookButton, ProfileShareMenu, ProfileShelfRow } from '@/components/reader-profile';
 import { PROFILE_LANGUAGE_COOKIE, ProfileSettingsButton } from '@/components/profile-settings-button';
 import { countryAppLanguage } from '@/lib/book-search/country';
 
@@ -111,7 +111,7 @@ export default async function ReaderProfilePage({ params }) {
   return (
     <main className="reader-profile-page">
       <ProfileTopBar viewer={viewer} t={t} />
-      {friend && <ProfileFriendshipWatcher />}
+      {(friend || self) && <ProfileRefreshWatcher />}
       <div className="profile-hero" style={{ '--banner-accent': clothColor(profile.username || '') }}>
         <ProfileBanner profile={profile} />
         <div className="profile-bar">

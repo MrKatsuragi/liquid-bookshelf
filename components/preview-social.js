@@ -667,7 +667,7 @@ export function PreviewSocialPanel({
             </article>;
           })}
           {social.live && state.inboxNext && <button type="button" className="soft-button" disabled={state.inboxLoading || state.busy} onClick={social.loadInbox}>{t('socialMoreRecommendations')}</button>}
-          {!shownInbox.length && !state.inboxLoading && (!social.live || !state.inboxNext) && <div className="social-empty">
+          {!shownInbox.length && !shownRequests.length && !state.inboxLoading && (!social.live || !state.inboxNext) && <div className="social-empty">
             <Inbox size={32} />
             <h3>{t('socialCaughtUp')}</h3>
             {/* Something to do while nothing is waiting: share a book, or invite someone. */}

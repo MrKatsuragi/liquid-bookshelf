@@ -14,6 +14,7 @@ export const SHELL_OPEN_EVENT = 'liquid-bookshelf:open';
 // Sent after the app ends a friendship, so an open profile page can show the new state.
 
 export const FRIENDSHIP_CHANGED_EVENT = 'liquid-bookshelf:friendship-changed';
+export const FAVORITES_CHANGED_EVENT = 'liquid-bookshelf:favorites-changed';
 
 export function requestShellWindow(kind, extra = {}) {
   if (typeof window === 'undefined') return false;

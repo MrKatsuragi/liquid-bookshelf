@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDownAZ, Check, ChevronLeft, ChevronRight, Ellipsis, Pencil, QrCode, Search, Send, Share, Share2, UserMinus, UserPlus, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { FRIENDSHIP_CHANGED_EVENT, requestShellWindow } from '@/components/mobile-tab-bar';
+import { FAVORITES_CHANGED_EVENT, FRIENDSHIP_CHANGED_EVENT, requestShellWindow } from '@/components/mobile-tab-bar';
 import { createTranslator } from '@/lib/i18n';
 import { profileCoverSrc } from '@/lib/profile/view';
 import { clothColor } from '@/lib/ui/cloth-color';
@@ -353,14 +353,15 @@ export function ProfileBio({ text }) {
   );
 }
 
-// After Unfriend, this profile page asks the server for itself again (only this page: the
-// library is never reloaded), so the relation, menu and library access update.
-export function ProfileFriendshipWatcher() {
+// After Unfriend or a starred book, this profile page asks the server for itself again (only this
+// page: the library is never reloaded), so the relation, menu and favourites update.
+export function ProfileRefreshWatcher() {
   const router = useRouter();
   useEffect(() => {
     const refresh = () => router.refresh();
-    window.addEventListener(FRIENDSHIP_CHANGED_EVENT, refresh);
-    return () => window.removeEventListener(FRIENDSHIP_CHANGED_EVENT, refresh);
+    const events = [FRIENDSHIP_CHANGED_EVENT, FAVORITES_CHANGED_EVENT];
+    events.forEach((name) => window.addEventListener(name, refresh));
+    return () => events.forEach((name) => window.removeEventListener(name, refresh));
   }, [router]);
   return null;
 }
