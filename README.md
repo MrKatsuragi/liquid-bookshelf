@@ -297,11 +297,11 @@ And we're keeping it that way.
 
 ## ©️ Copyright
 
-Liquid Bookshelf is source-available for viewing and transparency.
+Liquid Bookshelf is open source under the [GNU Affero General Public License v3.0](LICENSE).
+You may use, change and share the code; if you run a changed version as a website
+or service, you must offer its users your source code under the same license.
 
-Unless permission is explicitly granted, the source code may not be copied, redistributed, modified, republished, or used commercially.
-
-© 2026 Liquid Bookshelf. All rights reserved.
+© 2026 Liquid Bookshelf
 
 ---
 
